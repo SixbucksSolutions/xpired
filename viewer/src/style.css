@@ -252,6 +252,11 @@ canvas {
   background: #7fc7d9;
 }
 
+.legend .glass {
+  height: 1.5px;
+  background: #c9f1f7;
+}
+
 .legend .hedge {
   height: 6px;
   background: #5f8f46;

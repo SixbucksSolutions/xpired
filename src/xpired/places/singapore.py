@@ -15,8 +15,8 @@ VOID_DECK = draw(
  I     I     I
 + + + + + + + + + +
    d       j
-+ + + + + + + + +w+
-     d   d    w  n|
++ + + + + + + + +g+
+     d   d    g  n|
 + + + + + + + +   +
  I     I     I|  x|
 + + + + + + + + +-+
@@ -61,7 +61,7 @@ SHOPHOUSE_ROW = draw(
  L|n  |n  |  d|
   +   +   +   +
  .w   |   |
-  +w+ + +w+ + +
+  +g+ + +g+ + +
  .
   + + + + + + +
  . I   I   I

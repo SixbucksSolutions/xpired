@@ -92,8 +92,8 @@ y     y        c
 BUS_STOP = draw(
     "Bus stop",
     """
-+ +w+w+w+ +
- tw  j  wB
++ +g+g+g+ +
+ tg  j  gB
 + +     + +
 
 +         +

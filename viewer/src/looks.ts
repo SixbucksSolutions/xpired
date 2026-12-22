@@ -102,6 +102,7 @@ export const WALLS: ReadonlyMap<string, readonly [color: string, width: number]>
   ["hedge", ["#5f8f46", 6]],
   ["railing", ["#8d9aa6", 2]],
   ["window", [COLORS.window, 3]],
+  ["glass wall", ["#c9f1f7", 1.5]],
   ["paper wall", ["#e9dfc3", 3]],
   ["canvas", ["#a9b087", 4]],
   ["mud wall", ["#b98a5e", 5]],

@@ -14,7 +14,7 @@ BARBER_SHOP = draw(
  .|n   j|
   +     +
  .w     w
-  +w+ +w+
+  +g+ +g+
 """,
     roof=True,
 )
@@ -28,7 +28,7 @@ CAFE = draw(
 |n n     d|
 +         +
 w         |
-+w+ +w+w+-+
++g+ +g+g+-+
 i      diL
 +       +
 id       .
@@ -52,7 +52,7 @@ BAKERY = draw(
  .|  n n n|
   +       +
  .w       w
-  +w+w+ +w+
+  +g+g+ +g+
 """,
     roof=True,
 )
@@ -72,7 +72,7 @@ w  n n n    w
             w
 +           +
 wd   d     dw
-+w+w+w+ +w+w+
++g+g+g+ +g+g+
 """,
     roof=True,
 )
@@ -90,7 +90,7 @@ w       |L .
 |B          w
 +       +   +
 |       |   |
-+ + +-+ +w+ +
++ + +-+ +g+ +
 """,
     roof=True,
     yard=STREET,
@@ -111,7 +111,7 @@ BANK = draw(
 w      d      w
 +             +
 |Q           Q|
-+-+w+w+ +w+w+-+
++-+g+g+ +g+g+-+
  L I       I .
   + + + + + +
 """,
@@ -127,7 +127,7 @@ GAS_STATION = draw(
 |  n   x x  |L .
 +           +
 w  n        w. .
-+w+w+ +w+w+-+
++g+g+ +g+g+-+
  . .           I
     + + + + + + +
  . .   $ v   $
@@ -158,7 +158,7 @@ GROCERY = draw(
                   w
 +                 +
 w  n   n       R  w
-+w+w+w+w+w+ + +w+w+
++g+g+g+g+g+ + +g+g+
 """,
     roof=True,
 )

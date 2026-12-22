@@ -63,7 +63,8 @@ shows the chance to hit, and a click fires.
 
 Point at a wall, a car or a crate to see how well it protects and what can break it.
 Bullets chew through a crate or a car, but only an explosion brings down a wall, and
-nothing breaks a boulder.
+nothing breaks a boulder. Glass walls protect nobody, and any shot through one breaks it and
+opens a way in.
 
 The ground has heights too. Somebody in a ditch is in low cover on every side and can still
 shoot over the rim, and the foot of a cliff is high cover. Soldiers climb a small step like a low

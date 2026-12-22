@@ -116,6 +116,8 @@ class ObstacleData:
     - `cover` is what it takes off the chance to hit somebody behind it.
     - `toughness` says what can damage it: anything, only explosions or nothing. What nothing
       can damage has 0 `hp`.
+    - `glass` says whether it has glass in it. With a `height` of 0, it is glass all the way up,
+      and every shot whose line goes through it breaks it, whatever its `hp` is.
     - `tiles` touch each other side to side, and nobody can stand on them. An obstacle on an
       edge has no tiles.
     """
@@ -127,6 +129,7 @@ class ObstacleData:
     cover: int
     hp: int
     toughness: int
+    glass: bool
     tiles: tuple[Position, ...]
     edge: Edge | None
 
