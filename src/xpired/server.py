@@ -37,6 +37,8 @@ HOST = "127.0.0.1"
 DEFAULT_PORT = 8770
 LOCAL_NAMES = {"127.0.0.1", "localhost"}
 MAX_BODY = 1_000
+# How much of a request to read before refusing it for being too long.
+MOST_TO_READ = 100_000
 
 
 class Engine:
@@ -87,12 +89,17 @@ class Handler(BaseHTTPRequestHandler):
     ) -> None:
         # The base class answers the request before its own __init__ returns.
         self._engine = engine
+        self._body = b""
         super().__init__(request, client_address, server)
 
     def do_GET(self) -> None:
         self._answer(self._get)
 
     def do_POST(self) -> None:
+        # Read the request even if it will be refused. Windows may drop the reply otherwise.
+        length = self.headers.get("Content-Length", "")
+        if length.isdecimal():
+            self._body = self.rfile.read(min(int(length), MOST_TO_READ))
         self._answer(self._post)
 
     def _answer(self, respond: Callable[[list[str]], None]) -> None:
@@ -147,15 +154,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def _read_json(self) -> object:
         """Read the request's JSON. A web page on another site cannot send this type unasked."""
-        length = self.headers.get("Content-Length", "")
-        if (
-            self.headers.get_content_type() != "application/json"
-            or not length.isdecimal()
-            or int(length) > MAX_BODY
-        ):
+        if self.headers.get_content_type() != "application/json" or len(self._body) > MAX_BODY:
             raise codec.BadRecordingError(f"Send JSON of at most {MAX_BODY} characters.")
         try:
-            return json.loads(self.rfile.read(int(length)))
+            return json.loads(self._body)
         except ValueError as error:
             raise codec.BadRecordingError("That is not JSON.") from error
 
