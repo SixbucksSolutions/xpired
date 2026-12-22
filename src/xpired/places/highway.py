@@ -162,9 +162,9 @@ WATER_TOWER = draw(
 + +f+f+ +f+f+
  I     I
 +           +
-f  O O     Gf
-+           +
-   O O
+f  O.O     Gf
++  . .      +
+   O.O
 +           +
  I     I %  f
 +           +

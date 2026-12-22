@@ -71,7 +71,7 @@ FIRE_STATION = draw(
 w         |L . .
 +         +-+w+-+
 |  V   V  |u   u|
-+         +     +
++  .   .  +     +
 |  V   V        w
 +         +-+-+ +
 w         |  d

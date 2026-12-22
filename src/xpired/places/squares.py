@@ -137,7 +137,7 @@ s         |
 +     +         +
       s  P
 +     +         +
-s  r  s      C C
+s  r  s      C.C
 +s+-+-+ + + + + +
 """,
     roof=False,

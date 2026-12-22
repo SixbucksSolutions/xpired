@@ -30,9 +30,9 @@ TANK_FARM = draw(
 +m+m+m+ +m+m+m+m+
 m         m     m
 +         +     +
-m  O O    m  O  m
-+         +     +
-m  O O          m
+m  O.O    m  O  m
++  . .    +     +
+m  O.O          m
 +         +m+m+ +
 m
 + +i+i+i+ +     +
@@ -71,9 +71,9 @@ LORRY_PARK = draw(
     """
 +i+i+ +i+i+i+ +i+i+
  C       C   C   v
-+ + + + + + + + + +
++.+ + + +.+ +.+ + +
  C   C   C   C
-+ + + + + + + + + +
++ + +.+ + + + + + +
  V   C       V   v
 + + + + + + + + + +
      V   P

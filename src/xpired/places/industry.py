@@ -35,7 +35,7 @@ POWER_STATION = draw(
 |                B|
 +                 +
 |  G   G   G   O  |
-+                 +
++  .   .   .      +
 w  G   G   G      w
 +                 +
                O  |
@@ -99,7 +99,7 @@ LOADING_DOCK = draw(
  .     P
   - - - - - - +
  .   V     V
-  v v v v v v +
+  v v.v v v.v +
  . I V     V I
   + + + + + + +
 """,
