@@ -1,6 +1,6 @@
-# XSpired
+# Xpired
 
-XSpired is an open-source, turn-based squad tactics game inspired by the
+Xpired is an open-source, turn-based squad tactics game inspired by the
 X-COM series, from the 1994 original through the modern Firaxis games.
 You lead a small squad against an alien force on maps where cover, line of
 sight and the next roll of the dice decide who goes home.
@@ -45,8 +45,8 @@ predictable rules. Smarter opponents come after the game itself works.
 
 ## License
 
-XSpired is available under the [MIT License](LICENSE).
+Xpired is available under the [MIT License](LICENSE).
 
-XSpired is an independent project with its own code, art, story and characters.
+Xpired is an independent project with its own code, art, story and characters.
 It is not affiliated with or endorsed by the makers of the X-COM or XCOM games.
 Those names are trademarks of their respective owners.
