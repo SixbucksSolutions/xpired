@@ -10,7 +10,7 @@ from typing import ClassVar, Literal
 
 from xpired.grid import MapData, Position
 
-FORMAT = 2
+FORMAT = 3
 
 # Stands for a unit in what a side knows, when the side has not seen which one it was.
 UNKNOWN_UNIT = 0

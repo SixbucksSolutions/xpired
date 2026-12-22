@@ -1,10 +1,11 @@
 import { drawAttack } from "./attacks.ts";
-import type { GrenadeExploded, MapData, Position, ShotFired, Side } from "./events.ts";
+import type { GrenadeExploded, MapData, ShotFired, Side } from "./events.ts";
 import type { Plan } from "./overlay.ts";
 import { drawAim, drawReach } from "./overlay.ts";
-import { COLORS, FULL_CIRCLE, TILE, center } from "./paint.ts";
-import type { BattleState, Obstacle, Unit } from "./state.ts";
+import { COLORS, FULL_CIRCLE, TILE, center, tileNumber } from "./paint.ts";
+import type { BattleState, Unit } from "./state.ts";
 import { otherSide } from "./state.ts";
+import { drawLadders, drawObstacles, drawTiles } from "./terrain.ts";
 
 export type Perspective = Side | "everything";
 
@@ -18,19 +19,6 @@ export interface Scene {
   readonly plan: Plan | null;
   /** Whether to mark where enemies were last seen. */
   readonly remember: boolean;
-}
-
-const HIGH = 8;
-const WEST_EDGE = 0;
-
-const BLOCK_COLORS: ReadonlyMap<string, string> = new Map([
-  ["hay bale", "#c79b3e"],
-  ["tractor", "#a8443a"],
-  ["tree", "#3f7a4c"],
-]);
-
-export function tileNumber(map: MapData, [x, y, level]: Position): number {
-  return x + map.width * (y + map.height * level);
 }
 
 /** Size a canvas for a map and return a context that draws in map pixels. */
@@ -55,117 +43,6 @@ export function canSee(state: BattleState, perspective: Perspective, unit: Unit)
     unit.hp === 0 ||
     state.sight[perspective].spotted.has(unit.setup.id)
   );
-}
-
-function fillTile(
-  context: CanvasRenderingContext2D,
-  [x, y]: Position,
-  color: string,
-  strength = 1,
-): void {
-  context.globalAlpha = strength;
-  context.fillStyle = color;
-  context.fillRect(x * TILE, y * TILE, TILE, TILE);
-  context.globalAlpha = 1;
-}
-
-/** Tint a tile for each side that can see it. */
-function tintSight(context: CanvasRenderingContext2D, { map, state }: Scene, tile: Position): void {
-  for (const side of ["soldiers", "aliens"] as const) {
-    if (state.sight[side].tiles.has(tileNumber(map, tile))) {
-      fillTile(context, tile, COLORS[side], 0.09);
-    }
-  }
-}
-
-function drawTiles(context: CanvasRenderingContext2D, scene: Scene, level: number): void {
-  const { map, state, perspective } = scene;
-  const upstairs = new Set(
-    map.floors.filter((tile) => tile[2] > 0).map((tile) => tileNumber(map, tile)),
-  );
-  for (const tile of map.floors.filter((floor) => floor[2] === level)) {
-    const [x, y, tileLevel] = tile;
-    const everything = perspective === "everything";
-    const seen = everything || state.sight[perspective].tiles.has(tileNumber(map, tile));
-    const covered = upstairs.has(tileNumber(map, [x, y, tileLevel + 1]));
-    const downstairs = covered ? COLORS.indoors : COLORS.grass;
-    const color = tileLevel > 0 ? COLORS.roof : downstairs;
-    fillTile(context, tile, seen ? color : COLORS.dark);
-    if (everything) {
-      tintSight(context, scene, tile);
-    }
-    context.strokeStyle = COLORS.grid;
-    context.lineWidth = 1;
-    context.strokeRect(x * TILE + 0.5, y * TILE + 0.5, TILE - 1, TILE - 1);
-  }
-}
-
-function drawLadders(context: CanvasRenderingContext2D, { map, level }: Scene): void {
-  context.strokeStyle = COLORS.ladder;
-  context.lineWidth = 2;
-  for (const link of map.links) {
-    for (const end of [link.a, link.b]) {
-      if (end[2] === level) {
-        const [x, y] = center(end);
-        context.beginPath();
-        for (const rail of [-5, 5]) {
-          context.moveTo(x + rail, y - 10);
-          context.lineTo(x + rail, y + 10);
-        }
-        for (const rung of [-6, 0, 6]) {
-          context.moveTo(x - 5, y + rung);
-          context.lineTo(x + 5, y + rung);
-        }
-        context.stroke();
-      }
-    }
-  }
-}
-
-function drawBlock(context: CanvasRenderingContext2D, { data }: Obstacle, tile: Position): void {
-  const [x, y] = center(tile);
-  context.fillStyle = BLOCK_COLORS.get(data.kind) ?? COLORS.low;
-  context.beginPath();
-  if (data.kind === "tree") {
-    context.arc(x, y, TILE * 0.44, 0, FULL_CIRCLE);
-  } else {
-    const inset = data.height === HIGH ? 1 : 4;
-    const size = TILE - inset * 2;
-    context.roundRect(x - TILE / 2 + inset, y - TILE / 2 + inset, size, size, 3);
-  }
-  context.fill();
-}
-
-function drawWall(context: CanvasRenderingContext2D, { data }: Obstacle): void {
-  const high = data.height === HIGH;
-  const low = data.kind === "window" ? COLORS.window : COLORS.low;
-  context.strokeStyle = high ? COLORS.wall : low;
-  context.lineWidth = high ? 5 : 3;
-  context.lineCap = high ? "square" : "butt";
-  context.beginPath();
-  for (const [x, y, , axis] of data.edges) {
-    context.moveTo(x * TILE, y * TILE);
-    if (axis === WEST_EDGE) {
-      context.lineTo(x * TILE, (y + 1) * TILE);
-    } else {
-      context.lineTo((x + 1) * TILE, y * TILE);
-    }
-  }
-  context.stroke();
-}
-
-function drawObstacles(context: CanvasRenderingContext2D, { state }: Scene, level: number): void {
-  for (const obstacle of state.obstacles.values()) {
-    if (obstacle.data.edges[0]?.[2] === level) {
-      context.globalAlpha = 0.45 + (0.55 * obstacle.hp) / obstacle.data.hp;
-      if (obstacle.data.tile === null) {
-        drawWall(context, obstacle);
-      } else {
-        drawBlock(context, obstacle, obstacle.data.tile);
-      }
-    }
-  }
-  context.globalAlpha = 1;
 }
 
 function drawDead(context: CanvasRenderingContext2D, unit: Unit): void {

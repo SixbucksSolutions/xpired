@@ -1,4 +1,4 @@
-import type { Position } from "./events.ts";
+import type { MapData, Position } from "./events.ts";
 
 /** How many map pixels one tile takes. */
 export const TILE = 30;
@@ -20,6 +20,10 @@ export const COLORS = {
   low: "#a39a87",
   ladder: "#d9b36c",
 } as const;
+
+export function tileNumber(map: MapData, [x, y, level]: Position): number {
+  return x + map.width * (y + map.height * level);
+}
 
 /** Return the middle of a tile in map pixels. */
 export function center([x, y]: Position): readonly [x: number, y: number] {

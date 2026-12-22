@@ -32,7 +32,7 @@ from xpired.events import (
 )
 from xpired.games import GameError, Games, PlayerUpdate, UnitChoices
 from xpired.grid import HIGH, Position
-from xpired.scenario import HEIGHT, WIDTH, night_farm_battle
+from xpired.scenario import new_battle
 
 LOAD_LIMIT_SECONDS = 0.5
 
@@ -101,7 +101,7 @@ def test_player_learns_nothing_the_soldiers_cannot_see(tmp_path: Path, seed: int
             case UnitMoved() if event.unit not in soldiers:
                 x, y, level = event.to
                 assert event.unit in known
-                assert x + WIDTH * (y + HEIGHT * level) in visible
+                assert x + setup.map.width * (y + setup.map.height * level) in visible
             case UnitDamaged():
                 assert event.unit in known
             case ShotFired():
@@ -151,7 +151,7 @@ def test_loaded_game_continues_exactly(tmp_path: Path, orders: int) -> None:
 
 
 def test_bots_remember_nothing_between_orders() -> None:
-    fight = Battle(night_farm_battle(4))
+    fight = Battle(new_battle(4))
     tempers = {"soldiers": CAREFUL, "aliens": HUNTER}
     experienced = {side: Bot(fight.setup, side, tempers[side]) for side in SIDES}
     while not fight.ended:
@@ -173,7 +173,7 @@ def test_refused_order_changes_nothing(tmp_path: Path) -> None:
 
 
 def test_save_from_different_rules_is_refused(tmp_path: Path) -> None:
-    fight = play(night_farm_battle(1))
+    fight = play(new_battle(1))
     changed = [
         replace(event, amount=event.amount + 1) if isinstance(event, UnitDamaged) else event
         for event in fight.events
@@ -205,7 +205,7 @@ def fastest(action: Callable[[], object]) -> float:
 
 
 def test_loading_and_starting_stay_under_the_limit(tmp_path: Path) -> None:
-    setup = night_farm_battle(1)
+    setup = new_battle(1)
     # Nobody can die, so this battle uses every turn the rules allow.
     tough = replace(setup, units=tuple(replace(soldier, hp=500) for soldier in setup.units))
     longest = play(tough)

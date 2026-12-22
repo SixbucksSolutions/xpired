@@ -85,10 +85,19 @@ class Link:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class MapData:
+    """A map as it is when a battle starts.
+
+    `ground` has a row of text for each row of tiles, with a letter for what the ground is:
+    `.` grass, `,` crops, `=` track, `:` ford, `;` creek, `~` water, `+` street,
+    `#` pavement and `_` indoors. Only water matters to the rules, because it has no floor to
+    stand on.
+    """
+
     name: str
     width: int
     height: int
     levels: int
+    ground: tuple[str, ...]
     floors: tuple[Position, ...]
     obstacles: tuple[ObstacleData, ...]
     links: tuple[Link, ...]

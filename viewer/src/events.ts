@@ -16,6 +16,7 @@ export interface MapData {
   readonly width: number;
   readonly height: number;
   readonly levels: number;
+  readonly ground: readonly string[];
   readonly floors: readonly Position[];
   readonly obstacles: readonly ObstacleData[];
   readonly links: readonly Link[];

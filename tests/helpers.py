@@ -52,6 +52,7 @@ def field(
         width=width,
         height=height,
         levels=2,
+        ground=("." * width,) * height,
         floors=floors + roof,
         obstacles=obstacles,
         links=links,

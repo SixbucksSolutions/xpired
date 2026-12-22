@@ -11,7 +11,7 @@ from xpired.battle import first_difference, replay
 from xpired.bots import play
 from xpired.dice import MAX_SEED
 from xpired.events import SIDES, BattleEnded
-from xpired.scenario import night_farm_battle
+from xpired.scenario import new_battle
 
 RECORDINGS = Path("recordings")
 SAVES = Path("saves")
@@ -25,8 +25,8 @@ def describe(ended: BattleEnded) -> str:
 
 
 def run_battle(seed: int, out: Path | None) -> int:
-    battle = play(night_farm_battle(seed))
-    path = out or RECORDINGS / f"night-farm-{seed}.jsonl"
+    battle = play(new_battle(seed))
+    path = out or RECORDINGS / f"battle-{seed}.jsonl"
     codec.save(path, battle.events)
     if battle.ended:
         print(describe(battle.ended))
@@ -35,7 +35,7 @@ def run_battle(seed: int, out: Path | None) -> int:
 
 
 def _result(seed: int) -> tuple[str, int, int, int]:
-    battle = play(night_farm_battle(seed))
+    battle = play(new_battle(seed))
     soldiers, aliens = (len(battle.living(side)) for side in SIDES)
     winner = battle.ended.winner if battle.ended else None
     return winner or "nobody", battle.turn, soldiers, aliens

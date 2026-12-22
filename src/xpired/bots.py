@@ -31,10 +31,8 @@ from xpired.events import (
     Side,
     ThrowGrenade,
     UnitSetup,
-    other_side,
 )
 from xpired.grid import HIGH, BattleMap, Position, distance_squared
-from xpired.scenario import starting_area
 
 # A grenade is worth it for two hits, one kill, or when no shot is any good.
 WORTH_A_GRENADE = 2
@@ -106,8 +104,13 @@ class Bot:
         width, height = setup.map.width, setup.map.height
         middle = (width // 2, height // 2)
         corners = ((3, 3), (width - 4, 3), (width - 4, height - 4), (3, height - 4))
-        self._search = [starting_area(other_side(side))]
-        self._search += [Position(x, y, 0) for x, y in (middle, *corners)]
+        # The enemy most likely starts straight across the map from this side.
+        own = [unit.position for unit in setup.units if unit.side == side]
+        across = (
+            width - 1 - sum(tile.x for tile in own) // len(own),
+            height - 1 - sum(tile.y for tile in own) // len(own),
+        )
+        self._search = [Position(x, y, 0) for x, y in (across, middle, *corners)]
 
     def give_order(self, battle: Battle) -> None:
         order, why = self.next_order(view_for(battle, self.side))
@@ -250,10 +253,18 @@ class Bot:
                 key=lambda tile: (distance_squared(unit.position, tile), tile),
             )
             return nearest, "Heading for an enemy's last known position"
-        unseen = [t for t in self._search if t not in view.sight and view.map.standable(t)]
+        search = [_open_tile_near(view.map, tile) for tile in self._search]
+        unseen = [tile for tile in search if tile not in view.sight]
         # Start with places nobody has looked at, then the ones seen longest ago.
-        goal = min(unseen, key=lambda tile: view.last_seen.get(tile, -1), default=self._search[0])
+        goal = min(unseen, key=lambda tile: view.last_seen.get(tile, -1), default=search[0])
         return goal, "Searching for the enemy"
+
+
+def _open_tile_near(battle_map: BattleMap, tile: Position) -> Position:
+    if battle_map.standable(tile):
+        return tile
+    ground = (t for t in battle_map.floors if t.level == 0 and battle_map.standable(t))
+    return min(ground, key=lambda other: (distance_squared(tile, other), other))
 
 
 def _path(

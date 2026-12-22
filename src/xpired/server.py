@@ -31,7 +31,7 @@ from xpired.bots import play
 from xpired.dice import MAX_SEED
 from xpired.events import Order
 from xpired.games import GameError, Games
-from xpired.scenario import night_farm_battle
+from xpired.scenario import new_battle
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8770
@@ -48,7 +48,7 @@ class Engine:
         self._lock = Lock()
 
     def fight(self, seed: int) -> dict[str, Any]:
-        battle = play(night_farm_battle(seed))
+        battle = play(new_battle(seed))
         with self._lock:
             battle_id = len(self._battles) + 1
             self._battles[battle_id] = battle

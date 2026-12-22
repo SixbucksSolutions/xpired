@@ -1,0 +1,109 @@
+from collections import Counter
+
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from xpired.battle import Battle
+from xpired.dice import MAX_SEED
+from xpired.drawing import (
+    WATER,
+    WAYS,
+    to_map,
+    turn,
+)
+from xpired.grid import LOW, NORTH_EDGE, WEST_EDGE, BattleMap, Edge, Link, Position
+from xpired.scenario import new_battle
+from xpired.terrain import generate, problem_with
+from xpired.themes import THEMES
+
+SEEDS = 1_000
+PARTS = 10
+
+
+@pytest.mark.parametrize("part", range(PARTS))
+def test_every_map_can_be_played(part: int) -> None:
+    for seed in range(part, SEEDS, PARTS):
+        assert problem_with(generate(seed)) is None, seed
+
+
+def test_nobody_sees_an_enemy_before_the_first_move() -> None:
+    for seed in range(100):
+        battle = Battle(new_battle(seed))
+        assert not battle.spotted["soldiers"], seed
+        assert not battle.spotted["aliens"], seed
+
+
+@given(st.integers(0, MAX_SEED))
+def test_a_seed_always_gives_the_same_map(seed: int) -> None:
+    assert generate(seed) == generate(seed)
+
+
+def test_maps_differ() -> None:
+    terrains = [generate(seed) for seed in range(100)]
+    assert len({terrain.map.obstacles for terrain in terrains}) == 100
+    names = {terrain.map.name for terrain in terrains}
+    main = [place for theme in THEMES for place in theme.main]
+    assert all(any(name.startswith(place.name) for name in names) for place in main)
+    # Battles start from all four sides.
+    sides = Counter(
+        (start.x > terrain.map.width // 2, start.y > terrain.map.height // 2)
+        for terrain in terrains
+        for start in terrain.soldiers[:1]
+    )
+    assert len(sides) == 4
+
+
+@pytest.mark.parametrize("way", range(WAYS))
+def test_turning_a_map_changes_nothing_about_how_it_plays(way: int) -> None:
+    ground = ["...~", ".__~", ".__."]
+    marks = [
+        "         ",
+        "         ",
+        "   - w   ",
+        " L|      ",
+        "         ",
+        "  |    h ",
+        "   - -   ",
+    ]
+    plain = BattleMap(to_map("Plain", ground, marks))
+    turned = BattleMap(to_map("Turned", turn(ground, way), turn(marks, way)))
+    for battle_map in (plain, turned):
+        assert len(battle_map.floors) == 10 + 4
+        assert len(battle_map.blocked) == 1
+    costs = [
+        sorted(cost for start in battle_map.floors for cost, _ in battle_map.reach(start).values())
+        for battle_map in (plain, turned)
+    ]
+    assert costs[0] == costs[1]
+
+
+def test_a_drawing_becomes_a_map() -> None:
+    battle_map = to_map(
+        "Shed",
+        ["._", f".{WATER}"],
+        [
+            "   - ",
+            " Lw  ",
+            "     ",
+            " h   ",
+            "     ",
+        ],
+    )
+    assert Position(1, 1, 0) not in battle_map.floors
+    assert Position(1, 0, 1) in battle_map.floors
+    assert battle_map.links == (Link(a=Position(0, 0, 0), b=Position(1, 0, 1)),)
+    found = {(o.kind, o.edges[0]) for o in battle_map.obstacles if o.tile is None}
+    assert ("wall", Edge(1, 0, 0, NORTH_EDGE)) in found
+    assert ("window", Edge(1, 0, 0, WEST_EDGE)) in found
+    assert sum(o.kind == "parapet" and o.height == LOW for o in battle_map.obstacles) == 4
+    assert [o.tile for o in battle_map.obstacles if o.tile] == [Position(0, 1, 0)]
+
+
+def test_a_ditch_covers_from_the_sides_but_not_along_it() -> None:
+    marks = ["       ", "       ", " m m m ", "       ", " m m m ", "       ", "       "]
+    battle_map = BattleMap(to_map("Ditch", ["...", ";;;", "..."], marks))
+    crouching = Position(1, 1, 0)
+    assert battle_map.cover(crouching, Position(1, 0, 0))[0] == LOW
+    assert battle_map.cover(crouching, Position(1, 2, 0))[0] == LOW
+    assert battle_map.cover(crouching, Position(0, 1, 0))[0] == 0

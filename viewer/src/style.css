@@ -252,6 +252,20 @@ canvas {
   background: #7fc7d9;
 }
 
+.legend .hedge {
+  height: 6px;
+  background: #5f8f46;
+}
+
+.legend .fence {
+  height: 2px;
+  background: #9a7748;
+}
+
+.legend .water {
+  background: #17405a;
+}
+
 .legend .reach {
   background: rgb(116 183 255 / 40%);
 }

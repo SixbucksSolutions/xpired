@@ -29,8 +29,12 @@ folder keeps its older name, `XSpired`.
   never changes a game somebody is playing. Use `npm run dev` in `viewer` to see
   changes as you make them.
 - Numbers from the XCOM games are a good starting point for balance. Names,
-  wording, art and story MUST be our own, and text MUST NOT be copied from the
-  games or their wikis.
+  wording, art, maps and story MUST be our own, and text MUST NOT be copied from
+  the games or their wikis. Their settings files MAY be read for numbers. Their
+  art, models and maps MUST NOT be opened, even for ideas. Ideas come from
+  playing the games and from photos of real places.
+- Claude MAY run up to 8 subagents at a time, one level deep. When more of them or
+  another level would help, Claude SHOULD ask Terry for it.
 - Tools SHOULD be the newest stable release: uv, ruff, pyright, Python 3.15.x,
   TypeScript 7.x and the rest. `typescript-eslint` does not support TypeScript 7
   yet, so the viewer uses Oxlint with `oxlint-tsgolint`, plus Prettier.
@@ -55,4 +59,6 @@ folder keeps its older name, `XSpired`.
 - When a change means that old recordings can no longer be read, or no longer
   replay the same, `FORMAT` MUST be raised in `events.py` and in
   `viewer/src/recording.ts`. Then save `viewer/tests/battle.jsonl` again.
+- A new place for the map generator goes in a file in `src/xpired/places` and in a
+  theme in `src/xpired/themes.py`. `tests/test_places.py` checks every drawing.
 - Rules MUST read a weapon's numbers and MUST NOT check its name.

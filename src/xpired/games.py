@@ -24,7 +24,7 @@ from xpired.battle import (
 from xpired.bots import HUNTER, Bot
 from xpired.events import FORMAT, Event, Order, Side, other_side
 from xpired.grid import Position, distance_squared
-from xpired.scenario import night_farm_battle
+from xpired.scenario import new_battle
 
 PLAYER: Side = "soldiers"
 
@@ -171,7 +171,7 @@ class Games:
     def start(self, seed: int) -> PlayerUpdate:
         with self._lock:
             number = max(self._saves(), default=0) + 1
-            game = self._open[number] = Game(number, Battle(night_farm_battle(seed)))
+            game = self._open[number] = Game(number, Battle(new_battle(seed)))
             self._save(number, game)
             return game.update()
 

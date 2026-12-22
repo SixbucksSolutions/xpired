@@ -17,7 +17,7 @@ from xpired.grid import (
     Link,
     Position,
 )
-from xpired.scenario import night_farm
+from xpired.terrain import generate
 
 SIZE = 7
 tiles = st.builds(Position, st.integers(0, SIZE - 1), st.integers(0, SIZE - 1), st.integers(0, 1))
@@ -94,12 +94,12 @@ def test_ladder_connects_levels() -> None:
     assert ground(4, 5) in battle_map.reach(top)
 
 
-@given(tiles, tiles)
-def test_movement_costs_the_same_both_ways(a: Position, b: Position) -> None:
-    farm = BattleMap(night_farm())
-    if farm.standable(a) and farm.standable(b):
-        there, back = farm.reach(a).get(b), farm.reach(b).get(a)
-        assert (there and there[0]) == (back and back[0])
+@given(st.integers(0, 50), st.data())
+def test_movement_costs_the_same_both_ways(seed: int, data: st.DataObject) -> None:
+    battle_map = BattleMap(generate(seed).map)
+    open_tiles = st.sampled_from(sorted(battle_map.floors - battle_map.blocked))
+    a, b = data.draw(open_tiles), data.draw(open_tiles)
+    assert battle_map.reach(a)[b][0] == battle_map.reach(b)[a][0]
 
 
 def test_cover_depends_on_where_the_attacker_is() -> None:
@@ -117,11 +117,6 @@ def test_destroying_a_wall_opens_sight_and_movement() -> None:
     assert battle_map.damage(5, 3) == 0
     assert battle_map.can_see(ground(2, 5), ground(8, 5))
     assert battle_map.step_cost(ground(4, 5), ground(5, 5)) == STEP_COST
-
-
-def test_every_open_tile_on_the_farm_can_be_reached() -> None:
-    farm = BattleMap(night_farm())
-    assert set(farm.reach(ground(11, 18))) == farm.floors - farm.blocked
 
 
 @given(walls, roofs, st.lists(st.integers(0, 29), max_size=8, unique=True))

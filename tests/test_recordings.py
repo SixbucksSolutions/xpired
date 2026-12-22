@@ -20,7 +20,7 @@ from xpired.events import (
     UnitMoved,
 )
 from xpired.grid import Position
-from xpired.scenario import night_farm_battle
+from xpired.scenario import new_battle
 
 seeds = st.integers(0, MAX_SEED)
 
@@ -41,7 +41,7 @@ def test_dice_stay_in_range(seed: int, low: int, spread: int) -> None:
 @settings(max_examples=12, deadline=None)
 @given(seeds)
 def test_every_battle_survives_saving_and_replays_exactly(seed: int) -> None:
-    events = play(night_farm_battle(seed)).events
+    events = play(new_battle(seed)).events
     loaded = from_lines(to_lines(events))
     assert loaded == events
     assert first_difference(loaded, replay(loaded).events) is None
@@ -50,7 +50,7 @@ def test_every_battle_survives_saving_and_replays_exactly(seed: int) -> None:
 @settings(max_examples=12, deadline=None)
 @given(seeds)
 def test_every_battle_follows_the_basic_rules(seed: int) -> None:
-    setup = night_farm_battle(seed)
+    setup = new_battle(seed)
     positions = {unit.id: unit.position for unit in setup.units}
     hp = {unit.id: unit.hp for unit in setup.units}
     events = play(setup).events
@@ -76,7 +76,7 @@ def test_every_battle_follows_the_basic_rules(seed: int) -> None:
 
 
 def test_changed_recording_is_caught() -> None:
-    events = play(night_farm_battle(3)).events
+    events = play(new_battle(3)).events
     index = next(i for i, event in enumerate(events) if isinstance(event, ShotFired))
     shot = events[index]
     assert isinstance(shot, ShotFired)
@@ -105,7 +105,7 @@ def test_broken_recordings_are_refused(line: str) -> None:
 
 
 def test_bot_does_not_use_what_its_side_cannot_see() -> None:
-    setup = night_farm_battle(1)
+    setup = new_battle(1)
     hidden = tuple(
         replace(unit, position=Position(unit.position.x + 1, 0, 0))
         if unit.side == "aliens"
