@@ -6,6 +6,7 @@ from time import process_time
 import pytest
 
 from helpers import battle, crate, field, ground, unit
+from landscapes import with_floors, with_hills
 from xpired import codec
 from xpired.battle import Battle, IllegalOrderError
 from xpired.bots import CAREFUL, HUNTER, Bot, play, view_for
@@ -31,7 +32,7 @@ from xpired.events import (
     UnitMoved,
 )
 from xpired.games import GameError, Games, PlayerUpdate, UnitChoices
-from xpired.map_data import HIGH, Position
+from xpired.map_data import HIGH, MapData, Position
 from xpired.scenario import new_battle
 
 LOAD_LIMIT_SECONDS = 0.5
@@ -207,8 +208,16 @@ def fastest(action: Callable[[], object]) -> float:
     return min(once() for _ in range(3))
 
 
-def test_loading_and_starting_stay_under_the_limit(tmp_path: Path) -> None:
+def unchanged(data: MapData) -> MapData:
+    return data
+
+
+@pytest.mark.parametrize("change", [unchanged, with_hills, with_floors])
+def test_loading_and_starting_stay_under_the_limit(
+    tmp_path: Path, change: Callable[[MapData], MapData]
+) -> None:
     setup = new_battle(1)
+    setup = replace(setup, map=change(setup.map))
     # Nobody can die, so this battle uses every turn the rules allow.
     tough = replace(setup, units=tuple(replace(soldier, hp=500) for soldier in setup.units))
     longest = play(tough)

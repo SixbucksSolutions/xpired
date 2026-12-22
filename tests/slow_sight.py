@@ -1,0 +1,133 @@
+"""The rules of ADR0005 followed step by step, as a witness for the fast way in `sight.py`.
+
+This shares nothing with it but the grid. It uses fractions, so that nothing has to be rounded.
+"""
+
+from collections.abc import Iterator
+from fractions import Fraction
+
+from xpired.grid import Grid, Tile
+from xpired.map_data import (
+    DIRECTIONS,
+    HIGH,
+    WEST_EDGE,
+    Edge,
+    Position,
+    edge_beside,
+)
+
+# A point on a tile: 0, 0 is the middle, 1, 0 the middle of the east side and 1, 1 a corner.
+type _Point = tuple[int, int]
+MIDDLE = (0, 0)
+
+
+def surface(tile: Tile, point: _Point) -> int:
+    up_x, up_y = DIRECTIONS[tile.up]
+    match point[0] * up_x + point[1] * up_y:
+        case 1:
+            return tile.height + tile.rise
+        case -1:
+            return tile.height
+        case _:
+            return tile.height + tile.rise // 2
+
+
+def blocks(grid: Grid, edge: Edge, height: Fraction) -> bool:
+    """Say whether the ground or an obstacle blocks a line that crosses an edge."""
+    x, y, _, axis = edge
+    if axis == WEST_EDGE:
+        sides = [(Position(x, y, 0), (-1, 0)), (Position(x - 1, y, 0), (1, 0))]
+    else:
+        sides = [(Position(x, y, 0), (0, -1)), (Position(x, y - 1, 0), (0, 1))]
+    for level in range(grid.levels):
+        surfaces = [
+            surface(grid.tiles[at._replace(level=level)], point)
+            for at, point in sides
+            if at._replace(level=level) in grid.tiles
+        ]
+        if surfaces:
+            bottom = max(surfaces)
+            if level == 0 and height < bottom:
+                return True
+            if bottom <= height < bottom + grid.edge_height(edge._replace(level=level)):
+                return True
+    return False
+
+
+def crossings(dx: int, dy: int) -> list[Fraction]:
+    """List when a line gets from one tile to the next. It starts at 0 and ends at 1."""
+    across_x = {Fraction(2 * i + 1, 2 * abs(dx)) for i in range(abs(dx))}
+    across_y = {Fraction(2 * i + 1, 2 * abs(dy)) for i in range(abs(dy))}
+    return sorted(across_x | across_y)
+
+
+def clear(grid: Grid, a: Position, b: Position) -> bool:
+    """Follow a line between the eyes of two units, from tile to tile."""
+    dx, dy = b.x - a.x, b.y - a.y
+    eyes = grid.tiles[a].middle + 6
+    rise = grid.tiles[b].middle + 6 - eyes
+    x, y, entered, point = a.x, a.y, Fraction(eyes), MIDDLE
+    # The line was above (1) or below (-1) these surfaces before it touched the end of them.
+    came_from: set[int] = set()
+    for time in [*crossings(dx, dy), Fraction(1)]:
+        height = eyes + rise * time
+        # Where the line is now, counted from the middle of the tile. Half a tile is a side.
+        aside_x, aside_y = a.x + dx * time - x, a.y + dy * time - y
+        out = (int(aside_x * 2) if abs(aside_x) * 2 == 1 else 0, 0)
+        out = (out[0], int(aside_y * 2) if abs(aside_y) * 2 == 1 else 0)
+        leaves_to: set[int] = set()
+        for level in range(grid.levels):
+            tile = grid.tiles.get(Position(x, y, level))
+            if tile is None:
+                continue
+            before = _side(entered, surface(tile, point))
+            after = _side(height, surface(tile, out))
+            if level and before * after == -1:
+                return False
+            if before == 0 and after and -after in came_from:
+                # Two surfaces meet exactly here, and the line goes through between them.
+                return False
+            if after == 0 and before:
+                leaves_to.add(before)
+        if out != MIDDLE and all(
+            any(blocks(grid, edge, height) for edge in way) for way in ways(x, y, out)
+        ):
+            return False
+        came_from = leaves_to
+        x, y, entered, point = x + out[0], y + out[1], height, (-out[0], -out[1])
+    return True
+
+
+def ways(x: int, y: int, out: _Point) -> Iterator[list[Edge]]:
+    """List the ways out of a tile, each with the edges it crosses. A corner has two."""
+    here, (dx, dy) = Position(x, y, 0), out
+    if dx and dy:
+        yield [edge_beside(here, dx, 0), edge_beside(Position(x + dx, y, 0), 0, dy)]
+        yield [edge_beside(here, 0, dy), edge_beside(Position(x, y + dy, 0), dx, 0)]
+    else:
+        yield [edge_beside(here, dx, dy)]
+
+
+def _side(height: Fraction, other: int) -> int:
+    return (height > other) - (height < other)
+
+
+def points(grid: Grid, tile: Position) -> list[Position]:
+    """List the tile of a unit and those it can lean into."""
+    found = [tile]
+    for dx, dy in DIRECTIONS:
+        beside = Position(tile.x + dx, tile.y + dy, tile.level)
+        if not grid.standable(beside) or edge_beside(tile, dx, dy) in grid.barriers:
+            continue
+        # It has to be a step along high cover, so that is to the left or right of the step.
+        covered = [grid.edge_height(edge_beside(tile, *side)) for side in ((dy, dx), (-dy, -dx))]
+        here, there = grid.tiles[tile], grid.tiles[beside]
+        if max(covered) >= HIGH and abs(surface(here, (dx, dy)) - surface(there, (-dx, -dy))) <= 2:
+            found.append(beside)
+    return found
+
+
+def sees(grid: Grid, a: Position, b: Position) -> bool:
+    return any(clear(grid, point, b) for point in points(grid, a)) or any(
+        clear(grid, a, point) for point in points(grid, b)
+    )
