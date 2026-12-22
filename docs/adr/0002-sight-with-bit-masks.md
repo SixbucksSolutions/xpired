@@ -1,6 +1,6 @@
 # ADR0002 · Work out sight with bit masks
 
-**Accepted · 2026-12-22**
+**Replaced by [ADR0005](0005-sight-with-real-heights.md) · 2026-12-22**
 
 > The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in [BCP 14](https://www.rfc-editor.org/bcp/bcp14) [[RFC2119](https://www.rfc-editor.org/info/rfc2119/)] [[RFC8174](https://www.rfc-editor.org/info/rfc8174/)] when, and only when, they appear in all capitals, as shown here.
 
@@ -20,7 +20,7 @@ that do not exist drop out in one step.
 - Sight MUST be mutual: if one unit sees another, the other one can see it too.
 - Sight MUST use whole numbers only.
 - `visible_from` and `sight_line` MUST agree. They work in different ways, and
-  `tests/test_grid.py` compares them.
+  `tests/test_sight.py` compares them.
 
 ## Why
 
