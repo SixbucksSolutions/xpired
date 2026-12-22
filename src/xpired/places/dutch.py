@@ -120,17 +120,17 @@ BULB_NURSERY = draw(
     """
 +-+w+-+-+   .   .
 |c c    |L . P . V
-+       +-+ +w+w+w+
-   x x  |    D D Dw
++       +-+ +g+g+g+
+   x x  |    D D Dg
 +       +         +
-w  x x  |         w
+w  x x  |         g
 +       +         +
-|          D D D  w
+|          D D D  g
 +       +         +
-w  x x  |         w
+w  x x  |         g
 +       +         +
-|P     c|  D D D Dw
-+-+ +w+-+ +w+w+w+w+
+|P     c|  D D D Dg
++-+ +w+-+ +g+g+g+g+
 """,
     roof=True,
     yard=COBBLES,

@@ -84,7 +84,7 @@ CONTROL_ROOM = draw(
  L|d  |  d   d    |
   +-+ +           +
  .       n n   n  w
-  +-+ +w+w+w+ +w+w+
+  +-+ +g+g+g+ +g+g+
  . . . . . . . . .
   . + . + + . . + +
  . I . P . . B I .

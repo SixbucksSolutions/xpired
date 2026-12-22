@@ -126,13 +126,13 @@ SHED = draw(
 GREENHOUSE = draw(
     "Greenhouse",
     """
-+w+w+w+w+w+w+
-wb b   b b  w
++g+g+g+g+g+g+
+gb b   b b  g
 +           +
 
 +           +
-w  b b   b bw
-+w+w+w+w+w+w+
+g  b b   b bg
++g+g+g+g+g+g+
 """,
     roof=False,
 )
