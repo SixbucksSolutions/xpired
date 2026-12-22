@@ -67,8 +67,8 @@ class Unit:
     position: Position
     hp: int
     ammo: int
+    # What the unit still carries. A throw uses the first one.
     grenades: tuple[Grenade, ...]
-    """What the unit still carries. A throw uses the first one."""
     actions: int = 0
     overwatch: bool = False
 
