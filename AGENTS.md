@@ -28,6 +28,9 @@ folder keeps its older name, `XSpired`.
 - `./play.ps1` serves a finished build of the viewer, so that work in progress
   never changes a game somebody is playing. Use `npm run dev` in `viewer` to see
   changes as you make them.
+- Numbers from the XCOM games are a good starting point for balance. Names,
+  wording, art and story MUST be our own, and text MUST NOT be copied from the
+  games or their wikis.
 - Tools SHOULD be the newest stable release: uv, ruff, pyright, Python 3.15.x,
   TypeScript 7.x and the rest. `typescript-eslint` does not support TypeScript 7
   yet, so the viewer uses Oxlint with `oxlint-tsgolint`, plus Prettier.
@@ -48,5 +51,8 @@ folder keeps its older name, `XSpired`.
   even for the longest battle the rules allow. `tests/test_games.py` enforces it.
   The limit also applies to the wave 2 engine and the wave 3 graphics.
 - After changing `src/xpired/events.py` or `src/xpired/games.py`, run
-  `uv run xpired types`. When old recordings can no longer be read, raise
-  `FORMAT` in `events.py` and in `viewer/src/recording.ts`.
+  `uv run xpired types`.
+- When a change means that old recordings can no longer be read, or no longer
+  replay the same, `FORMAT` MUST be raised in `events.py` and in
+  `viewer/src/recording.ts`. Then save `viewer/tests/battle.jsonl` again.
+- Rules MUST read a weapon's numbers and MUST NOT check its name.

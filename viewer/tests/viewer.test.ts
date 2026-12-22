@@ -19,7 +19,7 @@ function allOf<Type extends Event["type"]>(type: Type): readonly Extract<Event, 
 void test("Files that are not recordings are refused", () => {
   assert.throws(() => parseRecording("hello"), /Line 1 is not a battle event/u);
   assert.throws(() => parseRecording('{"type":"reloaded","unit":1}'), /not an Xpired recording/u);
-  assert.throws(() => parseRecording(TEXT.replace('"format":1', '"format":2')), /not 2/u);
+  assert.throws(() => parseRecording(TEXT.replace('"format":2', '"format":1')), /not 1/u);
 });
 
 void test("The final state matches the recording", () => {
@@ -75,4 +75,14 @@ void test("A side does not learn who fired from the dark", () => {
     assert.match(text, /from the dark/u);
     assert.match(unseen?.text ?? "", /^Something fires/u);
   }
+});
+
+void test("An unseen enemy on overwatch can fire without being named", () => {
+  const { setup, events } = recording;
+  const [shot] = allOf("shot_fired");
+  assert.ok(shot);
+  const hidden: Event = { ...shot, reaction: true, unit: 0 };
+  const longer = { events: [...events, hidden], setup };
+  assert.doesNotThrow(() => stateAfter(longer, longer.events.length));
+  assert.match(writeLog(longer).at(-1)?.text ?? "", /^Something fires on overwatch from the dark/u);
 });

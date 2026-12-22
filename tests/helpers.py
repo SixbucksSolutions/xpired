@@ -1,7 +1,7 @@
 """Small battles for testing one rule at a time."""
 
 from xpired.battle import Battle
-from xpired.events import FORMAT, BattleStarted, Side, UnitSetup
+from xpired.events import FORMAT, BattleStarted, Side, UnitSetup, Weapon
 from xpired.grid import (
     NORTH_EDGE,
     WEST_EDGE,
@@ -11,6 +11,7 @@ from xpired.grid import (
     ObstacleData,
     Position,
 )
+from xpired.weapons import RIFLE
 
 
 def ground(x: int, y: int) -> Position:
@@ -57,16 +58,14 @@ def field(
     )
 
 
-def unit(unit_id: int, side: Side, position: Position, **changes: int) -> UnitSetup:
+def unit(
+    unit_id: int, side: Side, position: Position, weapon: Weapon = RIFLE, **changes: int
+) -> UnitSetup:
     values = {
         "hp": 5,
         "aim": 70,
         "sight": 10,
         "speed": 12,
-        "damage_low": 2,
-        "damage_high": 4,
-        "critical": 10,
-        "clip": 4,
         "grenades": 1,
     }
     return UnitSetup(
@@ -74,6 +73,7 @@ def unit(unit_id: int, side: Side, position: Position, **changes: int) -> UnitSe
         name=f"Unit {unit_id}",
         side=side,
         position=position,
+        weapon=weapon,
         **(values | changes),
     )
 

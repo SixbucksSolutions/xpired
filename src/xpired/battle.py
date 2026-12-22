@@ -48,12 +48,11 @@ from xpired.grid import HIGH, LOW, BattleMap, Position, distance_squared
 
 ACTIONS_PER_TURN = 2
 COVER_PENALTY = {0: 0, LOW: 20, HIGH: 40}
-HEIGHT_BONUS = 15
+HEIGHT_BONUS = 20
 CLOSE_RANGE = 5
-CLOSE_BONUS = 5
 LOWEST_CHANCE = 5
 HIGHEST_CHANCE = 95
-FLANK_CRITICAL_BONUS = 40
+FLANK_CRITICAL_BONUS = 50
 CRITICAL_DAMAGE = 2
 GRENADE_RANGE = 7
 GRENADE_RADIUS_SQUARED = 4
@@ -88,6 +87,10 @@ class Unit:
     def alive(self) -> bool:
         return self.hp > 0
 
+    @property
+    def can_fire(self) -> bool:
+        return self.ammo > 0 and self.actions >= self.setup.weapon.actions
+
 
 @dataclass(frozen=True, slots=True)
 class ShotOdds:
@@ -97,9 +100,17 @@ class ShotOdds:
     flanked: bool
 
 
+def has_shot(battle_map: BattleMap, shooter: UnitSetup, start: Position, target: Position) -> bool:
+    """Say whether a unit on one tile could hit another, if its side sees the target."""
+    if target in battle_map.visible_from(start, shooter.sight):
+        return True
+    in_reach = distance_squared(start, target) <= shooter.weapon.reach**2
+    return in_reach and battle_map.can_see(start, target)
+
+
 def shot_odds(
     battle_map: BattleMap,
-    aim: int,
+    shooter: UnitSetup,
     start: Position,
     target: Position,
     *,
@@ -108,8 +119,10 @@ def shot_odds(
     """Work out the chance to hit between two tiles, ignoring whether the shooter can see."""
     height, owner = battle_map.cover(target, start)
     distance = isqrt(distance_squared(start, target))
-    chance = aim - COVER_PENALTY[height]
-    chance += CLOSE_BONUS * max(0, CLOSE_RANGE - distance)
+    weapon = shooter.weapon
+    chance = shooter.aim + weapon.aim - COVER_PENALTY[height]
+    chance += weapon.near * max(0, CLOSE_RANGE - distance)
+    chance -= weapon.far * max(0, distance - CLOSE_RANGE)
     if start.level > target.level:
         chance += HEIGHT_BONUS
     if reaction:
@@ -120,7 +133,7 @@ def shot_odds(
 
 def critical_chance(shooter: UnitSetup, odds: ShotOdds) -> int:
     """Return the chance that a hit is critical. Reaction shots never are."""
-    return shooter.critical + (FLANK_CRITICAL_BONUS if odds.flanked else 0)
+    return shooter.weapon.critical + (FLANK_CRITICAL_BONUS if odds.flanked else 0)
 
 
 def blast_tiles(battle_map: BattleMap, center: Position, limit: int) -> set[Position]:
@@ -141,7 +154,7 @@ class Battle:
         self.setup = setup
         self.map = BattleMap(setup.map)
         self.units = {
-            unit.id: Unit(unit, unit.position, unit.hp, unit.clip, unit.grenades)
+            unit.id: Unit(unit, unit.position, unit.hp, unit.weapon.clip, unit.grenades)
             for unit in sorted(setup.units, key=lambda unit: unit.id)
         }
         self._check_setup()
@@ -180,8 +193,10 @@ class Battle:
         return next((u for u in self.units.values() if u.alive and u.position == tile), None)
 
     def can_target(self, unit: Unit, target: Unit) -> bool:
-        """Say whether a unit has its own view of an enemy. A shot needs one."""
-        return target.position in self.map.visible_from(unit.position, unit.setup.sight)
+        """Say whether a unit has a line of fire to an enemy its side can see."""
+        return target.id in self.spotted[unit.side] and has_shot(
+            self.map, unit.setup, unit.position, target.position
+        )
 
     def occupied(self, side: Side) -> frozenset[Position]:
         """Return the tiles where a side knows somebody is standing."""
@@ -214,7 +229,7 @@ class Battle:
             case Reload():
                 unit = self.units[order.unit]
                 unit.actions -= 1
-                unit.ammo = unit.setup.clip
+                unit.ammo = unit.setup.weapon.clip
                 self._record(Reloaded(unit.id))
             case EndTurn():
                 self._end_turn()
@@ -236,12 +251,15 @@ class Battle:
             case ThrowGrenade():
                 self._check_throw(unit, order.at)
             case Overwatch():
-                self._check_loaded(unit)
+                self._check_ready(unit)
             case Reload():
-                if unit.ammo == unit.setup.clip:
+                if unit.ammo == unit.setup.weapon.clip:
                     raise IllegalOrderError(f"{unit.setup.name} is already loaded.")
 
-    def _check_loaded(self, unit: Unit) -> None:
+    def _check_ready(self, unit: Unit) -> None:
+        needed = unit.setup.weapon.actions
+        if unit.actions < needed:
+            raise IllegalOrderError(f"{unit.setup.name} needs {needed} actions to fire.")
         if unit.ammo < 1:
             raise IllegalOrderError(f"{unit.setup.name} is out of ammunition.")
 
@@ -249,9 +267,9 @@ class Battle:
         target = self.units.get(target_id)
         if target is None or not target.alive or target.side == unit.side:
             raise IllegalOrderError(f"Unit {target_id} is not a living enemy.")
-        self._check_loaded(unit)
+        self._check_ready(unit)
         if not self.can_target(unit, target):
-            raise IllegalOrderError(f"{unit.setup.name} cannot see {target.setup.name}.")
+            raise IllegalOrderError(f"{unit.setup.name} has no shot at {target.setup.name}.")
 
     def _check_throw(self, unit: Unit, at: Position) -> None:
         if unit.grenades < 1:
@@ -300,9 +318,8 @@ class Battle:
 
     def _fire(self, unit: Unit, target: Unit, *, reaction: bool = False) -> None:
         unit.ammo -= 1
-        odds = shot_odds(
-            self.map, unit.setup.aim, unit.position, target.position, reaction=reaction
-        )
+        weapon = unit.setup.weapon
+        odds = shot_odds(self.map, unit.setup, unit.position, target.position, reaction=reaction)
         line = self.map.sight_line(unit.position, target.position)
         start, end = line or (unit.position, target.position)
         roll = self._dice.roll(1, 100)
@@ -328,12 +345,11 @@ class Battle:
             )
         )
         self._reveal(unit)
-        if result == "miss":
+        if odds.cover_owner is not None and (result == "cover" or weapon.tears):
+            self._damage_obstacles([odds.cover_owner], weapon.cover_damage)
+        if result in ("cover", "miss"):
             return
-        damage = self._dice.roll(unit.setup.damage_low, unit.setup.damage_high)
-        if result == "cover" and odds.cover_owner is not None:
-            self._damage_obstacles([odds.cover_owner], damage)
-            return
+        damage = self._dice.roll(weapon.damage_low, weapon.damage_high)
         self._hurt(target, damage + (CRITICAL_DAMAGE if result == "critical" else 0), unit)
         self._after_losses()
 

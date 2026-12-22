@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from helpers import battle, crate, field, ground, unit, wall
@@ -17,16 +19,18 @@ from xpired.events import (
     UnitMoved,
     UnitSetup,
     UnitSpotted,
+    Weapon,
 )
 from xpired.grid import HIGH, LOW, WEST_EDGE, BattleMap, Edge
+from xpired.weapons import RIFLE
 
 
-def soldier(x: int, y: int, unit_id: int = 1, **changes: int) -> UnitSetup:
-    return unit(unit_id, "soldiers", ground(x, y), **changes)
+def soldier(x: int, y: int, unit_id: int = 1, weapon: Weapon = RIFLE, **changes: int) -> UnitSetup:
+    return unit(unit_id, "soldiers", ground(x, y), weapon, **changes)
 
 
-def alien(x: int, y: int, unit_id: int = 2, **changes: int) -> UnitSetup:
-    return unit(unit_id, "aliens", ground(x, y), **changes)
+def alien(x: int, y: int, unit_id: int = 2, weapon: Weapon = RIFLE, **changes: int) -> UnitSetup:
+    return unit(unit_id, "aliens", ground(x, y), weapon, **changes)
 
 
 def shots(events: list[Event]) -> list[ShotFired]:
@@ -37,16 +41,18 @@ def test_cover_lowers_the_chance_to_hit() -> None:
     open_field = BattleMap(field())
     low = BattleMap(field(wall(1, Edge(9, 5, 0, WEST_EDGE), LOW)))
     high = BattleMap(field(wall(1, Edge(9, 5, 0, WEST_EDGE), HIGH)))
-    odds = [shot_odds(m, 70, ground(2, 5), ground(9, 5)) for m in (open_field, low, high)]
+    odds = [
+        shot_odds(m, soldier(2, 5), ground(2, 5), ground(9, 5)) for m in (open_field, low, high)
+    ]
     assert [o.chance for o in odds] == [70, 50, 30]
     assert [o.flanked for o in odds] == [True, False, False]
 
 
 def test_close_range_helps_and_chances_stay_within_limits() -> None:
     open_field = BattleMap(field())
-    assert shot_odds(open_field, 60, ground(5, 5), ground(6, 5)).chance == 80
-    assert shot_odds(open_field, 200, ground(5, 5), ground(6, 5)).chance == 95
-    assert shot_odds(open_field, 0, ground(0, 5), ground(9, 5)).chance == 5
+    assert shot_odds(open_field, soldier(0, 0, aim=60), ground(5, 5), ground(6, 5)).chance == 84
+    assert shot_odds(open_field, soldier(0, 0, aim=200), ground(5, 5), ground(6, 5)).chance == 95
+    assert shot_odds(open_field, soldier(0, 0, aim=0), ground(0, 5), ground(9, 5)).chance == 5
 
 
 def test_shooting_uses_ammunition_and_ends_the_units_turn() -> None:
@@ -58,7 +64,7 @@ def test_shooting_uses_ammunition_and_ends_the_units_turn() -> None:
 
 
 def test_reload_uses_one_action_and_fills_the_clip() -> None:
-    fight = battle(field(), soldier(2, 5, clip=1), alien(8, 5, hp=99))
+    fight = battle(field(), soldier(2, 5, weapon=replace(RIFLE, clip=1)), alien(8, 5, hp=99))
     with pytest.raises(IllegalOrderError, match="already loaded"):
         fight.submit(Reload(1))
     fight.submit(Shoot(1, 2))

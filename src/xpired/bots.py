@@ -14,8 +14,10 @@ from xpired.battle import (
     GRENADE_RADIUS_SQUARED,
     GRENADE_RANGE,
     Battle,
+    ShotOdds,
     Unit,
     blast_tiles,
+    has_shot,
     shot_odds,
 )
 from xpired.events import (
@@ -28,6 +30,7 @@ from xpired.events import (
     Shoot,
     Side,
     ThrowGrenade,
+    UnitSetup,
     other_side,
 )
 from xpired.grid import HIGH, BattleMap, Position, distance_squared
@@ -36,6 +39,12 @@ from xpired.scenario import starting_area
 # A grenade is worth it for two hits, one kill, or when no shot is any good.
 WORTH_A_GRENADE = 2
 POOR_SHOT = 45
+
+# What a rifle does on average. Weapons that hit harder are worth more than their hit chance.
+TYPICAL_DAMAGE = 3
+
+# How far a sniper lets the squad get ahead, in tiles, before giving up a shot to follow.
+SNIPER_GAP = 5
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,6 +93,12 @@ def view_for(battle: Battle, side: Side) -> View:
     )
 
 
+def worth(shooter: UnitSetup, odds: ShotOdds) -> int:
+    """Return the hit chance of a shot, scaled by how hard the weapon hits."""
+    weapon = shooter.weapon
+    return odds.chance * (weapon.damage_low + weapon.damage_high) // (2 * TYPICAL_DAMAGE)
+
+
 class Bot:
     def __init__(self, setup: BattleStarted, side: Side, temper: Temper) -> None:
         self.side: Side = side
@@ -99,35 +114,49 @@ class Bot:
         battle.submit(order, why)
 
     def next_order(self, view: View) -> tuple[Order, str]:
-        for unit in view.units:
-            if unit.actions:
-                return self._order_for(unit, view)
+        # Whoever breaks cover goes first, so that the others get better shots.
+        for unit in sorted(view.units, key=lambda unit: not unit.setup.weapon.tears):
+            choice = self._order_for(unit, view) if unit.actions else None
+            if choice:
+                return choice
         return EndTurn(), "Everyone has acted"
 
-    def _order_for(self, unit: Unit, view: View) -> tuple[Order, str]:
+    def _order_for(self, unit: Unit, view: View) -> tuple[Order, str] | None:
+        """Choose an order, or None when the unit has nothing useful left to do."""
         if unit.ammo == 0:
             return Reload(unit.id), "Out of ammunition"
         if not view.enemies:
             return self._advance(unit, view)
         shots = [
             (
-                shot_odds(view.map, unit.setup.aim, unit.position, enemy.position).chance,
+                shot_odds(view.map, unit.setup, unit.position, enemy.position).chance,
                 enemy,
             )
             for enemy in view.enemies
-            if enemy.position in view.map.visible_from(unit.position, unit.setup.sight)
+            if unit.can_fire and has_shot(view.map, unit.setup, unit.position, enemy.position)
         ]
         chance, target = max(shots, key=lambda s: (s[0], -s[1].hp, -s[1].id), default=(0, None))
         grenade = self._grenade(unit, view, chance)
         if grenade:
             return grenade
-        if unit.actions == ACTIONS_PER_TURN:
+        # A sniper who moves cannot fire, so it stays until somebody can shoot back.
+        settled = unit.setup.weapon.actions == ACTIONS_PER_TURN and (
+            chance >= self.temper.lowest_shot
+            or not any(
+                has_shot(view.map, enemy.setup, enemy.position, unit.position)
+                for enemy in view.enemies
+            )
+        )
+        if unit.actions == ACTIONS_PER_TURN and not settled:
             move = self._better_tile(unit, view)
             if move:
                 return move
         if target and chance >= self.temper.lowest_shot:
             return Shoot(unit.id, target.id), f"Best shot available, {chance}%"
-        return Overwatch(unit.id), "No good shot, waiting for one"
+        return self._wait(unit, "No good shot, waiting for one")
+
+    def _wait(self, unit: Unit, why: str) -> tuple[Order, str] | None:
+        return (Overwatch(unit.id), why) if unit.can_fire else None
 
     def _grenade(self, unit: Unit, view: View, chance: int) -> tuple[Order, str] | None:
         if not unit.grenades:
@@ -168,20 +197,26 @@ class Bot:
 
     def _value(self, unit: Unit, tile: Position, view: View) -> tuple[int, int]:
         """Score a tile by the best shot from it and the worst shot at it."""
-        seen = view.map.visible_from(tile, unit.setup.sight)
-        shot = danger = 0
+        chance = shot = danger = 0
         for enemy in view.enemies:
-            if enemy.position in seen:
-                odds = shot_odds(view.map, unit.setup.aim, tile, enemy.position)
-                shot = max(shot, odds.chance)
-            if tile in view.map.visible_from(enemy.position, enemy.setup.sight):
-                odds = shot_odds(view.map, enemy.setup.aim, enemy.position, tile)
-                danger = max(danger, odds.chance)
-        return shot - danger * self.temper.caution // 100, shot
+            if has_shot(view.map, unit.setup, tile, enemy.position):
+                odds = shot_odds(view.map, unit.setup, tile, enemy.position)
+                chance = max(chance, odds.chance)
+                shot = max(shot, worth(unit.setup, odds))
+            if has_shot(view.map, enemy.setup, enemy.position, tile):
+                odds = shot_odds(view.map, enemy.setup, enemy.position, tile)
+                danger = max(danger, worth(enemy.setup, odds))
+        if tile != unit.position and unit.setup.weapon.actions == ACTIONS_PER_TURN:
+            # Moving means firing next turn instead of now, if the target is still there.
+            shot //= 2
+        return shot - danger * self.temper.caution // 100, chance
 
-    def _advance(self, unit: Unit, view: View) -> tuple[Order, str]:
-        if self.temper.creeps and unit.actions == 1:
-            return Overwatch(unit.id), "Covering the others"
+    def _advance(self, unit: Unit, view: View) -> tuple[Order, str] | None:
+        slow = unit.setup.weapon.actions == ACTIONS_PER_TURN
+        if slow and self._keeps_up(unit, view):
+            return self._wait(unit, "Covering the others from behind")
+        if self.temper.creeps and unit.actions == 1 and not slow:
+            return self._wait(unit, "Covering the others")
         goal, why = self._goal(unit, view)
         to_goal = view.map.reach(goal)
         reach = view.map.reach(unit.position, unit.setup.speed, view.occupied)
@@ -196,8 +231,17 @@ class Bot:
             default=unit.position,
         )
         if best == unit.position:
-            return Overwatch(unit.id), "Holding this position"
+            return self._wait(unit, "Holding this position")
         return Move(unit.id, _path(reach, best)), why
+
+    @staticmethod
+    def _keeps_up(unit: Unit, view: View) -> bool:
+        """Say whether a sniper is close enough to somebody who scouts ahead."""
+        return any(
+            friend.setup.weapon.actions < ACTIONS_PER_TURN
+            and distance_squared(unit.position, friend.position) <= SNIPER_GAP**2
+            for friend in view.units
+        )
 
     def _goal(self, unit: Unit, view: View) -> tuple[Position, str]:
         if view.last_known:

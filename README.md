@@ -26,6 +26,15 @@ Each soldier has two actions a turn. Point at a highlighted tile to see the path
 there and the cover it gives, and click to move. Each alien the soldier can shoot
 shows the chance to hit, and a click fires.
 
+Every soldier carries a different weapon:
+
+| Weapon | Best at | Drawback |
+| --- | --- | --- |
+| Rifle | Shooting at any range, even after a move | Does the least damage |
+| Shotgun | Finishing an alien up close | Rarely hits from far away |
+| Sniper rifle | Hitting anything the squad can see | Needs both actions, and is poor up close |
+| Autocannon | Breaking cover, even with a miss | Misses more often |
+
 | Key | What it does |
 | --- | --- |
 | N | Pick the next soldier who can still act |
@@ -66,6 +75,12 @@ before the next one starts.
 Wave 1 favors speed of change over speed of execution. Its code is meant to be
 replaced. What carries forward is what it teaches us, along with the recorded
 battles that the next engine is tested against.
+
+The likely path after wave 1 is a rules engine in Rust, with Unreal Engine 5
+drawing the battle. Unreal would only send orders and show events, as the
+browser viewer does now, and the browser viewer stays. The first step is to play
+one recorded battle in Unreal, which needs no new engine. The language is chosen
+after that.
 
 ## Design
 

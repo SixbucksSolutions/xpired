@@ -22,7 +22,7 @@ from xpired.battle import (
     shot_odds,
 )
 from xpired.bots import HUNTER, Bot
-from xpired.events import Event, Order, Side, other_side
+from xpired.events import FORMAT, Event, Order, Side, other_side
 from xpired.grid import Position, distance_squared
 from xpired.scenario import night_farm_battle
 
@@ -88,6 +88,7 @@ class GameSummary:
     turn: int
     over: bool
     winner: Side | None
+    playable: bool
     saved_at: str
 
 
@@ -104,14 +105,14 @@ def choices_for(battle: Battle, unit: Unit) -> UnitChoices:
             for tile, (cost, before) in sorted(reach.items())
             if ready and before
         ),
-        shots=tuple(_shots(battle, unit)) if ready and unit.ammo else (),
+        shots=tuple(_shots(battle, unit)) if unit.can_fire else (),
         throws=tuple(
             tile
             for tile in sorted(battle.sight[unit.side])
             if ready and unit.grenades and distance_squared(unit.position, tile) <= GRENADE_RANGE**2
         ),
-        overwatch=ready and unit.ammo > 0,
-        reload=ready and unit.ammo < unit.setup.clip,
+        overwatch=unit.can_fire,
+        reload=ready and unit.ammo < unit.setup.weapon.clip,
     )
 
 
@@ -120,7 +121,7 @@ def _shots(battle: Battle, unit: Unit) -> list[ShotChoice]:
     for enemy in sorted(battle.spotted[unit.side]):
         target = battle.units[enemy]
         if battle.can_target(unit, target):
-            odds = shot_odds(battle.map, unit.setup.aim, unit.position, target.position)
+            odds = shot_odds(battle.map, unit.setup, unit.position, target.position)
             choices.append(
                 ShotChoice(
                     target=enemy,
@@ -220,10 +221,14 @@ class Games:
 
 
 def _load(path: Path) -> Battle:
-    events = codec.load(path)
-    battle = replay(events)
+    refusal = "This save was made with different rules and cannot be continued."
+    try:
+        events = codec.load(path)
+        battle = replay(events)
+    except ValueError as error:
+        raise GameError(refusal) from error
     if first_difference(events, battle.events) is not None:
-        raise GameError("This save was made with different rules and cannot be continued.")
+        raise GameError(refusal)
     return battle
 
 
@@ -240,5 +245,6 @@ def _summary(number: int, path: Path) -> GameSummary:
         turn=json.loads(turn)["turn"],
         over=over,
         winner=last["winner"] if over else None,
+        playable=setup["format"] == FORMAT,
         saved_at=datetime.fromtimestamp(path.stat().st_mtime, UTC).isoformat(),
     )

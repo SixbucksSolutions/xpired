@@ -1,6 +1,7 @@
 import type { Order, ShotChoice, UnitChoices } from "./events.ts";
 import type { BattleState } from "./state.ts";
 import { known } from "./state.ts";
+import { describeWeapon } from "./weapons.ts";
 
 /** What the bar needs to know about the person's turn. */
 export interface Turn {
@@ -69,8 +70,16 @@ export function showOrders(bar: HTMLElement, turn: Turn, controls: Controls): vo
   const { state, choices, throwing, unfinished } = turn;
   const { unit, actions, ammo, grenades } = choices;
   const { setup } = known(state.units, unit);
+  const { weapon } = setup;
   const status = document.createElement("p");
   status.textContent = `${setup.name}: ${count(actions, "action")}, ${count(ammo, "shot")} loaded, ${count(grenades, "grenade")}`;
+  const about = document.createElement("small");
+  const trait =
+    actions < weapon.actions
+      ? "needs both actions, so it cannot fire this turn"
+      : describeWeapon(weapon);
+  about.textContent = `${weapon.name}: ${trait}`;
+  status.append(about);
   const shots = choices.shots.map((shot) =>
     button(
       `Shoot ${known(state.units, shot.target).setup.name}, ${shot.chance}%`,

@@ -126,8 +126,10 @@ export function applyEvent(state: BattleState, event: Event): void {
       break;
     }
     case "shot_fired": {
-      if (event.reaction) {
-        known(state.units, event.unit).overwatch = false;
+      // A person who is playing may not know which enemy fired.
+      const shooter = state.units.get(event.unit);
+      if (event.reaction && shooter !== undefined) {
+        shooter.overwatch = false;
       }
       break;
     }

@@ -31,6 +31,9 @@ WEST_EDGE = 0
 NORTH_EDGE = 1
 _FLOOR = 2
 
+# Each level has a plane of west edges, one of north edges and one of floors.
+_PLANES = 3
+
 
 class Position(NamedTuple):
     x: int
@@ -155,6 +158,43 @@ def _crossings(dx: int, dy: int, levels: int) -> tuple[_Crossing, ...]:
     return tuple(result)
 
 
+type _Check = tuple[int, int]
+
+
+@cache
+def _checks(
+    dx: int, dy: int, levels: int, columns: int, rows: int
+) -> tuple[tuple[_Check, ...], tuple[tuple[tuple[_Check, ...], ...], ...]]:
+    """Turn the crossings of a line into places in a map's list of heights.
+
+    Each check is a place, counted from the tile the line starts in, and the height of
+    the line there. Every check in the first part must pass. In the second part, each
+    crossing needs only one of its ways to be open.
+    """
+    always: list[_Check] = []
+    either: list[tuple[tuple[_Check, ...], ...]] = []
+    for crossing in _crossings(dx, dy, levels):
+        ways = tuple(
+            tuple(
+                (b.dx + columns * (b.dy + rows * (b.axis + _PLANES * b.level)), b.line_height)
+                for b in way
+            )
+            for way in crossing
+        )
+        if len(ways) == 1:
+            always.extend(ways[0])
+        else:
+            either.append(ways)
+    return tuple(always), tuple(either)
+
+
+@cache
+def _circle(radius: int) -> tuple[tuple[int, int], ...]:
+    """List the steps to every tile within a distance."""
+    steps = range(-radius, radius + 1)
+    return tuple((dx, dy) for dy in steps for dx in steps if dx * dx + dy * dy <= radius * radius)
+
+
 class BattleMap:
     """The current state of a map. Obstacles can be damaged and destroyed."""
 
@@ -172,6 +212,13 @@ class BattleMap:
         self.blocked: set[Position] = set()
         self._edges: dict[tuple[int, int, int, int], int] = {}
         self._edge_owners: dict[Edge, list[int]] = {}
+        # The height of everything that can block sight, in one flat list. Floors count as 1.
+        self._columns = data.width + 1
+        self._rows = data.height + 1
+        self._bare = [0] * (self._columns * self._rows * _PLANES * data.levels)
+        for x, y, level in data.floors:
+            self._bare[self._place(x, y, level, _FLOOR)] = 1
+        self._heights = self._bare
         self._sight: dict[tuple[Position, Position], tuple[Position, Position] | None] = {}
         self._visible: dict[tuple[Position, int], frozenset[Position]] = {}
         self._sight_points: dict[Position, tuple[Position, ...]] = {}
@@ -179,28 +226,41 @@ class BattleMap:
         self._place_obstacles()
 
     def _place_obstacles(self) -> None:
-        """Work out which edges and tiles are blocked, and forget remembered answers."""
+        """Work out which edges and tiles are blocked, and forget most remembered answers."""
         self.blocked.clear()
         self._edges.clear()
         self._edge_owners.clear()
         self._sight.clear()
-        self._visible.clear()
         self._sight_points.clear()
         self._neighbors.clear()
+        self._heights = self._bare.copy()
         for obstacle in self.obstacles.values():
             if obstacle.tile:
                 self.blocked.add(obstacle.tile)
             for edge in obstacle.edges:
                 self._edges[edge] = max(self._edges.get(edge, 0), obstacle.height)
                 self._edge_owners.setdefault(edge, []).append(obstacle.id)
+                self._heights[self._place(*edge)] = self._edges[edge]
+
+    def _place(self, x: int, y: int, level: int, plane: int) -> int:
+        return x + self._columns * (y + self._rows * (plane + _PLANES * level))
 
     def damage(self, obstacle_id: int, amount: int) -> int:
         """Damage an obstacle, remove it at zero and return what it has left."""
         left = max(0, self.obstacle_hp[obstacle_id] - amount)
         self.obstacle_hp[obstacle_id] = left
         if left == 0:
-            del self.obstacles[obstacle_id]
+            removed = self.obstacles.pop(obstacle_id)
             self._place_obstacles()
+            # What a unit sees can only change when the obstacle was within its view.
+            self._visible = {
+                (tile, radius): tiles
+                for (tile, radius), tiles in self._visible.items()
+                if all(
+                    max(abs(edge.x - tile.x), abs(edge.y - tile.y)) > radius + 2
+                    for edge in removed.edges
+                )
+            }
         return left
 
     # Movement
@@ -274,14 +334,16 @@ class BattleMap:
 
     def _clear_line(self, start: Position, end: Position) -> bool:
         x, y, level = start
-        edges = self._edges
-        for ways in _crossings(end.x - x, end.y - y, end.level - level):
-            for blockers in ways:
-                for dx, dy, up, axis, line_height in blockers:
-                    if axis == _FLOOR:
-                        if (x + dx, y + dy, level + up) in self.floors:
-                            break
-                    elif edges.get((x + dx, y + dy, level + up, axis), 0) > line_height:
+        heights = self._heights
+        here = self._place(x, y, level, 0)
+        always, either = _checks(end.x - x, end.y - y, end.level - level, self._columns, self._rows)
+        for place, line_height in always:
+            if heights[here + place] > line_height:
+                return False
+        for ways in either:
+            for way in ways:
+                for place, line_height in way:
+                    if heights[here + place] > line_height:
                         break
                 else:
                     break
@@ -311,12 +373,11 @@ class BattleMap:
 
         One of the ends is a tile beside its unit when that unit has to lean.
         """
-        first, second = min(a, b), max(a, b)
-        key = (first, second)
+        key = (a, b) if a <= b else (b, a)
         if key not in self._sight:
-            self._sight[key] = self._find_sight_line(first, second)
+            self._sight[key] = self._find_sight_line(*key)
         line = self._sight[key]
-        return line if line is None or a == first else (line[1], line[0])
+        return line if line is None or a <= b else (line[1], line[0])
 
     def _find_sight_line(self, a: Position, b: Position) -> tuple[Position, Position] | None:
         for point in self.sight_points(a):
@@ -336,15 +397,17 @@ class BattleMap:
         key = (tile, radius)
         cached = self._visible.get(key)
         if cached is None:
-            limit = radius * radius
+            # Remembering each of these lines would take longer than working it out.
             cached = self._visible[key] = frozenset(
                 target
                 for level in range(self.levels)
-                for y in range(max(0, tile.y - radius), min(self.height, tile.y + radius + 1))
-                for x in range(max(0, tile.x - radius), min(self.width, tile.x + radius + 1))
-                if (target := Position(x, y, level)) in self.floors
-                and distance_squared(tile, target) <= limit
-                and self.can_see(tile, target)
+                for dx, dy in _circle(radius)
+                if (target := Position(tile.x + dx, tile.y + dy, level)) in self.floors
+                and (
+                    self._find_sight_line(tile, target)
+                    if tile <= target
+                    else self._find_sight_line(target, tile)
+                )
             )
         return cached
 

@@ -2,10 +2,25 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { nextUnit, orderAt, pathTo } from "../src/command.ts";
-import type { Position, UnitChoices, UnitSetup } from "../src/events.ts";
+import type { Position, UnitChoices, UnitSetup, Weapon } from "../src/events.ts";
 import type { BattleState } from "../src/state.ts";
 
 const HOME: Position = [0, 0, 0];
+
+const RIFLE: Weapon = {
+  name: "Rifle",
+  aim: 0,
+  near: 5,
+  far: 0,
+  damage_low: 2,
+  damage_high: 4,
+  critical: 10,
+  clip: 4,
+  actions: 1,
+  reach: 0,
+  cover_damage: 3,
+  tears: false,
+};
 
 function choicesFor(unit: number, actions = 2): UnitChoices {
   return {
@@ -35,11 +50,8 @@ function unitAt(id: number, position: Position): BattleState["units"] {
     aim: 65,
     sight: 11,
     speed: 14,
-    damage_low: 2,
-    damage_high: 4,
-    critical: 10,
-    clip: 3,
     grenades: 0,
+    weapon: RIFLE,
   };
   return new Map([[id, { hp: 4, overwatch: false, position, setup }]]);
 }

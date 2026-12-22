@@ -10,7 +10,7 @@ from typing import ClassVar, Literal
 
 from xpired.grid import MapData, Position
 
-FORMAT = 1
+FORMAT = 2
 
 # Stands for a unit in what a side knows, when the side has not seen which one it was.
 UNKNOWN_UNIT = 0
@@ -27,6 +27,31 @@ def other_side(side: Side) -> Side:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class Weapon:
+    """What a unit fires. The rules read these numbers and never the name.
+
+    - `aim` is added to the unit's own aim.
+    - `near` is added for each tile closer than 5, and `far` is taken off for each tile beyond it.
+    - `actions` is how many actions a unit must have left to fire. Firing always uses all of them.
+    - `reach` is how far it can hit an enemy that only a teammate sees.
+    - `tears` means that every shot damages the target's cover, even one that hits or misses.
+    """
+
+    name: str
+    aim: int
+    near: int
+    far: int
+    damage_low: int
+    damage_high: int
+    critical: int
+    clip: int
+    actions: int
+    reach: int
+    cover_damage: int
+    tears: bool
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class UnitSetup:
     id: int
     name: str
@@ -36,11 +61,8 @@ class UnitSetup:
     aim: int
     sight: int
     speed: int
-    damage_low: int
-    damage_high: int
-    critical: int
-    clip: int
     grenades: int
+    weapon: Weapon
 
 
 # Orders

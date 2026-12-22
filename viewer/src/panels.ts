@@ -34,7 +34,7 @@ export function showSquad(
   const rows = [...state.units.values()]
     .filter((unit) => unit.setup.side === side)
     .map((unit) => {
-      const { id, name, hp } = unit.setup;
+      const { id, name, hp, weapon } = unit.setup;
       const visible = canSee(state, perspective, unit);
       const mine = choices.find((choice) => choice.unit === id);
       const row = document.createElement("li");
@@ -44,13 +44,15 @@ export function showSquad(
       title.className = "name";
       title.textContent = name;
       title.dataset["unit"] = String(id);
+      const gun = document.createElement("small");
+      gun.textContent = weapon.name;
       const status = document.createElement("span");
       status.className = "status";
       status.textContent = unitStatus(unit, visible, mine);
       const health = document.createElement("span");
       health.className = "health";
       health.textContent = visible ? `${unit.hp}/${hp}` : "?";
-      row.append(title, status, health);
+      row.append(title, gun, status, health);
       return row;
     });
   if (rows.length === 0) {
@@ -72,7 +74,11 @@ function savedAt(time: string): string {
   return today ? clock : `${day}, ${clock}`;
 }
 
-function describeSave({ game, turn, seed, over, winner, saved_at: time }: GameSummary): string {
+function describeSave(summary: GameSummary): string {
+  const { game, turn, seed, over, winner, playable, saved_at: time } = summary;
+  if (!playable) {
+    return `Game ${game}: made with older rules, ${savedAt(time)}`;
+  }
   const result = winner === "soldiers" ? "won" : "lost";
   const ending = winner === null ? "nobody won" : result;
   return `Game ${game}: turn ${turn}, ${over ? ending : "unfinished"}, seed ${seed}, ${savedAt(time)}`;
@@ -86,7 +92,11 @@ export function showSaves(
 ): void {
   const others = games.filter(({ game }) => game !== current);
   const label = others.length === 0 ? "No other games" : "Choose a game";
-  const options = others.map((summary) => new Option(describeSave(summary), String(summary.game)));
+  const options = others.map((summary) => {
+    const option = new Option(describeSave(summary), String(summary.game));
+    option.disabled = !summary.playable;
+    return option;
+  });
   select.replaceChildren(new Option(label, ""), ...options);
   select.disabled = others.length === 0;
 }

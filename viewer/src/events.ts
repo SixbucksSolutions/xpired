@@ -48,14 +48,26 @@ export interface UnitSetup {
   readonly aim: number;
   readonly sight: number;
   readonly speed: number;
+  readonly grenades: number;
+  readonly weapon: Weapon;
+}
+
+export type Side = "soldiers" | "aliens";
+
+export interface Weapon {
+  readonly name: string;
+  readonly aim: number;
+  readonly near: number;
+  readonly far: number;
   readonly damage_low: number;
   readonly damage_high: number;
   readonly critical: number;
   readonly clip: number;
-  readonly grenades: number;
+  readonly actions: number;
+  readonly reach: number;
+  readonly cover_damage: number;
+  readonly tears: boolean;
 }
-
-export type Side = "soldiers" | "aliens";
 
 export interface TurnStarted {
   readonly type: "turn_started";
@@ -246,5 +258,6 @@ export interface GameSummary {
   readonly turn: number;
   readonly over: boolean;
   readonly winner: Side | null;
+  readonly playable: boolean;
   readonly saved_at: string;
 }

@@ -1,6 +1,6 @@
 """The first battle: a farm at night, with four soldiers against five aliens."""
 
-from xpired.events import FORMAT, BattleStarted, Side, UnitSetup
+from xpired.events import FORMAT, BattleStarted, Side, UnitSetup, Weapon
 from xpired.grid import (
     HIGH,
     LOW,
@@ -12,6 +12,7 @@ from xpired.grid import (
     ObstacleData,
     Position,
 )
+from xpired.weapons import AUTOCANNON, RIFLE, SHARD_GUN, SHOTGUN, SNIPER_RIFLE
 
 WIDTH = 24
 HEIGHT = 20
@@ -144,39 +145,33 @@ def night_farm() -> MapData:
     )
 
 
-def _soldier(unit_id: int, name: str, x: int, y: int) -> UnitSetup:
+def _soldier(unit_id: int, name: str, x: int, weapon: Weapon) -> UnitSetup:
     return UnitSetup(
         id=unit_id,
         name=name,
         side="soldiers",
-        position=Position(x, y, 0),
+        position=Position(x, SOLDIER_START.y, 0),
         hp=5,
         aim=70,
         sight=9,
         speed=12,
-        damage_low=2,
-        damage_high=4,
-        critical=10,
-        clip=4,
         grenades=1,
+        weapon=weapon,
     )
 
 
-def _alien(unit_id: int, name: str, x: int, y: int) -> UnitSetup:
+def _alien(unit_id: int, name: str, x: int) -> UnitSetup:
     return UnitSetup(
         id=unit_id,
         name=name,
         side="aliens",
-        position=Position(x, y, 0),
+        position=Position(x, ALIEN_START.y, 0),
         hp=4,
         aim=65,
         sight=11,
         speed=14,
-        damage_low=2,
-        damage_high=4,
-        critical=10,
-        clip=3,
         grenades=0,
+        weapon=SHARD_GUN,
     )
 
 
@@ -187,15 +182,15 @@ def night_farm_battle(seed: int) -> BattleStarted:
         max_turns=MAX_TURNS,
         map=night_farm(),
         units=(
-            _soldier(1, "Vega", 9, 18),
-            _soldier(2, "Kowalski", 11, 18),
-            _soldier(3, "Okafor", 13, 18),
-            _soldier(4, "Lindqvist", 15, 18),
-            _alien(5, "Lurker A", 5, 1),
-            _alien(6, "Lurker B", 8, 1),
-            _alien(7, "Lurker C", 11, 1),
-            _alien(8, "Lurker D", 14, 1),
-            _alien(9, "Lurker E", 18, 1),
+            _soldier(1, "Vega", 9, SHOTGUN),
+            _soldier(2, "Kowalski", 11, AUTOCANNON),
+            _soldier(3, "Okafor", 13, RIFLE),
+            _soldier(4, "Lindqvist", 15, SNIPER_RIFLE),
+            _alien(5, "Lurker A", 5),
+            _alien(6, "Lurker B", 8),
+            _alien(7, "Lurker C", 11),
+            _alien(8, "Lurker D", 14),
+            _alien(9, "Lurker E", 18),
         ),
     )
 

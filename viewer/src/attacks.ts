@@ -2,6 +2,7 @@ import type { GrenadeExploded, ShotFired } from "./events.ts";
 import { COLORS, FULL_CIRCLE, TILE, center, drawLabel } from "./paint.ts";
 import type { BattleState } from "./state.ts";
 import { known } from "./state.ts";
+import { traceOf } from "./weapons.ts";
 
 /** How many tiles an explosion covers, measured from its middle. */
 export const BLAST_RADIUS = 2.3;
@@ -23,20 +24,26 @@ function drawShot(context: CanvasRenderingContext2D, state: BattleState, shot: S
   const alongX = (endX - startX) / length;
   const alongY = (endY - startY) / length;
   const past = TILE * PAST_TARGET[shot.result];
-  const aside = shot.result === "miss" ? TILE * 0.45 : 0;
+  const shooter = state.units.get(shot.unit);
+  const { dash, spread, width } = traceOf(shooter?.setup.weapon);
 
   context.strokeStyle = isHit(shot) ? COLORS.danger : COLORS.text;
-  context.lineWidth = shot.result === "critical" ? 4 : 2;
+  context.lineWidth = shot.result === "critical" ? width + 2 : width;
   context.lineJoin = "round";
-  context.beginPath();
-  // A unit that leaned out fires from the tile beside it, so join the two.
-  context.moveTo(...center(state.units.get(shot.unit)?.position ?? shot.start));
-  context.lineTo(startX, startY);
-  context.lineTo(endX + alongX * past - alongY * aside, endY + alongY * past + alongX * aside);
-  if (isHit(shot)) {
-    context.lineTo(...center(target));
+  context.setLineDash(dash);
+  for (const offset of spread) {
+    const aside = TILE * (offset + (shot.result === "miss" ? 0.45 : 0));
+    context.beginPath();
+    // A unit that leaned out fires from the tile beside it, so join the two.
+    context.moveTo(...center(shooter?.position ?? shot.start));
+    context.lineTo(startX, startY);
+    context.lineTo(endX + alongX * past - alongY * aside, endY + alongY * past + alongX * aside);
+    if (isHit(shot) && offset === 0) {
+      context.lineTo(...center(target));
+    }
+    context.stroke();
   }
-  context.stroke();
+  context.setLineDash([]);
   context.fillStyle = "#fff2c2";
   context.beginPath();
   context.arc(startX + alongX * 14, startY + alongY * 14, 5, 0, FULL_CIRCLE);

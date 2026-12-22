@@ -35,7 +35,7 @@ async function watchBots(): Promise<void> {
 /** Go back to the last unfinished game, or start one. */
 async function begin(): Promise<void> {
   const games = await listGames();
-  const unfinished = games.find(({ over }) => !over);
+  const unfinished = games.find(({ over, playable }) => playable && !over);
   await openGame(
     unfinished === undefined ? await startGame(takeSeed()) : await loadGame(unfinished.game),
   );

@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -120,3 +122,29 @@ def test_destroying_a_wall_opens_sight_and_movement() -> None:
 def test_every_open_tile_on_the_farm_can_be_reached() -> None:
     farm = BattleMap(night_farm())
     assert set(farm.reach(ground(11, 18))) == farm.floors - farm.blocked
+
+
+@given(walls, roofs, st.lists(st.integers(0, 29), max_size=8, unique=True))
+def test_remembered_sight_is_right_after_walls_are_destroyed(
+    placed: list[tuple[Edge, int]], roof: set[tuple[int, int]], targets: list[int]
+) -> None:
+    obstacles = [wall(i, edge, height, hp=1) for i, (edge, height) in enumerate(placed)]
+    data = field(
+        *obstacles,
+        width=SIZE,
+        height=SIZE,
+        roof=tuple(Position(x, y, 1) for x, y in sorted(roof)),
+    )
+    worn = BattleMap(data)
+    corners = [ground(x, y) for x in (0, 3, 6) for y in (0, 3, 6)]
+    for target in [t for t in targets if t < len(placed)]:
+        # Ask first, so that there are old answers to get wrong.
+        for corner in corners:
+            worn.visible_from(corner, SIZE)
+        worn.damage(target, 1)
+    left = [o for o in obstacles if o.id in worn.obstacles]
+    fresh = BattleMap(replace(data, obstacles=tuple(left)))
+    for corner in corners:
+        assert worn.visible_from(corner, SIZE) == fresh.visible_from(corner, SIZE)
+        for tile in data.floors:
+            assert worn.sight_line(corner, tile) == fresh.sight_line(corner, tile)
