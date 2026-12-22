@@ -35,6 +35,9 @@ folder keeps its older name, `XSpired`.
   playing the games and from photos of real places.
 - Claude MAY run up to 8 subagents at a time, one level deep. When more of them or
   another level would help, Claude SHOULD ask Terry for it.
+- Claude chooses the model and effort for a subagent by the work: Opus/medium for
+  drawing places and similar work, and Sonnet for simple chores. A subagent SHOULD NOT
+  inherit a higher effort from the session that starts it.
 - Tools SHOULD be the newest stable release: uv, ruff, pyright, Python 3.15.x,
   TypeScript 7.x, Rust, the Microsoft C++ compiler and the rest. Update them
   before starting work that needs them. `typescript-eslint` does not support TypeScript 7
