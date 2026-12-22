@@ -8,14 +8,15 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 import slow_sight
-from helpers import battle, door, field, ground, pane, unit, wall
+from helpers import battle, crate, door, field, ground, pane, unit, wall
 from xpired import codec, terrain
 from xpired.battle import Battle, IllegalOrderError, first_difference, replay
 from xpired.battle_map import BattleMap
 from xpired.bots import CAREFUL, HUNTER, Bot, Temper, play, view_for
-from xpired.drawing import to_map
+from xpired.drawing import ROOF, WAYS, Building, to_map, turn
 from xpired.events import (
     UNKNOWN_UNIT,
+    DoorBlocked,
     DoorUsed,
     EndTurn,
     Event,
@@ -23,12 +24,14 @@ from xpired.events import (
     ObstacleDamaged,
     Overwatch,
     Shoot,
+    ShooterRevealed,
     ShotFired,
     ThrowGrenade,
     UnitKilled,
     UnitMoved,
     UnitSpotted,
     UseDoor,
+    Weapon,
 )
 from xpired.games import choices_for
 from xpired.map_data import (
@@ -39,6 +42,7 @@ from xpired.map_data import (
     LOW,
     LOW_COVER,
     NORTH_EDGE,
+    NOTHING,
     WEST_EDGE,
     Edge,
     MapData,
@@ -51,6 +55,7 @@ from xpired.places.farm import CHAPEL
 from xpired.scenario import new_battle
 from xpired.terrain import generate
 from xpired.themes import FARM
+from xpired.weapons import RIFLE, SNIPER_RIFLE
 
 DOOR = 99
 # The tiles on both sides of the door.
@@ -58,17 +63,28 @@ WEST, EAST = ground(4, 5), ground(5, 5)
 FAR_WEST, FAR_EAST = ground(1, 5), ground(9, 5)
 
 
-def divided(height: int = HIGH, toughness: int = ANYTHING, *, is_open: bool = False) -> MapData:
+def divided(
+    height: int = HIGH,
+    toughness: int = ANYTHING,
+    *,
+    is_open: bool = False,
+    swings_into: Position = EAST,
+) -> MapData:
     """Return a field with a high wall from top to bottom and one door in it."""
     walls = [wall(y + 1, Edge(5, y, 0, WEST_EDGE), HIGH) for y in range(12) if y != 5]
-    return field(*walls, door(DOOR, Edge(5, 5, 0, WEST_EDGE), height, toughness, is_open=is_open))
+    way_through = door(DOOR, Edge(5, 5, 0, WEST_EDGE), height, toughness, is_open=is_open)
+    return field(*walls, replace(way_through, swings_into=swings_into))
 
 
 def fight_at_the_door(
-    *, soldier: Position = WEST, alien: Position = FAR_EAST, is_open: bool = False
+    *,
+    soldier: Position = WEST,
+    alien: Position = FAR_EAST,
+    is_open: bool = False,
+    swings_into: Position = EAST,
 ) -> Battle:
     return battle(
-        divided(is_open=is_open),
+        divided(is_open=is_open, swings_into=swings_into),
         unit(1, "soldiers", soldier, hp=99),
         unit(2, "aliens", alien, hp=99),
     )
@@ -258,8 +274,8 @@ def test_whoever_is_shot_while_opening_a_door_does_not_go_through() -> None:
     assert fight.map.open_doors == {DOOR}
 
 
-def test_somebody_unseen_behind_a_door_stops_the_move_but_not_the_door() -> None:
-    fight = fight_at_the_door(alien=EAST)
+def test_a_door_that_swings_toward_the_walker_opens_even_with_somebody_behind_it() -> None:
+    fight = fight_at_the_door(alien=EAST, swings_into=WEST)
     events = fight.submit(Move(1, (EAST,)))
     assert door_events(events) == [DoorUsed(1, DOOR, is_open=True)]
     assert UnitSpotted("soldiers", 2) in events
@@ -351,9 +367,127 @@ def test_choices_offer_doors_and_no_cover_from_one_that_will_be_open() -> None:
 @pytest.mark.parametrize("temper", [CAREFUL, HUNTER])
 def test_a_bot_does_not_wait_forever_behind_a_door(temper: Temper) -> None:
     fight = battle(divided(), unit(1, "soldiers", WEST), unit(2, "aliens", ground(5, 11)))
+    fight.last_known["soldiers"][2] = FAR_EAST
+    order, _ = Bot(fight.setup, "soldiers", temper).next_order(view_for(fight, "soldiers"))
+    assert isinstance(order, Move)
+    assert order.path[0] == EAST
+
+
+@pytest.mark.parametrize("swings_into", [WEST, EAST])
+@pytest.mark.parametrize("is_open", [False, True])
+def test_somebody_known_where_a_door_swings_makes_the_order_illegal(
+    *, is_open: bool, swings_into: Position
+) -> None:
+    other_side = EAST if swings_into == WEST else WEST
+    friend = battle(
+        divided(is_open=is_open, swings_into=swings_into),
+        unit(1, "soldiers", other_side),
+        unit(2, "aliens", ground(11, 11)),
+        unit(3, "soldiers", swings_into),
+    )
+    enemy = battle(
+        divided(LOW, is_open=is_open, swings_into=swings_into),
+        unit(1, "soldiers", other_side),
+        unit(2, "aliens", swings_into),
+    )
+    for fight in (friend, enemy):
+        before = list(fight.events)
+        assert choices_for(fight, fight.units[1]).doors == ()
+        with pytest.raises(IllegalOrderError, match="something is in its way"):
+            fight.submit(UseDoor(1, DOOR))
+        assert fight.events == before
+        assert fight.units[1].actions == 2
+    # The one on the tile is the user now, and does not count.
+    assert choices_for(friend, friend.units[3]).doors == (DOOR,)
+    used = door_events(friend.submit(UseDoor(3, DOOR)))
+    assert used == [DoorUsed(3, DOOR, is_open=not is_open)]
+
+
+@pytest.mark.parametrize("is_open", [False, True])
+def test_an_obstacle_where_a_door_swings_holds_it_until_it_is_gone(*, is_open: bool) -> None:
+    data = divided(LOW, is_open=is_open)
+    data = replace(data, obstacles=(*data.obstacles, crate(100, *EAST[:2], LOW)))
+    fight = battle(data, unit(1, "soldiers", WEST), unit(2, "aliens", FAR_EAST))
+    assert choices_for(fight, fight.units[1]).doors == ()
+    with pytest.raises(IllegalOrderError):
+        fight.submit(UseDoor(1, DOOR))
+    with pytest.raises(IllegalOrderError):
+        fight.submit(Move(1, (EAST,)))
+    fight.map.damage(100, 99)
+    assert choices_for(fight, fight.units[1]).doors == (DOOR,)
+    assert door_events(fight.submit(UseDoor(1, DOOR)))
+
+
+@pytest.mark.parametrize("order", [UseDoor(1, DOOR), Move(1, (WEST, EAST)), Move(1, (EAST,))])
+def test_an_unseen_unit_holds_a_door_and_both_sides_learn_where_the_other_is(
+    order: UseDoor | Move,
+) -> None:
+    walks_first = isinstance(order, Move) and len(order.path) > 1
+    start = ground(3, 5) if walks_first else WEST
+    fight = fight_at_the_door(soldier=start, alien=EAST)
+    fight.submit(EndTurn())
+    fight.submit(Overwatch(2))
+    fight.submit(EndTurn())
+    known = {side: len(events) for side, events in fight.known.items()}
+    events = fight.submit(order)
+    assert events[2 if walks_first else 1 :][-3:] == [
+        DoorBlocked(1, DOOR),
+        ShooterRevealed("aliens", 1, WEST),
+        ShooterRevealed("soldiers", 2, EAST),
+    ]
+    assert fight.units[1].position == WEST
+    assert fight.units[1].actions == 1
+    assert fight.units[2].overwatch
+    assert not fight.map.open_doors
+    assert fight.last_known["aliens"] == {1: WEST}
+    assert fight.last_known["soldiers"] == {2: EAST}
+    assert fight.known["soldiers"][known["soldiers"] :][-2:] == [
+        DoorBlocked(1, DOOR),
+        ShooterRevealed("soldiers", UNKNOWN_UNIT, EAST),
+    ]
+    assert fight.known["aliens"][known["aliens"] :] == [
+        DoorBlocked(UNKNOWN_UNIT, DOOR),
+        ShooterRevealed("aliens", UNKNOWN_UNIT, WEST),
+    ]
+    assert first_difference(fight.events, replay(fight.events).events) is None
+
+
+def test_choices_do_not_tell_that_somebody_unseen_holds_a_door() -> None:
+    held = fight_at_the_door(alien=EAST)
+    free = fight_at_the_door(alien=ground(11, 11))
+    assert choices_for(held, held.units[1]) == choices_for(free, free.units[1])
+    # They stay the same after the side has found out the hard way.
+    held.submit(UseDoor(1, DOOR))
+    assert choices_for(held, held.units[1]).doors == (DOOR,)
+
+
+@pytest.mark.parametrize("temper", [CAREFUL, HUNTER])
+def test_a_bot_does_not_push_a_door_that_somebody_holds(temper: Temper) -> None:
+    for swings_into, expected in ((EAST, Overwatch(1)), (WEST, Move(1, (EAST,)))):
+        fight = fight_at_the_door(alien=EAST, swings_into=swings_into)
+        fight.last_known["soldiers"][2] = EAST
+        order, _ = Bot(fight.setup, "soldiers", temper).next_order(view_for(fight, "soldiers"))
+        assert order == expected
+    # From further away, it walks up to the door and stops there.
+    fight = fight_at_the_door(soldier=ground(2, 5), alien=EAST)
     fight.last_known["soldiers"][2] = EAST
     order, _ = Bot(fight.setup, "soldiers", temper).next_order(view_for(fight, "soldiers"))
-    assert order == Move(1, (EAST,))
+    assert order == Move(1, (ground(3, 5), WEST))
+
+
+@pytest.mark.parametrize("swings_into", [WEST, EAST])
+@pytest.mark.parametrize("weapon", [RIFLE, SNIPER_RIFLE], ids=lambda weapon: weapon.name)
+def test_two_bots_at_a_held_door_get_out_of_it(swings_into: Position, weapon: Weapon) -> None:
+    setup = battle(
+        divided(swings_into=swings_into),
+        unit(1, "soldiers", WEST, weapon=weapon),
+        unit(2, "aliens", EAST, weapon=weapon),
+    ).setup
+    fight = play(setup)
+    assert fight.ended
+    assert fight.ended.winner
+    assert fight.turn < 10
+    assert sum(isinstance(event, DoorBlocked) for event in fight.events) <= 1
 
 
 def test_a_drawing_says_what_kind_of_door_it_has() -> None:
@@ -368,6 +502,33 @@ def test_a_drawing_says_what_kind_of_door_it_has() -> None:
         ("half-glass door", LOW, ANYTHING, False),
     ]
     assert all(o.crossable for o in doors.obstacles)
+
+
+def test_a_door_swings_into_the_building_or_the_smaller_room() -> None:
+    marks = [
+        "             ",
+        "             ",
+        "  +-+-+-+-+  ",
+        "  (   (   |  ",
+        "  +-+-+ + +  ",
+        "      |   )  ",
+        "      +-+-+  ",
+        "             ",
+        "             ",
+    ]
+    roof = [NOTHING * 6, f"{NOTHING}{ROOF * 4}{NOTHING}", f"{NOTHING * 3}{ROOF * 2}{NOTHING}"]
+    roof.append(NOTHING * 6)
+    for way in range(WAYS):
+        turned = turn(roof, way)
+        data = to_map("House", turn(["." * 6] * 4, way), turn(marks, way), [Building("", turned)])
+        inside = {(at.x, at.y) for at in data.structures[0].tiles}
+        rooms = [o.swings_into for o in data.obstacles if o.starts_open is not None]
+        assert len(rooms) == 3
+        assert all(at and (at.x, at.y) in inside for at in rooms)
+        # The room on the left has two tiles and the other one four.
+        letters = turn(["......", ".LLRR.", "...RR.", "......"], way)
+        found = sorted(letters[at.y][at.x] for at in rooms if at)
+        assert found == ["L", "L", "R"], way
 
 
 def test_a_path_leads_to_a_door(monkeypatch: pytest.MonkeyPatch) -> None:

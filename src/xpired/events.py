@@ -217,7 +217,7 @@ class UnitLost:
 
 @dataclass(frozen=True, slots=True)
 class ShooterRevealed:
-    """An unseen unit fired, so the other side knows where the shot came from."""
+    """An unseen unit fired or met somebody at a door, so the other side knows where it is."""
 
     tag: ClassVar[str] = "shooter_revealed"
     side: Side
@@ -274,6 +274,15 @@ class DoorUsed:
 
 
 @dataclass(frozen=True, slots=True)
+class DoorBlocked:
+    """Somebody could not open or close a door, because something is where it swings."""
+
+    tag: ClassVar[str] = "door_blocked"
+    unit: int
+    door: int
+
+
+@dataclass(frozen=True, slots=True)
 class UnitDamaged:
     tag: ClassVar[str] = "unit_damaged"
     unit: int
@@ -322,6 +331,7 @@ type Event = (
     | GrenadeExploded
     | ObstacleDamaged
     | DoorUsed
+    | DoorBlocked
     | UnitDamaged
     | UnitKilled
     | OverwatchSet

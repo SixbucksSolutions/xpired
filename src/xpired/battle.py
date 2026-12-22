@@ -16,6 +16,7 @@ from xpired.events import (
     UNKNOWN_UNIT,
     BattleEnded,
     BattleStarted,
+    DoorBlocked,
     DoorUsed,
     EndReason,
     EndTurn,
@@ -216,6 +217,10 @@ class Battle:
         tiles = {unit.position for unit in self.living(side)}
         return frozenset(tiles | {self.units[enemy].position for enemy in self.spotted[side]})
 
+    def can_use_door(self, unit: Unit, door: int) -> bool:
+        """Say whether a unit's side knows of nothing in the way of a door beside the unit."""
+        return self.map.can_swing(door, self.occupied(unit.side) - {unit.position})
+
     # Orders
 
     def submit(self, order: Order, why: str = "") -> list[Event]:
@@ -288,6 +293,9 @@ class Battle:
     def _check_door(self, unit: Unit, door: int) -> None:
         if door not in self.map.doors_beside(unit.position):
             raise IllegalOrderError(f"{unit.setup.name} is not beside a door with the ID {door}.")
+        if not self.can_use_door(unit, door):
+            kind = self.map.obstacles[door].kind
+            raise IllegalOrderError(f"The {kind} cannot move, because something is in its way.")
 
     def _check_shot(self, unit: Unit, target_id: int) -> None:
         target = self.units.get(target_id)
@@ -331,8 +339,8 @@ class Battle:
         unit.actions -= 1
         for step in path:
             doors = self.map.closed_doors_between(unit.position, step)
-            for door in doors:
-                self._use_door(unit, door)
+            if not all(self._use_door(unit, door) for door in doors):
+                return
             if doors and not self._survives_overwatch(unit):
                 return
             if self.unit_at(step):
@@ -353,9 +361,21 @@ class Battle:
                     return False
         return True
 
-    def _use_door(self, unit: Unit, door: int) -> None:
-        self._record(DoorUsed(unit.id, door, self.map.use_door(door)))
-        self._refresh_sight()
+    def _use_door(self, unit: Unit, door: int) -> bool:
+        """Open or close a door, and say whether it could move."""
+        others = [u for u in self.units.values() if u.alive and u is not unit]
+        if self.map.can_swing(door, [other.position for other in others]):
+            self._record(DoorUsed(unit.id, door, self.map.use_door(door)))
+            self._refresh_sight()
+            return True
+        self._record(DoorBlocked(unit.id, door))
+        space = self.map.obstacles[door].swings_into
+        for other in others:
+            if other.position == space:
+                # Each of the two now knows that somebody is on the other side of the door.
+                self._reveal(unit)
+                self._reveal(other)
+        return False
 
     def _fire(self, unit: Unit, target: Unit, *, reaction: bool = False) -> None:
         unit.ammo -= 1
@@ -400,11 +420,12 @@ class Battle:
         enough = max((self.map.obstacle_hp[obstacle] for obstacle in obstacles), default=0)
         self._damage_obstacles(obstacles, enough, UNBREAKABLE)
 
-    def _reveal(self, shooter: Unit) -> None:
-        enemy = other_side(shooter.side)
-        if shooter.id not in self.spotted[enemy]:
-            self.last_known[enemy][shooter.id] = shooter.position
-            self._record(ShooterRevealed(enemy, shooter.id, shooter.position))
+    def _reveal(self, unit: Unit) -> None:
+        """Tell the enemy where a unit is that it does not see."""
+        enemy = other_side(unit.side)
+        if unit.id not in self.spotted[enemy]:
+            self.last_known[enemy][unit.id] = unit.position
+            self._record(ShooterRevealed(enemy, unit.id, unit.position))
 
     def _throw(self, unit: Unit, at: Position) -> None:
         unit.actions = 0
@@ -546,7 +567,7 @@ class Battle:
                 return EnemySighted(side, setup, unit.hp, unit.overwatch)
             case UnitMoved() if self.units[event.unit].side != side:
                 return event if event.to in self.sight[side] else None
-            case ShooterRevealed() | ShotFired() | GrenadeExploded() | DoorUsed():
+            case ShooterRevealed() | ShotFired() | GrenadeExploded() | DoorUsed() | DoorBlocked():
                 return event if self._knows(side, event.unit) else replace(event, unit=UNKNOWN_UNIT)
             case UnitKilled():
                 return event if self._knows(side, event.by) else replace(event, by=UNKNOWN_UNIT)

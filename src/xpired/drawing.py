@@ -300,6 +300,7 @@ def to_map(
         _obstacle(number, found)
         for number, found in enumerate([*_obstacles(marks), *_parapets(on_roof)], start=1)
     )
+    obstacles = tuple(_with_swings(obstacles, on_roof))
     links = tuple(
         Link(a=foot, b=next(_roof_beside(foot, on_roof)), kind="ladder", cost=LADDER_COST)
         for foot in places(marks, LADDER)
@@ -382,6 +383,44 @@ def _structures(
         )
 
 
+def _with_swings(obstacles: Sequence[ObstacleData], roof: set[Position]) -> Iterator[ObstacleData]:
+    """Let every door swing into the smaller of the two rooms it is between.
+
+    Outdoors counts as larger than any room, so a door in an outer wall swings into the building.
+    When both sides are equally large, a door swings to the south or east.
+    """
+    walls = {obstacle.edge for obstacle in obstacles if obstacle.edge}
+    for obstacle in obstacles:
+        if obstacle.starts_open is None:
+            yield obstacle
+        else:
+            space = min(_tiles_at(obstacle), key=lambda tile: _room_size(tile, walls, roof))
+            yield replace(obstacle, swings_into=space)
+
+
+def _room_size(tile: Position, walls: set[Edge], roof: set[Position]) -> int:
+    """Count the tiles somebody under a roof can get to without crossing an edge with a wall.
+
+    Outdoors, return more than any room can have.
+    """
+
+    def is_indoors(at: Position) -> bool:
+        return at._replace(level=1) in roof
+
+    if not is_indoors(tile):
+        return len(roof) + 1
+    found, queue = {tile}, [tile]
+    while queue:
+        here = queue.pop()
+        for dx, dy in DIRECTIONS:
+            beside = Position(here.x + dx, here.y + dy, here.level)
+            is_open = is_indoors(beside) and edge_beside(here, dx, dy) not in walls
+            if is_open and beside not in found:
+                found.add(beside)
+                queue.append(beside)
+    return len(found)
+
+
 def _tiles_at(obstacle: ObstacleData) -> tuple[Position, ...]:
     """Return the tiles an obstacle stands on, or the two on either side of its edge."""
     if obstacle.edge is None:
@@ -414,6 +453,7 @@ def _obstacle(number: int, found: _Found) -> ObstacleData:
         toughness=kind.toughness,
         glass=kind.glass,
         starts_open=kind.starts_open,
+        swings_into=None,
         tiles=() if isinstance(place, Edge) else place,
         edge=place if isinstance(place, Edge) else None,
     )

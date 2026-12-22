@@ -15,6 +15,7 @@ from xpired.events import (
     SIDES,
     UNKNOWN_UNIT,
     BattleStarted,
+    DoorBlocked,
     DoorUsed,
     EndTurn,
     EnemySighted,
@@ -109,7 +110,7 @@ def test_player_learns_nothing_the_soldiers_cannot_see(tmp_path: Path, seed: int
                 assert x + setup.map.width * (y + setup.map.height * level) in visible
             case UnitDamaged():
                 assert event.unit in known
-            case ShotFired() | DoorUsed():
+            case ShotFired() | DoorUsed() | DoorBlocked():
                 assert event.unit in known | {UNKNOWN_UNIT}
             case _:
                 pass

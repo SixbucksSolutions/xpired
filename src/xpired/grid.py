@@ -4,7 +4,7 @@ Obstacles matter to everybody else through the edges they are on. A crate is on 
 edges around its tile, so walls and crates share one set of rules.
 """
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from typing import NamedTuple
 
 from xpired.map_data import (
@@ -136,6 +136,11 @@ class Grid:
         self.open_doors ^= {door}
         self._place_obstacles()
         return door in self.open_doors
+
+    def can_swing(self, door: int, taken: Collection[Position]) -> bool:
+        """Say whether a door has room to move when somebody stands on each of the taken tiles."""
+        space = self.obstacles[door].swings_into
+        return space is None or (self.standable(space) and space not in taken)
 
     def doors_beside(self, tile: Position) -> tuple[int, ...]:
         """List the doors on the sides of a tile, whether they are open or closed."""

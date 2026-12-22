@@ -194,8 +194,10 @@ class Bot:
                 best_value, best_tile, best_chance = value, tile, chance
         if best_value < stay[0] + self.temper.move_gain:
             return None
-        why = f"Better position, {best_chance}% shot from there"
-        return Move(unit.id, _path(reach, best_tile)), why
+        path = _path(reach, best_tile)
+        if _part_before_held_door(unit, path, view) != path:
+            return None
+        return Move(unit.id, path), f"Better position, {best_chance}% shot from there"
 
     def _value(self, unit: Unit, tile: Position, view: View) -> tuple[int, int]:
         """Score a tile by the best shot from it and the worst shot at it."""
@@ -238,7 +240,10 @@ class Bot:
         )
         if best == unit.position:
             return self._wait(unit, "Holding this position")
-        return Move(unit.id, _path(reach, best)), why
+        path = _part_before_held_door(unit, _path(reach, best), view)
+        if not path:
+            return self._wait(unit, "Waiting for whoever holds the door")
+        return Move(unit.id, path), why
 
     @staticmethod
     def _keeps_up(unit: Unit, view: View) -> bool:
@@ -280,6 +285,23 @@ def _path(
             tile = before
 
     return tuple(reversed(list(backwards())))
+
+
+def _part_before_held_door(
+    unit: Unit, path: tuple[Position, ...], view: View
+) -> tuple[Position, ...]:
+    """Cut a path off in front of a door that somebody was last known to stand in the way of.
+
+    Without this, a bot would push the same door turn after turn. Whoever is behind it can still
+    open it, because the door swings toward them.
+    """
+    here = unit.position
+    for index, step in enumerate(path):
+        doors = view.map.closed_doors_between(here, step)
+        if not all(view.map.can_swing(door, view.last_known) for door in doors):
+            return path[:index]
+        here = step
+    return path
 
 
 def play(setup: BattleStarted) -> Battle:

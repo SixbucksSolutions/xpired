@@ -67,7 +67,7 @@ class UnitChoices:
     throws: tuple[Position, ...]
     overwatch: bool
     reload: bool
-    # The doors beside it, which it can open or close.
+    # The doors beside it that it can open or close. Nothing its side knows of is in their way.
     doors: tuple[int, ...]
 
 
@@ -116,7 +116,11 @@ def choices_for(battle: Battle, unit: Unit) -> UnitChoices:
         ),
         overwatch=unit.can_fire,
         reload=ready and unit.ammo < unit.setup.weapon.clip,
-        doors=battle.map.doors_beside(unit.position) if ready else (),
+        doors=tuple(
+            door
+            for door in battle.map.doors_beside(unit.position)
+            if ready and battle.can_use_door(unit, door)
+        ),
     )
 
 
