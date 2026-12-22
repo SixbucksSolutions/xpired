@@ -141,15 +141,38 @@ SUNKEN_LANE = draw(
     """
 + + + + + + + + + +
    t     b
-+m+m+m+ +m+ + + + +
-     R    m  t
-+         +m+m+m+m+
+< - - ^ - + + + + +
+     R       t
+< - - - - - - - > +
            l
-+m+m+m+m+         +
-   b    m    k
-+ + + + +m+ +m+m+m+
++ + + + - v - - > +
+   b         k
++ + + + + + + + + +
      t         b
 + + + + + + + + + +
+""",
+    roof=False,
+)
+
+# Easy to walk up from the left, with a steep drop on the right.
+HILLOCK = draw(
+    "Hillock",
+    """
++ v v v v +
+
+> 4 v v v +
+
+> > 8 8 8 +
+       b
+> > 8 8 8 +
+         k
+> > 8 8 8 +
+     t
+> 4 ^ ^ ^ +
+
++ ^ ^ ^ ^ +
+
++ + + + + +
 """,
     roof=False,
 )

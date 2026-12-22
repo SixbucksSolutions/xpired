@@ -394,7 +394,7 @@ class Sight:
                 if (
                     clear
                     and self._grid.standable(lean)
-                    and self._grid.step_between(tile, lean) <= EASY_STEP
+                    and abs(self._grid.step_between(tile, lean)) <= EASY_STEP
                     and lean not in points
                 ):
                     points.append(lean)

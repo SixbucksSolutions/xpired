@@ -11,6 +11,15 @@ letter makes them one thing. These are a wall with a table and a parked car:
     d|v
     -+ +
 
+The corner above and to the left of a tile can also say how high the ground is there, in the
+letters of a relief (see `xpired/drawing.py`): a digit for higher ground, a `-` for a ditch and an
+arrow that points up a slope. The land around a place is level. This is a ditch with a log in it.
+A slope at its left end leads up and out of it, to the left:
+
+    < - - +
+         l
+    + + + +
+
 What the ground is made of does not matter to the roof. Indoor ground is a plain floor unless
 `floor` says something else, such as `floor=DIRT` for a stable.
 """
@@ -18,7 +27,7 @@ What the ground is made of does not matter to the roof. Indoor ground is a plain
 from collections.abc import Callable
 from typing import NamedTuple
 
-from xpired.drawing import GRASS, INDOORS, LADDER, ROOF, WATER
+from xpired.drawing import ARROWS, GRASS, HEIGHTS, INDOORS, LADDER, LEVEL, ROOF, WATER
 from xpired.map_data import NOTHING
 
 # A place has to fit between the two starting areas, whichever way it faces.
@@ -29,7 +38,7 @@ BOAT = "N"
 
 
 class Place(NamedTuple):
-    """A drawing, and a letter for every tile of its ground and its roof.
+    """A drawing, and a letter for every tile of its ground, its roof and its relief.
 
     `roof` says what is above each tile, with `NOTHING` where that is the open sky. A place
     without a roof has nothing anywhere.
@@ -39,6 +48,7 @@ class Place(NamedTuple):
     roof: tuple[str, ...]
     rows: tuple[str, ...]
     ground: tuple[str, ...]
+    relief: tuple[str, ...]
 
 
 def _by_water(rows: tuple[str, ...], x: int, y: int) -> bool:
@@ -74,8 +84,12 @@ def draw(name: str, drawing: str, *, roof: bool, yard: str = SAME, floor: str = 
     def above(x: int, y: int) -> str:
         return ROOF if covered(x, y) else NOTHING
 
+    def height(x: int, y: int) -> str:
+        corner = rows[y - 1][x - 1]
+        return corner if corner in HEIGHTS or corner in ARROWS else LEVEL
+
     def each_tile(letter: Callable[[int, int], str]) -> tuple[str, ...]:
         columns = range(1, width, 2)
         return tuple("".join(letter(x, y) for x in columns) for y in range(1, len(rows), 2))
 
-    return Place(name, each_tile(above), rows, each_tile(ground))
+    return Place(name, each_tile(above), rows, each_tile(ground), each_tile(height))

@@ -265,6 +265,10 @@ def test_a_shot_shatters_only_glass_at_its_own_height() -> None:
     assert house.sight.shattered_by(ground(1, 3), ground(8, 3)) == (1,)
     # This line is 13 high where the glass is, and the lower glass ends at 8.
     assert house.sight.shattered_by(upstairs(4, 3), ground(8, 3)) == (2,)
+    # At the bottom of a pit, glass goes from -12 to -4. Eyes beside the pit are at 6.
+    pit = land([0, 0, 0, -12, -12, -12, -12, 0, 0, 0], below)
+    assert pit.sight.shattered_by(ground(2, 3), ground(7, 3)) == ()
+    assert pit.sight.shattered_by(ground(3, 3), ground(6, 3)) == (1,)
 
 
 @pytest.mark.parametrize(("height", "leans"), [(2, True), (3, False), (-2, True), (-3, False)])

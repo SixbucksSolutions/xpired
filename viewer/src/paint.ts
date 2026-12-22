@@ -24,6 +24,7 @@ export const COLORS = {
   window: "#7fc7d9",
   low: "#a39a87",
   ladder: "#d9b36c",
+  relief: "rgb(232 214 170 / 65%)",
 } as const;
 
 export function tileNumber(map: MapData, [x, y, level]: Position): number {
@@ -33,6 +34,18 @@ export function tileNumber(map: MapData, [x, y, level]: Position): number {
 /** Return the middle of a tile in map pixels. */
 export function center([x, y]: Position): readonly [x: number, y: number] {
   return [(x + 0.5) * TILE, (y + 0.5) * TILE];
+}
+
+export function fillTile(
+  context: CanvasRenderingContext2D,
+  [x, y]: Position,
+  color: string,
+  strength = 1,
+): void {
+  context.globalAlpha = strength;
+  context.fillStyle = color;
+  context.fillRect(x * TILE, y * TILE, TILE, TILE);
+  context.globalAlpha = 1;
 }
 
 /** Write a short label above a tile, or below it at the top of the map. */

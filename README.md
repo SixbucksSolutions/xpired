@@ -66,6 +66,11 @@ Bullets chew through a crate or a car, but only an explosion brings down a wall,
 nothing breaks a boulder. Glass walls protect nobody, and any shot through one breaks it and
 opens a way in.
 
+The ground has heights too. Somebody in a ditch is in low cover on every side and can still
+shoot over the rim, and the foot of a cliff is high cover. Soldiers climb a small step like a low
+wall, but need a slope or a ladder to get up a cliff. A shot from at least one storey
+above its target hits more often. Point at a tile to see how high it is.
+
 Every soldier carries a different weapon:
 
 | Weapon | Best at | Drawback |

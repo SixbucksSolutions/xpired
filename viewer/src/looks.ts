@@ -97,7 +97,7 @@ export const PLAIN_BLOCK: Look = { color: COLORS.low, size: 0.7 };
 
 /** The walls that do not look like a plain high or low wall. */
 export const WALLS: ReadonlyMap<string, readonly [color: string, width: number]> = new Map([
-  ["bank", ["#77694c", 5]],
+  ["berm", ["#77694c", 5]],
   ["fence", ["#9a7748", 2]],
   ["hedge", ["#5f8f46", 6]],
   ["railing", ["#8d9aa6", 2]],

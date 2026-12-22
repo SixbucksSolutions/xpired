@@ -109,9 +109,9 @@ TRAIN_STATION = draw(
  .    w  j      |.
   +-+g+ +-+g+-+ +
  I j     I   j   I
-+                 +
+< - - - - - - - > +
  . . . . . . . . .
-+ +m+m+m+ +m+m+m+ +
++ + + + + + + + + +
 """,
     roof=True,
 )

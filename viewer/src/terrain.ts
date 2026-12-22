@@ -4,7 +4,8 @@ import { sameTile } from "./command.ts";
 import type { Scene } from "./draw.ts";
 import type { Edge, MapData, ObstacleData, Position } from "./events.ts";
 import { BLOCKS, GROUND, PLAIN_BLOCK, WALLS } from "./looks.ts";
-import { COLORS, FULL_CIRCLE, TILE, center, tileNumber } from "./paint.ts";
+import { COLORS, FULL_CIRCLE, TILE, center, fillTile, tileNumber } from "./paint.ts";
+import { describeHeight, drawRelief, shadeHeight } from "./relief.ts";
 import type { BattleState, Obstacle } from "./state.ts";
 import { describeCover, describeToughness } from "./words.ts";
 
@@ -15,18 +16,6 @@ const NEAR_WALL = 0.2;
 
 /** The letter of a place without a tile. */
 const NOTHING = " ";
-
-function fillTile(
-  context: CanvasRenderingContext2D,
-  [x, y]: Position,
-  color: string,
-  strength = 1,
-): void {
-  context.globalAlpha = strength;
-  context.fillStyle = color;
-  context.fillRect(x * TILE, y * TILE, TILE, TILE);
-  context.globalAlpha = 1;
-}
 
 /** Tint a tile for each side that can see it. */
 function tintSight(context: CanvasRenderingContext2D, { map, state }: Scene, tile: Position): void {
@@ -98,6 +87,7 @@ export function drawTiles(context: CanvasRenderingContext2D, scene: Scene, level
     const [x, y] = tile;
     const ground = groundOf(map, tile);
     fillTile(context, tile, GROUND.get(ground) ?? COLORS.grass);
+    shadeHeight(context, map, tile);
     drawTexture(context, tile, ground);
     if (perspective === "everything") {
       tintSight(context, scene, tile);
@@ -106,6 +96,7 @@ export function drawTiles(context: CanvasRenderingContext2D, scene: Scene, level
     context.lineWidth = 1;
     context.strokeRect(x * TILE + 0.5, y * TILE + 0.5, TILE - 1, TILE - 1);
   }
+  drawRelief(context, map, level);
 }
 
 /** Dim what one side cannot see now, and hide most of what it has never seen. */
@@ -268,7 +259,7 @@ function buildingAt(map: MapData, tile: Position): string {
   return building?.name ?? "";
 }
 
-/** Say what is at a point, what the ground there is made of and which building it belongs to. */
+/** Say what is at a point, what the ground is made of, how high it is and what building it is. */
 export function describePlace(
   map: MapData,
   state: BattleState,
@@ -276,7 +267,12 @@ export function describePlace(
   level: number,
 ): string {
   const tile: Position = [Math.floor(point[0]), Math.floor(point[1]), level];
-  const parts = [nameOf(state, point, level), terrainOf(map, tile), buildingAt(map, tile)];
+  const parts = [
+    nameOf(state, point, level),
+    terrainOf(map, tile),
+    describeHeight(map, tile),
+    buildingAt(map, tile),
+  ];
   return parts.filter((part) => part !== "").join(" · ");
 }
 
