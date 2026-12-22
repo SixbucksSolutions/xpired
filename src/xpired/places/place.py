@@ -4,8 +4,8 @@
 a tile outside a building that has to stay open. A ~ is water, which nobody can walk on, and
 boats beside it float. An L is a tile with a ladder to the roof. In a drawing with a roof,
 everything else is under that roof. To put something outside next to a building, such as a car or
-a well, draw a dot in the corner above it and to its left. These are a wall with a table and a
-parked car:
+a well, draw a dot in the corner above it and to its left. A dot between two tiles with the same
+letter makes them one thing. These are a wall with a table and a parked car:
 
     -+.+
     d|v

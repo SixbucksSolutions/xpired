@@ -5,7 +5,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from helpers import ladder
+from helpers import battle, ladder, unit
 from xpired import terrain
 from xpired.battle import Battle
 from xpired.battle_map import BattleMap
@@ -14,6 +14,7 @@ from xpired.dice import MAX_SEED
 from xpired.drawing import (
     COBBLES,
     INDOORS,
+    JOINT,
     STREET,
     WATER,
     WAYS,
@@ -21,11 +22,22 @@ from xpired.drawing import (
     to_map,
     turn,
 )
-from xpired.map_data import LOW, LOW_COVER, NORTH_EDGE, WEST_EDGE, Edge, MapData, Position
+from xpired.events import EndTurn, ObstacleDamaged, Shoot, ShotFired, ThrowGrenade
+from xpired.map_data import (
+    LOW,
+    LOW_COVER,
+    NORTH_EDGE,
+    POOR_COVER,
+    WEST_EDGE,
+    Edge,
+    MapData,
+    Position,
+)
 from xpired.places.public import FIRE_STATION as GARAGE
 from xpired.scenario import new_battle
 from xpired.terrain import generate, problem_with
 from xpired.themes import THEMES, TOWN
+from xpired.weapons import FRAG
 
 SEEDS = 1_000
 PARTS = 10
@@ -214,6 +226,49 @@ def test_nothing_is_parked_on_a_floor_made_like_the_street(monkeypatch: pytest.M
         assert not kinds["scooter"], seed
 
 
+@pytest.mark.parametrize("bars", "*]")
+def test_people_see_through_a_tall_fence_that_nobody_can_cross(bars: str) -> None:
+    blank = " " * 11
+    # The fence runs from top to bottom, between the third and the fourth column.
+    marks = [blank if row % 2 == 0 else f"      {bars}    " for row in range(11)]
+    battle_map = BattleMap(to_map("Fence", ["....."] * 5, marks))
+    here, there = Position(2, 2, 0), Position(3, 2, 0)
+    assert battle_map.cover(here, there)[0] == POOR_COVER
+    assert battle_map.cover_around(there) == (0, 0, 0, POOR_COVER)
+    assert set(battle_map.paths.reach(here)) == {
+        Position(x, y, 0) for x in range(3) for y in range(5)
+    }
+    for tile in battle_map.floors:
+        # Nobody leans out beside it, because nobody has to.
+        assert battle_map.sight.sight_points(tile) == (tile,)
+        assert battle_map.sight.visible_from(tile, 9) == battle_map.floors
+        assert battle_map.sight.sight_line(here, tile) == (here, tile)
+
+
+@pytest.mark.parametrize("bars", "*]")
+def test_nobody_leans_through_a_tall_fence(bars: str) -> None:
+    blank = " " * 7
+    # The wall is to the right of the middle tile. The fence closes it off above and below.
+    marks = [blank, blank, f"   {bars}   ", "    |  ", f"   {bars}   ", blank, blank]
+    middle = Position(1, 1, 0)
+    fenced = BattleMap(to_map("Fenced", ["..."] * 3, marks))
+    assert fenced.sight.sight_points(middle) == (middle,)
+    opened = BattleMap(to_map("Open", ["..."] * 3, [row.replace(bars, " ") for row in marks]))
+    assert len(opened.sight.sight_points(middle)) == 3
+
+
+def test_two_squads_can_shoot_each_other_through_a_wire_fence() -> None:
+    blank = " " * 25
+    marks = [blank if row % 2 == 0 else f"{'*':>13}{' ' * 12}" for row in range(25)]
+    data = to_map("Fence", ["." * 12] * 12, marks)
+    soldier = unit(1, "soldiers", Position(3, 5, 0), hp=99)
+    fight = battle(data, soldier, unit(2, "aliens", Position(6, 5, 0), hp=99))
+    fired = [*fight.submit(Shoot(1, 2)), *fight.submit(EndTurn()), *fight.submit(Shoot(2, 1))]
+    shots = [event for event in fired if isinstance(event, ShotFired)]
+    assert [(shot.unit, shot.cover) for shot in shots] == [(1, POOR_COVER), (2, 0)]
+    assert all(shot.flanked for shot in shots)
+
+
 def test_a_ditch_covers_from_the_sides_but_not_along_it() -> None:
     marks = ["       ", "       ", " m m m ", "       ", " m m m ", "       ", "       "]
     battle_map = BattleMap(to_map("Ditch", ["...", ";;;", "..."], marks))
@@ -237,3 +292,96 @@ def test_a_broken_drawing_is_an_error_and_not_an_endless_wait(
     monkeypatch.setattr(terrain, "problem_with", broken)
     with pytest.raises(RuntimeError, match="cannot be reached"):
         generate(1)
+
+
+# Drawings of one thing on several tiles, with how many outer sides it has.
+SHAPES = [
+    (["B"], 4),
+    (["B.B.B"], 8),
+    (["B.B", ". .", "B.B"], 8),
+    (["B  ", ".  ", "B.B"], 8),
+    (["B   B", ".   .", "B.B.B"], 12),
+    (["B.B.B", ".   .", "B   B", ".   .", "B.B.B"], 16),
+    (["  B  ", "  .  ", "B.B.B", "  .  ", "  B  "], 12),
+]
+
+
+def _yard(shape: list[str], letter: str) -> list[str]:
+    """Draw a shape in the middle of a field of seven by seven tiles."""
+    marks = [" " * 15 for _ in range(15)]
+    for row, line in enumerate(shape, start=5):
+        marks[row] = f"     {line}".ljust(15).replace("B", letter)
+    return marks
+
+
+@pytest.mark.parametrize(("shape", "sides"), SHAPES)
+@pytest.mark.parametrize("letter", "cC")
+def test_a_joined_shape_plays_like_its_tiles_side_by_side(
+    shape: list[str], sides: int, letter: str
+) -> None:
+    ground, marks = ["." * 7] * 7, _yard(shape, letter)
+    one = BattleMap(to_map("One", ground, marks))
+    many = BattleMap(to_map("Many", ground, [row.replace(JOINT, " ") for row in marks]))
+    assert len(one.obstacles) == 1
+    assert len(one.edges_of[1]) == len(set(one.edges_of[1])) == sides
+    assert len(many.obstacles) == len(one.blocked) == "".join(shape).count("B")
+    assert one.blocked == many.blocked
+    open_tiles = sorted(one.floors - one.blocked)
+    for tile in open_tiles:
+        assert one.paths.neighbors(tile) == many.paths.neighbors(tile)
+        assert one.cover_around(tile) == many.cover_around(tile)
+        for other in open_tiles:
+            assert one.sight.sight_line(tile, other) == many.sight.sight_line(tile, other)
+            assert one.cover(tile, other)[0] == many.cover(tile, other)[0]
+
+
+@pytest.mark.parametrize("way", range(WAYS))
+def test_joints_survive_turning(way: int) -> None:
+    marks = _yard(["B  ", ".  ", "B.B", "   ", "B B"], "c")
+    turned = to_map("Turned", ["." * 7] * 7, turn(marks, way))
+    assert sorted(len(thing.tiles) for thing in turned.obstacles) == [1, 1, 3]
+
+
+def test_a_joined_thing_gets_its_number_at_its_first_tile() -> None:
+    marks = _yard(["b B b", "  .  ", "B.B b"], "c")
+    things = to_map("Order", ["." * 7] * 7, marks).obstacles
+    assert [(thing.id, thing.kind, len(thing.tiles)) for thing in things] == [
+        (1, "bush", 1),
+        (2, "crate", 3),
+        (3, "bush", 1),
+        (4, "bush", 1),
+    ]
+    assert things[1].tiles == (Position(3, 2, 0), Position(2, 3, 0), Position(3, 3, 0))
+
+
+@pytest.mark.parametrize(
+    "marks",
+    [
+        ["     ", " c.b ", "     "],
+        ["     ", " c.  ", "     "],
+        ["     ", "  .  ", "     "],
+        ["     ", ".c   ", "     "],
+        [" .   ", " c   ", "     "],
+        ["     ", " c   ", " .   "],
+    ],
+)
+def test_a_joint_between_different_things_is_an_error(marks: list[str]) -> None:
+    with pytest.raises(ValueError, match="does not join one thing"):
+        to_map("Wrong", [".."], marks)
+
+
+def test_a_grenade_damages_a_big_thing_once_and_it_disappears_all_at_once() -> None:
+    data = to_map("Bus", ["." * 7] * 7, _yard(["=.=.="], "c"))
+    fight = battle(
+        data, unit(1, "soldiers", Position(3, 5, 0), hp=99), unit(2, "aliens", Position(0, 0, 0))
+    )
+    expected = [ObstacleDamaged(1, 8, 4), ObstacleDamaged(1, 8, 0)]
+    for damaged in expected:
+        assert fight.map.blocked == {Position(x, 2, 0) for x in (2, 3, 4)}
+        events = fight.submit(ThrowGrenade(1, Position(3, 3, 0)))
+        assert [e for e in events if isinstance(e, ObstacleDamaged)] == [damaged]
+        fight.units[1].grenades = (FRAG,)
+        fight.submit(EndTurn())
+        fight.submit(EndTurn())
+    assert not fight.map.blocked
+    assert not fight.map.barriers

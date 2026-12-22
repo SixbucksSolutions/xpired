@@ -78,7 +78,7 @@ CAMPSITE = draw(
     "Campsite",
     """
 +y+y+ + + + + +
-           V V
+           V.V
 +y+y+ + + + + +
        l
 + + + + + + + +

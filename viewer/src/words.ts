@@ -1,4 +1,5 @@
 import type { BattleEnded, Event, ShotFired, Side } from "./events.ts";
+import { HIGH_COVER, LOW_COVER } from "./paint.ts";
 import type { BattleState } from "./state.ts";
 import { known } from "./state.ts";
 
@@ -28,6 +29,23 @@ const SHOT_RESULTS = {
 
 export const SIDE_NAMES = { aliens: "Aliens", soldiers: "Soldiers" } as const;
 
+/** What it takes to break an obstacle, in the order of the engine's numbers for it. */
+const TOUGHNESS = ["anything can break it", "only explosions can break it", "nothing can break it"];
+
+export function describeCover(cover: number): string {
+  if (cover === 0) {
+    return "no cover";
+  }
+  if (cover < LOW_COVER) {
+    return "poor cover";
+  }
+  return cover >= HIGH_COVER ? "high cover" : "low cover";
+}
+
+export function describeToughness(toughness: number): string {
+  return TOUGHNESS[toughness] ?? "";
+}
+
 /** Return a unit's name. A side's view uses an ID it was never told about for unseen units. */
 function nameOf(state: BattleState, id: number): string {
   return state.units.get(id)?.setup.name ?? "Something";
@@ -42,9 +60,8 @@ function describeShot(state: BattleState, shot: ShotFired): Line {
   const reaction = shot.reaction ? " on overwatch" : "";
   const dark = hidden ? " from the dark" : "";
   const rest = `fires${reaction}${dark} at ${nameOf(state, shot.target)} and ${SHOT_RESULTS[shot.result]}`;
-  const protection = shot.flanked ? "no cover" : "target in cover";
   return {
-    detail: `${shot.chance}% chance, rolled ${shot.roll}, ${protection}`,
+    detail: `${shot.chance}% chance, rolled ${shot.roll}, ${describeCover(shot.cover)}`,
     knownTo: BOTH,
     text: `${nameOf(state, shot.unit)} ${rest}`,
     tone: shot.result === "hit" || shot.result === "critical" ? "bad" : "plain",

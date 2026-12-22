@@ -106,9 +106,18 @@ class Grid:
         barrier = self.barriers.get(edge)
         if barrier is None:
             return 0, None
-        # When two obstacles protect equally well, the one with the lowest ID counts.
-        owner = min(barrier.owners, key=lambda owner: (-self.obstacles[owner].cover, owner))
-        return self.obstacles[owner].cover, owner
+        best = min((self.obstacles[owner] for owner in barrier.owners), key=_first_to_stop)
+        return best.cover, best.id
+
+
+def _first_to_stop(obstacle: ObstacleData) -> tuple[int, bool, int]:
+    """Sort the obstacles on one edge by which of them stops a shot.
+
+    The best cover comes first. When two protect equally well, a shot reaches whatever stands on
+    the attacker's side before a wall on the edge itself. Nobody can be in cover on a tile with
+    something on it, so whatever has tiles is on the attacker's side.
+    """
+    return -obstacle.cover, not obstacle.tiles, obstacle.id
 
 
 def _with(barrier: Barrier | None, obstacle: ObstacleData) -> Barrier:

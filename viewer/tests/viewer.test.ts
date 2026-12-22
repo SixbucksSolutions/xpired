@@ -3,10 +3,10 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { blastRadius } from "../src/attacks.ts";
-import type { Event } from "../src/events.ts";
+import type { Event, Position } from "../src/events.ts";
 import { parseRecording } from "../src/recording.ts";
 import { known, stateAfter } from "../src/state.ts";
-import { describeTile } from "../src/terrain.ts";
+import { describePlace } from "../src/terrain.ts";
 import { currentAttack, findMoments, writeLog } from "../src/timeline.ts";
 
 const TEXT = readFileSync(new URL("battle.jsonl", import.meta.url), "utf8");
@@ -107,24 +107,27 @@ void test("An explosion is drawn as wide as its blast", () => {
 void test("Pointing at a tile names what stands on it and its building", () => {
   const { map } = recording.setup;
   const state = stateAfter(recording, 1);
+  function describeTile([x, y, level]: Position): string {
+    return describePlace(map, state, [x + 0.5, y + 0.5], level);
+  }
   const inside = map.obstacles.flatMap(({ id, kind, tiles }) => {
     const building = map.structures.find(({ obstacles }) => obstacles.includes(id));
     return building === undefined ? [] : tiles.map((tile) => ({ building, kind, tile }));
   });
   assert.ok(inside.length > 0);
   for (const { building, kind, tile } of inside) {
-    const text = describeTile(map, state, tile);
+    const text = describeTile(tile);
     assert.ok(text.toLowerCase().startsWith(`${kind}, `), text);
-    assert.match(text, / cover · Floor · /u);
+    assert.match(text, / cover, .+ break it · Floor · /u);
     assert.ok(text.endsWith(` · ${building.name}`), text);
   }
   for (const { name, tiles } of map.structures) {
     const roof = tiles.filter((tile) => tile[2] > 0);
     assert.ok(roof.length > 0);
-    assert.ok(roof.every((tile) => describeTile(map, state, tile) === `Roof · ${name}`));
+    assert.ok(roof.every((tile) => describeTile(tile) === `Roof · ${name}`));
   }
   const owned = new Set(map.structures.flatMap(({ tiles }) => tiles.map(String)));
   const ladder = map.links.find((link) => !owned.has(String(link.a)));
   assert.ok(ladder !== undefined);
-  assert.doesNotMatch(describeTile(map, state, ladder.a), / · /u);
+  assert.doesNotMatch(describeTile(ladder.a), / · /u);
 });

@@ -4,7 +4,8 @@ import type { MapData, Position } from "./events.ts";
 export const TILE = 30;
 export const FULL_CIRCLE = Math.PI * 2;
 
-/** What low and high cover take off the chance to hit. */
+/** What each kind of cover takes off the chance to hit. */
+export const POOR_COVER = 10;
 export const LOW_COVER = 20;
 export const HIGH_COVER = 40;
 

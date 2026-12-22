@@ -6,19 +6,19 @@ CONTAINER_YARD = draw(
     "Container yard",
     """
 + + + + + + + + + +
- C C   C C   C
+ C.C   C.C   C
 + + + + + + + + + +
            P C   C
 + + + + + + + + + +
- C   C C         C
+ C   C.C         C
 + + + + + + + + + +
- C         C C
+ C         C.C
 + + + + + + + + + +
      C P         C
 + + + + + + + + + +
  C   C   C   B   C
 + + + + + + + + + +
- C       C   C C
+ C       C   C.C
 + + + + + + + + + +
 """,
     roof=False,
@@ -109,17 +109,17 @@ TIMBER_YARD = draw(
 SUBSTATION = draw(
     "Substation",
     """
-+f+f+f+f+f+f+
-f           f
++*+*+*+*+*+*+
+*           *
 +           +
-f  q|  q|  qf
+*  q|  q|  q*
 +   +   +   +
-f   |   |   f
+*   |   |   *
 +           +
-            f
+            *
 +           +
-fI   G     If
-+f+f+f+f+ +f+
+*I   G     I*
++*+*+*+*+ +*+
 """,
     roof=False,
 )

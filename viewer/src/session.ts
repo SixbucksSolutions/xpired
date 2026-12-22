@@ -13,7 +13,8 @@ import type { Recording } from "./recording.ts";
 import { parseRecording, recordingOf } from "./recording.ts";
 import type { BattleState } from "./state.ts";
 import { stateAfter } from "./state.ts";
-import { describeTile } from "./terrain.ts";
+import type { Point } from "./terrain.ts";
+import { describePlace } from "./terrain.ts";
 import { currentAttack, findMoments, writeLog } from "./timeline.ts";
 import type { LogLine } from "./words.ts";
 import { describeEnd } from "./words.ts";
@@ -224,15 +225,22 @@ export function toggleThrow(): void {
   show();
 }
 
-function tileUnder(event: MouseEvent): Position | null {
+/** Return where on the map the pointer is. */
+function pointUnder(event: MouseEvent): Point | null {
   if (shown === null) {
     return null;
   }
   const { width, height } = shown.recording.setup.map;
   const box = page.canvas.getBoundingClientRect();
-  const x = Math.floor(((event.clientX - box.left) / box.width) * width);
-  const y = Math.floor(((event.clientY - box.top) / box.height) * height);
-  return [x, y, Number(page.level.value)];
+  return [
+    ((event.clientX - box.left) / box.width) * width,
+    ((event.clientY - box.top) / box.height) * height,
+  ];
+}
+
+function tileUnder(event: MouseEvent): Position | null {
+  const point = pointUnder(event);
+  return point && [Math.floor(point[0]), Math.floor(point[1]), Number(page.level.value)];
 }
 
 export function clickMap(event: MouseEvent): void {
@@ -257,12 +265,14 @@ export function clickMap(event: MouseEvent): void {
 }
 
 export function hoverOver(event: MouseEvent | null): void {
+  const point = event === null ? null : pointUnder(event);
+  const map = shown?.recording.setup.map;
+  page.canvas.title =
+    point && state && map ? describePlace(map, state, point, Number(page.level.value)) : "";
   const tile = event === null ? null : tileUnder(event);
   const same = tile !== null && hover !== null && sameTile(tile, hover);
   if (!same && tile !== hover) {
     hover = tile;
-    const map = shown?.recording.setup.map;
-    page.canvas.title = tile && state && map ? describeTile(map, state, tile) : "";
     paint();
   }
 }

@@ -7,6 +7,9 @@ of two tiles with a window on its left, a hay bale and a doorway on its right:
     +-+-+
     wh
     +-+-+
+
+A dot on the edge between two tiles with the same letter says that one thing stands on both.
+So `V.V V` is a long van beside a short one.
 """
 
 from collections.abc import Iterable, Iterator, Sequence
@@ -15,13 +18,16 @@ from typing import NamedTuple
 from xpired.map_data import (
     ANYTHING,
     DIRECTIONS,
+    EXPLOSIONS,
     HIGH,
     HIGH_COVER,
     LOW,
     LOW_COVER,
     NORTH_EDGE,
     NOTHING,
+    POOR_COVER,
     STOREY,
+    UNBREAKABLE,
     WEST_EDGE,
     Edge,
     Level,
@@ -83,6 +89,8 @@ LADDER_COST = 4
 LADDER = "L"
 SOLDIER = "S"
 ALIEN = "A"
+# On the edge between two tiles, this means that the thing on one continues on the other.
+JOINT = "."
 
 # How many ways a drawing can face: four turns, each with a mirrored version.
 WAYS = 8
@@ -90,29 +98,46 @@ WAYS = 8
 SIDEWAYS = 4
 
 
+# The height of something tall that everybody sees and shoots through.
+SEE_THROUGH = 0
+
+
 class Kind(NamedTuple):
     name: str
     height: int
     hp: int
+    toughness: int = ANYTHING
+
+    @property
+    def crossable(self) -> bool:
+        return SEE_THROUGH < self.height < HIGH
+
+    @property
+    def cover(self) -> int:
+        if self.height == SEE_THROUGH:
+            return POOR_COVER
+        return HIGH_COVER if self.height >= HIGH else LOW_COVER
 
 
 WALLS = {
-    "-": Kind("wall", HIGH, 6),
-    "|": Kind("wall", HIGH, 6),
+    "-": Kind("wall", HIGH, 6, EXPLOSIONS),
+    "|": Kind("wall", HIGH, 6, EXPLOSIONS),
     "w": Kind("window", LOW, 3),
-    "s": Kind("stone wall", LOW, 6),
+    "s": Kind("stone wall", LOW, 6, EXPLOSIONS),
     "e": Kind("hedge", LOW, 4),
     "f": Kind("fence", LOW, 2),
     "i": Kind("railing", LOW, 4),
-    "m": Kind("bank", LOW, 20),
-    "y": Kind("wooden wall", HIGH, 3),
+    "m": Kind("bank", LOW, 0, UNBREAKABLE),
+    "y": Kind("wooden wall", HIGH, 3, EXPLOSIONS),
     "/": Kind("paper wall", HIGH, 1),
     "{": Kind("canvas", HIGH, 1),
-    "#": Kind("mud wall", HIGH, 8),
+    "#": Kind("mud wall", HIGH, 8, EXPLOSIONS),
     ":": Kind("trellis", LOW, 1),
+    "*": Kind("wire fence", SEE_THROUGH, 2),
+    "]": Kind("iron bars", SEE_THROUGH, 4, EXPLOSIONS),
 }
 BLOCKS = {
-    "a": Kind("altar", LOW, 8),
+    "a": Kind("altar", LOW, 8, EXPLOSIONS),
     "b": Kind("bush", LOW, 2),
     "B": Kind("barrel", LOW, 3),
     "c": Kind("crate", HIGH, 4),
@@ -120,18 +145,18 @@ BLOCKS = {
     "d": Kind("table", LOW, 3),
     "D": Kind("flower bed", LOW, 2),
     "E": Kind("wood pile", LOW, 5),
-    "F": Kind("fountain", LOW, 12),
-    "g": Kind("gravestone", LOW, 4),
+    "F": Kind("fountain", LOW, 12, EXPLOSIONS),
+    "g": Kind("gravestone", LOW, 4, EXPLOSIONS),
     "G": Kind("generator", LOW, 8),
     "h": Kind("hay bale", LOW, 3),
     "H": Kind("beehive", LOW, 2),
-    "I": Kind("pillar", HIGH, 12),
+    "I": Kind("pillar", HIGH, 12, EXPLOSIONS),
     "j": Kind("bench", LOW, 3),
     "J": Kind("palm tree", HIGH, 6),
-    "k": Kind("boulder", LOW, 12),
+    "k": Kind("boulder", LOW, 0, UNBREAKABLE),
     "K": Kind("bicycle rack", LOW, 3),
     "l": Kind("log", LOW, 4),
-    "M": Kind("statue", HIGH, 12),
+    "M": Kind("statue", HIGH, 12, EXPLOSIONS),
     "n": Kind("counter", LOW, 5),
     "N": Kind("boat", LOW, 5),
     "o": Kind("water tank", LOW, 8),
@@ -147,13 +172,13 @@ BLOCKS = {
     "u": Kind("bed", LOW, 3),
     "v": Kind("car", LOW, 6),
     "V": Kind("van", HIGH, 8),
-    "W": Kind("well", LOW, 12),
+    "W": Kind("well", LOW, 12, EXPLOSIONS),
     "x": Kind("shelves", HIGH, 4),
     "X": Kind("wreck", HIGH, 10),
     "Y": Kind("climbing frame", LOW, 4),
     "z": Kind("dumpster", LOW, 8),
     "Z": Kind("planter", LOW, 6),
-    "!": Kind("standing stone", HIGH, 14),
+    "!": Kind("standing stone", HIGH, 0, UNBREAKABLE),
     "$": Kind("fuel pump", LOW, 5),
     "%": Kind("pipes", LOW, 8),
     "&": Kind("campfire", LOW, 2),
@@ -162,7 +187,7 @@ BLOCKS = {
     "@": Kind("boiler", HIGH, 10),
     "^": Kind("snowdrift", LOW, 5),
     "0": Kind("jar", LOW, 3),
-    "1": Kind("stone lantern", LOW, 6),
+    "1": Kind("stone lantern", LOW, 6, EXPLOSIONS),
     "2": Kind("snowmobile", LOW, 5),
     "3": Kind("market stall", LOW, 3),
     "4": Kind("radio mast", HIGH, 5),
@@ -174,7 +199,7 @@ BLOCKS = {
     "=": Kind("bus", HIGH, 12),
     "[": Kind("scaffolding", LOW, 4),
 }
-PARAPET = Kind("parapet", LOW, 6)
+PARAPET = Kind("parapet", LOW, 6, EXPLOSIONS)
 
 
 class Building(NamedTuple):
@@ -284,7 +309,7 @@ def _level(ground: Sequence[str], height: int) -> Level:
     )
 
 
-type _Found = tuple[Kind, Position | Edge]
+type _Found = tuple[Kind, tuple[Position, ...] | Edge]
 
 
 def _obstacle(number: int, found: _Found) -> ObstacleData:
@@ -293,25 +318,61 @@ def _obstacle(number: int, found: _Found) -> ObstacleData:
         id=number,
         kind=kind.name,
         height=kind.height,
-        crossable=kind.height < HIGH,
-        cover=HIGH_COVER if kind.height >= HIGH else LOW_COVER,
+        crossable=kind.crossable,
+        cover=kind.cover,
         hp=kind.hp,
-        toughness=ANYTHING,
-        tiles=(place,) if isinstance(place, Position) else (),
+        toughness=kind.toughness,
+        tiles=() if isinstance(place, Edge) else place,
         edge=place if isinstance(place, Edge) else None,
     )
 
 
 def _obstacles(marks: Sequence[str]) -> Iterable[_Found]:
+    """List what a drawing has on tiles and edges, each at its first tile in reading order."""
+    _check_joints(marks)
+    joined: set[Position] = set()
     for row, line in enumerate(marks):
         for column, mark in enumerate(line):
             x, y = column // 2, row // 2
             on_column, on_row = column % 2 == 1, row % 2 == 1
             if on_column and on_row:
-                if mark in BLOCKS:
-                    yield BLOCKS[mark], Position(x, y, 0)
+                if mark in BLOCKS and Position(x, y, 0) not in joined:
+                    tiles = _tiles_joined_to(Position(x, y, 0), marks)
+                    joined.update(tiles)
+                    yield BLOCKS[mark], tiles
             elif on_column != on_row and mark in WALLS:
                 yield WALLS[mark], Edge(x, y, 0, NORTH_EDGE if on_column else WEST_EDGE)
+
+
+def _tiles_joined_to(first: Position, marks: Sequence[str]) -> tuple[Position, ...]:
+    """Return a tile and every tile that joints connect it to, in reading order."""
+    found, queue = {first}, [first]
+    while queue:
+        x, y, level = queue.pop()
+        for dx, dy in DIRECTIONS:
+            beside = Position(x + dx, y + dy, level)
+            if marks[2 * y + 1 + dy][2 * x + 1 + dx] == JOINT and beside not in found:
+                found.add(beside)
+                queue.append(beside)
+    return tuple(sorted(found, key=lambda tile: (tile.y, tile.x)))
+
+
+def _check_joints(marks: Sequence[str]) -> None:
+    """Raise an error unless every joint is between two tiles with the same thing on them."""
+
+    def thing(row: int, column: int) -> str:
+        inside = 0 <= row < len(marks) and 0 <= column < len(marks[row])
+        return marks[row][column] if inside else NOTHING
+
+    for row, line in enumerate(marks):
+        for column, mark in enumerate(line):
+            down, across = column % 2, row % 2
+            if mark == JOINT and down != across:
+                before = thing(row - down, column - across)
+                if before not in BLOCKS or before != thing(row + down, column + across):
+                    raise ValueError(
+                        f"The joint in column {column} of row {row} does not join one thing."
+                    )
 
 
 def _parapets(roof: set[Position]) -> Iterable[_Found]:

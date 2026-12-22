@@ -2,13 +2,16 @@
 
 import { sameTile } from "./command.ts";
 import type { Scene } from "./draw.ts";
-import type { Edge, MapData, Position } from "./events.ts";
+import type { Edge, MapData, ObstacleData, Position } from "./events.ts";
 import { BLOCKS, GROUND, PLAIN_BLOCK, WALLS } from "./looks.ts";
-import { COLORS, FULL_CIRCLE, HIGH_COVER, TILE, center, tileNumber } from "./paint.ts";
+import { COLORS, FULL_CIRCLE, TILE, center, tileNumber } from "./paint.ts";
 import type { BattleState, Obstacle } from "./state.ts";
+import { describeCover, describeToughness } from "./words.ts";
 
 const HIGH = 8;
 const WEST_EDGE = 0;
+/** How close to a wall somebody has to point to mean the wall, in tiles. */
+const NEAR_WALL = 0.2;
 
 /** The letter of a place without a tile. */
 const NOTHING = " ";
@@ -142,17 +145,55 @@ export function drawLadders(context: CanvasRenderingContext2D, { map, level }: S
   }
 }
 
-function drawBlock(context: CanvasRenderingContext2D, { data }: Obstacle, tile: Position): void {
-  const [x, y] = center(tile);
+function has(tiles: readonly Position[], wanted: Position): boolean {
+  return tiles.some((tile) => sameTile(tile, wanted));
+}
+
+type Box = readonly [left: number, top: number, width: number, height: number];
+
+/** A place on the map, measured in tiles. */
+export type Point = readonly [x: number, y: number];
+
+/** Return what to fill between the tiles of an obstacle. Each tile is drawn `size` wide. */
+export function gapsBetween(tiles: readonly Position[], size: number): readonly Box[] {
+  return tiles.flatMap((tile) => {
+    const [column, row, level] = tile;
+    const [x, y] = center(tile);
+    const right = has(tiles, [column + 1, row, level]);
+    const below = has(tiles, [column, row + 1, level]);
+    const boxes: Box[] = [];
+    if (right) {
+      boxes.push([x, y - size / 2, TILE, size]);
+    }
+    if (below) {
+      boxes.push([x - size / 2, y, size, TILE]);
+    }
+    if (right && below && has(tiles, [column + 1, row + 1, level])) {
+      boxes.push([x, y, TILE, TILE]);
+    }
+    return boxes;
+  });
+}
+
+/** Draw something that stands on tiles as one shape. */
+function drawBlock(context: CanvasRenderingContext2D, { data }: Obstacle): void {
   const { color, round, size } = BLOCKS.get(data.kind) ?? PLAIN_BLOCK;
   const half = (TILE * size) / 2;
   context.fillStyle = color;
   context.beginPath();
-  if (round === true) {
-    context.arc(x, y, half, 0, FULL_CIRCLE);
-  } else {
-    context.roundRect(x - half, y - half, half * 2, half * 2, 3);
+  for (const tile of data.tiles) {
+    const [x, y] = center(tile);
+    if (round === true) {
+      context.moveTo(x + half, y);
+      context.arc(x, y, half, 0, FULL_CIRCLE);
+    } else {
+      context.roundRect(x - half, y - half, half * 2, half * 2, 3);
+    }
   }
+  for (const box of gapsBetween(data.tiles, half * 2)) {
+    context.rect(...box);
+  }
+  // One fill for the whole shape, so that a damaged one does not show where its parts overlap.
   context.fill();
 }
 
@@ -166,6 +207,8 @@ function drawWall(
   context.strokeStyle = color;
   context.lineWidth = width;
   context.lineCap = high ? "square" : "butt";
+  // Dots show that everybody can see through it.
+  context.setLineDash(data.height === 0 ? [3, 3] : []);
   context.beginPath();
   context.moveTo(x * TILE, y * TILE);
   if (axis === WEST_EDGE) {
@@ -174,6 +217,7 @@ function drawWall(
     context.lineTo((x + 1) * TILE, y * TILE);
   }
   context.stroke();
+  context.setLineDash([]);
 }
 
 function capitalized(name: string): string {
@@ -194,14 +238,24 @@ export function terrainOf(map: MapData, tile: Position): string {
   return terrain.cost > 0 ? `${name}, slow to cross` : name;
 }
 
-/** Name what stands on a tile and say how well it protects, or return nothing. */
-function nameOf(state: BattleState, tile: Position): string {
-  for (const { data } of state.obstacles.values()) {
-    if (data.tiles.some((covered) => sameTile(covered, tile))) {
-      return `${capitalized(data.kind)}, ${data.cover >= HIGH_COVER ? "high" : "low"} cover`;
-    }
+/** Say whether an obstacle is at a point on a level. */
+function isAt({ edge, tiles }: ObstacleData, [x, y]: Point, level: number): boolean {
+  if (edge === null) {
+    return has(tiles, [Math.floor(x), Math.floor(y), level]);
   }
-  return "";
+  const [left, top, on, axis] = edge;
+  const [across, along] = axis === WEST_EDGE ? [x - left, y - top] : [y - top, x - left];
+  return on === level && Math.abs(across) <= NEAR_WALL && along >= 0 && along < 1;
+}
+
+/** Say what is at a point, how well it protects and what breaks it, or return nothing. */
+export function nameOf(state: BattleState, point: Point, level: number): string {
+  const found = [...state.obstacles.values()].filter(({ data }) => isAt(data, point, level));
+  const data = (found.find(({ data: { edge } }) => edge !== null) ?? found[0])?.data;
+  if (data === undefined) {
+    return "";
+  }
+  return `${capitalized(data.kind)}, ${describeCover(data.cover)}, ${describeToughness(data.toughness)}`;
 }
 
 /** Name the building a tile belongs to, or return nothing. */
@@ -210,9 +264,15 @@ function buildingAt(map: MapData, tile: Position): string {
   return building?.name ?? "";
 }
 
-/** Say what is on a tile, what it is made of and which building it belongs to. */
-export function describeTile(map: MapData, state: BattleState, tile: Position): string {
-  const parts = [nameOf(state, tile), terrainOf(map, tile), buildingAt(map, tile)];
+/** Say what is at a point, what the ground there is made of and which building it belongs to. */
+export function describePlace(
+  map: MapData,
+  state: BattleState,
+  point: Point,
+  level: number,
+): string {
+  const tile: Position = [Math.floor(point[0]), Math.floor(point[1]), level];
+  const parts = [nameOf(state, point, level), terrainOf(map, tile), buildingAt(map, tile)];
   return parts.filter((part) => part !== "").join(" · ");
 }
 
@@ -223,12 +283,13 @@ export function drawObstacles(
 ): void {
   for (const obstacle of state.obstacles.values()) {
     const { edge, tiles, hp } = obstacle.data;
-    context.globalAlpha = 0.45 + (0.55 * obstacle.hp) / hp;
+    // What nothing can break has no hp at all.
+    context.globalAlpha = hp === 0 ? 1 : 0.45 + (0.55 * obstacle.hp) / hp;
     if (edge !== null && edge[2] === level) {
       drawWall(context, obstacle, edge);
     }
-    for (const tile of tiles.filter((covered) => covered[2] === level)) {
-      drawBlock(context, obstacle, tile);
+    if (tiles.some((covered) => covered[2] === level)) {
+      drawBlock(context, obstacle);
     }
   }
   context.globalAlpha = 1;

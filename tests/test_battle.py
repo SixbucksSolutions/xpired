@@ -26,8 +26,16 @@ from xpired.events import (
     UnitSpotted,
     Weapon,
 )
-from xpired.map_data import HIGH, LOW, WEST_EDGE, Edge
-from xpired.weapons import FRAG, RIFLE
+from xpired.map_data import (
+    ANYTHING,
+    EXPLOSIONS,
+    HIGH,
+    LOW,
+    UNBREAKABLE,
+    WEST_EDGE,
+    Edge,
+)
+from xpired.weapons import AUTOCANNON, FRAG, RIFLE
 
 
 def soldier(x: int, y: int, unit_id: int = 1, weapon: Weapon = RIFLE, **changes: int) -> UnitSetup:
@@ -166,6 +174,33 @@ def test_shot_stopped_by_cover_damages_the_cover() -> None:
             assert fight.units[2].hp == 5
             return
     pytest.fail("No seed produced a shot stopped by cover.")
+
+
+@pytest.mark.parametrize("toughness", [ANYTHING, EXPLOSIONS, UNBREAKABLE])
+def test_shots_are_stopped_by_cover_they_cannot_damage(toughness: int) -> None:
+    hp = 0 if toughness == UNBREAKABLE else 2
+    data = field(wall(1, Edge(9, 5, 0, WEST_EDGE), HIGH, hp, toughness))
+    results: set[str] = set()
+    # An autocannon damages the cover with every shot.
+    for seed in range(30):
+        fight = battle(data, soldier(3, 5, weapon=AUTOCANNON), alien(9, 5, hp=99), seed=seed)
+        events = fight.submit(Shoot(1, 2))
+        results.add(shots(events)[0].result)
+        damaged = [e for e in events if isinstance(e, ObstacleDamaged)]
+        assert damaged == ([ObstacleDamaged(1, 6, 0)] if toughness == ANYTHING else [])
+        assert (1 in fight.map.obstacles) == (toughness != ANYTHING)
+    assert "cover" in results
+
+
+@pytest.mark.parametrize("toughness", [ANYTHING, EXPLOSIONS, UNBREAKABLE])
+def test_grenades_break_everything_but_the_unbreakable(toughness: int) -> None:
+    hp = 0 if toughness == UNBREAKABLE else 8
+    data = field(replace(crate(1, 6, 5, LOW, hp), toughness=toughness))
+    fight = battle(data, soldier(1, 5), alien(11, 11))
+    events = fight.submit(ThrowGrenade(1, ground(5, 5)))
+    damaged = [e for e in events if isinstance(e, ObstacleDamaged)]
+    assert damaged == ([] if toughness == UNBREAKABLE else [ObstacleDamaged(1, 8, 0)])
+    assert (1 in fight.map.obstacles) == (toughness == UNBREAKABLE)
 
 
 def test_shot_records_the_line_it_took_around_a_corner() -> None:

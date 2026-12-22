@@ -97,7 +97,7 @@ BUS_STOP = draw(
 + +     + +
 
 +         +
- = = =
+ =.=.=
 + + + + +i+
 """,
     roof=False,

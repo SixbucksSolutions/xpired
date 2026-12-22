@@ -1,7 +1,16 @@
 import { blastRadius } from "./attacks.ts";
 import { pathTo, sameTile, shotAt } from "./command.ts";
 import type { Position, UnitChoices } from "./events.ts";
-import { COLORS, FULL_CIRCLE, HIGH_COVER, LOW_COVER, TILE, center, drawLabel } from "./paint.ts";
+import {
+  COLORS,
+  FULL_CIRCLE,
+  HIGH_COVER,
+  LOW_COVER,
+  POOR_COVER,
+  TILE,
+  center,
+  drawLabel,
+} from "./paint.ts";
 import type { BattleState } from "./state.ts";
 import { known } from "./state.ts";
 
@@ -14,6 +23,7 @@ export interface Plan {
 
 /** How wide a cover mark is, by how much the cover protects. */
 const SHIELDS: ReadonlyMap<number, number> = new Map([
+  [POOR_COVER, 0.05],
   [LOW_COVER, 0.3],
   [HIGH_COVER, 0.75],
 ]);
@@ -49,7 +59,7 @@ function drawBlast(context: CanvasRenderingContext2D, tile: Position, blast: num
   context.stroke();
 }
 
-/** Mark each side of a tile that has cover: a short bar for low cover, a long one for high. */
+/** Mark each side of a tile that has cover. The better the cover, the longer the mark. */
 function drawCover(
   context: CanvasRenderingContext2D,
   tile: Position,

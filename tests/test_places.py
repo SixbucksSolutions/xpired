@@ -12,7 +12,9 @@ from xpired.drawing import (
     COBBLES,
     GRASS,
     INDOORS,
+    JOINT,
     LADDER,
+    PARAPET,
     ROOF,
     SAND,
     WALLS,
@@ -22,7 +24,7 @@ from xpired.drawing import (
     to_map,
     turn,
 )
-from xpired.map_data import NOTHING, Position
+from xpired.map_data import NOTHING, UNBREAKABLE, Position
 from xpired.places.place import LONGEST, SAME, Place, draw
 from xpired.themes import THEMES
 
@@ -42,6 +44,11 @@ def test_no_two_places_are_the_same() -> None:
     assert sorted(names) == sorted(set(names))
     ways = [{tuple(turn(place.rows, way)) for way in range(WAYS)} for _, place in FOUND]
     assert sum(map(len, ways)) == len({drawing for facing in ways for drawing in facing})
+
+
+def test_only_what_nothing_can_break_has_no_hp() -> None:
+    for kind in (*WALLS.values(), *BLOCKS.values(), PARAPET):
+        assert (kind.hp == 0) == (kind.toughness == UNBREAKABLE), kind.name
 
 
 def test_every_place_is_on_some_map() -> None:
@@ -81,6 +88,11 @@ def test_every_letter_is_in_a_place_where_it_means_something(place: Place) -> No
             allowed = {*BLOCKS, GRASS, LADDER, WATER} if on_tile else {*WALLS}
             if on_corner:
                 allowed = {"+", GRASS}
+            if letter == JOINT and x % 2 != y % 2:
+                sides = {place.rows[y - x % 2][x - y % 2], place.rows[y + x % 2][x + y % 2]}
+                assert len(sides) == 1, f"The joint in column {x} of row {y} joins two things"
+                assert sides <= BLOCKS.keys()
+                continue
             assert letter in {*allowed, " "}, f"{letter} in column {x} of row {y}"
 
 

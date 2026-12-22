@@ -18,6 +18,7 @@ from xpired.drawing import (
     CREEK,
     CROPS,
     FORD,
+    JOINT,
     LADDER,
     SIDEWAYS,
     SOLDIER,
@@ -29,7 +30,7 @@ from xpired.drawing import (
     to_map,
     turn,
 )
-from xpired.map_data import DIRECTIONS, HIGH, NOTHING, MapData, Position, distance_squared
+from xpired.map_data import DIRECTIONS, NOTHING, MapData, Position, distance_squared
 from xpired.places.place import SAME, Place
 from xpired.places.theme import Theme
 from xpired.themes import THEMES
@@ -220,7 +221,9 @@ def _build(land: _Land, site: _Site) -> None:
             land.ground[y][x] = letter
     for row, line in enumerate(site.rows):
         for column, mark in enumerate(line):
-            if (row % 2 or column % 2) and (mark in WALLS or mark in BLOCKS or mark == LADDER):
+            joint = mark == JOINT and row % 2 != column % 2
+            solid = mark in WALLS or mark in BLOCKS or mark == LADDER
+            if joint or (solid and (row % 2 or column % 2)):
                 land.marks[2 * site.box.top + row][2 * site.box.left + column] = mark
 
 
@@ -515,7 +518,7 @@ def _fill_pockets(land: _Land) -> None:
         for dx, dy in DIRECTIONS:
             beside = (x + dx, y + dy)
             wall = WALLS.get(land.marks[2 * y + 1 + dy][2 * x + 1 + dx])
-            blocked = wall is not None and wall.height == HIGH
+            blocked = wall is not None and not wall.crossable
             if land.inside(beside) and beside not in reached and not blocked and not solid(beside):
                 reached.add(beside)
                 queue.append(beside)
