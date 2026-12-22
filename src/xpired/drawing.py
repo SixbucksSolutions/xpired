@@ -123,6 +123,7 @@ class Kind(NamedTuple):
     height: int
     hp: int
     toughness: int = ANYTHING
+    glass: bool = False
 
     @property
     def crossable(self) -> bool:
@@ -131,7 +132,7 @@ class Kind(NamedTuple):
     @property
     def cover(self) -> int:
         if self.height == SEE_THROUGH:
-            return POOR_COVER
+            return 0 if self.glass else POOR_COVER
         return HIGH_COVER if self.height >= HIGH else LOW_COVER
 
 
@@ -139,7 +140,9 @@ WALLS = {
     "-": Kind("wall", HIGH, 6, EXPLOSIONS),
     "|": Kind("wall", HIGH, 6, EXPLOSIONS),
     # The wall under the glass is as tough as the wall around it.
-    "w": Kind("window", LOW, 6, EXPLOSIONS),
+    "w": Kind("window", LOW, 6, EXPLOSIONS, glass=True),
+    # Glass from the floor to the ceiling.
+    "g": Kind("glass wall", SEE_THROUGH, 1, glass=True),
     "s": Kind("stone wall", LOW, 6, EXPLOSIONS),
     "e": Kind("hedge", LOW, 4),
     "f": Kind("fence", LOW, 2),
@@ -415,6 +418,7 @@ def _obstacle(number: int, found: _Found) -> ObstacleData:
         cover=kind.cover,
         hp=kind.hp,
         toughness=kind.toughness,
+        glass=kind.glass,
         tiles=() if isinstance(place, Edge) else place,
         edge=place if isinstance(place, Edge) else None,
     )

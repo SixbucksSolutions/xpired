@@ -1,13 +1,14 @@
 /** Draws the ground and everything that stands on it, apart from the units. */
 
 import { sameTile } from "./command.ts";
+import { colorHeights, drawContours } from "./contours.ts";
 import type { Scene } from "./draw.ts";
 import type { Edge, MapData, ObstacleData, Position } from "./events.ts";
 import { BLOCKS, GROUND, PLAIN_BLOCK, WALLS } from "./looks.ts";
 import { COLORS, FULL_CIRCLE, TILE, center, fillTile, tileNumber } from "./paint.ts";
-import { describeHeight, drawRelief, shadeHeight } from "./relief.ts";
+import { describeHeight, drawRelief } from "./relief.ts";
 import type { BattleState, Obstacle } from "./state.ts";
-import { describeCollapse, describeCover, describeToughness } from "./words.ts";
+import { buildingAt, describeCover, describeToughness } from "./words.ts";
 
 const HIGH = 8;
 const WEST_EDGE = 0;
@@ -82,19 +83,22 @@ function tilesOn(map: MapData, level: number): readonly Position[] {
 }
 
 export function drawTiles(context: CanvasRenderingContext2D, scene: Scene, level: number): void {
-  const { map, perspective } = scene;
+  const { map, perspective, heights } = scene;
   for (const tile of tilesOn(map, level)) {
     const [x, y] = tile;
     const ground = groundOf(map, tile);
     fillTile(context, tile, GROUND.get(ground) ?? COLORS.grass);
-    shadeHeight(context, map, tile);
     drawTexture(context, tile, ground);
-    if (perspective === "everything") {
+    if (perspective === "everything" && !heights) {
       tintSight(context, scene, tile);
     }
     context.strokeStyle = COLORS.grid;
     context.lineWidth = 1;
     context.strokeRect(x * TILE + 0.5, y * TILE + 0.5, TILE - 1, TILE - 1);
+  }
+  if (heights) {
+    colorHeights(context, map, level);
+    drawContours(context, map, level);
   }
   drawRelief(context, map, level);
 }
@@ -198,8 +202,8 @@ function drawWall(
   context.strokeStyle = color;
   context.lineWidth = width;
   context.lineCap = high ? "square" : "butt";
-  // Dots show that everybody can see through it.
-  context.setLineDash(data.height === 0 ? [3, 3] : []);
+  // Dots show that everybody can see through it. Glass is a thin solid line instead.
+  context.setLineDash(data.height === 0 && !data.glass ? [3, 3] : []);
   context.beginPath();
   context.moveTo(x * TILE, y * TILE);
   if (axis === WEST_EDGE) {
@@ -246,15 +250,11 @@ export function nameOf(state: BattleState, point: Point, level: number): string 
   if (data === undefined) {
     return "";
   }
-  return `${capitalized(data.kind)}, ${describeCover(data.cover)}, ${describeToughness(data.toughness)}`;
-}
-
-/** Name the building a tile belongs to and warn if it is about to collapse, or return nothing. */
-function buildingAt(map: MapData, state: BattleState, tile: Position): string {
-  const number = map.structures.findIndex(({ tiles }) => has(tiles, tile));
-  const name = map.structures[number]?.name ?? "";
-  const side = state.weakened.get(number);
-  return side === undefined ? name : `${name}, about to collapse ${describeCollapse(side)}`;
+  const breaks =
+    data.glass && data.height === 0
+      ? "any shot through it breaks it"
+      : describeToughness(data.toughness);
+  return `${capitalized(data.kind)}, ${describeCover(data.cover)}, ${breaks}`;
 }
 
 /** Say what is at a point, what the ground is made of, how high it is and what building it is. */
@@ -269,7 +269,7 @@ export function describePlace(
     nameOf(state, point, level),
     terrainOf(map, tile),
     describeHeight(map, tile),
-    buildingAt(map, state, tile),
+    buildingAt(state, tile),
   ];
   return parts.filter((part) => part !== "").join(" · ");
 }

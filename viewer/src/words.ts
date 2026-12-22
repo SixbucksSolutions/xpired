@@ -1,4 +1,5 @@
-import type { BattleEnded, Event, ShotFired, Side } from "./events.ts";
+import { sameTile } from "./command.ts";
+import type { BattleEnded, Event, Position, ShotFired, Side } from "./events.ts";
 import { HIGH_COVER, LOW_COVER } from "./paint.ts";
 import type { BattleState } from "./state.ts";
 import { known } from "./state.ts";
@@ -49,6 +50,16 @@ export function describeToughness(toughness: number): string {
 /** Say when a building that is about to collapse comes down. */
 export function describeCollapse(side: Side): string {
   return `when the ${side} end their turn`;
+}
+
+/** Name the building a tile belongs to and warn if it is about to collapse, or return nothing. */
+export function buildingAt(state: BattleState, tile: Position): string {
+  const number = state.map.structures.findIndex(({ tiles }) =>
+    tiles.some((own) => sameTile(own, tile)),
+  );
+  const name = state.map.structures[number]?.name ?? "";
+  const side = state.weakened.get(number);
+  return side === undefined ? name : `${name}, about to collapse ${describeCollapse(side)}`;
 }
 
 function buildingName(state: BattleState, number: number): string {

@@ -131,7 +131,7 @@ SHOPPING_ROW = draw(
 w     |   |     w.
 +     +   +     + +
 |  n      |n   d|.
-+-+w+ +-+ +w+ +-+ +
++g+g+ +g+ +g+ +g+ +
  I     I       I .
 + . + + + . + + + +
  . vs. .s. vs. . .

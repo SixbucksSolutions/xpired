@@ -31,6 +31,10 @@ These rules go with it:
 - Movement, sight and cover MUST NOT read structures. A building that collapses changes the tiles,
   obstacles and links, and they read those.
 - A level MUST NOT be used to work out how high a tile is.
+- `glass` says that an obstacle has glass in it, as a window has above its low wall. With a height
+  of 0, there is nothing but glass. Then the cover MUST be 0, and every shot that goes through it
+  breaks it, whatever the shot's result. A wire fence also has a height of 0, but bullets pass
+  through it, so the rules need a field that tells the two apart.
 
 `grid.py` puts the separate lists together into one answer for each tile and each edge.
 `paths.py` answers questions about movement and `sight.py` about sight.

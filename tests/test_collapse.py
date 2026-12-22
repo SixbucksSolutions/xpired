@@ -223,6 +223,7 @@ def test_supports_become_rubble_and_everything_else_is_gone() -> None:
     for rubble in event.rubble:
         assert (rubble.height, rubble.crossable, rubble.cover) == (LOW, True, LOW_COVER)
         assert rubble.toughness == EXPLOSIONS
+        assert not rubble.glass
         assert rubble.edge == before[rubble.id].edge
         assert fight.map.obstacle_hp[rubble.id] == rubble.hp
     # The table, the parapets, the roof and the ladder.

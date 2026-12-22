@@ -13,6 +13,7 @@ const CRATE: ObstacleData = {
   cover: 40,
   hp: 4,
   toughness: 0,
+  glass: false,
   tiles: [[2, 3, 0]],
   edge: null,
 };
@@ -67,6 +68,11 @@ void test("Pointing at something says how well it protects and what breaks it", 
   assert.equal(
     nameOf(stateWith(fence), [2, 3.5], 0),
     "Wire fence, poor cover, anything can break it",
+  );
+  const glass = { ...fence, kind: "glass wall", cover: 0, glass: true };
+  assert.equal(
+    nameOf(stateWith(glass), [2, 3.5], 0),
+    "Glass wall, no cover, any shot through it breaks it",
   );
   assert.equal(nameOf(state, [2.1, 4.5], 0), "");
   assert.equal(nameOf(state, [2.5, 3.5], 1), "");

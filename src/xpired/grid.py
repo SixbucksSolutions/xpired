@@ -235,6 +235,7 @@ def _rubble_of(support: ObstacleData) -> ObstacleData:
         cover=LOW_COVER,
         hp=RUBBLE_HP,
         toughness=EXPLOSIONS,
+        glass=False,
     )
 
 
