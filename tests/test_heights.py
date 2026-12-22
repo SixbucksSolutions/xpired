@@ -126,6 +126,25 @@ def test_somebody_in_a_ditch_is_in_cover_and_can_still_fight() -> None:
     assert ditch.sight.visible_from(crouching, 9) == ditch.floors
 
 
+def test_whatever_stands_in_a_ditch_counts_only_with_what_sticks_out() -> None:
+    log, container = (
+        ["           ", "     l     ", "           "],
+        ["           ", "     C     ", "           "],
+    )
+    ends, beside = (ground(0, 0), ground(4, 0)), ground(1, 0)
+    level, ditch = "+++++", "++-++"
+    # On level ground a log is low cover, and a container is high cover that nobody sees past.
+    assert land([level], log).cover(beside, ends[1])[0] == LOW_COVER
+    assert land([level], container).cover(beside, ends[1])[0] == HIGH_COVER
+    assert not land([level], container).sight.can_see(*ends)
+    # A log fills a ditch up to the rim, and a container sticks out as far as a low wall.
+    assert land([ditch], log).cover(beside, ends[1]) == (0, None)
+    assert land([ditch], container).cover(beside, ends[1]) == (LOW_COVER, 1)
+    assert land([ditch], container).sight.can_see(*ends)
+    # Somebody down there with it still gets all of its cover.
+    assert land(["+--++"], container).cover(beside, ends[1]) == (HIGH_COVER, 1)
+
+
 def test_only_a_storey_of_height_gives_the_bonus() -> None:
     shooter = unit(1, "soldiers", ground(0, 0))
     chances = [
@@ -257,7 +276,13 @@ def _is_easy(grid: BattleMap, a: Position, dx: int, dy: int) -> bool:
 
 def _wall_cover(grid: BattleMap, tile: Position, dx: int, dy: int) -> int:
     barrier = grid.barriers.get(edge_beside(tile, dx, dy))
-    return max(grid.obstacles[owner].cover for owner in barrier.owners) if barrier else 0
+    covers = [0]
+    for obstacle in (grid.obstacles[owner] for owner in barrier.owners) if barrier else ():
+        depth = -(_rise(grid, tile, dx, dy) or 0) if obstacle.tiles else 0
+        sticks_out = obstacle.height - depth
+        most = HIGH_COVER if sticks_out >= 8 else LOW_COVER if sticks_out >= 3 else 0
+        covers.append(min(obstacle.cover, most) if depth >= 3 else obstacle.cover)
+    return max(covers)
 
 
 def rough_maps() -> list[BattleMap]:
