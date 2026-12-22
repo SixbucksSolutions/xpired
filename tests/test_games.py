@@ -30,9 +30,10 @@ from xpired.events import (
     UnitLost,
     UnitMoved,
 )
-from xpired.games import GameError, Games, PlayerUpdate, UnitChoices
+from xpired.games import GameError, Games, PlayerUpdate, UnitChoices, choices_for
 from xpired.map_data import HIGH, Position
 from xpired.scenario import new_battle
+from xpired.weapons import FRAG
 
 LOAD_LIMIT_SECONDS = 0.5
 
@@ -216,3 +217,13 @@ def test_loading_and_starting_stay_under_the_limit(tmp_path: Path) -> None:
     codec.save(tmp_path / "1.jsonl", longest.events)
     assert fastest(lambda: Games(tmp_path).load(1)) < LOAD_LIMIT_SECONDS
     assert fastest(lambda: Games(tmp_path).start(1)) < LOAD_LIMIT_SECONDS
+
+
+def test_choices_follow_the_grenade_that_would_be_thrown() -> None:
+    short = replace(FRAG, reach=2)
+    setup = replace(unit(1, "soldiers", ground(1, 5)), grenades=(short, FRAG))
+    fight = battle(field(), setup, unit(2, "aliens", ground(11, 5)))
+    choices = choices_for(fight, fight.units[1])
+    assert choices.grenades == (short, FRAG)
+    assert ground(3, 5) in choices.throws
+    assert ground(4, 5) not in choices.throws

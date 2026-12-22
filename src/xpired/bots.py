@@ -10,9 +10,6 @@ from dataclasses import dataclass
 
 from xpired.battle import (
     ACTIONS_PER_TURN,
-    GRENADE_DAMAGE,
-    GRENADE_RADIUS_SQUARED,
-    GRENADE_RANGE,
     Battle,
     ShotOdds,
     Unit,
@@ -165,17 +162,18 @@ class Bot:
     def _grenade(self, unit: Unit, view: View, chance: int) -> tuple[Order, str] | None:
         if not unit.grenades:
             return None
+        grenade = unit.grenades[0]
         friends = {friend.position for friend in view.units}
         best: tuple[int, Position] | None = None
         for enemy in view.enemies:
             at = enemy.position
-            if distance_squared(unit.position, at) > GRENADE_RANGE**2 or at not in view.sight:
+            if distance_squared(unit.position, at) > grenade.reach**2 or at not in view.sight:
                 continue
-            blast = blast_tiles(view.map, at, GRENADE_RADIUS_SQUARED)
+            blast = blast_tiles(view.map, at, grenade.blast)
             if friends & blast:
                 continue
             caught = [other for other in view.enemies if other.position in blast]
-            kills = sum(other.hp <= GRENADE_DAMAGE for other in caught)
+            kills = sum(other.hp <= grenade.damage for other in caught)
             value = len(caught) + kills
             if (value >= WORTH_A_GRENADE or chance < POOR_SHOT) and (
                 best is None or value > best[0]

@@ -1,4 +1,4 @@
-import { BLAST_RADIUS } from "./attacks.ts";
+import { blastRadius } from "./attacks.ts";
 import { pathTo, sameTile, shotAt } from "./command.ts";
 import type { Position, UnitChoices } from "./events.ts";
 import { COLORS, FULL_CIRCLE, HIGH_COVER, LOW_COVER, TILE, center, drawLabel } from "./paint.ts";
@@ -38,13 +38,13 @@ export function drawReach(context: CanvasRenderingContext2D, plan: Plan, level: 
   context.globalAlpha = 1;
 }
 
-function drawBlast(context: CanvasRenderingContext2D, tile: Position): void {
+function drawBlast(context: CanvasRenderingContext2D, tile: Position, blast: number): void {
   const [x, y] = center(tile);
   context.strokeStyle = COLORS.danger;
   context.fillStyle = "rgb(255 111 77 / 22%)";
   context.lineWidth = 2;
   context.beginPath();
-  context.arc(x, y, TILE * BLAST_RADIUS, 0, FULL_CIRCLE);
+  context.arc(x, y, TILE * blastRadius(blast), 0, FULL_CIRCLE);
   context.fill();
   context.stroke();
 }
@@ -95,8 +95,9 @@ export function drawAim(context: CanvasRenderingContext2D, state: BattleState, p
   const { choices, throwing, hover } = plan;
   const { position } = known(state.units, choices.unit);
   if (throwing) {
-    if (hover !== null && choices.throws.some((tile) => sameTile(tile, hover))) {
-      drawBlast(context, hover);
+    const [grenade] = choices.grenades;
+    if (grenade && hover !== null && choices.throws.some((tile) => sameTile(tile, hover))) {
+      drawBlast(context, hover, grenade.blast);
     }
     return;
   }

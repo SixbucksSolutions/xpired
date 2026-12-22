@@ -73,7 +73,7 @@ export function showOrders(bar: HTMLElement, turn: Turn, controls: Controls): vo
   const { setup } = known(state.units, unit);
   const { weapon } = setup;
   const status = document.createElement("p");
-  status.textContent = `${setup.name}: ${count(actions, "action")}, ${count(ammo, "shot")} loaded, ${count(grenades, "grenade")}`;
+  status.textContent = `${setup.name}: ${count(actions, "action")}, ${count(ammo, "shot")} loaded, ${count(grenades.length, "grenade")}`;
   const about = document.createElement("small");
   const trait =
     actions < weapon.actions

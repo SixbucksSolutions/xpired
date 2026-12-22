@@ -268,7 +268,7 @@ export interface UnitChoices {
   readonly unit: number;
   readonly actions: number;
   readonly ammo: number;
-  readonly grenades: number;
+  readonly grenades: readonly Grenade[];
   readonly steps: readonly Step[];
   readonly shots: readonly ShotChoice[];
   readonly throws: readonly Position[];

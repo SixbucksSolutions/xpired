@@ -13,7 +13,6 @@ from threading import Lock
 
 from xpired import codec
 from xpired.battle import (
-    GRENADE_RANGE,
     Battle,
     Unit,
     critical_chance,
@@ -22,7 +21,7 @@ from xpired.battle import (
     shot_odds,
 )
 from xpired.bots import HUNTER, Bot
-from xpired.events import FORMAT, Event, Order, Side, other_side
+from xpired.events import FORMAT, Event, Grenade, Order, Side, other_side
 from xpired.map_data import Position, distance_squared
 from xpired.scenario import new_battle
 
@@ -62,7 +61,7 @@ class UnitChoices:
     unit: int
     actions: int
     ammo: int
-    grenades: int
+    grenades: tuple[Grenade, ...]
     steps: tuple[Step, ...]
     shots: tuple[ShotChoice, ...]
     throws: tuple[Position, ...]
@@ -109,7 +108,9 @@ def choices_for(battle: Battle, unit: Unit) -> UnitChoices:
         throws=tuple(
             tile
             for tile in sorted(battle.sight[unit.side])
-            if ready and unit.grenades and distance_squared(unit.position, tile) <= GRENADE_RANGE**2
+            if ready
+            and unit.grenades
+            and distance_squared(unit.position, tile) <= unit.grenades[0].reach ** 2
         ),
         overwatch=unit.can_fire,
         reload=ready and unit.ammo < unit.setup.weapon.clip,

@@ -4,8 +4,13 @@ import type { BattleState } from "./state.ts";
 import { known } from "./state.ts";
 import { traceOf } from "./weapons.ts";
 
-/** How many tiles an explosion covers, measured from its middle. */
-export const BLAST_RADIUS = 2.3;
+/**
+ * How many tiles to draw an explosion out from its middle. `blast` is a squared
+ * distance, and the extra reaches over the outermost tiles it hurts.
+ */
+export function blastRadius(blast: number): number {
+  return Math.sqrt(blast) + 0.3;
+}
 
 const LABELS = { cover: "Cover", critical: "Critical", hit: "Hit", miss: "Miss" } as const;
 
@@ -52,12 +57,12 @@ function drawShot(context: CanvasRenderingContext2D, state: BattleState, shot: S
   drawLabel(context, text, target, isHit(shot) ? COLORS.danger : COLORS.text);
 }
 
-function drawExplosion(context: CanvasRenderingContext2D, { at }: GrenadeExploded): void {
+function drawExplosion(context: CanvasRenderingContext2D, { at, blast }: GrenadeExploded): void {
   const [x, y] = center(at);
   context.fillStyle = COLORS.danger;
   context.globalAlpha = 0.45;
   context.beginPath();
-  context.arc(x, y, TILE * BLAST_RADIUS, 0, FULL_CIRCLE);
+  context.arc(x, y, TILE * blastRadius(blast), 0, FULL_CIRCLE);
   context.fill();
   context.globalAlpha = 1;
 }
