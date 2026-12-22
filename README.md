@@ -5,11 +5,11 @@ X-COM series, from the 1994 original through the modern Firaxis games.
 You lead a small squad against an alien force on maps where cover, line of
 sight and the next roll of the dice decide who goes home.
 
-**Status: early in wave 1.** Two computer-controlled squads can fight one
-battle on a small farm at night, and you can watch it in a browser. You cannot
-give orders yet.
+**Status: early in wave 1.** You can lead four soldiers against five aliens on
+a small farm at night, or watch two computer-controlled squads fight it out.
+There is one map and one kind of alien so far.
 
-## Watch a battle
+## Play
 
 You need [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/) 26
 or newer. On Windows, with PowerShell 7:
@@ -18,13 +18,31 @@ or newer. On Windows, with PowerShell 7:
 ./play.ps1
 ```
 
-This starts the engine and the viewer, then opens your browser. Press Ctrl+C to
-stop both. On other systems, run `uv run xpired serve` in one terminal, and
+This starts the engine and the viewer, then opens a battle in your browser.
+Press Ctrl+C to stop both. On other systems, run `uv run xpired serve` in one terminal, and
 `npm ci` followed by `npm run dev` in the `viewer` folder in another.
 
-Pause and step through the battle, or click a line in the log to jump to it.
-**See as** switches between everything that happened and what one side could
-see at the time.
+Each soldier has two actions a turn. Point at a highlighted tile to see the path
+there and the cover it gives, and click to move. Each alien the soldier can shoot
+shows the chance to hit, and a click fires.
+
+| Key | What it does |
+| --- | --- |
+| N | Pick the next soldier who can still act |
+| G | Aim a grenade, or put it away |
+| O | Go on overwatch, and fire at an alien that moves into view |
+| R | Reload |
+| E | End the turn |
+| F | Switch between the ground and the roof |
+| Space | Skip ahead to your next decision |
+| Left and right arrows | Step back and forward through what happened |
+
+Every order is saved as you give it. Opening the page again continues your last
+unfinished battle, and **Saves** lists the others.
+
+**Watch bots** plays a battle without you. Once a battle is over, **See as**
+switches between everything that happened and what one side could see at the
+time. Click a line in the log to jump to it.
 
 The engine also works without the viewer:
 

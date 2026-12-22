@@ -103,6 +103,17 @@ button:hover,
   outline-offset: 2px;
 }
 
+button:disabled,
+select:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+button[aria-pressed="true"] {
+  border-color: var(--amber);
+  box-shadow: inset 0 0 0 1px var(--amber);
+}
+
 .primary {
   border-color: var(--amber);
   font-weight: 600;
@@ -121,6 +132,10 @@ button:hover,
   width: 9.5rem;
 }
 
+#saves {
+  max-width: 11rem;
+}
+
 #message {
   margin-bottom: 1rem;
   padding: 0.6rem 0.9rem;
@@ -137,7 +152,7 @@ main {
 
 .field {
   /* Keep the whole map and its controls on screen without scrolling. */
-  width: min(100%, calc((100vh - 12rem) * 1.2));
+  width: min(100%, calc((100vh - 20rem) * 1.2));
   margin-inline: auto;
 }
 
@@ -145,6 +160,26 @@ canvas {
   display: block;
   width: 100%;
   border-radius: 6px;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-content: start;
+  align-items: stretch;
+  min-height: 5.75rem;
+  margin-top: 0.75rem;
+}
+
+.bar p {
+  flex: 1 1 100%;
+}
+
+.bar small {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--quiet);
 }
 
 .transport {
@@ -212,6 +247,20 @@ canvas {
   background: #7fc7d9;
 }
 
+.legend .reach {
+  background: rgb(116 183 255 / 40%);
+}
+
+.legend .last-seen {
+  border: 1.5px dashed var(--aliens);
+  border-radius: 50%;
+  font-size: 0.65rem;
+  font-style: normal;
+  line-height: 11px;
+  color: var(--aliens);
+  text-align: center;
+}
+
 aside {
   display: flex;
   flex-direction: column;
@@ -246,6 +295,18 @@ aside {
   border-radius: 4px;
 }
 
+.squads button {
+  padding: 0;
+  border: 0;
+  text-align: left;
+  background: none;
+}
+
+.squads .none {
+  display: block;
+  color: var(--quiet);
+}
+
 .squads .acting {
   background: var(--line);
 }
@@ -255,7 +316,7 @@ aside {
   color: var(--quiet);
 }
 
-.dead span:first-child {
+.dead .name {
   text-decoration: line-through;
 }
 

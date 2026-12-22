@@ -1,0 +1,100 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { nextUnit, orderAt, pathTo } from "../src/command.ts";
+import type { Position, UnitChoices, UnitSetup } from "../src/events.ts";
+import type { BattleState } from "../src/state.ts";
+
+const HOME: Position = [0, 0, 0];
+
+function choicesFor(unit: number, actions = 2): UnitChoices {
+  return {
+    unit,
+    actions,
+    ammo: 4,
+    grenades: 1,
+    steps: [
+      { before: HOME, cost: 2, cover: [0, 0, 0, 0], to: [1, 0, 0] },
+      { before: [1, 0, 0], cost: 4, cover: [8, 0, 0, 0], to: [2, 0, 0] },
+      { before: [2, 0, 0], cost: 8, cover: [0, 0, 0, 0], to: [2, 0, 1] },
+    ],
+    shots: [{ chance: 65, cover: 4, critical: 10, flanked: false, target: 5 }],
+    throws: [[5, 0, 0]],
+    overwatch: true,
+    reload: false,
+  };
+}
+
+function unitAt(id: number, position: Position): BattleState["units"] {
+  const setup: UnitSetup = {
+    id,
+    name: "Lurker",
+    side: "aliens",
+    position,
+    hp: 4,
+    aim: 65,
+    sight: 11,
+    speed: 14,
+    damage_low: 2,
+    damage_high: 4,
+    critical: 10,
+    clip: 3,
+    grenades: 0,
+  };
+  return new Map([[id, { hp: 4, overwatch: false, position, setup }]]);
+}
+
+const state: BattleState = {
+  acting: null,
+  obstacles: new Map(),
+  side: "soldiers",
+  sight: {
+    aliens: { spotted: new Set(), tiles: new Set() },
+    soldiers: { spotted: new Set([5]), tiles: new Set() },
+  },
+  turn: 1,
+  units: unitAt(5, [5, 0, 1]),
+};
+
+void test("A path lists every step in order, across floors", () => {
+  assert.deepEqual(pathTo(choicesFor(1), [2, 0, 1]), [
+    [1, 0, 0],
+    [2, 0, 0],
+    [2, 0, 1],
+  ]);
+  assert.deepEqual(pathTo(choicesFor(1), [9, 9, 0]), []);
+});
+
+void test("A click moves, shoots or does nothing, depending on the tile", () => {
+  const choices = choicesFor(1);
+  assert.deepEqual(orderAt(choices, state, [1, 0, 0], false), {
+    path: [[1, 0, 0]],
+    type: "move",
+    unit: 1,
+  });
+  // The enemy is on the roof, but clicking on it from the ground floor still counts.
+  assert.deepEqual(orderAt(choices, state, [5, 0, 0], false), {
+    target: 5,
+    type: "shoot",
+    unit: 1,
+  });
+  assert.equal(orderAt(choices, state, [9, 9, 0], false), null);
+});
+
+void test("While throwing, a click only ever throws", () => {
+  const choices = choicesFor(1);
+  assert.deepEqual(orderAt(choices, state, [5, 0, 0], true), {
+    at: [5, 0, 0],
+    type: "throw_grenade",
+    unit: 1,
+  });
+  assert.equal(orderAt(choices, state, [1, 0, 0], true), null);
+});
+
+void test("The next unit is the next one that can act", () => {
+  const squad = [choicesFor(1, 0), choicesFor(2), choicesFor(3, 0), choicesFor(4)];
+  assert.equal(nextUnit(squad, null), 2);
+  assert.equal(nextUnit(squad, 2), 4);
+  assert.equal(nextUnit(squad, 4), 2);
+  assert.equal(nextUnit([choicesFor(1, 0)], 1), null);
+});

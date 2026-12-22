@@ -1,0 +1,101 @@
+import type { Order, ShotChoice, UnitChoices } from "./events.ts";
+import type { BattleState } from "./state.ts";
+import { known } from "./state.ts";
+
+/** What the bar needs to know about the person's turn. */
+export interface Turn {
+  readonly state: BattleState;
+  readonly choices: UnitChoices;
+  readonly throwing: boolean;
+  /** Whether any unit can still act. */
+  readonly unfinished: boolean;
+}
+
+export interface Controls {
+  readonly give: (order: Order) => void;
+  readonly toggleThrow: () => void;
+}
+
+function button(text: string, detail: string, action: (() => void) | null): HTMLButtonElement {
+  const element = document.createElement("button");
+  element.type = "button";
+  element.textContent = text;
+  element.disabled = action === null;
+  if (detail !== "") {
+    const small = document.createElement("small");
+    small.textContent = detail;
+    element.append(small);
+  }
+  if (action !== null) {
+    element.addEventListener("click", action);
+  }
+  return element;
+}
+
+function count(amount: number, one: string): string {
+  return `${amount} ${one}${amount === 1 ? "" : "s"}`;
+}
+
+function describeCover({ cover, flanked }: ShotChoice): string {
+  if (flanked) {
+    return "no cover";
+  }
+  return cover === 8 ? "high cover" : "low cover";
+}
+
+/** Show a line of text in place of the orders, with an optional button. */
+export function showNote(bar: HTMLElement, text: string, action?: [string, () => void]): void {
+  const note = document.createElement("p");
+  note.textContent = text;
+  bar.replaceChildren(note, ...(action === undefined ? [] : [button(action[0], "", action[1])]));
+}
+
+/** Return what a button for an order without a target does, or null if it is not allowed. */
+function simpleOrder(
+  type: "overwatch" | "reload",
+  choices: UnitChoices,
+  controls: Controls,
+): (() => void) | null {
+  if (!choices[type]) {
+    return null;
+  }
+  return () => {
+    controls.give({ type, unit: choices.unit });
+  };
+}
+
+/** Show everything the selected unit can do. */
+export function showOrders(bar: HTMLElement, turn: Turn, controls: Controls): void {
+  const { state, choices, throwing, unfinished } = turn;
+  const { unit, actions, ammo, grenades } = choices;
+  const { setup } = known(state.units, unit);
+  const status = document.createElement("p");
+  status.textContent = `${setup.name}: ${count(actions, "action")}, ${count(ammo, "shot")} loaded, ${count(grenades, "grenade")}`;
+  const shots = choices.shots.map((shot) =>
+    button(
+      `Shoot ${known(state.units, shot.target).setup.name}, ${shot.chance}%`,
+      `${describeCover(shot)}, ${shot.critical}% critical`,
+      () => {
+        controls.give({ type: "shoot", unit, target: shot.target });
+      },
+    ),
+  );
+  const grenade = button(
+    "Grenade (G)",
+    "",
+    choices.throws.length > 0 ? controls.toggleThrow : null,
+  );
+  grenade.setAttribute("aria-pressed", String(throwing));
+  const end = button("End turn (E)", "", () => {
+    controls.give({ type: "end_turn" });
+  });
+  end.classList.toggle("primary", !unfinished);
+  bar.replaceChildren(
+    status,
+    ...shots,
+    grenade,
+    button("Overwatch (O)", "", simpleOrder("overwatch", choices, controls)),
+    button("Reload (R)", "", simpleOrder("reload", choices, controls)),
+    end,
+  );
+}

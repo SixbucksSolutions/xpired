@@ -30,6 +30,11 @@ export function parseRecording(text: string): Recording {
     .trim()
     .split("\n")
     .map((line, index) => parseLine(line, index));
+  return recordingOf(events);
+}
+
+/** Check that a list of events starts a battle this viewer can show. */
+export function recordingOf(events: readonly Event[]): Recording {
   const [setup] = events;
   if (setup?.type !== "battle_started") {
     throw new Error("This file is not an Xpired recording.");

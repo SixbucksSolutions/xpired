@@ -25,6 +25,9 @@ folder keeps its older name, `XSpired`.
 - `./check.ps1` runs every linter, type checker and test. It MUST pass before
   a push. [ADR0001](docs/adr/0001-strict-sane-linting.md) sets how strict the
   tools are.
+- `./play.ps1` serves a finished build of the viewer, so that work in progress
+  never changes a game somebody is playing. Use `npm run dev` in `viewer` to see
+  changes as you make them.
 - Tools SHOULD be the newest stable release: uv, ruff, pyright, Python 3.15.x,
   TypeScript 7.x and the rest. `typescript-eslint` does not support TypeScript 7
   yet, so the viewer uses Oxlint with `oxlint-tsgolint`, plus Prettier.

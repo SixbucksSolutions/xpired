@@ -25,3 +25,26 @@ export const COLORS = {
 export function center([x, y]: Position): readonly [x: number, y: number] {
   return [(x + 0.5) * TILE, (y + 0.5) * TILE];
 }
+
+/** Write a short label above a tile, or below it at the top of the map. */
+export function drawLabel(
+  context: CanvasRenderingContext2D,
+  text: string,
+  tile: Position,
+  color: string,
+): void {
+  const [x, y] = center(tile);
+  const mapWidth = context.canvas.width / context.getTransform().a;
+  context.font = "600 14px Bahnschrift, system-ui, sans-serif";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  const half = context.measureText(text).width / 2 + 6;
+  const labelX = Math.min(Math.max(x, half), mapWidth - half);
+  const labelY = y < TILE * 1.5 ? y + TILE : y - TILE;
+  context.fillStyle = "rgb(12 17 23 / 88%)";
+  context.beginPath();
+  context.roundRect(labelX - half, labelY - 11, half * 2, 22, 4);
+  context.fill();
+  context.fillStyle = color;
+  context.fillText(text, labelX, labelY);
+}

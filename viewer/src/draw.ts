@@ -1,5 +1,7 @@
 import { drawAttack } from "./attacks.ts";
 import type { GrenadeExploded, MapData, Position, ShotFired, Side } from "./events.ts";
+import type { Plan } from "./overlay.ts";
+import { drawAim, drawReach } from "./overlay.ts";
 import { COLORS, FULL_CIRCLE, TILE, center } from "./paint.ts";
 import type { BattleState, Obstacle, Unit } from "./state.ts";
 import { otherSide } from "./state.ts";
@@ -12,6 +14,10 @@ export interface Scene {
   readonly attack: GrenadeExploded | ShotFired | null;
   readonly perspective: Perspective;
   readonly level: number;
+  /** What the person is about to do, or null when nobody is choosing. */
+  readonly plan: Plan | null;
+  /** Whether to mark where enemies were last seen. */
+  readonly remember: boolean;
 }
 
 const HIGH = 8;
@@ -72,21 +78,20 @@ function tintSight(context: CanvasRenderingContext2D, { map, state }: Scene, til
   }
 }
 
-function drawTiles(context: CanvasRenderingContext2D, scene: Scene): void {
-  const { map, state, perspective, level } = scene;
+function drawTiles(context: CanvasRenderingContext2D, scene: Scene, level: number): void {
+  const { map, state, perspective } = scene;
   const upstairs = new Set(
     map.floors.filter((tile) => tile[2] > 0).map((tile) => tileNumber(map, tile)),
   );
-  for (const tile of map.floors.filter((floor) => floor[2] <= level)) {
+  for (const tile of map.floors.filter((floor) => floor[2] === level)) {
     const [x, y, tileLevel] = tile;
     const everything = perspective === "everything";
     const seen = everything || state.sight[perspective].tiles.has(tileNumber(map, tile));
     const covered = upstairs.has(tileNumber(map, [x, y, tileLevel + 1]));
     const downstairs = covered ? COLORS.indoors : COLORS.grass;
     const color = tileLevel > 0 ? COLORS.roof : downstairs;
-    const lit = seen && tileLevel === level;
-    fillTile(context, tile, lit ? color : COLORS.dark);
-    if (lit && everything) {
+    fillTile(context, tile, seen ? color : COLORS.dark);
+    if (everything) {
       tintSight(context, scene, tile);
     }
     context.strokeStyle = COLORS.grid;
@@ -149,7 +154,7 @@ function drawWall(context: CanvasRenderingContext2D, { data }: Obstacle): void {
   context.stroke();
 }
 
-function drawObstacles(context: CanvasRenderingContext2D, { state, level }: Scene): void {
+function drawObstacles(context: CanvasRenderingContext2D, { state }: Scene, level: number): void {
   for (const obstacle of state.obstacles.values()) {
     if (obstacle.data.edges[0]?.[2] === level) {
       context.globalAlpha = 0.45 + (0.55 * obstacle.hp) / obstacle.data.hp;
@@ -179,12 +184,12 @@ function drawDead(context: CanvasRenderingContext2D, unit: Unit): void {
 }
 
 function drawUnit(context: CanvasRenderingContext2D, scene: Scene, unit: Unit): void {
-  const { state, perspective, level } = scene;
+  const { state, perspective, level, plan } = scene;
   const { side, name, hp } = unit.setup;
   const [x, y] = center(unit.position);
-  context.globalAlpha = unit.position[2] === level ? 1 : 0.4;
+  context.globalAlpha = unit.position[2] === level ? 1 : 0.65;
 
-  if (state.acting === unit.setup.id) {
+  if ((plan === null ? state.acting : plan.choices.unit) === unit.setup.id) {
     context.fillStyle = "rgb(255 255 255 / 22%)";
     context.beginPath();
     context.arc(x, y, TILE * 0.62, 0, FULL_CIRCLE);
@@ -223,12 +228,44 @@ function drawUnit(context: CanvasRenderingContext2D, scene: Scene, unit: Unit): 
   context.globalAlpha = 1;
 }
 
+/** Mark where each enemy was last seen, until somebody can see that the tile is empty. */
+function drawLastSeen(context: CanvasRenderingContext2D, { map, state }: Scene): void {
+  const { spotted, tiles } = state.sight.soldiers;
+  context.strokeStyle = COLORS.aliens;
+  context.fillStyle = COLORS.aliens;
+  context.lineWidth = 1.5;
+  context.globalAlpha = 0.6;
+  for (const { setup, position, hp } of state.units.values()) {
+    const lost = setup.side === "aliens" && hp > 0 && !spotted.has(setup.id);
+    if (lost && !tiles.has(tileNumber(map, position))) {
+      const [x, y] = center(position);
+      context.setLineDash([3, 3]);
+      context.beginPath();
+      context.arc(x, y, TILE * 0.36, 0, FULL_CIRCLE);
+      context.stroke();
+      context.fillText("?", x, y);
+    }
+  }
+  context.setLineDash([]);
+  context.globalAlpha = 1;
+}
+
 export function draw(context: CanvasRenderingContext2D, scene: Scene): void {
-  const { map, state, attack, perspective } = scene;
+  const { map, state, attack, perspective, plan, level } = scene;
   context.fillStyle = COLORS.ink;
   context.fillRect(0, 0, map.width * TILE, map.height * TILE);
-  drawTiles(context, scene);
-  drawObstacles(context, scene);
+  for (let floor = 0; floor <= level; floor += 1) {
+    if (floor > 0) {
+      // Dim the floors below, so that somebody on the roof can still see what to shoot at.
+      context.fillStyle = "rgb(12 17 23 / 50%)";
+      context.fillRect(0, 0, map.width * TILE, map.height * TILE);
+    }
+    drawTiles(context, scene, floor);
+    if (plan !== null && floor === level) {
+      drawReach(context, plan, level);
+    }
+    drawObstacles(context, scene, floor);
+  }
   drawLadders(context, scene);
   const shown = [...state.units.values()].filter((unit) => canSee(state, perspective, unit));
   for (const unit of shown.filter(({ hp }) => hp === 0)) {
@@ -237,7 +274,13 @@ export function draw(context: CanvasRenderingContext2D, scene: Scene): void {
   for (const unit of shown.filter(({ hp }) => hp > 0)) {
     drawUnit(context, scene, unit);
   }
+  if (scene.remember) {
+    drawLastSeen(context, scene);
+  }
   if (attack !== null) {
     drawAttack(context, state, attack);
+  }
+  if (plan !== null) {
+    drawAim(context, state, plan);
   }
 }

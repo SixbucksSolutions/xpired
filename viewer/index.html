@@ -3,17 +3,25 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Xpired battle viewer</title>
+    <title>Xpired</title>
     <link rel="icon" href="data:," />
   </head>
   <body>
     <header>
       <h1>Xpired</h1>
       <p id="heading">No battle yet</p>
-      <form id="fight">
-        <button class="primary">New battle</button>
-        <label>Seed <input id="seed" type="number" min="0" max="4294967295" /></label>
-        <button id="again">Fight this seed</button>
+      <form id="start">
+        <button id="new" class="primary">New game</button>
+        <button id="watch">Watch bots</button>
+        <label>
+          Seed
+          <input id="seed" type="number" min="0" max="4294967295" placeholder="Random" />
+        </label>
+        <button id="restart" type="button">Restart</button>
+        <label
+          >Saves
+          <select id="saves"></select
+        ></label>
         <label class="file">Open recording <input id="file" type="file" accept=".jsonl" /></label>
       </form>
     </header>
@@ -21,9 +29,10 @@
     <main>
       <section class="field" aria-label="Battle">
         <canvas id="map" role="img" aria-label="Map of the battle"></canvas>
+        <div id="bar" class="bar" role="group" aria-label="Orders" hidden></div>
         <div class="transport">
           <button id="back" aria-label="Back one step">Back</button>
-          <button id="play" class="primary">Play</button>
+          <button id="play">Play</button>
           <button id="forward" aria-label="Forward one step">Next</button>
           <input id="position" type="range" min="0" max="0" value="0" aria-label="Position" />
           <label>
@@ -44,12 +53,14 @@
           <li><i class="high"></i>High wall</li>
           <li><i class="low"></i>Low wall</li>
           <li><i class="window"></i>Window</li>
+          <li><i class="reach"></i>Can move here</li>
+          <li><i class="last-seen">?</i>Last seen here</li>
         </ul>
       </section>
       <aside>
         <p id="turn"></p>
         <div class="choices">
-          <label>
+          <label id="see-as">
             See as
             <select id="perspective">
               <option value="everything">Everything</option>

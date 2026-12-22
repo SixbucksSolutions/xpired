@@ -50,6 +50,24 @@ void test("A shot stays on screen while its damage plays out", () => {
   assert.equal(currentAttack(recording, 1), null);
 });
 
+void test("A person playing is not told whether the enemy sees their soldiers", () => {
+  const { setup, events } = recording;
+  const soldiers = new Set(
+    setup.units.filter(({ side }) => side === "soldiers").map(({ id }) => id),
+  );
+  const seen = events.filter(
+    (event) => !(event.type === "sight_changed" && event.side === "aliens"),
+  );
+  const lines = writeLog({ setup, events: seen });
+  const fired = events.filter((event) => event.type === "shot_fired" && soldiers.has(event.unit));
+  assert.ok(fired.length > 0);
+  for (const { text } of lines.filter(({ text: line }) =>
+    /^(?:Vega|Kowalski|Okafor)/u.test(line),
+  )) {
+    assert.doesNotMatch(text, /from the dark/u);
+  }
+});
+
 void test("A side does not learn who fired from the dark", () => {
   const hidden = writeLog(recording).filter(({ unseen }) => unseen !== null);
   assert.ok(hidden.length > 0);

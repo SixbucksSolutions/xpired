@@ -1,44 +1,94 @@
 import type { Perspective } from "./draw.ts";
 import { canSee } from "./draw.ts";
-import type { Side } from "./events.ts";
+import type { GameSummary, Side, UnitChoices } from "./events.ts";
 import type { BattleState, Unit } from "./state.ts";
 import type { LogLine } from "./words.ts";
 
-function unitStatus(unit: Unit, visible: boolean): string {
+/** How to show the squads: who is looking, and who can act if it is a person's turn. */
+export interface SquadView {
+  readonly perspective: Perspective;
+  readonly choices: readonly UnitChoices[];
+  readonly selected: number | null;
+}
+
+function unitStatus(unit: Unit, visible: boolean, choices: UnitChoices | undefined): string {
   if (unit.hp === 0) {
     return "Dead";
   }
   if (!visible) {
     return "Out of sight";
   }
-  return unit.overwatch ? "On overwatch" : "";
+  if (unit.overwatch) {
+    return "On overwatch";
+  }
+  return choices === undefined ? "" : "\u25CF".repeat(choices.actions);
 }
 
 export function showSquad(
   list: HTMLElement,
   state: BattleState,
   side: Side,
-  perspective: Perspective,
+  { perspective, choices, selected }: SquadView,
 ): void {
+  const active = choices.length > 0 ? selected : state.acting;
   const rows = [...state.units.values()]
     .filter((unit) => unit.setup.side === side)
     .map((unit) => {
+      const { id, name, hp } = unit.setup;
       const visible = canSee(state, perspective, unit);
+      const mine = choices.find((choice) => choice.unit === id);
       const row = document.createElement("li");
       row.classList.toggle("dead", unit.hp === 0);
-      row.classList.toggle("acting", visible && state.acting === unit.setup.id);
-      const name = document.createElement("span");
-      name.textContent = unit.setup.name;
+      row.classList.toggle("acting", visible && active === id);
+      const title = document.createElement(mine === undefined ? "span" : "button");
+      title.className = "name";
+      title.textContent = name;
+      title.dataset["unit"] = String(id);
       const status = document.createElement("span");
       status.className = "status";
-      status.textContent = unitStatus(unit, visible);
+      status.textContent = unitStatus(unit, visible, mine);
       const health = document.createElement("span");
       health.className = "health";
-      health.textContent = visible ? `${unit.hp}/${unit.setup.hp}` : "?";
-      row.append(name, status, health);
+      health.textContent = visible ? `${unit.hp}/${hp}` : "?";
+      row.append(title, status, health);
       return row;
     });
+  if (rows.length === 0) {
+    const row = document.createElement("li");
+    row.className = "none";
+    row.textContent = "None seen yet";
+    rows.push(row);
+  }
   list.replaceChildren(...rows);
+}
+
+function savedAt(time: string): string {
+  const date = new Date(time);
+  const hour = date.getHours();
+  const minute = String(date.getMinutes()).padStart(2, "0");
+  const clock = `${((hour + 11) % 12) + 1}:${minute}${hour < 12 ? "am" : "pm"}`;
+  const today = date.toDateString() === new Date().toDateString();
+  const day = date.toLocaleDateString("en-US", { day: "numeric", month: "short" });
+  return today ? clock : `${day}, ${clock}`;
+}
+
+function describeSave({ game, turn, seed, over, winner, saved_at: time }: GameSummary): string {
+  const result = winner === "soldiers" ? "won" : "lost";
+  const ending = winner === null ? "nobody won" : result;
+  return `Game ${game}: turn ${turn}, ${over ? ending : "unfinished"}, seed ${seed}, ${savedAt(time)}`;
+}
+
+/** List the saved games, leaving out the one on screen. */
+export function showSaves(
+  select: HTMLSelectElement,
+  games: readonly GameSummary[],
+  current: number | null,
+): void {
+  const others = games.filter(({ game }) => game !== current);
+  const label = others.length === 0 ? "No other games" : "Choose a game";
+  const options = others.map((summary) => new Option(describeSave(summary), String(summary.game)));
+  select.replaceChildren(new Option(label, ""), ...options);
+  select.disabled = others.length === 0;
 }
 
 export function showLog(

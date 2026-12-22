@@ -20,8 +20,11 @@ $serve = @{ ArgumentList = '-m', 'xpired', 'serve'; WorkingDirectory = $PSScript
 $engine = Start-Process $python @serve -NoNewWindow -PassThru
 Push-Location $viewer
 try {
-    # Started without npm, whose PowerShell wrapper drops the "--" that --open needs.
-    node node_modules/vite/bin/vite.js --open
+    # Serve a finished build, so that editing the code does not change a game being played.
+    # Vite is started without npm, whose PowerShell wrapper drops the "--" that --open needs.
+    node node_modules/vite/bin/vite.js build --logLevel warn
+    if ($LASTEXITCODE) { throw 'Could not build the viewer.' }
+    node node_modules/vite/bin/vite.js preview --open
     if ($LASTEXITCODE) { throw 'The viewer stopped with an error.' }
 }
 finally {

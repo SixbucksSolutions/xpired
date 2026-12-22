@@ -35,7 +35,10 @@ function nameOf(state: BattleState, id: number): string {
 
 function describeShot(state: BattleState, shot: ShotFired): Line {
   const enemy = known(state.units, shot.target).setup.side;
-  const hidden = !state.sight[enemy].spotted.has(shot.unit);
+  const { spotted, tiles } = state.sight[enemy];
+  // A person playing is never told what the enemy sees, so say nothing about it.
+  const enemySightKnown = tiles.size > 0;
+  const hidden = !state.units.has(shot.unit) || (enemySightKnown && !spotted.has(shot.unit));
   const reaction = shot.reaction ? " on overwatch" : "";
   const dark = hidden ? " from the dark" : "";
   const rest = `fires${reaction}${dark} at ${nameOf(state, shot.target)} and ${SHOT_RESULTS[shot.result]}`;

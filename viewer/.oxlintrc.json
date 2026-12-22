@@ -19,6 +19,11 @@
     "id-length": ["error", { "exceptions": ["x", "y"] }],
     "no-duplicate-imports": ["error", { "allowSeparateTypeImports": true }],
     "max-params": ["error", 4],
+    "typescript/explicit-member-accessibility": ["error", { "accessibility": "no-public" }],
+    // Functions that call each other cannot all come first
+    "no-use-before-define": ["error", { "functions": false }],
+    // One module has to tie the parts of the page together
+    "import/max-dependencies": ["error", { "ignoreTypeImports": true, "max": 12 }],
     "no-void": ["error", { "allowAsStatement": true }],
     "sort-imports": ["error", { "ignoreDeclarationSort": true }],
 
@@ -50,6 +55,8 @@
     // These are ordinary parts of the language
     "no-ternary": "off",
     "no-undefined": "off",
+    // A function that returns a promise is marked async even when it only passes one on
+    "require-await": "off",
     "oxc/no-async-await": "off",
     "oxc/no-optional-chaining": "off",
     "oxc/no-rest-spread-properties": "off"

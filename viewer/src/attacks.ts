@@ -1,9 +1,10 @@
-import type { GrenadeExploded, Position, ShotFired } from "./events.ts";
-import { COLORS, FULL_CIRCLE, TILE, center } from "./paint.ts";
+import type { GrenadeExploded, ShotFired } from "./events.ts";
+import { COLORS, FULL_CIRCLE, TILE, center, drawLabel } from "./paint.ts";
 import type { BattleState } from "./state.ts";
 import { known } from "./state.ts";
 
-const BLAST_RADIUS = 2.3;
+/** How many tiles an explosion covers, measured from its middle. */
+export const BLAST_RADIUS = 2.3;
 
 const LABELS = { cover: "Cover", critical: "Critical", hit: "Hit", miss: "Miss" } as const;
 
@@ -12,22 +13,6 @@ const PAST_TARGET = { cover: -0.5, critical: 0, hit: 0, miss: 1.8 } as const;
 
 function isHit({ result }: ShotFired): boolean {
   return result === "hit" || result === "critical";
-}
-
-function drawShotLabel(context: CanvasRenderingContext2D, shot: ShotFired, target: Position): void {
-  const text = `${shot.chance}% ${LABELS[shot.result]}`;
-  const [x, y] = center(target);
-  const mapWidth = context.canvas.width / context.getTransform().a;
-  context.font = "600 14px Bahnschrift, system-ui, sans-serif";
-  const half = context.measureText(text).width / 2 + 6;
-  const labelX = Math.min(Math.max(x, half), mapWidth - half);
-  const labelY = y < TILE * 1.5 ? y + TILE : y - TILE;
-  context.fillStyle = "rgb(12 17 23 / 88%)";
-  context.beginPath();
-  context.roundRect(labelX - half, labelY - 11, half * 2, 22, 4);
-  context.fill();
-  context.fillStyle = isHit(shot) ? COLORS.danger : COLORS.text;
-  context.fillText(text, labelX, labelY);
 }
 
 function drawShot(context: CanvasRenderingContext2D, state: BattleState, shot: ShotFired): void {
@@ -56,7 +41,8 @@ function drawShot(context: CanvasRenderingContext2D, state: BattleState, shot: S
   context.beginPath();
   context.arc(startX + alongX * 14, startY + alongY * 14, 5, 0, FULL_CIRCLE);
   context.fill();
-  drawShotLabel(context, shot, target);
+  const text = `${shot.chance}% ${LABELS[shot.result]}`;
+  drawLabel(context, text, target, isHit(shot) ? COLORS.danger : COLORS.text);
 }
 
 function drawExplosion(context: CanvasRenderingContext2D, { at }: GrenadeExploded): void {

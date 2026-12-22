@@ -1,24 +1,76 @@
-const ENGINE_DOWN = "The engine is not answering. Start it with: uv run xpired serve";
+import type { GameSummary, Order, PlayerUpdate } from "./events.ts";
 
-async function ask(path: string, options?: RequestInit): Promise<string> {
-  const response = await fetch(path, options).catch(() => null);
-  if (response?.ok !== true) {
-    throw new Error(ENGINE_DOWN);
+const ENGINE_DOWN = "The engine is not answering. Start it with: uv run xpired serve";
+const JSON_HEADERS = { "Content-Type": "application/json" };
+
+function parse(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
   }
-  return response.text();
 }
 
-/** Ask the engine to fight a battle and return its recording. */
+/** Return the engine's own explanation of a refusal, if it gave one. */
+function explanation(reply: unknown): string | null {
+  const explained = typeof reply === "object" && reply !== null && "error" in reply;
+  return explained ? String(reply.error) : null;
+}
+
+async function ask(path: string, body?: object): Promise<string> {
+  const options =
+    body === undefined ? {} : { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(body) };
+  const response = await fetch(path, options).catch(() => null);
+  const text = (await response?.text()) ?? "";
+  if (response?.ok !== true) {
+    throw new Error(explanation(parse(text)) ?? ENGINE_DOWN);
+  }
+  return text;
+}
+
+function isUpdate(reply: unknown): reply is PlayerUpdate {
+  return typeof reply === "object" && reply !== null && "choices" in reply && "events" in reply;
+}
+
+async function askForUpdate(path: string, body?: object): Promise<PlayerUpdate> {
+  const reply = parse(await ask(path, body));
+  if (!isUpdate(reply)) {
+    throw new Error("The engine sent an unexpected reply.");
+  }
+  return reply;
+}
+
+/** Ask the engine to let two bots fight a battle, and return its recording. */
 export async function fightBattle(seed: number): Promise<string> {
-  const reply: unknown = JSON.parse(
-    await ask("/api/battles", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ seed }),
-    }),
-  );
+  const reply = parse(await ask("/api/battles", { seed }));
   if (typeof reply !== "object" || reply === null || !("id" in reply)) {
     throw new Error("The engine sent an unexpected reply.");
   }
   return ask(`/api/battles/${String(reply.id)}/events`);
+}
+
+export async function startGame(seed: number): Promise<PlayerUpdate> {
+  return askForUpdate("/api/games", { seed });
+}
+
+export async function loadGame(game: number): Promise<PlayerUpdate> {
+  return askForUpdate(`/api/games/${game}`);
+}
+
+export async function giveOrder(game: number, order: Order): Promise<PlayerUpdate> {
+  return askForUpdate(`/api/games/${game}/orders`, order);
+}
+
+/** Return the full recording of a finished game, including what the soldiers never saw. */
+export async function gameRecording(game: number): Promise<string> {
+  return ask(`/api/games/${game}/events`);
+}
+
+function isList(reply: unknown): reply is readonly GameSummary[] {
+  return Array.isArray(reply);
+}
+
+export async function listGames(): Promise<readonly GameSummary[]> {
+  const reply = parse(await ask("/api/games"));
+  return isList(reply) ? reply : [];
 }
