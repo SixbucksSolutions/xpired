@@ -13,7 +13,7 @@ STEPPED_LANE = draw(
  .w               |
   +     +   +     +
  .|x   d|. .|  d  |
-  +-+ +-+m+ +-+ +-+
+  +-+ +-+s+ +-+ +-+
  . . . . . .w    n|
   +-+w+-+-+ +     +
  .|u     ?|.|    Q|
@@ -21,7 +21,7 @@ STEPPED_LANE = draw(
  .w               w
   +       + +-+ +-+
  .   d   x|. . . .s
-  +-+w+-+-+m.     +
+  +-+w+-+-+s.     +
 s. . . . . . Z . .s
 + .               +
 s. 0 . . . . . . .
@@ -197,13 +197,13 @@ s           s
 OLIVE_TERRACE = draw(
     "Olive terrace",
     """
-+s+s+s+ +s+s+s+
+8s8s8s8 8s8s8s+
 s  t   b   t  s
-+m+m+m+m+ +m+m+
+4 4 4 4 ^ 4 4 +
    t       k
-+             +
+4 4 4 4 4 4 4 +
 s      t     ts
-+m+ +m+m+m+m+m+
++ ^ + + + + + +
 s    t     t  s
 +             +
 s0       b

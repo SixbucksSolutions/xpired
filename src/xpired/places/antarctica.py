@@ -151,13 +151,13 @@ ICE_CORE_TRENCH = draw(
     """
 + + + + + + + + + +
    ^ ^   ^ ^ ^   G
-+m+m+m+m+m+m+m+m+m+
-mx x  {    x{  x  m
-+     +     +     +
-         [        m
-+     +     +     +
-m  n  {d    {  n
-+m+m+ +m+m+m+m+m+m+
+- - - - - - - - - +
+ x x  {    x{  x
+< - - - - - - - - +
+         [
+- - v - - - - - > +
+   n  {d    {  n
++ + + + + + + + + +
 """,
     roof=False,
 )

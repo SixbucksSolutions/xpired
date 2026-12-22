@@ -9,6 +9,10 @@ from typing import NamedTuple
 
 from xpired.map_data import (
     DIRECTIONS,
+    HIGH,
+    HIGH_COVER,
+    LOW,
+    LOW_COVER,
     WEST_EDGE,
     Edge,
     MapData,
@@ -22,6 +26,8 @@ from xpired.map_data import (
 
 # People walk from one surface to the next as long as they meet within this height.
 EASY_STEP = 2
+# People climb a step up to this high like a low wall, and nobody gets over a higher one.
+HIGHEST_STEP = LOW
 
 
 class Tile(NamedTuple):
@@ -69,7 +75,19 @@ class Grid:
         self.edges_of = {obstacle.id: tuple(edges_of(obstacle)) for obstacle in data.obstacles}
         self.blocked: set[Position] = set()
         self.barriers: dict[Edge, Barrier] = {}
+        # Where two surfaces meet at heights too far apart to walk across: how much higher the one
+        # to the east or south of the edge is. The ground never changes, so this does not either.
+        self.steps = dict(self._find_steps())
         self._place_obstacles()
+
+    def _find_steps(self) -> Iterable[tuple[Edge, int]]:
+        for tile in self.tiles:
+            for dx, dy in ((-1, 0), (0, -1)):
+                beside = Position(tile.x + dx, tile.y + dy, tile.level)
+                if beside in self.tiles:
+                    step = self.step_between(beside, tile)
+                    if abs(step) > EASY_STEP:
+                        yield edge_beside(tile, dx, dy), step
 
     def _place_obstacles(self) -> None:
         """Work out which edges and tiles are blocked."""
@@ -108,30 +126,44 @@ class Grid:
         return max(sides, default=None)
 
     def step_between(self, tile: Position, beside: Position) -> int:
-        """Return how much higher or lower the surface of the tile beside this one starts."""
+        """Return how much higher the tile beside this one starts, or below 0 if it is lower."""
         dx, dy = beside.x - tile.x, beside.y - tile.y
-        return abs(self.tiles[tile].toward(dx, dy) - self.tiles[beside].toward(-dx, -dy))
+        return self.tiles[beside].toward(-dx, -dy) - self.tiles[tile].toward(dx, dy)
 
     def cover_around(self, tile: Position) -> tuple[int, ...]:
         """Return the cover to the north, east, south and west of a tile."""
-        return tuple(self._cover_on(edge_beside(tile, dx, dy))[0] for dx, dy in DIRECTIONS)
+        return tuple(self._cover_beside(tile, dx, dy)[0] for dx, dy in DIRECTIONS)
 
     def cover(self, tile: Position, attacker: Position) -> tuple[int, int | None]:
-        """Return the best cover between a tile and an attacker, and the ID of what gives it."""
+        """Return the best cover between a tile and an attacker, and the ID of what gives it.
+
+        The ground has no ID, so there is none when somebody stands below a step or a cliff.
+        """
         best: tuple[int, int | None] = (0, None)
         for dx, dy in DIRECTIONS:
             if dx * (attacker.x - tile.x) + dy * (attacker.y - tile.y) > 0:
-                found = self._cover_on(edge_beside(tile, dx, dy))
+                found = self._cover_beside(tile, dx, dy)
                 if found[0] > best[0]:
                     best = found
         return best
 
-    def _cover_on(self, edge: Edge) -> tuple[int, int | None]:
+    def _cover_beside(self, tile: Position, dx: int, dy: int) -> tuple[int, int | None]:
+        """Return the cover on one side of a tile. Nothing can damage the ground, so it is first."""
+        edge = edge_beside(tile, dx, dy)
+        step = self.steps.get(edge, 0)
+        ground = _cover_below(step if dx + dy > 0 else -step)
         barrier = self.barriers.get(edge)
         if barrier is None:
-            return 0, None
+            return ground, None
         best = min((self.obstacles[owner] for owner in barrier.owners), key=_first_to_stop)
-        return best.cover, best.id
+        return (best.cover, best.id) if best.cover > ground else (ground, None)
+
+
+def _cover_below(step: int) -> int:
+    """Return the cover for somebody next to ground that is higher by `step`."""
+    if step >= HIGH:
+        return HIGH_COVER
+    return LOW_COVER if step > EASY_STEP else 0
 
 
 def _first_to_stop(obstacle: ObstacleData) -> tuple[int, bool, int]:

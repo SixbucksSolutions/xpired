@@ -227,15 +227,15 @@ RUNWAY_EDGE = draw(
 CRASH_SCAR = draw(
     "Crash scar",
     """
-+ + +m+m+ +m+{+ +
-    m  r     X{
-+m+m+ + + + + +{+
++ + - - ^ - -{+ +
+       r     X{
+- - - - - - - -{+
  r       r   X  {
-+ + + + + + + + +
+< - - - - - - - +
      r     X X  {
-+m+ +m+ + + + + +
- B    m    r    {
-+ + + +m+m+ +m+{+
++ + + - - - - - +
+ B         r    {
++ + + + + + + +{+
 """,
     roof=False,
     yard=DIRT,

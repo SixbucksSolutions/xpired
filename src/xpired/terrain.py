@@ -17,9 +17,11 @@ from xpired.drawing import (
     BLOCKS,
     CREEK,
     CROPS,
+    DITCH,
     FORD,
     JOINT,
     LADDER,
+    LEVEL,
     SIDEWAYS,
     SOLDIER,
     WALLS,
@@ -29,6 +31,7 @@ from xpired.drawing import (
     places,
     to_map,
     turn,
+    turn_relief,
 )
 from xpired.map_data import DIRECTIONS, NOTHING, MapData, Position, distance_squared
 from xpired.places.place import SAME, Place
@@ -97,6 +100,7 @@ class _Site(NamedTuple):
     rows: list[str]
     ground: list[str]
     roof: list[str]
+    relief: list[str]
     box: _Box
 
 
@@ -109,6 +113,7 @@ class _Land:
         self.width = width
         self.height = height
         self.ground = [[theme.ground] * width for _ in range(height)]
+        self.relief = [[LEVEL] * width for _ in range(height)]
         self.marks = [[" "] * (2 * width + 1) for _ in range(2 * height + 1)]
         # Tiles that must stay open, such as the ones around a building.
         self.kept: set[Tile] = set()
@@ -199,6 +204,7 @@ def _spots(land: _Land, place: Place) -> list[_Site]:
     """Return every place where a building fits, facing a random way."""
     way = land.dice.roll(0, WAYS - 1)
     rows, ground, roof = (turn(part, way) for part in (place.rows, place.ground, place.roof))
+    relief = turn_relief(place.relief, way)
     wide, tall = len(rows[0]) // 2, len(rows) // 2
     boxes = (
         _Box(left, top, left + wide - 1, top + tall - 1)
@@ -206,7 +212,7 @@ def _spots(land: _Land, place: Place) -> list[_Site]:
         for left in range(1, land.width - wide)
     )
     return [
-        _Site(place, rows, ground, roof, box)
+        _Site(place, rows, ground, roof, relief, box)
         for box in boxes
         if all(box.gap(other.box) > 1 for other in land.sites)
         and all(box.gap(street) >= 0 for street in land.streets)
@@ -219,6 +225,8 @@ def _build(land: _Land, site: _Site) -> None:
     for (x, y), letter in zip(site.box.tiles(), "".join(site.ground), strict=True):
         if letter != SAME:
             land.ground[y][x] = letter
+    for (x, y), letter in zip(site.box.tiles(), "".join(site.relief), strict=True):
+        land.relief[y][x] = letter
     for row, line in enumerate(site.rows):
         for column, mark in enumerate(line):
             joint = mark == JOINT and row % 2 != column % 2
@@ -327,7 +335,7 @@ def _winding_way(land: _Land) -> list[Tile]:
 
 
 def _add_creek(land: _Land) -> bool:
-    """Run a trickle along the bottom of a ditch that a unit can crouch in."""
+    """Run a trickle over the land. `_dig_ditches` makes it deep enough to crouch in."""
     way = _winding_way(land)
     for x, y in way:
         if not land.on_street((x, y)):
@@ -335,15 +343,11 @@ def _add_creek(land: _Land) -> bool:
     return bool(way)
 
 
-def _raise_banks(land: _Land) -> None:
-    """Put low banks along a creek, except where a road crosses it on a culvert."""
+def _dig_ditches(land: _Land) -> None:
+    """Lower the bed of a creek, except where a road or a path crosses it on a culvert."""
     for x, y in land.tiles():
-        for dx, dy in DIRECTIONS if land.ground[y][x] == CREEK else ():
-            beside = (x + dx, y + dy)
-            if not land.inside(beside) or land.on_street(beside):
-                continue
-            if land.ground[beside[1]][beside[0]] not in (CREEK, land.theme.road):
-                land.marks[2 * y + 1 + dy][2 * x + 1 + dx] = "m"
+        if land.ground[y][x] == CREEK:
+            land.relief[y][x] = DITCH
 
 
 def _add_stream(land: _Land) -> bool:
@@ -466,7 +470,15 @@ def _scatter(land: _Land) -> None:
             continue
         rows = land.marks[max(0, 2 * (y - spacing)) : 2 * (y + spacing) + 3]
         left, right = max(0, 2 * (x - spacing)), 2 * (x + spacing) + 3
-        if not any(mark in WALLS or mark in BLOCKS for row in rows for mark in row[left:right]):
+        # Where the ground changes height, somebody can get below it.
+        heights = {
+            letter
+            for row in land.relief[max(0, y - spacing) : y + spacing + 1]
+            for letter in row[max(0, x - spacing) : x + spacing + 1]
+        }
+        if len(heights) == 1 and not any(
+            mark in WALLS or mark in BLOCKS for row in rows for mark in row[left:right]
+        ):
             land.put(
                 (x, y),
                 land.pick(land.theme.crops if land.ground[y][x] == CROPS else land.theme.clutter),
@@ -478,7 +490,8 @@ def _park(land: _Land) -> None:
     # A floor can be made of the same thing as the street.
     indoors = {tile for site in land.sites for tile in _covered(site)}
     for x, y in land.shuffled(land.tiles()) if land.theme.parked else ():
-        paved = land.ground[y][x] == land.theme.road and (x, y) not in indoors
+        level = land.relief[y][x] == LEVEL
+        paved = level and land.ground[y][x] == land.theme.road and (x, y) not in indoors
         on_street = land.streets and paved
         if on_street and land.mark((x, y)) == " " and land.chance(PARKED):
             around = [tile for tile in _Box(x, y, x, y).tiles(around=1) if land.inside(tile)]
@@ -570,7 +583,7 @@ def _lay_out(dice: Dice, theme: Theme) -> Terrain:
         else:
             where = theme.by_creek if _add_creek(land) else where
     _add_roads(land)
-    _raise_banks(land)
+    _dig_ditches(land)
     for _ in range(dice.roll(*theme.fields)):
         _add_field(land)
     woods = dice.roll(*theme.woods)
@@ -584,9 +597,10 @@ def _lay_out(dice: Dice, theme: Theme) -> Terrain:
 
     ground = turn(["".join(row) for row in land.ground], way)
     marks = turn(["".join(row) for row in land.marks], way)
+    relief = turn_relief(["".join(row) for row in land.relief], way)
     name = f"{land.sites[0].place.name} {where or theme.where}"
     return Terrain(
-        to_map(name, ground, marks, tuple(_buildings(land, way))),
+        to_map(name, ground, marks, tuple(_buildings(land, way)), relief),
         tuple(places(marks, SOLDIER)),
         tuple(places(marks, ALIEN)),
     )
