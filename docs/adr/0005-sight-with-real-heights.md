@@ -46,6 +46,8 @@ Only the other lines are followed from slice to slice.
 
 A floor that slopes is not at one height. It has its own check, and only lines that come near one
 need it. When an obstacle is destroyed, only the lines past it are followed again.
+When a building collapses, the slices are made again from the start. That happens a few times in a
+battle at most, and keeping the old answers did not load a battle any faster.
 
 `tests/slow_sight.py` follows the rules one step at a time, using fractions and none of this.
 `tests/test_sight.py` compares the two on random rough maps and on whole generated ones.
@@ -78,5 +80,4 @@ engine MAY follow each line directly if that is fast enough.
 ## When to reopen
 
 Look at this again if units need to see much farther, if maps get much higher than four floors on
-top of hills, or if something other than a destroyed obstacle can change a map. The slices of
-floors are made once, when a battle starts.
+top of hills, or if something other than a destroyed obstacle or a collapsed building can change a map.

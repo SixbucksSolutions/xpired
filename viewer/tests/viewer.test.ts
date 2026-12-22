@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { blastRadius } from "../src/attacks.ts";
+import { sameTile } from "../src/command.ts";
 import type { Event, Position } from "../src/events.ts";
 import { parseRecording } from "../src/recording.ts";
 import { known, stateAfter } from "../src/state.ts";
@@ -130,4 +131,59 @@ void test("Pointing at a tile names what stands on it and its building", () => {
   const ladder = map.links.find((link) => !owned.has(String(link.a)));
   assert.ok(ladder !== undefined);
   assert.doesNotMatch(describeTile(ladder.a), / · /u);
+});
+
+void test("A building that is about to collapse says so, and leaves only rubble behind", () => {
+  const { events, setup } = recording;
+  const { map } = setup;
+  const [building] = map.structures;
+  const [unit] = setup.units;
+  assert.ok(building !== undefined && unit !== undefined);
+  const roof = building.tiles.find((tile) => tile[2] > 0);
+  const floor = building.tiles.find((tile) => tile[2] === 0);
+  const support = map.obstacles.find(({ id }) => id === building.supports.at(-1));
+  assert.ok(roof !== undefined && floor !== undefined && support !== undefined);
+  const rubble = { ...support, kind: "rubble", height: 4, cover: 20, hp: 6 };
+  const longer = {
+    events: [
+      ...events.slice(0, 1),
+      { type: "unit_moved", unit: unit.id, to: roof },
+      { type: "building_weakened", building: 0, side: "aliens" },
+      { type: "building_collapsed", building: 0, rubble: [rubble] },
+    ] satisfies Event[],
+    setup,
+  };
+  function describeAt(count: number, [x, y, level]: Position): string {
+    const state = stateAfter(longer, count);
+    return describePlace(state.map, state, [x + 0.5, y + 0.5], level);
+  }
+  assert.ok(describeAt(2, roof).endsWith(` · ${building.name}`));
+  for (const tile of [roof, floor]) {
+    assert.ok(
+      describeAt(3, tile).endsWith(
+        ` · ${building.name}, about to collapse when the aliens end their turn`,
+      ),
+    );
+  }
+  assert.equal(describeAt(4, roof), "");
+  assert.equal(describeAt(4, floor), "Floor");
+  const after = stateAfter(longer, 4);
+  assert.deepEqual(
+    building.obstacles.filter((id) => after.obstacles.has(id)),
+    [support.id],
+  );
+  assert.equal(known(after.obstacles, support.id).data.kind, "rubble");
+  assert.ok(
+    after.map.links.every((link) => !building.tiles.some((tile) => sameTile(tile, link.b))),
+  );
+  assert.deepEqual(known(after.units, unit.id).position, [roof[0], roof[1], 0]);
+  assert.equal(after.map.structures.length, map.structures.length);
+  const lines = writeLog(longer).slice(-2);
+  assert.deepEqual(
+    lines.map(({ text, detail, knownTo }) => [text, detail, knownTo.length]),
+    [
+      [`About to collapse: ${building.name}`, "Comes down when the aliens end their turn", 2],
+      [`Collapsed: ${building.name}`, "", 2],
+    ],
+  );
 });

@@ -212,8 +212,9 @@ def test_a_battle_without_a_collapse_does_not_depend_on_its_structures() -> None
     assert len(setups) >= 5
     for setup in setups:
         bare = replace(setup, map=replace(setup.map, structures=()))
-        assert not any(isinstance(event, BuildingWeakened) for event in play(setup).events)
-        assert play(setup).events[1:] == play(bare).events[1:], setup.seed
+        events = play(setup).events
+        assert not any(isinstance(event, BuildingWeakened) for event in events)
+        assert events[1:] == play(bare).events[1:], setup.seed
 
 
 def test_nothing_is_parked_on_a_floor_made_like_the_street(monkeypatch: pytest.MonkeyPatch) -> None:
