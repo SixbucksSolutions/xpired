@@ -74,11 +74,11 @@ DIESEL_POWER_HOUSE = draw(
 +     +       . .
 w     w       |% o
 +     +       + .
-|@   @   G G  |. o
+|@   @   G.G  |. o
 +     +       +
 |              . .
 +     +       +
-|q   By  G G  w. .
+|q   By  G.G  w. .
 +     +       +
 |    By       |L .
 +-+ +-+-+w+-+w+
@@ -97,7 +97,7 @@ SNOW_VEHICLE_SHED = draw(
  .
   +             +
  L|    T     T  |
-  +             +
+  +    .     .  +
  .|q   T     T B|
   +-+ + +-+ + +-+
  . . . . . . . .
@@ -200,7 +200,7 @@ CARGO_LINE = draw(
     "Cargo line",
     """
 + + + + + + + + + +
- C C   c P c   C C
+ C.C   c P c   C.C
 + + + + + + + + + +
 
 + + + + + + + + + +

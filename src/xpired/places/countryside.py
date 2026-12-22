@@ -105,7 +105,7 @@ TIMBER_CLEARING = draw(
  t           E
 + + + + + + + + +
      l l l     T
-+ + + + + + + + +
++ + + + + + + +.+
  E             T
 + + + + + + + + +
  E   E E   t
