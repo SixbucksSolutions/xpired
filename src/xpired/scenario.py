@@ -2,10 +2,11 @@
 
 from xpired.events import FORMAT, BattleStarted, UnitSetup, Weapon
 from xpired.grid import Position
-from xpired.terrain import generate
+from xpired.terrain import SIGHT, generate
 from xpired.weapons import AUTOCANNON, RIFLE, SHARD_GUN, SHOTGUN, SNIPER_RIFLE
 
 MAX_TURNS = 20
+SPEED = 12
 
 SOLDIERS = (
     ("Vega", SHOTGUN),
@@ -24,8 +25,8 @@ def _soldier(unit_id: int, name: str, position: Position, weapon: Weapon) -> Uni
         position=position,
         hp=5,
         aim=70,
-        sight=9,
-        speed=12,
+        sight=SIGHT,
+        speed=SPEED,
         grenades=1,
         weapon=weapon,
     )
@@ -39,8 +40,8 @@ def _alien(unit_id: int, name: str, position: Position) -> UnitSetup:
         position=position,
         hp=4,
         aim=65,
-        sight=11,
-        speed=14,
+        sight=SIGHT,
+        speed=SPEED,
         grenades=0,
         weapon=SHARD_GUN,
     )

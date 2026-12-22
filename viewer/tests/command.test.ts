@@ -61,8 +61,8 @@ const state: BattleState = {
   obstacles: new Map(),
   side: "soldiers",
   sight: {
-    aliens: { spotted: new Set(), tiles: new Set() },
-    soldiers: { spotted: new Set([5]), tiles: new Set() },
+    aliens: { explored: new Set(), spotted: new Set(), tiles: new Set() },
+    soldiers: { explored: new Set(), spotted: new Set([5]), tiles: new Set() },
   },
   turn: 1,
   units: unitAt(5, [5, 0, 1]),

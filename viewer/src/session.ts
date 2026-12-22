@@ -37,10 +37,13 @@ let waiting = false;
 
 export const playback = new Playback(changed, () => Number(page.speed.value));
 
+/** Return whose eyes to look through. A person who is playing always sees what the soldiers do. */
 function perspective(): Perspective {
-  const { value } = page.perspective;
-  const chosen = value === "soldiers" || value === "aliens" ? value : "everything";
-  return shown?.update ? "soldiers" : chosen;
+  if (shown?.update) {
+    return "soldiers";
+  }
+  const side = page.side.value === "aliens" ? "aliens" : "soldiers";
+  return page.fog.checked ? side : "everything";
 }
 
 /** Return what the person can do right now, or nothing while events play out. */
@@ -77,7 +80,7 @@ function showBar(): void {
     const unfinished = choices().some(({ actions }) => actions > 0);
     showOrders(page.bar, { choices: picked, state, throwing, unfinished }, { give, toggleThrow });
   } else if (playback.atEnd && ending?.type === "battle_ended") {
-    showNote(page.bar, `${describeEnd(ending)}. See as Everything shows what you missed.`);
+    showNote(page.bar, `${describeEnd(ending)}. Turn off Fog of war to see what you missed.`);
   } else if (playback.playing || waiting) {
     showNote(page.bar, "Space skips ahead");
   } else {
@@ -100,7 +103,8 @@ export function show(): void {
   page.position.max = String(playback.last);
   page.position.value = String(playback.index);
   page.play.textContent = playback.playing ? "Pause" : "Play";
-  page.seeAs.hidden = shown.update !== null;
+  page.fogChoice.hidden = shown.update !== null;
+  page.seeAs.hidden = shown.update !== null || !page.fog.checked;
 }
 
 function changed(): void {
@@ -181,7 +185,8 @@ export async function openGame(update: PlayerUpdate): Promise<void> {
 /** Show a finished game in full, including everything the soldiers never saw. */
 async function review(game: number): Promise<void> {
   const recording = parseRecording(await gameRecording(game));
-  page.perspective.value = "soldiers";
+  page.fog.checked = true;
+  page.side.value = "soldiers";
   open(recording, game, null);
   const moments = findMoments(recording);
   playback.load(moments, moments.length - 1);

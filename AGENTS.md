@@ -28,6 +28,8 @@ folder keeps its older name, `XSpired`.
 - `./play.ps1` serves a finished build of the viewer, so that work in progress
   never changes a game somebody is playing. Use `npm run dev` in `viewer` to see
   changes as you make them.
+- When Terry writes "XCOM" or "XC", he means either Firaxis game. Where they disagree,
+  XCOM 2 wins, for now.
 - Numbers from the XCOM games are a good starting point for balance. Names,
   wording, art, maps and story MUST be our own, and text MUST NOT be copied from
   the games or their wikis. Their settings files MAY be read for numbers. Their

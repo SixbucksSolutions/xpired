@@ -84,9 +84,13 @@ Every soldier carries a different weapon:
 Every order is saved as you give it. Opening the page again continues your last
 unfinished battle, and **Saves** lists the others.
 
-**Watch bots** plays a battle without you. Once a battle is over, **See as**
-switches between everything that happened and what one side could see at the
-time. Click a line in the log to jump to it.
+**Watch bots** plays a battle without you. **Fog of war** shows only what one side
+can see, so aliens appear and vanish as your soldiers move. Turn it off to see
+everything, in a bot battle or once your own battle is over. Click a line in the
+log to jump to it.
+
+Everybody sees 17 tiles, unless something stands in the way. Ground out of sight
+is dim, and ground nobody on your side has seen yet is nearly black.
 
 The engine also works without the viewer:
 

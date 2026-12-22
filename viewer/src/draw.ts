@@ -5,7 +5,7 @@ import { drawAim, drawReach } from "./overlay.ts";
 import { COLORS, FULL_CIRCLE, TILE, center, tileNumber } from "./paint.ts";
 import type { BattleState, Unit } from "./state.ts";
 import { otherSide } from "./state.ts";
-import { drawLadders, drawObstacles, drawTiles } from "./terrain.ts";
+import { drawFog, drawLadders, drawObstacles, drawTiles } from "./terrain.ts";
 
 export type Perspective = Side | "everything";
 
@@ -142,6 +142,7 @@ export function draw(context: CanvasRenderingContext2D, scene: Scene): void {
       drawReach(context, plan, level);
     }
     drawObstacles(context, scene, floor);
+    drawFog(context, scene, floor);
   }
   drawLadders(context, scene);
   const shown = [...state.units.values()].filter((unit) => canSee(state, perspective, unit));

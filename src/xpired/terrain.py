@@ -38,8 +38,8 @@ START_DEPTH = 4
 SOLDIERS = 4
 ALIENS = 5
 
-# Nobody should see an enemy before the first move, and aliens see 11 tiles.
-SAFE_DISTANCE = 13
+# As in both Firaxis games, everybody sees equally far, so walls decide who sees whom.
+SIGHT = 17
 # The way to the enemy may cost this many times as much as a straight walk.
 LONGEST_DETOUR = 2
 # How far a unit on its way to the enemy may be from cover, in movement points.
@@ -49,7 +49,7 @@ NEAR_COVER = 6
 NEIGHBORS = 4
 # How many places to try when there may be no room for one.
 TRIES = 5
-# At most one layout in ten is thrown away, so this many in a row means a drawing is broken.
+# Fewer than half of the layouts are thrown away, so this many in a row means a broken drawing.
 MOST_LAYOUTS = 50
 # How often something is parked on a tile of a street, in percent.
 PARKED = 14
@@ -507,8 +507,8 @@ def problem_with(terrain: Terrain) -> str | None:
     soldiers, aliens = terrain.soldiers, terrain.aliens
     if len(soldiers) != SOLDIERS or len(aliens) != ALIENS:
         return "somebody has no place to start"
-    if min(distance_squared(a, b) for a in soldiers for b in aliens) < SAFE_DISTANCE**2:
-        return "the squads start too close together"
+    if any(not battle_map.visible_from(soldier, SIGHT).isdisjoint(aliens) for soldier in soldiers):
+        return "somebody sees an enemy before the first move"
     start, end = soldiers[len(soldiers) // 2], aliens[len(aliens) // 2]
     reach = battle_map.reach(start)
     if any(tile not in reach for tile in battle_map.floors if battle_map.standable(tile)):

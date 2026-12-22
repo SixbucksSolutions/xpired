@@ -13,9 +13,12 @@ export interface Obstacle {
   hp: number;
 }
 
-/** What one side can see right now. */
+/** What one side can see. */
 export interface Sight {
+  /** In view right now. */
   readonly tiles: Set<number>;
+  /** In view now or earlier in the battle. */
+  readonly explored: Set<number>;
   readonly spotted: Set<number>;
 }
 
@@ -42,7 +45,7 @@ export function known<Value>(items: ReadonlyMap<number, Value>, id: number): Val
 }
 
 function newSight(): Sight {
-  return { spotted: new Set(), tiles: new Set() };
+  return { explored: new Set(), spotted: new Set(), tiles: new Set() };
 }
 
 function startState({ setup }: Recording): BattleState {
@@ -102,8 +105,9 @@ export function applyEvent(state: BattleState, event: Event): void {
       break;
     }
     case "sight_changed": {
-      const { tiles } = state.sight[event.side];
+      const { explored, tiles } = state.sight[event.side];
       for (const tile of event.gained) {
+        explored.add(tile);
         tiles.add(tile);
       }
       for (const tile of event.lost) {

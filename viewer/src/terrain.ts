@@ -74,11 +74,7 @@ function tilesOn(map: MapData, level: number): readonly Position[] {
 }
 
 export function drawTiles(context: CanvasRenderingContext2D, scene: Scene, level: number): void {
-  const { map, state, perspective } = scene;
-  const everything = perspective === "everything";
-  function sees(x: number, y: number): boolean {
-    return everything || state.sight[perspective].tiles.has(tileNumber(map, [x, y, level]));
-  }
+  const { map, perspective } = scene;
   for (const tile of tilesOn(map, level)) {
     const [x, y] = tile;
     const ground = map.ground[y]?.[x] ?? ".";
@@ -86,20 +82,44 @@ export function drawTiles(context: CanvasRenderingContext2D, scene: Scene, level
     if (level === 0) {
       drawTexture(context, tile, ground);
     }
-    // Nobody can stand in water, so it is as clear as the ground beside it.
-    const seen =
-      ground === WATER
-        ? sees(x - 1, y) || sees(x + 1, y) || sees(x, y - 1) || sees(x, y + 1)
-        : sees(x, y);
-    if (!seen) {
-      fillTile(context, tile, COLORS.dark, 0.55);
-    }
-    if (everything) {
+    if (perspective === "everything") {
       tintSight(context, scene, tile);
     }
     context.strokeStyle = COLORS.grid;
     context.lineWidth = 1;
     context.strokeRect(x * TILE + 0.5, y * TILE + 0.5, TILE - 1, TILE - 1);
+  }
+}
+
+/** Return the tiles that decide whether a tile is in view. */
+function tilesToSee({ ground }: MapData, tile: Position): readonly Position[] {
+  const [x, y, level] = tile;
+  if (level > 0 || ground[y]?.[x] !== WATER) {
+    return [tile];
+  }
+  // Nobody can stand in water, so it is as clear as the ground beside it.
+  const beside: readonly Position[] = [
+    [x - 1, y, level],
+    [x + 1, y, level],
+    [x, y - 1, level],
+    [x, y + 1, level],
+  ];
+  return beside.filter(([column, row]) => ground[row]?.[column] !== undefined);
+}
+
+/** Dim what one side cannot see now, and hide most of what it has never seen. */
+export function drawFog(context: CanvasRenderingContext2D, scene: Scene, level: number): void {
+  const { map, state, perspective } = scene;
+  if (perspective === "everything") {
+    return;
+  }
+  const { explored, tiles } = state.sight[perspective];
+  for (const tile of tilesOn(map, level)) {
+    const numbers = tilesToSee(map, tile).map((near) => tileNumber(map, near));
+    if (!numbers.some((number) => tiles.has(number))) {
+      const known = numbers.some((number) => explored.has(number));
+      fillTile(context, tile, COLORS.dark, known ? 0.55 : 0.85);
+    }
   }
 }
 

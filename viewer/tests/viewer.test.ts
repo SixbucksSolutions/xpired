@@ -34,6 +34,16 @@ void test("The final state matches the recording", () => {
   }
 });
 
+void test("A side remembers ground it can no longer see", () => {
+  const { explored, tiles } = stateAfter(recording, recording.events.length).sight.soldiers;
+  const lost = allOf("sight_changed").flatMap((event) =>
+    event.side === "soldiers" ? event.lost.filter((tile) => !tiles.has(tile)) : [],
+  );
+  assert.ok(lost.length > 0);
+  assert.ok(lost.every((tile) => explored.has(tile)));
+  assert.ok([...tiles].every((tile) => explored.has(tile)));
+});
+
 void test("Moments cover the whole battle in order", () => {
   const counts = findMoments(recording).map(({ count }) => count);
   assert.equal(counts.at(-1), recording.events.length);

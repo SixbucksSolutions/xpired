@@ -148,7 +148,12 @@ page.forward.addEventListener("click", () => {
 page.position.addEventListener("input", () => {
   playback.goTo(page.position.valueAsNumber);
 });
-page.perspective.addEventListener("change", show);
+page.side.addEventListener("change", show);
+page.fog.addEventListener("change", () => {
+  // Without this, Space would switch the fog again instead of pausing the battle.
+  page.fog.blur();
+  show();
+});
 page.level.addEventListener("change", show);
 page.speed.addEventListener("change", () => {
   playback.schedule();
