@@ -116,7 +116,7 @@ TRUCK_WORKSHOP = draw(
 |n n   q B|x   x|L
 +         +     + +
 |  V   v  |    dw.
-+         + +-+w+ +
++  .      + +-+w+ +
    V             .
 +                 +
  I   I   I     I .
@@ -143,7 +143,7 @@ RESEARCH_CAMP = draw(
 {u     j &       o
 +{+{+ + + + + + + +
          j     V
-+ + + + + + + + + +
++ + + + + + + +.+ +
     { {   { {  V
 + + + + + + + + + +
     {u{   {u{
