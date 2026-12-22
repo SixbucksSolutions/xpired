@@ -5,9 +5,12 @@ import pytest
 from helpers import battle, crate, field, ground, unit, wall
 from xpired.battle import IllegalOrderError, shot_odds
 from xpired.battle_map import BattleMap
+from xpired.bots import HUNTER, Bot, view_for
 from xpired.events import (
     EndTurn,
     Event,
+    Grenade,
+    GrenadeExploded,
     Move,
     ObstacleDamaged,
     Overwatch,
@@ -23,7 +26,7 @@ from xpired.events import (
     Weapon,
 )
 from xpired.map_data import HIGH, LOW, WEST_EDGE, Edge
-from xpired.weapons import RIFLE
+from xpired.weapons import FRAG, RIFLE
 
 
 def soldier(x: int, y: int, unit_id: int = 1, weapon: Weapon = RIFLE, **changes: int) -> UnitSetup:
@@ -184,3 +187,43 @@ def test_battle_ends_without_a_winner_at_the_turn_limit() -> None:
     assert fight.ended
     assert fight.ended.winner is None
     assert fight.ended.reason == "turn_limit"
+
+
+def carrying(setup: UnitSetup, *grenades: Grenade) -> UnitSetup:
+    return replace(setup, grenades=grenades)
+
+
+def test_a_grenade_has_its_own_range_blast_and_damage() -> None:
+    big = replace(FRAG, reach=9, blast=9, damage=2, wall_blast=4, wall_damage=5)
+    data = field(wall(1, Edge(12, 5, 0, WEST_EDGE), LOW), width=16)
+    thrower = carrying(soldier(1, 5, sight=14), big)
+    fight = battle(data, thrower, alien(10, 5), alien(13, 5, 3), alien(14, 5, 4))
+    with pytest.raises(IllegalOrderError, match="too far"):
+        fight.submit(ThrowGrenade(1, ground(11, 5)))
+    events = fight.submit(ThrowGrenade(1, ground(10, 5)))
+    assert GrenadeExploded(1, ground(10, 5), 9) in events
+    hurt = [(e.unit, e.amount) for e in events if isinstance(e, UnitDamaged)]
+    assert hurt == [(2, 2), (3, 2)]
+    assert ObstacleDamaged(1, 5, 1) in events
+
+
+def test_the_first_grenade_is_thrown_first() -> None:
+    small = replace(FRAG, blast=1, damage=1)
+    fight = battle(field(), carrying(soldier(1, 5), small, FRAG), alien(6, 5, hp=99))
+    for grenade in (small, FRAG):
+        events = fight.submit(ThrowGrenade(1, ground(6, 5)))
+        assert GrenadeExploded(1, ground(6, 5), grenade.blast) in events
+        assert [e.amount for e in events if isinstance(e, UnitDamaged)] == [grenade.damage]
+        fight.submit(EndTurn())
+        fight.submit(EndTurn())
+    with pytest.raises(IllegalOrderError, match="no grenades"):
+        fight.submit(ThrowGrenade(1, ground(6, 5)))
+
+
+def test_a_bot_reads_the_grenade_it_would_throw() -> None:
+    enemies = (alien(9, 5), alien(12, 5, 3))
+    wide = replace(FRAG, reach=9, blast=9)
+    for grenade, throws in ((FRAG, False), (wide, True)):
+        fight = battle(field(width=16), carrying(soldier(1, 5, sight=14), grenade), *enemies)
+        order, _ = Bot(fight.setup, "soldiers", HUNTER).next_order(view_for(fight, "soldiers"))
+        assert isinstance(order, ThrowGrenade) == throws

@@ -27,7 +27,9 @@ function choicesFor(unit: number, actions = 2): UnitChoices {
     unit,
     actions,
     ammo: 4,
-    grenades: 1,
+    grenades: [
+      { name: "frag grenade", reach: 7, blast: 4, damage: 3, wall_blast: 2, wall_damage: 8 },
+    ],
     steps: [
       { before: HOME, cost: 2, cover: [0, 0, 0, 0], to: [1, 0, 0] },
       { before: [1, 0, 0], cost: 4, cover: [40, 0, 0, 0], to: [2, 0, 0] },

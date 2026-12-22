@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
+import { blastRadius } from "../src/attacks.ts";
 import type { Event } from "../src/events.ts";
 import { parseRecording } from "../src/recording.ts";
 import { known, stateAfter } from "../src/state.ts";
@@ -95,4 +96,9 @@ void test("An unseen enemy on overwatch can fire without being named", () => {
   const longer = { events: [...events, hidden], setup };
   assert.doesNotThrow(() => stateAfter(longer, longer.events.length));
   assert.match(writeLog(longer).at(-1)?.text ?? "", /^Something fires on overwatch from the dark/u);
+});
+
+void test("An explosion is drawn as wide as its blast", () => {
+  assert.equal(blastRadius(4), 2.3);
+  assert.equal(blastRadius(9), 3.3);
 });

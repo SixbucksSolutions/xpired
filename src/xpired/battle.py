@@ -20,6 +20,7 @@ from xpired.events import (
     EndTurn,
     EnemySighted,
     Event,
+    Grenade,
     GrenadeExploded,
     Move,
     ObstacleDamaged,
@@ -54,11 +55,6 @@ LOWEST_CHANCE = 5
 HIGHEST_CHANCE = 95
 FLANK_CRITICAL_BONUS = 50
 CRITICAL_DAMAGE = 2
-GRENADE_RANGE = 7
-GRENADE_RADIUS_SQUARED = 4
-GRENADE_DAMAGE = 3
-GRENADE_WALL_RADIUS_SQUARED = 2
-GRENADE_WALL_DAMAGE = 8
 
 
 class IllegalOrderError(ValueError):
@@ -71,7 +67,8 @@ class Unit:
     position: Position
     hp: int
     ammo: int
-    grenades: int
+    grenades: tuple[Grenade, ...]
+    """What the unit still carries. A throw uses the first one."""
     actions: int = 0
     overwatch: bool = False
 
@@ -154,7 +151,7 @@ class Battle:
         self.setup = setup
         self.map = BattleMap(setup.map)
         self.units = {
-            unit.id: Unit(unit, unit.position, unit.hp, unit.weapon.clip, len(unit.grenades))
+            unit.id: Unit(unit, unit.position, unit.hp, unit.weapon.clip, unit.grenades)
             for unit in sorted(setup.units, key=lambda unit: unit.id)
         }
         self._check_setup()
@@ -272,9 +269,9 @@ class Battle:
             raise IllegalOrderError(f"{unit.setup.name} has no shot at {target.setup.name}.")
 
     def _check_throw(self, unit: Unit, at: Position) -> None:
-        if unit.grenades < 1:
+        if not unit.grenades:
             raise IllegalOrderError(f"{unit.setup.name} has no grenades.")
-        if distance_squared(unit.position, at) > GRENADE_RANGE**2:
+        if distance_squared(unit.position, at) > unit.grenades[0].reach ** 2:
             raise IllegalOrderError("That tile is too far to throw to.")
         if at not in self.sight[unit.side]:
             raise IllegalOrderError("Nobody on this side can see that tile.")
@@ -361,14 +358,14 @@ class Battle:
 
     def _throw(self, unit: Unit, at: Position) -> None:
         unit.actions = 0
-        unit.grenades -= 1
-        self._record(GrenadeExploded(unit.id, at, GRENADE_RADIUS_SQUARED))
-        blast = blast_tiles(self.map, at, GRENADE_RADIUS_SQUARED)
+        grenade, unit.grenades = unit.grenades[0], unit.grenades[1:]
+        self._record(GrenadeExploded(unit.id, at, grenade.blast))
+        blast = blast_tiles(self.map, at, grenade.blast)
         victims = [u for u in self.units.values() if u.alive and u.position in blast]
-        inner = blast_tiles(self.map, at, GRENADE_WALL_RADIUS_SQUARED)
-        self._damage_obstacles(self._obstacles_beside(inner), GRENADE_WALL_DAMAGE)
+        inner = blast_tiles(self.map, at, grenade.wall_blast)
+        self._damage_obstacles(self._obstacles_beside(inner), grenade.wall_damage)
         for victim in victims:
-            self._hurt(victim, GRENADE_DAMAGE, unit)
+            self._hurt(victim, grenade.damage, unit)
         self._after_losses()
 
     def _obstacles_beside(self, tiles: set[Position]) -> list[int]:
