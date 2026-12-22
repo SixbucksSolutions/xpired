@@ -70,6 +70,9 @@ folder keeps its older name, `XSpired`.
 - When a change means that old recordings can no longer be read, or no longer
   replay the same, `FORMAT` MUST be raised in `events.py` and in
   `viewer/src/recording.ts`. Then save `viewer/tests/battle.jsonl` again.
+- From the first public release on, a new version MUST open every battle saved by a
+  released version and continue it under the rules it started with
+  ([ADR0006](docs/adr/0006-old-saves-keep-working.md)).
 - A new place for the map generator goes in a file in `src/xpired/places` and in a
   theme in `src/xpired/themes.py`. `tests/test_places.py` checks every drawing.
 - Rules MUST read a weapon's numbers and MUST NOT check its name.
