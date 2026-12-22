@@ -262,6 +262,12 @@ canvas {
   background: #9a7748;
 }
 
+.legend .wire {
+  height: 0;
+  border-top: 2px dotted #aab7c0;
+  border-radius: 0;
+}
+
 .legend .bank {
   height: 5px;
   background: #77694c;
