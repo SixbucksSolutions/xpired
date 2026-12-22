@@ -174,7 +174,8 @@ class Bot:
             return None
         path = _path(reach, min(outside)[1])
         now = tuple(tile for tile in path if reach[tile][0] <= speed)
-        return Move(unit.id, now), "Getting out before the building collapses"
+        # Climbing something can take more than one action has.
+        return (Move(unit.id, now), "Getting out before the building collapses") if now else None
 
     def _wait(self, unit: Unit, why: str) -> tuple[Order, str] | None:
         return (Overwatch(unit.id), why) if unit.can_fire else None

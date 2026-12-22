@@ -471,8 +471,10 @@ def test_a_bot_gets_out_in_time() -> None:
     assert not all_of(after, UnitDamaged)
 
 
-def test_a_bot_without_the_time_to_get_out_fights_on() -> None:
-    fight = broken(village(4), alien(roof(10, 5), speed=2))
+@pytest.mark.parametrize("at", [roof(10, 5), roof(6, 4)])
+def test_a_bot_without_the_time_to_get_out_fights_on(at: Position) -> None:
+    # The second one stands at the ladder, which takes more than one of its actions.
+    fight = broken(village(4), alien(at, speed=2))
     order, _ = Bot(fight.setup, "aliens", HUNTER).next_order(view_for(fight, "aliens"))
     assert not isinstance(order, Move)
 
