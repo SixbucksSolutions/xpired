@@ -11,6 +11,7 @@ from xpired.drawing import (
     BLOCKS,
     GRASS,
     INDOORS,
+    JOINT,
     LADDER,
     PARAPET,
     SAND,
@@ -76,6 +77,11 @@ def test_every_letter_is_in_a_place_where_it_means_something(place: Place) -> No
             allowed = {*BLOCKS, GRASS, LADDER, WATER} if on_tile else {*WALLS}
             if on_corner:
                 allowed = {"+", GRASS}
+            if letter == JOINT and x % 2 != y % 2:
+                sides = {place.rows[y - x % 2][x - y % 2], place.rows[y + x % 2][x + y % 2]}
+                assert len(sides) == 1, f"The joint in column {x} of row {y} joins two things"
+                assert sides <= BLOCKS.keys()
+                continue
             assert letter in {*allowed, " "}, f"{letter} in column {x} of row {y}"
 
 

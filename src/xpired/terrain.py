@@ -19,6 +19,7 @@ from xpired.drawing import (
     CROPS,
     FORD,
     INDOORS,
+    JOINT,
     LADDER,
     SIDEWAYS,
     SOLDIER,
@@ -219,7 +220,9 @@ def _build(land: _Land, site: _Site) -> None:
             land.ground[y][x] = letter
     for row, line in enumerate(site.rows):
         for column, mark in enumerate(line):
-            if (row % 2 or column % 2) and (mark in WALLS or mark in BLOCKS or mark == LADDER):
+            joint = mark == JOINT and row % 2 != column % 2
+            solid = mark in WALLS or mark in BLOCKS or mark == LADDER
+            if joint or (solid and (row % 2 or column % 2)):
                 land.marks[2 * site.box.top + row][2 * site.box.left + column] = mark
 
 

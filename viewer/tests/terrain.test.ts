@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import type { ObstacleData } from "../src/events.ts";
 import type { BattleState } from "../src/state.ts";
-import { nameOf } from "../src/terrain.ts";
+import { gapsBetween, nameOf } from "../src/terrain.ts";
 
 const CRATE: ObstacleData = {
   id: 1,
@@ -56,4 +56,38 @@ void test("Pointing at something says how well it protects and what breaks it", 
   );
   assert.equal(nameOf(state, [2.1, 4.5], 0), "");
   assert.equal(nameOf(state, [2.5, 3.5], 1), "");
+});
+
+void test("Something on several tiles has one name and one shape without gaps", () => {
+  const bus: ObstacleData = {
+    ...CRATE,
+    kind: "bus",
+    tiles: [
+      [1, 1, 0],
+      [2, 1, 0],
+      [1, 2, 0],
+    ],
+  };
+  const state = stateWith(bus);
+  for (const [x, y] of bus.tiles) {
+    assert.match(nameOf(state, [x + 0.5, y + 0.5], 0), /^Bus/u);
+  }
+  assert.equal(nameOf(state, [2.5, 2.5], 0), "");
+});
+
+void test("Something on several tiles is drawn without gaps between them", () => {
+  const corner = [
+    [1, 1, 0],
+    [2, 1, 0],
+    [1, 2, 0],
+  ] as const;
+  assert.deepEqual(gapsBetween(corner, 20), [
+    [45, 35, 30, 20],
+    [35, 45, 20, 30],
+  ]);
+  // Four tiles in a square also have a gap in the middle.
+  const square = gapsBetween([...corner, [2, 2, 0]], 20);
+  assert.equal(square.length, 5);
+  assert.deepEqual(square[2], [45, 45, 30, 30]);
+  assert.deepEqual(gapsBetween([[1, 1, 0]], 20), []);
 });

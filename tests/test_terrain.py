@@ -10,12 +10,13 @@ from xpired.battle import Battle
 from xpired.battle_map import BattleMap
 from xpired.dice import MAX_SEED
 from xpired.drawing import (
+    JOINT,
     WATER,
     WAYS,
     to_map,
     turn,
 )
-from xpired.events import EndTurn, Shoot, ShotFired
+from xpired.events import EndTurn, ObstacleDamaged, Shoot, ShotFired, ThrowGrenade
 from xpired.map_data import LOW, LOW_COVER, NORTH_EDGE, POOR_COVER, WEST_EDGE, Edge, Position
 from xpired.scenario import new_battle
 from xpired.terrain import generate, problem_with
@@ -174,3 +175,96 @@ def test_a_broken_drawing_is_an_error_and_not_an_endless_wait(
     monkeypatch.setattr(terrain, "problem_with", broken)
     with pytest.raises(RuntimeError, match="cannot be reached"):
         generate(1)
+
+
+# Drawings of one thing on several tiles, with how many outer sides it has.
+SHAPES = [
+    (["B"], 4),
+    (["B.B.B"], 8),
+    (["B.B", ". .", "B.B"], 8),
+    (["B  ", ".  ", "B.B"], 8),
+    (["B   B", ".   .", "B.B.B"], 12),
+    (["B.B.B", ".   .", "B   B", ".   .", "B.B.B"], 16),
+    (["  B  ", "  .  ", "B.B.B", "  .  ", "  B  "], 12),
+]
+
+
+def _yard(shape: list[str], letter: str) -> list[str]:
+    """Draw a shape in the middle of a field of seven by seven tiles."""
+    marks = [" " * 15 for _ in range(15)]
+    for row, line in enumerate(shape, start=5):
+        marks[row] = f"     {line}".ljust(15).replace("B", letter)
+    return marks
+
+
+@pytest.mark.parametrize(("shape", "sides"), SHAPES)
+@pytest.mark.parametrize("letter", "cC")
+def test_a_joined_shape_plays_like_its_tiles_side_by_side(
+    shape: list[str], sides: int, letter: str
+) -> None:
+    ground, marks = ["." * 7] * 7, _yard(shape, letter)
+    one = BattleMap(to_map("One", ground, marks))
+    many = BattleMap(to_map("Many", ground, [row.replace(JOINT, " ") for row in marks]))
+    assert len(one.obstacles) == 1
+    assert len(one.edges_of[1]) == len(set(one.edges_of[1])) == sides
+    assert len(many.obstacles) == len(one.blocked) == "".join(shape).count("B")
+    assert one.blocked == many.blocked
+    open_tiles = sorted(one.floors - one.blocked)
+    for tile in open_tiles:
+        assert one.paths.neighbors(tile) == many.paths.neighbors(tile)
+        assert one.cover_around(tile) == many.cover_around(tile)
+        for other in open_tiles:
+            assert one.sight.sight_line(tile, other) == many.sight.sight_line(tile, other)
+            assert one.cover(tile, other)[0] == many.cover(tile, other)[0]
+
+
+@pytest.mark.parametrize("way", range(WAYS))
+def test_joints_survive_turning(way: int) -> None:
+    marks = _yard(["B  ", ".  ", "B.B", "   ", "B B"], "c")
+    turned = to_map("Turned", ["." * 7] * 7, turn(marks, way))
+    assert sorted(len(thing.tiles) for thing in turned.obstacles) == [1, 1, 3]
+
+
+def test_a_joined_thing_gets_its_number_at_its_first_tile() -> None:
+    marks = _yard(["b B b", "  .  ", "B.B b"], "c")
+    things = to_map("Order", ["." * 7] * 7, marks).obstacles
+    assert [(thing.id, thing.kind, len(thing.tiles)) for thing in things] == [
+        (1, "bush", 1),
+        (2, "crate", 3),
+        (3, "bush", 1),
+        (4, "bush", 1),
+    ]
+    assert things[1].tiles == (Position(3, 2, 0), Position(2, 3, 0), Position(3, 3, 0))
+
+
+@pytest.mark.parametrize(
+    "marks",
+    [
+        ["     ", " c.b ", "     "],
+        ["     ", " c.  ", "     "],
+        ["     ", "  .  ", "     "],
+        ["     ", ".c   ", "     "],
+        [" .   ", " c   ", "     "],
+        ["     ", " c   ", " .   "],
+    ],
+)
+def test_a_joint_between_different_things_is_an_error(marks: list[str]) -> None:
+    with pytest.raises(ValueError, match="does not join one thing"):
+        to_map("Wrong", [".."], marks)
+
+
+def test_a_grenade_damages_a_big_thing_once_and_it_disappears_all_at_once() -> None:
+    data = to_map("Bus", ["." * 7] * 7, _yard(["=.=.="], "c"))
+    fight = battle(
+        data, unit(1, "soldiers", Position(3, 5, 0), hp=99), unit(2, "aliens", Position(0, 0, 0))
+    )
+    expected = [ObstacleDamaged(1, 8, 4), ObstacleDamaged(1, 8, 0)]
+    for damaged in expected:
+        assert fight.map.blocked == {Position(x, 2, 0) for x in (2, 3, 4)}
+        events = fight.submit(ThrowGrenade(1, Position(3, 3, 0)))
+        assert [e for e in events if isinstance(e, ObstacleDamaged)] == [damaged]
+        fight.units[1].grenades = 1
+        fight.submit(EndTurn())
+        fight.submit(EndTurn())
+    assert not fight.map.blocked
+    assert not fight.map.barriers

@@ -154,17 +154,52 @@ export function drawLadders(context: CanvasRenderingContext2D, { map, level }: S
   }
 }
 
-function drawBlock(context: CanvasRenderingContext2D, { data }: Obstacle, tile: Position): void {
-  const [x, y] = center(tile);
+function has(tiles: readonly Position[], wanted: Position): boolean {
+  return tiles.some((tile) => sameTile(tile, wanted));
+}
+
+type Box = readonly [left: number, top: number, width: number, height: number];
+
+/** Return what to fill between the tiles of an obstacle. Each tile is drawn `size` wide. */
+export function gapsBetween(tiles: readonly Position[], size: number): readonly Box[] {
+  return tiles.flatMap((tile) => {
+    const [column, row, level] = tile;
+    const [x, y] = center(tile);
+    const right = has(tiles, [column + 1, row, level]);
+    const below = has(tiles, [column, row + 1, level]);
+    const boxes: Box[] = [];
+    if (right) {
+      boxes.push([x, y - size / 2, TILE, size]);
+    }
+    if (below) {
+      boxes.push([x - size / 2, y, size, TILE]);
+    }
+    if (right && below && has(tiles, [column + 1, row + 1, level])) {
+      boxes.push([x, y, TILE, TILE]);
+    }
+    return boxes;
+  });
+}
+
+/** Draw something that stands on tiles as one shape. */
+function drawBlock(context: CanvasRenderingContext2D, { data }: Obstacle): void {
   const { color, round, size } = BLOCKS.get(data.kind) ?? PLAIN_BLOCK;
   const half = (TILE * size) / 2;
   context.fillStyle = color;
   context.beginPath();
-  if (round === true) {
-    context.arc(x, y, half, 0, FULL_CIRCLE);
-  } else {
-    context.roundRect(x - half, y - half, half * 2, half * 2, 3);
+  for (const tile of data.tiles) {
+    const [x, y] = center(tile);
+    if (round === true) {
+      context.moveTo(x + half, y);
+      context.arc(x, y, half, 0, FULL_CIRCLE);
+    } else {
+      context.roundRect(x - half, y - half, half * 2, half * 2, 3);
+    }
   }
+  for (const box of gapsBetween(data.tiles, half * 2)) {
+    context.rect(...box);
+  }
+  // One fill for the whole shape, so that a damaged one does not show where its parts overlap.
   context.fill();
 }
 
@@ -198,7 +233,7 @@ function isAt(
   level: number,
 ): boolean {
   if (edge === null) {
-    return tiles.some((tile) => sameTile(tile, [Math.floor(x), Math.floor(y), level]));
+    return has(tiles, [Math.floor(x), Math.floor(y), level]);
   }
   const [left, top, on, axis] = edge;
   const [across, along] = axis === WEST_EDGE ? [x - left, y - top] : [y - top, x - left];
@@ -232,8 +267,8 @@ export function drawObstacles(
     if (edge !== null && edge[2] === level) {
       drawWall(context, obstacle, edge);
     }
-    for (const tile of tiles.filter((covered) => covered[2] === level)) {
-      drawBlock(context, obstacle, tile);
+    if (tiles.some((covered) => covered[2] === level)) {
+      drawBlock(context, obstacle);
     }
   }
   context.globalAlpha = 1;

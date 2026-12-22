@@ -7,6 +7,9 @@ of two tiles with a window on its left, a hay bale and a doorway on its right:
     +-+-+
     wh
     +-+-+
+
+A dot on the edge between two tiles with the same letter says that one thing stands on both.
+So `V.V V` is a long van beside a short one.
 """
 
 from collections.abc import Iterable, Iterator, Sequence
@@ -80,6 +83,8 @@ LADDER_COST = 4
 LADDER = "L"
 SOLDIER = "S"
 ALIEN = "A"
+# On the edge between two tiles, this means that the thing on one continues on the other.
+JOINT = "."
 
 # How many ways a drawing can face: four turns, each with a mirrored version.
 WAYS = 8
@@ -246,7 +251,7 @@ def _level(ground: Sequence[str], height: int) -> Level:
     )
 
 
-type _Found = tuple[Kind, Position | Edge]
+type _Found = tuple[Kind, tuple[Position, ...] | Edge]
 
 
 def _obstacle(number: int, found: _Found) -> ObstacleData:
@@ -259,21 +264,57 @@ def _obstacle(number: int, found: _Found) -> ObstacleData:
         cover=kind.cover,
         hp=kind.hp,
         toughness=kind.toughness,
-        tiles=(place,) if isinstance(place, Position) else (),
+        tiles=() if isinstance(place, Edge) else place,
         edge=place if isinstance(place, Edge) else None,
     )
 
 
 def _obstacles(marks: Sequence[str]) -> Iterable[_Found]:
+    """List what a drawing has on tiles and edges, each at its first tile in reading order."""
+    _check_joints(marks)
+    joined: set[Position] = set()
     for row, line in enumerate(marks):
         for column, mark in enumerate(line):
             x, y = column // 2, row // 2
             on_column, on_row = column % 2 == 1, row % 2 == 1
             if on_column and on_row:
-                if mark in BLOCKS:
-                    yield BLOCKS[mark], Position(x, y, 0)
+                if mark in BLOCKS and Position(x, y, 0) not in joined:
+                    tiles = _tiles_joined_to(Position(x, y, 0), marks)
+                    joined.update(tiles)
+                    yield BLOCKS[mark], tiles
             elif on_column != on_row and mark in WALLS:
                 yield WALLS[mark], Edge(x, y, 0, NORTH_EDGE if on_column else WEST_EDGE)
+
+
+def _tiles_joined_to(first: Position, marks: Sequence[str]) -> tuple[Position, ...]:
+    """Return a tile and every tile that joints connect it to, in reading order."""
+    found, queue = {first}, [first]
+    while queue:
+        x, y, level = queue.pop()
+        for dx, dy in DIRECTIONS:
+            beside = Position(x + dx, y + dy, level)
+            if marks[2 * y + 1 + dy][2 * x + 1 + dx] == JOINT and beside not in found:
+                found.add(beside)
+                queue.append(beside)
+    return tuple(sorted(found, key=lambda tile: (tile.y, tile.x)))
+
+
+def _check_joints(marks: Sequence[str]) -> None:
+    """Raise an error unless every joint is between two tiles with the same thing on them."""
+
+    def thing(row: int, column: int) -> str:
+        inside = 0 <= row < len(marks) and 0 <= column < len(marks[row])
+        return marks[row][column] if inside else NOTHING
+
+    for row, line in enumerate(marks):
+        for column, mark in enumerate(line):
+            down, across = column % 2, row % 2
+            if mark == JOINT and down != across:
+                before = thing(row - down, column - across)
+                if before not in BLOCKS or before != thing(row + down, column + across):
+                    raise ValueError(
+                        f"The joint in column {column} of row {row} does not join one thing."
+                    )
 
 
 def _parapets(roof: set[Position]) -> Iterable[_Found]:
