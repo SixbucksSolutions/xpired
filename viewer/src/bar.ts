@@ -1,8 +1,8 @@
-import { HIGH_COVER } from "./paint.ts";
 import type { Order, ShotChoice, UnitChoices } from "./events.ts";
 import type { BattleState } from "./state.ts";
 import { known } from "./state.ts";
 import { describeWeapon } from "./weapons.ts";
+import { describeCover } from "./words.ts";
 
 /** What the bar needs to know about the person's turn. */
 export interface Turn {
@@ -38,11 +38,8 @@ function count(amount: number, one: string): string {
   return `${amount} ${one}${amount === 1 ? "" : "s"}`;
 }
 
-function describeCover({ cover, flanked }: ShotChoice): string {
-  if (flanked) {
-    return "no cover";
-  }
-  return cover >= HIGH_COVER ? "high cover" : "low cover";
+function describeTarget({ cover, flanked }: ShotChoice): string {
+  return flanked ? "no cover" : describeCover(cover);
 }
 
 /** Show a line of text in place of the orders, with an optional button. */
@@ -84,7 +81,7 @@ export function showOrders(bar: HTMLElement, turn: Turn, controls: Controls): vo
   const shots = choices.shots.map((shot) =>
     button(
       `Shoot ${known(state.units, shot.target).setup.name}, ${shot.chance}%`,
-      `${describeCover(shot)}, ${shot.critical}% critical`,
+      `${describeTarget(shot)}, ${shot.critical}% critical`,
       () => {
         controls.give({ type: "shoot", unit, target: shot.target });
       },

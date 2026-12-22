@@ -45,7 +45,7 @@ from xpired.events import (
     UnitSpotted,
     other_side,
 )
-from xpired.map_data import Position, distance_squared
+from xpired.map_data import ANYTHING, EXPLOSIONS, Position, distance_squared
 
 ACTIONS_PER_TURN = 2
 HEIGHT_BONUS = 20
@@ -346,7 +346,7 @@ class Battle:
         )
         self._reveal(unit)
         if odds.cover_owner is not None and (result == "cover" or weapon.tears):
-            self._damage_obstacles([odds.cover_owner], weapon.cover_damage)
+            self._damage_obstacles([odds.cover_owner], weapon.cover_damage, ANYTHING)
         if result in ("cover", "miss"):
             return
         damage = self._dice.roll(weapon.damage_low, weapon.damage_high)
@@ -366,7 +366,7 @@ class Battle:
         blast = blast_tiles(self.map, at, GRENADE_RADIUS_SQUARED)
         victims = [u for u in self.units.values() if u.alive and u.position in blast]
         inner = blast_tiles(self.map, at, GRENADE_WALL_RADIUS_SQUARED)
-        self._damage_obstacles(self._obstacles_beside(inner), GRENADE_WALL_DAMAGE)
+        self._damage_obstacles(self._obstacles_beside(inner), GRENADE_WALL_DAMAGE, EXPLOSIONS)
         for victim in victims:
             self._hurt(victim, GRENADE_DAMAGE, unit)
         self._after_losses()
@@ -385,9 +385,12 @@ class Battle:
             )
         ]
 
-    def _damage_obstacles(self, obstacles: Iterable[int], amount: int) -> None:
+    def _damage_obstacles(self, obstacles: Iterable[int], amount: int, breaks: int) -> None:
+        """Damage every obstacle that is no tougher than what `breaks` can break."""
         destroyed = False
         for obstacle in obstacles:
+            if self.map.obstacles[obstacle].toughness > breaks:
+                continue
             left = self.map.damage(obstacle, amount)
             destroyed = destroyed or left == 0
             self._record(ObstacleDamaged(obstacle, amount, left))

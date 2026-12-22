@@ -112,7 +112,8 @@ class ObstacleData:
     - `height` is how far up it blocks sight. Something people can see through has 0.
     - `crossable` says whether people can climb over it.
     - `cover` is what it takes off the chance to hit somebody behind it.
-    - `toughness` says what can damage it: anything, only explosions or nothing.
+    - `toughness` says what can damage it: anything, only explosions or nothing. What nothing
+      can damage has 0 `hp`.
     - `tiles` touch each other side to side, and nobody can stand on them. An obstacle on an
       edge has no tiles.
     """

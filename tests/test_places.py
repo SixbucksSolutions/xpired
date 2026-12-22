@@ -12,6 +12,7 @@ from xpired.drawing import (
     GRASS,
     INDOORS,
     LADDER,
+    PARAPET,
     SAND,
     WALLS,
     WATER,
@@ -19,7 +20,7 @@ from xpired.drawing import (
     to_map,
     turn,
 )
-from xpired.map_data import Position
+from xpired.map_data import UNBREAKABLE, Position
 from xpired.places.place import LONGEST, SAME, Place, draw
 from xpired.themes import THEMES
 
@@ -39,6 +40,11 @@ def test_no_two_places_are_the_same() -> None:
     assert sorted(names) == sorted(set(names))
     ways = [{tuple(turn(place.rows, way)) for way in range(WAYS)} for _, place in FOUND]
     assert sum(map(len, ways)) == len({drawing for facing in ways for drawing in facing})
+
+
+def test_only_what_nothing_can_break_has_no_hp() -> None:
+    for kind in (*WALLS.values(), *BLOCKS.values(), PARAPET):
+        assert (kind.hp == 0) == (kind.toughness == UNBREAKABLE), kind.name
 
 
 def test_every_place_is_on_some_map() -> None:

@@ -224,15 +224,22 @@ export function toggleThrow(): void {
   show();
 }
 
-function tileUnder(event: MouseEvent): Position | null {
+/** Return where on the map the pointer is, measured in tiles. */
+function pointUnder(event: MouseEvent): readonly [x: number, y: number] | null {
   if (shown === null) {
     return null;
   }
   const { width, height } = shown.recording.setup.map;
   const box = page.canvas.getBoundingClientRect();
-  const x = Math.floor(((event.clientX - box.left) / box.width) * width);
-  const y = Math.floor(((event.clientY - box.top) / box.height) * height);
-  return [x, y, Number(page.level.value)];
+  return [
+    ((event.clientX - box.left) / box.width) * width,
+    ((event.clientY - box.top) / box.height) * height,
+  ];
+}
+
+function tileUnder(event: MouseEvent): Position | null {
+  const point = pointUnder(event);
+  return point && [Math.floor(point[0]), Math.floor(point[1]), Number(page.level.value)];
 }
 
 export function clickMap(event: MouseEvent): void {
@@ -257,11 +264,13 @@ export function clickMap(event: MouseEvent): void {
 }
 
 export function hoverOver(event: MouseEvent | null): void {
+  const point = event === null ? null : pointUnder(event);
+  page.canvas.title =
+    point === null || state === null ? "" : nameOf(state, point, Number(page.level.value));
   const tile = event === null ? null : tileUnder(event);
   const same = tile !== null && hover !== null && sameTile(tile, hover);
   if (!same && tile !== hover) {
     hover = tile;
-    page.canvas.title = tile === null || state === null ? "" : nameOf(state, tile);
     paint();
   }
 }

@@ -15,6 +15,7 @@ from typing import NamedTuple
 from xpired.map_data import (
     ANYTHING,
     DIRECTIONS,
+    EXPLOSIONS,
     HIGH,
     HIGH_COVER,
     LOW,
@@ -22,6 +23,7 @@ from xpired.map_data import (
     NORTH_EDGE,
     NOTHING,
     STOREY,
+    UNBREAKABLE,
     WEST_EDGE,
     Edge,
     Level,
@@ -88,21 +90,22 @@ class Kind(NamedTuple):
     name: str
     height: int
     hp: int
+    toughness: int = ANYTHING
 
 
 WALLS = {
-    "-": Kind("wall", HIGH, 6),
-    "|": Kind("wall", HIGH, 6),
+    "-": Kind("wall", HIGH, 6, EXPLOSIONS),
+    "|": Kind("wall", HIGH, 6, EXPLOSIONS),
     "w": Kind("window", LOW, 3),
-    "s": Kind("stone wall", LOW, 6),
+    "s": Kind("stone wall", LOW, 6, EXPLOSIONS),
     "e": Kind("hedge", LOW, 4),
     "f": Kind("fence", LOW, 2),
     "i": Kind("railing", LOW, 4),
-    "m": Kind("bank", LOW, 20),
-    "y": Kind("wooden wall", HIGH, 3),
+    "m": Kind("bank", LOW, 0, UNBREAKABLE),
+    "y": Kind("wooden wall", HIGH, 3, EXPLOSIONS),
     "/": Kind("paper wall", HIGH, 1),
     "{": Kind("canvas", HIGH, 1),
-    "#": Kind("mud wall", HIGH, 8),
+    "#": Kind("mud wall", HIGH, 8, EXPLOSIONS),
     ":": Kind("trellis", LOW, 1),
 }
 BLOCKS = {
@@ -122,7 +125,7 @@ BLOCKS = {
     "I": Kind("pillar", HIGH, 12),
     "j": Kind("bench", LOW, 3),
     "J": Kind("palm tree", HIGH, 6),
-    "k": Kind("boulder", LOW, 12),
+    "k": Kind("boulder", LOW, 0, UNBREAKABLE),
     "K": Kind("bicycle rack", LOW, 3),
     "l": Kind("log", LOW, 4),
     "M": Kind("statue", HIGH, 12),
@@ -147,7 +150,7 @@ BLOCKS = {
     "Y": Kind("climbing frame", LOW, 4),
     "z": Kind("dumpster", LOW, 8),
     "Z": Kind("planter", LOW, 6),
-    "!": Kind("standing stone", HIGH, 14),
+    "!": Kind("standing stone", HIGH, 0, UNBREAKABLE),
     "$": Kind("fuel pump", LOW, 5),
     "%": Kind("pipes", LOW, 8),
     "&": Kind("campfire", LOW, 2),
@@ -168,7 +171,7 @@ BLOCKS = {
     "=": Kind("bus", HIGH, 12),
     "[": Kind("scaffolding", LOW, 4),
 }
-PARAPET = Kind("parapet", LOW, 6)
+PARAPET = Kind("parapet", LOW, 6, EXPLOSIONS)
 
 
 def turn(rows: Sequence[str], way: int) -> list[str]:
@@ -238,7 +241,7 @@ def _obstacle(number: int, found: _Found) -> ObstacleData:
         crossable=kind.height < HIGH,
         cover=HIGH_COVER if kind.height >= HIGH else LOW_COVER,
         hp=kind.hp,
-        toughness=ANYTHING,
+        toughness=kind.toughness,
         tiles=(place,) if isinstance(place, Position) else (),
         edge=place if isinstance(place, Edge) else None,
     )

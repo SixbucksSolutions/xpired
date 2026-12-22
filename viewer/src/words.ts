@@ -1,4 +1,5 @@
 import type { BattleEnded, Event, ShotFired, Side } from "./events.ts";
+import { HIGH_COVER } from "./paint.ts";
 import type { BattleState } from "./state.ts";
 import { known } from "./state.ts";
 
@@ -27,6 +28,17 @@ const SHOT_RESULTS = {
 } as const;
 
 export const SIDE_NAMES = { aliens: "Aliens", soldiers: "Soldiers" } as const;
+
+/** What it takes to break an obstacle, in the order of the engine's numbers for it. */
+const TOUGHNESS = ["anything can break it", "only explosions can break it", "nothing can break it"];
+
+export function describeCover(cover: number): string {
+  return cover >= HIGH_COVER ? "high cover" : "low cover";
+}
+
+export function describeToughness(toughness: number): string {
+  return TOUGHNESS[toughness] ?? "";
+}
 
 /** Return a unit's name. A side's view uses an ID it was never told about for unseen units. */
 function nameOf(state: BattleState, id: number): string {

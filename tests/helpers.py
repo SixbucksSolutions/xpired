@@ -24,15 +24,19 @@ def ground(x: int, y: int) -> Position:
     return Position(x, y, 0)
 
 
-def wall(obstacle_id: int, edge: Edge, height: int, hp: int = 6) -> ObstacleData:
-    return _obstacle(obstacle_id, edge, height, hp)
+def wall(
+    obstacle_id: int, edge: Edge, height: int, hp: int = 6, toughness: int = ANYTHING
+) -> ObstacleData:
+    return _obstacle(obstacle_id, edge, height, hp, toughness)
 
 
 def crate(obstacle_id: int, x: int, y: int, height: int, hp: int = 6) -> ObstacleData:
-    return _obstacle(obstacle_id, ground(x, y), height, hp)
+    return _obstacle(obstacle_id, ground(x, y), height, hp, ANYTHING)
 
 
-def _obstacle(obstacle_id: int, place: Position | Edge, height: int, hp: int) -> ObstacleData:
+def _obstacle(
+    obstacle_id: int, place: Position | Edge, height: int, hp: int, toughness: int
+) -> ObstacleData:
     return ObstacleData(
         id=obstacle_id,
         kind="crate" if isinstance(place, Position) else "wall",
@@ -40,7 +44,7 @@ def _obstacle(obstacle_id: int, place: Position | Edge, height: int, hp: int) ->
         crossable=height < HIGH,
         cover=HIGH_COVER if height >= HIGH else LOW_COVER,
         hp=hp,
-        toughness=ANYTHING,
+        toughness=toughness,
         tiles=(place,) if isinstance(place, Position) else (),
         edge=place if isinstance(place, Edge) else None,
     )

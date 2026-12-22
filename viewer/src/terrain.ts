@@ -2,13 +2,16 @@
 
 import { sameTile } from "./command.ts";
 import type { Scene } from "./draw.ts";
-import type { Edge, MapData, Position } from "./events.ts";
+import type { Edge, MapData, ObstacleData, Position } from "./events.ts";
 import { BLOCKS, GROUND, PLAIN_BLOCK, WALLS } from "./looks.ts";
-import { COLORS, FULL_CIRCLE, HIGH_COVER, TILE, center, tileNumber } from "./paint.ts";
+import { COLORS, FULL_CIRCLE, TILE, center, tileNumber } from "./paint.ts";
 import type { BattleState, Obstacle } from "./state.ts";
+import { describeCover, describeToughness } from "./words.ts";
 
 const HIGH = 8;
 const WEST_EDGE = 0;
+/** How close to a wall somebody has to point to mean the wall, in tiles. */
+const NEAR_WALL = 0.2;
 
 /** The letter of a place without a tile. */
 const NOTHING = " ";
@@ -185,15 +188,33 @@ function drawWall(
   context.stroke();
 }
 
-/** Name what stands on a tile and say how well it protects, or return nothing. */
-export function nameOf(state: BattleState, tile: Position): string {
-  for (const { data } of state.obstacles.values()) {
-    if (data.tiles.some((covered) => sameTile(covered, tile))) {
-      const name = data.kind.charAt(0).toUpperCase() + data.kind.slice(1);
-      return `${name}, ${data.cover >= HIGH_COVER ? "high" : "low"} cover`;
-    }
+/** Say whether an obstacle is at a point on a level, which is measured in tiles. */
+function isAt(
+  { edge, tiles }: ObstacleData,
+  [x, y]: readonly [x: number, y: number],
+  level: number,
+): boolean {
+  if (edge === null) {
+    return tiles.some((tile) => sameTile(tile, [Math.floor(x), Math.floor(y), level]));
   }
-  return "";
+  const [left, top, on, axis] = edge;
+  const [across, along] = axis === WEST_EDGE ? [x - left, y - top] : [y - top, x - left];
+  return on === level && Math.abs(across) <= NEAR_WALL && along >= 0 && along < 1;
+}
+
+/** Say what is at a point, how well it protects and what breaks it, or return nothing. */
+export function nameOf(
+  state: BattleState,
+  point: readonly [x: number, y: number],
+  level: number,
+): string {
+  const found = [...state.obstacles.values()].filter(({ data }) => isAt(data, point, level));
+  const data = (found.find(({ data: { edge } }) => edge !== null) ?? found[0])?.data;
+  if (data === undefined) {
+    return "";
+  }
+  const name = data.kind.charAt(0).toUpperCase() + data.kind.slice(1);
+  return `${name}, ${describeCover(data.cover)}, ${describeToughness(data.toughness)}`;
 }
 
 export function drawObstacles(
@@ -203,7 +224,8 @@ export function drawObstacles(
 ): void {
   for (const obstacle of state.obstacles.values()) {
     const { edge, tiles, hp } = obstacle.data;
-    context.globalAlpha = 0.45 + (0.55 * obstacle.hp) / hp;
+    // What nothing can break has no hp at all.
+    context.globalAlpha = hp === 0 ? 1 : 0.45 + (0.55 * obstacle.hp) / hp;
     if (edge !== null && edge[2] === level) {
       drawWall(context, obstacle, edge);
     }

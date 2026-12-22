@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import type { ObstacleData } from "../src/events.ts";
+import type { BattleState } from "../src/state.ts";
+import { nameOf } from "../src/terrain.ts";
+
+const CRATE: ObstacleData = {
+  id: 1,
+  kind: "crate",
+  height: 8,
+  crossable: false,
+  cover: 40,
+  hp: 4,
+  toughness: 0,
+  tiles: [[2, 3, 0]],
+  edge: null,
+};
+
+function stateWith(...obstacles: readonly ObstacleData[]): BattleState {
+  const nothing = {
+    explored: new Set<number>(),
+    spotted: new Set<number>(),
+    tiles: new Set<number>(),
+  };
+  return {
+    acting: null,
+    obstacles: new Map(obstacles.map((data) => [data.id, { data, hp: data.hp }])),
+    side: "soldiers",
+    sight: { aliens: nothing, soldiers: nothing },
+    turn: 1,
+    units: new Map(),
+  };
+}
+
+void test("Pointing at something says how well it protects and what breaks it", () => {
+  const wall = {
+    ...CRATE,
+    id: 2,
+    kind: "wall",
+    toughness: 1,
+    tiles: [],
+    edge: [2, 3, 0, 0],
+  } as const;
+  const boulder = { ...CRATE, id: 3, kind: "boulder", cover: 20, hp: 0, toughness: 2 } as const;
+  const state = stateWith(CRATE, wall, { ...boulder, tiles: [[5, 5, 0]] });
+  assert.equal(nameOf(state, [2.5, 3.5], 0), "Crate, high cover, anything can break it");
+  assert.equal(nameOf(state, [2.1, 3.5], 0), "Wall, high cover, only explosions can break it");
+  assert.equal(nameOf(state, [1.9, 3.5], 0), "Wall, high cover, only explosions can break it");
+  assert.equal(nameOf(state, [5.5, 5.5], 0), "Boulder, low cover, nothing can break it");
+  assert.equal(nameOf(state, [1.5, 3.5], 0), "");
+  assert.equal(nameOf(state, [2.1, 4.5], 0), "");
+  assert.equal(nameOf(state, [2.5, 3.5], 1), "");
+});

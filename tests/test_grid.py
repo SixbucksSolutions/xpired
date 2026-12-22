@@ -8,6 +8,7 @@ from helpers import crate, field, ground, ladder, wall
 from xpired.battle_map import BattleMap
 from xpired.map_data import (
     HIGH,
+    HIGH_COVER,
     LOW,
     LOW_COVER,
     NORTH_EDGE,
@@ -107,6 +108,18 @@ def test_cover_depends_on_where_the_attacker_is() -> None:
     assert battle_map.cover(ground(5, 5), ground(1, 5)) == (LOW_COVER, 1)
     assert battle_map.cover(ground(5, 5), ground(9, 5)) == (0, None)
     assert battle_map.cover(ground(5, 5), ground(5, 1)) == (0, None)
+
+
+@pytest.mark.parametrize("first", [1, 2])
+def test_a_shot_reaches_what_stands_beside_a_wall_before_the_wall(first: int) -> None:
+    edge = Edge(5, 5, 0, WEST_EDGE)
+    shelves, plank = crate(first, 4, 5, HIGH), wall(3 - first, edge, HIGH)
+    for obstacles in ((shelves, plank), (plank, shelves)):
+        battle_map = BattleMap(field(*obstacles))
+        assert battle_map.cover(ground(5, 5), ground(1, 5)) == (HIGH_COVER, first)
+    # Whatever protects better still counts, wherever it stands.
+    battle_map = BattleMap(field(crate(first, 4, 5, LOW), plank))
+    assert battle_map.cover(ground(5, 5), ground(1, 5)) == (HIGH_COVER, 3 - first)
 
 
 def test_destroying_a_wall_opens_sight_and_movement() -> None:
