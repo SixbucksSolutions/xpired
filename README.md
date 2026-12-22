@@ -89,8 +89,9 @@ can see, so aliens appear and vanish as your soldiers move. Turn it off to see
 everything, in a bot battle or once your own battle is over. Click a line in the
 log to jump to it.
 
-Everybody sees 17 tiles, unless something stands in the way. Ground out of sight
-is dim, and ground nobody on your side has seen yet is nearly black.
+Soldiers see 9 tiles and aliens see 11, unless something stands in the way.
+Ground out of sight is dim, and ground nobody on your side has seen yet is
+nearly black.
 
 The engine also works without the viewer:
 
