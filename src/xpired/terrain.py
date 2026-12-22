@@ -50,10 +50,12 @@ NEAR_COVER = 6
 NEIGHBORS = 4
 # How many places to try when there may be no room for one.
 TRIES = 5
-# There is always something to hide behind within this many tiles. Each map picks one.
-SPACING = (1, 2)
 # How often something is parked on a tile of a street, in percent.
 PARKED = 14
+# How much water avoids going under a street, compared to 1 to 9 for other ground.
+UNDER_STREET = 20
+# How many footbridges cross a canal that takes the place of a street.
+BRIDGES = 3
 
 type Tile = tuple[int, int]
 
@@ -127,6 +129,13 @@ class _Land:
             and tile not in self.kept
             and self.ground[y][x] in (self.theme.ground, CROPS)
             and self.mark(tile) == " "
+        )
+
+    def on_street(self, tile: Tile) -> bool:
+        """Say whether a tile is part of a straight street, including its pavement."""
+        x, y = tile
+        return any(
+            left <= x <= right and top <= y <= bottom for left, top, right, bottom in self.streets
         )
 
     def put(self, tile: Tile, mark: str) -> None:
@@ -244,16 +253,37 @@ def _add_streets(land: _Land) -> None:
     for street in land.streets:
         for x, y in street.tiles():
             land.ground[y][x] = PAVEMENT
-    for left, top, right, bottom in land.streets:
-        flat = right - left > bottom - top
-        lanes = (
-            _Box(left, top + 1, right, bottom - 1)
-            if flat
-            else _Box(left + 1, top, right - 1, bottom)
-        )
-        for x, y in lanes.tiles():
+    lanes = [
+        _Box(left, top + 1, right, bottom - 1)
+        if right - left > bottom - top
+        else _Box(left + 1, top, right - 1, bottom)
+        for left, top, right, bottom in land.streets
+    ]
+    for lane in lanes:
+        for x, y in lane.tiles():
             land.ground[y][x] = land.theme.road
             land.kept.add((x, y))
+    if land.theme.road == WATER:
+        for lane in lanes:
+            _add_bridges(land, lane, [other for other in lanes if other != lane])
+
+
+def _add_bridges(land: _Land, canal: _Box, others: list[_Box]) -> None:
+    """Lay footbridges with a low wall on both sides over a canal, away from other canals."""
+    flat = canal.right - canal.left > canal.bottom - canal.top
+    length = canal.right + 1 if flat else canal.bottom + 1
+    part = length // BRIDGES
+    for number in range(BRIDGES):
+        ways = [
+            _Box(at, canal.top, at, canal.bottom) if flat else _Box(canal.left, at, canal.right, at)
+            for at in range(number * part + 1, (number + 1) * part - 1)
+        ]
+        open_ways = [way for way in ways if all(way.gap(other) > 0 for other in others)]
+        for x, y in land.pick(open_ways).tiles() if open_ways else ():
+            land.ground[y][x] = land.theme.path
+            for side in (0, 2):
+                row, column = (2 * y + 1, 2 * x + side) if flat else (2 * y + side, 2 * x + 1)
+                land.marks[row][column] = "s"
 
 
 def _add_buildings(land: _Land) -> None:
@@ -274,20 +304,28 @@ def _add_buildings(land: _Land) -> None:
 
 
 def _winding_way(land: _Land) -> list[Tile]:
-    """Find a way for water from one side of the map to the other, around the buildings."""
+    """Find a way for water from one side of the map to the other, around the buildings.
+
+    It may go under a street. The street then stays as it is, like a bridge.
+    """
     rows = range(START_DEPTH, land.height - START_DEPTH - 1)
 
     def cost(tile: Tile) -> int | None:
+        if land.on_street(tile):
+            return UNDER_STREET
         return None if tile in land.kept or tile[1] not in rows else 0
 
-    return land.wander([(0, land.pick(rows))], {(land.width - 1, y) for y in rows}, cost)
+    way = land.wander([(0, land.pick(rows))], {(land.width - 1, y) for y in rows}, cost)
+    # Water that is mostly out of sight is not worth having.
+    return way if 3 * sum(map(land.on_street, way)) <= len(way) else []
 
 
 def _add_creek(land: _Land) -> bool:
     """Run a trickle along the bottom of a ditch that a unit can crouch in."""
     way = _winding_way(land)
     for x, y in way:
-        land.ground[y][x] = CREEK
+        if not land.on_street((x, y)):
+            land.ground[y][x] = CREEK
     return bool(way)
 
 
@@ -296,10 +334,9 @@ def _raise_banks(land: _Land) -> None:
     for x, y in land.tiles():
         for dx, dy in DIRECTIONS if land.ground[y][x] == CREEK else ():
             beside = (x + dx, y + dy)
-            if land.inside(beside) and land.ground[beside[1]][beside[0]] not in (
-                CREEK,
-                land.theme.road,
-            ):
+            if not land.inside(beside) or land.on_street(beside):
+                continue
+            if land.ground[beside[1]][beside[0]] not in (CREEK, land.theme.road):
                 land.marks[2 * y + 1 + dy][2 * x + 1 + dx] = "m"
 
 
@@ -308,7 +345,7 @@ def _add_stream(land: _Land) -> bool:
     way = _winding_way(land)
     for x, y in way:
         for tile in ((x, y), (x, y + 1)):
-            if tile not in land.kept:
+            if tile not in land.kept and not land.on_street(tile):
                 land.ground[tile[1]][tile[0]] = WATER
     crossings = land.dice.roll(2, 3)
     part = land.width // crossings
@@ -397,7 +434,7 @@ def _add_woods(land: _Land) -> None:
 
 def _scatter(land: _Land) -> None:
     """Put something to hide behind wherever there is nothing nearby."""
-    spacing = land.dice.roll(*SPACING)
+    spacing = land.dice.roll(*land.theme.spacing)
     for x, y in land.shuffled(land.tiles()):
         if not land.free((x, y)):
             continue
@@ -427,7 +464,14 @@ def _place_squads(land: _Land) -> None:
         left = 1 + land.dice.roll(0, max(0, room - 1))
         for number in range(count):
             depth = land.dice.roll(1, 2)
-            tile = (left + number * spread, depth if edge > 0 else land.height - 1 - depth)
+            y = depth if edge > 0 else land.height - 1 - depth
+            dry = [
+                x
+                for x in range(land.width)
+                if land.ground[y][x] != WATER and land.mark((x, y)) == " "
+            ]
+            wanted = left + number * spread
+            tile = (min(dry, key=lambda x: abs(x - wanted)), y)
             land.put(tile, mark)
             land.kept.add(tile)
 
@@ -482,14 +526,15 @@ def _lay_out(dice: Dice, theme: Theme) -> Terrain:
     long, short = dice.roll(24, 27), dice.roll(20, 22)
     # A finished map is always wider than it is tall, because screens are.
     land = _Land(dice, theme, *((short, long) if way >= SIDEWAYS else (long, short)))
-    _place_squads(land)
     _add_main_place(land)
     if theme.streets:
         _add_streets(land)
+    _place_squads(land)
     _add_buildings(land)
     where = ""
     if land.chance(theme.water):
-        if land.chance(50):
+        only_one = bool(theme.by_stream) != bool(theme.by_creek)
+        if theme.by_stream if only_one else land.chance(50):
             where = theme.by_stream if _add_stream(land) else where
         else:
             where = theme.by_creek if _add_creek(land) else where

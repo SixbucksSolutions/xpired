@@ -11,6 +11,7 @@ import {
   openGame,
   openRecording,
   playback,
+  refreshSaves,
   select,
   selectNext,
   show,
@@ -30,6 +31,7 @@ function takeSeed(): number {
 
 async function watchBots(): Promise<void> {
   openRecording(await fightBattle(takeSeed()));
+  await refreshSaves();
 }
 
 /** Go back to the last unfinished game, or start one. */

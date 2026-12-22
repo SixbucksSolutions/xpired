@@ -23,7 +23,7 @@ drawn = pytest.mark.parametrize(
 
 
 def test_no_two_places_are_the_same() -> None:
-    names = [place.name for _, place in FOUND]
+    names = [(file, place.name) for file, place in FOUND]
     assert sorted(names) == sorted(set(names))
     ways = [{tuple(turn(place.rows, way)) for way in range(WAYS)} for _, place in FOUND]
     assert sum(map(len, ways)) == len({drawing for facing in ways for drawing in facing})

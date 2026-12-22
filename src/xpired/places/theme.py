@@ -21,7 +21,8 @@ class Theme(NamedTuple):
     path: str
     # What stands around on open ground.
     clutter: str
-    # Whether the roads are straight streets instead of tracks that wander over the land.
+    # Whether the roads are straight streets instead of tracks that wander over the land. When
+    # `road` is water, these are canals with bridges made of `path`.
     streets: bool = False
     # What stands on the streets.
     parked: str = ""
@@ -29,8 +30,11 @@ class Theme(NamedTuple):
     more_places: tuple[int, int] = (1, 3)
     fields: tuple[int, int] = (0, 0)
     woods: tuple[int, int] = (0, 0)
-    # How often a map has a stream or a creek, in percent.
+    # How often a map has water, in percent. It is a stream nobody can wade through or a creek
+    # in a ditch, or always the same one when only that one has a name below.
     water: int = 0
+    # There is something to hide behind within this many tiles. Each map picks a number.
+    spacing: tuple[int, int] = (1, 2)
     # What woods are made of, what stands in a field and what a field has around it.
     trees: str = "tttb"
     crops: str = "hhc"

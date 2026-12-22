@@ -1,5 +1,6 @@
 from dataclasses import replace
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -16,6 +17,7 @@ from xpired.grid import (
     Edge,
     Link,
     Position,
+    distance_squared,
 )
 from xpired.terrain import generate
 
@@ -143,3 +145,16 @@ def test_remembered_sight_is_right_after_walls_are_destroyed(
         assert worn.visible_from(corner, SIZE) == fresh.visible_from(corner, SIZE)
         for tile in data.floors:
             assert worn.sight_line(corner, tile) == fresh.sight_line(corner, tile)
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_everything_in_view_has_a_line_of_sight(seed: int) -> None:
+    # What a unit sees and who can shoot whom are worked out in two different ways.
+    battle_map = BattleMap(generate(seed).map)
+    for destroyed in (0, 20):
+        for obstacle in list(battle_map.obstacles)[:destroyed]:
+            battle_map.damage(obstacle, 99)
+        for tile in sorted(battle_map.floors)[:: 60 + seed]:
+            near = [other for other in battle_map.floors if distance_squared(tile, other) <= 81]
+            lines = {other for other in near if battle_map.can_see(tile, other)}
+            assert battle_map.visible_from(tile, 9) == lines

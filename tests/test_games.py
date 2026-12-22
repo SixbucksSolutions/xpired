@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
-from time import perf_counter
+from time import process_time
 
 import pytest
 
@@ -194,12 +194,15 @@ def test_saves_are_listed_with_new_numbers(tmp_path: Path) -> None:
 
 
 def fastest(action: Callable[[], object]) -> float:
-    """Return the best of three tries, so other programs do not decide the result."""
+    """Return the processor time of the best of three tries.
+
+    That way, other programs that keep the computer busy do not decide the result.
+    """
 
     def once() -> float:
-        start = perf_counter()
+        start = process_time()
         action()
-        return perf_counter() - start
+        return process_time() - start
 
     return min(once() for _ in range(3))
 

@@ -19,8 +19,9 @@ from xpired.events import (
     UnitKilled,
     UnitMoved,
 )
-from xpired.grid import Position
+from xpired.grid import BattleMap
 from xpired.scenario import new_battle
+from xpired.terrain import ALIENS
 
 seeds = st.integers(0, MAX_SEED)
 
@@ -106,12 +107,15 @@ def test_broken_recordings_are_refused(line: str) -> None:
 
 def test_bot_does_not_use_what_its_side_cannot_see() -> None:
     setup = new_battle(1)
+    taken = {unit.position for unit in setup.units}
+    neighbors = BattleMap(setup.map).neighbors
     hidden = tuple(
-        replace(unit, position=Position(unit.position.x + 1, 0, 0))
+        replace(unit, position=next(tile for tile, _ in neighbors(unit.position)))
         if unit.side == "aliens"
         else unit
         for unit in setup.units
     )
+    assert len({unit.position for unit in hidden} | taken) == len(taken) + ALIENS
     orders: list[tuple[Order, str]] = []
     for units in (setup.units, hidden):
         fight = replay([replace(setup, units=units)])

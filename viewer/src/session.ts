@@ -164,7 +164,7 @@ export function openRecording(text: string): void {
   playback.play();
 }
 
-async function refreshSaves(): Promise<void> {
+export async function refreshSaves(): Promise<void> {
   showSaves(page.saves, await listGames(), shown?.game ?? null);
 }
 

@@ -13,7 +13,6 @@ from __future__ import annotations
 import heapq
 from collections.abc import Iterable
 from dataclasses import dataclass
-from fractions import Fraction
 from functools import cache
 from typing import NamedTuple
 
@@ -30,6 +29,8 @@ CLIMB_COST = 4
 WEST_EDGE = 0
 NORTH_EDGE = 1
 _FLOOR = 2
+# The height of a floor, which only matters to lines that go through it.
+_THIN = 1
 
 # Each level has a plane of west edges, one of north edges and one of floors.
 _PLANES = 3
@@ -126,22 +127,22 @@ def _crossings(dx: int, dy: int, levels: int) -> tuple[_Crossing, ...]:
     way is open. Two ways exist when the line runs exactly through a corner.
     That keeps sight mutual: the line from B to A meets the same obstacles.
     """
-    x_times = {Fraction(2 * i - 1, 2 * abs(dx)) for i in range(1, abs(dx) + 1)}
-    y_times = {Fraction(2 * i - 1, 2 * abs(dy)) for i in range(1, abs(dy) + 1)}
-    floor_at: dict[Fraction, int] = {}
+    # Moments along the line, counted in steps small enough to keep every one a whole number.
+    end = 2 * LEVEL_HEIGHT * max(abs(dx), 1) * max(abs(dy), 1) * max(abs(levels), 1)
+    x_times = {(2 * i - 1) * end // (2 * abs(dx)) for i in range(1, abs(dx) + 1)}
+    y_times = {(2 * i - 1) * end // (2 * abs(dy)) for i in range(1, abs(dy) + 1)}
+    floor_at: dict[int, int] = {}
     rise = LEVEL_HEIGHT * levels
     boundaries = range(1, levels + 1) if levels > 0 else range(0, levels, -1)
     for level in boundaries:
-        floor_at[Fraction(LEVEL_HEIGHT * level - EYE_HEIGHT, rise)] = level
+        floor_at[(LEVEL_HEIGHT * level - EYE_HEIGHT) * end // rise] = level
 
     step_x = 1 if dx > 0 else -1
     step_y = 1 if dy > 0 else -1
     x = y = 0
     result: list[_Crossing] = []
     for time in sorted(x_times | y_times | floor_at.keys()):
-        line_height = EYE_HEIGHT + rise * time
-        level = line_height // LEVEL_HEIGHT
-        within_level = int(line_height - level * LEVEL_HEIGHT)
+        level, within_level = divmod(EYE_HEIGHT + rise * time // end, LEVEL_HEIGHT)
         old = (x, y)
         across_x = time in x_times
         across_y = time in y_times
@@ -166,34 +167,84 @@ def _crossings(dx: int, dy: int, levels: int) -> tuple[_Crossing, ...]:
     return tuple(result)
 
 
+# Everything that can block sight has a number that says where it is. Taking one number from
+# another gives the way between them, as long as no map is this many tiles wide or tall.
+_STRIDE = 1000
+
+
+def _place(x: int, y: int, level: int, plane: int) -> int:
+    return x + _STRIDE * (y + _STRIDE * (plane + _PLANES * level))
+
+
 type _Check = tuple[int, int]
 
 
 @cache
-def _checks(
-    dx: int, dy: int, levels: int, columns: int, rows: int
-) -> tuple[tuple[_Check, ...], tuple[tuple[tuple[_Check, ...], ...], ...]]:
-    """Turn the crossings of a line into places in a map's list of heights.
+def _checks(dx: int, dy: int, levels: int) -> tuple[tuple[tuple[_Check, ...], ...], ...]:
+    """Turn the crossings of a line into places, counted from the tile the line starts in.
 
-    Each check is a place, counted from the tile the line starts in, and the height of
-    the line there. Every check in the first part must pass. In the second part, each
-    crossing needs only one of its ways to be open.
+    Each check is a place and the height of the line there. Every crossing needs one of its
+    ways to be open.
     """
-    always: list[_Check] = []
-    either: list[tuple[tuple[_Check, ...], ...]] = []
-    for crossing in _crossings(dx, dy, levels):
-        ways = tuple(
-            tuple(
-                (b.dx + columns * (b.dy + rows * (b.axis + _PLANES * b.level)), b.line_height)
-                for b in way
-            )
+    return tuple(
+        tuple(
+            tuple((_place(b.dx, b.dy, b.level, b.axis), b.line_height) for b in way)
             for way in crossing
         )
-        if len(ways) == 1:
-            always.extend(ways[0])
-        else:
-            either.append(ways)
-    return tuple(always), tuple(either)
+        for crossing in _crossings(dx, dy, levels)
+    )
+
+
+type _Shadow = tuple[tuple[int, int], ...]
+
+
+@cache
+def _shadows(reach: int, levels: int) -> dict[int, dict[int, _Shadow]]:
+    """For each height and each place, list the tiles that something there hides.
+
+    This answers the same question as `_checks` for many tiles at once. Tiles are bits in a
+    number, in the order of `_bit`. The first part of a shadow says what it counts for: 0
+    hides a tile for good, while 1 and 2 are the two ways past the first corner on a line, 3
+    and 4 the ways past the second one, and so on. Those hide a tile in pairs.
+    """
+    # Something hides whatever is behind it on every line that is lower than its top.
+    below: dict[tuple[int, int, int], int] = {}
+    for level in range(1 - levels, levels):
+        for dx, dy in _circle(reach):
+            tile = 1 << _bit(dx, dy, level, reach, levels)
+            number = 1
+            for ways in _checks(dx, dy, level):
+                paired = len(ways) > 1
+                for offset, way in enumerate(ways):
+                    for place, line_height in way:
+                        key = (place, number + offset if paired else 0, line_height)
+                        below[key] = below.get(key, 0) | tile
+                number += 2 * paired
+    shadows: dict[int, dict[int, dict[int, int]]] = {}
+    for (place, number, line_height), tiles in below.items():
+        for height in (_THIN, LOW, HIGH):
+            if height > line_height:
+                hidden = shadows.setdefault(height, {}).setdefault(place, {})
+                hidden[number] = hidden.get(number, 0) | tiles
+    return {
+        height: {place: tuple(hidden.items()) for place, hidden in at.items()}
+        for height, at in shadows.items()
+    }
+
+
+def _bit(dx: int, dy: int, level: int, reach: int, levels: int) -> int:
+    side = 2 * reach + 1
+    return dx + reach + side * (dy + reach + side * (level + levels - 1))
+
+
+@cache
+def _around(radius: int, reach: int, start: int, levels: int) -> tuple[tuple[int, int], ...]:
+    """List every tile within a distance, on every level, as a place and a bit of `_bit`."""
+    return tuple(
+        (_place(dx, dy, level, 0), 1 << _bit(dx, dy, level, reach, levels))
+        for level in range(-start, levels - start)
+        for dx, dy in _circle(radius)
+    )
 
 
 @cache
@@ -220,13 +271,11 @@ class BattleMap:
         self.blocked: set[Position] = set()
         self._edges: dict[tuple[int, int, int, int], int] = {}
         self._edge_owners: dict[Edge, list[int]] = {}
-        # The height of everything that can block sight, in one flat list. Floors count as 1.
-        self._columns = data.width + 1
-        self._rows = data.height + 1
-        self._bare = [0] * (self._columns * self._rows * _PLANES * data.levels)
-        for x, y, level in data.floors:
-            self._bare[self._place(x, y, level, _FLOOR)] = 1
+        # The height of everything that can block sight.
+        self._bare = {_place(x, y, level, _FLOOR): _THIN for x, y, level in data.floors if level}
         self._heights = self._bare
+        self._tiles = {_place(*floor, 0): floor for floor in data.floors}
+        self._hidden: dict[tuple[Position, int], int] = {}
         self._sight: dict[tuple[Position, Position], tuple[Position, Position] | None] = {}
         self._visible: dict[tuple[Position, int], frozenset[Position]] = {}
         self._sight_points: dict[Position, tuple[Position, ...]] = {}
@@ -240,6 +289,7 @@ class BattleMap:
         self._edge_owners.clear()
         self._sight.clear()
         self._sight_points.clear()
+        self._hidden.clear()
         self._neighbors.clear()
         self._heights = self._bare.copy()
         for obstacle in self.obstacles.values():
@@ -248,10 +298,7 @@ class BattleMap:
             for edge in obstacle.edges:
                 self._edges[edge] = max(self._edges.get(edge, 0), obstacle.height)
                 self._edge_owners.setdefault(edge, []).append(obstacle.id)
-                self._heights[self._place(*edge)] = self._edges[edge]
-
-    def _place(self, x: int, y: int, level: int, plane: int) -> int:
-        return x + self._columns * (y + self._rows * (plane + _PLANES * level))
+                self._heights[_place(*edge)] = self._edges[edge]
 
     def damage(self, obstacle_id: int, amount: int) -> int:
         """Damage an obstacle, remove it at zero and return what it has left."""
@@ -343,21 +390,31 @@ class BattleMap:
     def _clear_line(self, start: Position, end: Position) -> bool:
         x, y, level = start
         heights = self._heights
-        here = self._place(x, y, level, 0)
-        always, either = _checks(end.x - x, end.y - y, end.level - level, self._columns, self._rows)
-        for place, line_height in always:
-            if heights[here + place] > line_height:
-                return False
-        for ways in either:
-            for way in ways:
-                for place, line_height in way:
-                    if heights[here + place] > line_height:
-                        break
-                else:
-                    break
-            else:
-                return False
-        return True
+        here = _place(x, y, level, 0)
+        return all(
+            any(
+                all(heights.get(here + place, 0) <= line_height for place, line_height in way)
+                for way in ways
+            )
+            for ways in _checks(end.x - x, end.y - y, end.level - level)
+        )
+
+    def _hidden_from(self, point: Position, reach: int) -> int:
+        """Return a bit for every tile around a point that is hidden, in the order of `_bit`."""
+        cached = self._hidden.get((point, reach))
+        if cached is not None:
+            return cached
+        here = _place(*point, 0)
+        shadows = _shadows(reach, self.levels)
+        found: dict[int, int] = {}
+        for place, height in self._heights.items():
+            for number, tiles in shadows[height].get(place - here, ()):
+                found[number] = found.get(number, 0) | tiles
+        hidden = found.get(0, 0)
+        for number in range(1, max(found, default=0) + 1, 2):
+            hidden |= found.get(number, 0) & found.get(number + 1, 0)
+        self._hidden[point, reach] = hidden
+        return hidden
 
     def sight_points(self, tile: Position) -> tuple[Position, ...]:
         """Return the tile, plus the tiles a unit there can lean into around high cover."""
@@ -405,19 +462,30 @@ class BattleMap:
         key = (tile, radius)
         cached = self._visible.get(key)
         if cached is None:
-            # Remembering each of these lines would take longer than working it out.
-            cached = self._visible[key] = frozenset(
-                target
-                for level in range(self.levels)
-                for dx, dy in _circle(radius)
-                if (target := Position(tile.x + dx, tile.y + dy, level)) in self.floors
-                and (
-                    self._find_sight_line(tile, target)
-                    if tile <= target
-                    else self._find_sight_line(target, tile)
-                )
-            )
+            cached = self._visible[key] = frozenset(self._find_visible(tile, radius))
         return cached
+
+    def _find_visible(self, tile: Position, radius: int) -> Iterable[Position]:
+        # Leaning out makes a line up to one tile longer.
+        reach, levels = radius + 1, self.levels
+        start = _bit(0, 0, 0, reach, levels)
+        straight = self._hidden_from(tile, reach)
+        hidden = straight
+        for point in self.sight_points(tile)[1:]:
+            # The same tile has another bit when it is seen from somewhere else.
+            moved = _bit(point.x - tile.x, point.y - tile.y, 0, reach, levels) - start
+            view = self._hidden_from(point, reach)
+            hidden &= view << moved if moved > 0 else view >> -moved
+        here = _place(*tile, 0)
+        for place, bit in _around(radius, reach, tile.level, levels):
+            target = self._tiles.get(here + place)
+            if target is None:
+                continue
+            if not hidden & bit or any(
+                not straight >> _bit(x - tile.x, y - tile.y, on - tile.level, reach, levels) & 1
+                for x, y, on in self.sight_points(target)[1:]
+            ):
+                yield target
 
     def cover_around(self, tile: Position) -> tuple[int, ...]:
         """Return the height of the cover to the north, east, south and west of a tile."""

@@ -7,8 +7,10 @@ from xpired.places import (
     farmstead,
     homes,
     industry,
+    outback,
     public,
     shops,
+    singapore,
     squares,
     yards,
 )
@@ -143,4 +145,4 @@ INDUSTRY = Theme(
     more_places=(2, 4),
 )
 
-THEMES = (FARM, TOWN, INDUSTRY)
+THEMES = (FARM, TOWN, INDUSTRY, outback.THEME, singapore.THEME)

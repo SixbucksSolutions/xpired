@@ -22,6 +22,8 @@ long, is thrown away before anybody sees it.
 | Farm | Stone walls, hedges and trees, with water that forces squads to a crossing |
 | Town | Shops and homes along straight streets, with parked cars for cover |
 | Industrial park | Lanes between containers and warehouses with few windows |
+| Australian outback | Rails to vault everywhere near the sheds, and bare red dirt between them |
+| Singapore housing estate | Open ground floors under the buildings, and canals under the streets |
 
 A place is a small text drawing, so adding one takes minutes.
 [`farm.py`](src/xpired/places/farm.py) has examples, and
