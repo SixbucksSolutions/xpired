@@ -1,11 +1,12 @@
 /** Draws the ground and everything that stands on it, apart from the units. */
 
 import { sameTile } from "./command.ts";
+import { colorHeights, drawContours } from "./contours.ts";
 import type { Scene } from "./draw.ts";
 import type { Edge, MapData, ObstacleData, Position } from "./events.ts";
 import { BLOCKS, GROUND, PLAIN_BLOCK, WALLS } from "./looks.ts";
 import { COLORS, FULL_CIRCLE, TILE, center, fillTile, tileNumber } from "./paint.ts";
-import { describeHeight, drawRelief, shadeHeight } from "./relief.ts";
+import { describeHeight, drawRelief } from "./relief.ts";
 import type { BattleState, Obstacle } from "./state.ts";
 import { describeCover, describeToughness } from "./words.ts";
 
@@ -82,19 +83,22 @@ function tilesOn(map: MapData, level: number): readonly Position[] {
 }
 
 export function drawTiles(context: CanvasRenderingContext2D, scene: Scene, level: number): void {
-  const { map, perspective } = scene;
+  const { map, perspective, heights } = scene;
   for (const tile of tilesOn(map, level)) {
     const [x, y] = tile;
     const ground = groundOf(map, tile);
     fillTile(context, tile, GROUND.get(ground) ?? COLORS.grass);
-    shadeHeight(context, map, tile);
     drawTexture(context, tile, ground);
-    if (perspective === "everything") {
+    if (perspective === "everything" && !heights) {
       tintSight(context, scene, tile);
     }
     context.strokeStyle = COLORS.grid;
     context.lineWidth = 1;
     context.strokeRect(x * TILE + 0.5, y * TILE + 0.5, TILE - 1, TILE - 1);
+  }
+  if (heights) {
+    colorHeights(context, map, level);
+    drawContours(context, map, level);
   }
   drawRelief(context, map, level);
 }

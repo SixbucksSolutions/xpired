@@ -19,6 +19,8 @@ export interface Scene {
   readonly plan: Plan | null;
   /** Whether to mark where enemies were last seen. */
   readonly remember: boolean;
+  /** Whether to color the ground by its height. */
+  readonly heights: boolean;
 }
 
 /** Size a canvas for a map and return a context that draws in map pixels. */
