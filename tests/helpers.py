@@ -1,5 +1,7 @@
 """Small battles for testing one rule at a time."""
 
+from dataclasses import replace
+
 from xpired.battle import Battle
 from xpired.drawing import GRASS, LADDER_COST, ROOF, TERRAIN
 from xpired.events import FORMAT, BattleStarted, Side, UnitSetup, Weapon
@@ -30,6 +32,12 @@ def wall(
     return _obstacle(obstacle_id, edge, height, hp, toughness)
 
 
+def pane(obstacle_id: int, edge: Edge, hp: int = 1) -> ObstacleData:
+    """Put a glass wall on an edge."""
+    solid = wall(obstacle_id, edge, 0, hp)
+    return replace(solid, kind="glass wall", crossable=False, cover=0, shatters=True)
+
+
 def crate(obstacle_id: int, x: int, y: int, height: int, hp: int = 6) -> ObstacleData:
     return _obstacle(obstacle_id, ground(x, y), height, hp, ANYTHING)
 
@@ -45,6 +53,7 @@ def _obstacle(
         cover=HIGH_COVER if height >= HIGH else LOW_COVER,
         hp=hp,
         toughness=toughness,
+        shatters=False,
         tiles=(place,) if isinstance(place, Position) else (),
         edge=place if isinstance(place, Edge) else None,
     )

@@ -46,7 +46,14 @@ from xpired.events import (
     UnitSpotted,
     other_side,
 )
-from xpired.map_data import ANYTHING, EXPLOSIONS, LOW_COVER, Position, distance_squared
+from xpired.map_data import (
+    ANYTHING,
+    EXPLOSIONS,
+    LOW_COVER,
+    UNBREAKABLE,
+    Position,
+    distance_squared,
+)
 
 ACTIONS_PER_TURN = 2
 HEIGHT_BONUS = 20
@@ -343,6 +350,7 @@ class Battle:
             )
         )
         self._reveal(unit)
+        self._shatter(self.map.sight.shattered_by(start, end))
         if odds.cover_owner is not None and (result == "cover" or weapon.tears):
             self._damage_obstacles([odds.cover_owner], weapon.cover_damage, ANYTHING)
         if result in ("cover", "miss"):
@@ -350,6 +358,11 @@ class Battle:
         damage = self._dice.roll(weapon.damage_low, weapon.damage_high)
         self._hurt(target, damage + (CRITICAL_DAMAGE if result == "critical" else 0), unit)
         self._after_losses()
+
+    def _shatter(self, obstacles: tuple[int, ...]) -> None:
+        """Break everything that a shot went through, however much it could still take."""
+        enough = max((self.map.obstacle_hp[obstacle] for obstacle in obstacles), default=0)
+        self._damage_obstacles(obstacles, enough, UNBREAKABLE)
 
     def _reveal(self, shooter: Unit) -> None:
         enemy = other_side(shooter.side)

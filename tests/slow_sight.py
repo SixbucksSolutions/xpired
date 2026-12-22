@@ -108,6 +108,42 @@ def ways(x: int, y: int, out: _Point) -> Iterator[list[Edge]]:
         yield [edge_beside(here, dx, dy)]
 
 
+def shattered(grid: Grid, a: Position, b: Position) -> list[set[int]]:
+    """List what a shot along a clear line shatters, each time it gets to the next tile."""
+    dx, dy = b.x - a.x, b.y - a.y
+    eyes = grid.tiles[a].middle + 6
+    rise = grid.tiles[b].middle + 6 - eyes
+    x, y = a.x, a.y
+    found: list[set[int]] = []
+    for time in crossings(dx, dy):
+        height = eyes + rise * time
+        # Half a tile from the middle is a side, and there twice the distance is 1 or -1.
+        aside = (2 * (a.x + dx * time - x), 2 * (a.y + dy * time - y))
+        out = (
+            int(aside[0]) if abs(aside[0]) == 1 else 0,
+            int(aside[1]) if abs(aside[1]) == 1 else 0,
+        )
+        broken = [
+            {pane for edge in way for pane in _panes(grid, edge, height)}
+            for way in ways(x, y, out)
+            if not any(blocks(grid, edge, height) for edge in way)
+        ]
+        if all(broken):
+            found.append(set[int]().union(*broken))
+        x, y = x + out[0], y + out[1]
+    return [panes for panes in found if panes]
+
+
+def _panes(grid: Grid, edge: Edge, height: Fraction) -> Iterator[int]:
+    """List what shatters on an edge, which reaches from the surface up to 8 above it."""
+    for obstacle in grid.obstacles.values():
+        for own in grid.edges_of[obstacle.id]:
+            if obstacle.shatters and own._replace(level=0) == edge:
+                bottom = grid.surface_at(own)
+                if bottom is not None and bottom <= height < bottom + 8:
+                    yield obstacle.id
+
+
 def _side(height: Fraction, other: int) -> int:
     return (height > other) - (height < other)
 

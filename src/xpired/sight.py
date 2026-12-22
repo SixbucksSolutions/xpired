@@ -113,6 +113,17 @@ def _hits_of(step: _Step, rows: int) -> _Hits:
     )
 
 
+def _ways_out(tile: Position, dx: int, dy: int) -> tuple[tuple[Edge, ...], ...]:
+    """List the ways out of a tile, each with the edges it crosses. A corner has two."""
+    if not (dx and dy):
+        return ((edge_beside(tile, dx, dy),),)
+    beside, ahead = tile._replace(x=tile.x + dx), tile._replace(y=tile.y + dy)
+    return (
+        (edge_beside(tile, dx, 0), edge_beside(beside, 0, dy)),
+        (edge_beside(tile, 0, dy), edge_beside(ahead, dx, 0)),
+    )
+
+
 class _Line(NamedTuple):
     """What blocks a line, as bits in the slices it passes through.
 
@@ -410,6 +421,43 @@ class Sight:
             if self._clear_line(a, point):
                 return a, point
         return None
+
+    def shattered_by(self, start: Position, end: Position) -> tuple[int, ...]:
+        """Return the IDs of what a shot along a clear line shatters, in the order it gets there.
+
+        At a corner, a shot takes a way around that is open and has nothing on it that shatters.
+        If there is none, everything on the open ways shatters.
+        """
+        length, steps = _route(end.x - start.x, end.y - start.y)
+        eyes = self._eyes[start]
+        rise = self._eyes[end] - eyes
+        found: dict[int, None] = {}
+        # The last step ends in the middle of a tile, so it crosses nothing.
+        for step in steps[:-1]:
+            height = eyes + rise * step.time_out // length
+            here = Position(start.x + step.x, start.y + step.y, 0)
+            ways = [
+                {pane for edge in way for pane in self._shattering_on(edge, height)}
+                for way in _ways_out(here, *step.way_out)
+                if not any(self._is_blocked(edge, height) for edge in way)
+            ]
+            if all(ways):
+                found.update(dict.fromkeys(sorted(set[int]().union(*ways))))
+        return tuple(found)
+
+    def _is_blocked(self, edge: Edge, height: int) -> bool:
+        """Say whether an edge blocks sight at a height, on any level."""
+        bit = _bit(edge.x, edge.y, edge.axis, self._rows)
+        return bool(self._slices.get(height, 0) >> bit & 1)
+
+    def _shattering_on(self, edge: Edge, height: int) -> Iterable[int]:
+        """List what shatters on an edge at a height, on any level. It is as tall as a high wall."""
+        for level in range(self._grid.levels):
+            there = edge._replace(level=level)
+            barrier = self._grid.barriers.get(there)
+            surface = self._grid.surface_at(there) if barrier else None
+            if barrier and surface is not None and surface <= height < surface + HIGH:
+                yield from (i for i in barrier.owners if self._grid.obstacles[i].shatters)
 
     def can_see(self, a: Position, b: Position) -> bool:
         """Say whether units on two tiles could see each other in good light."""

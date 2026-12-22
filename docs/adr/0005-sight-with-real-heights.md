@@ -24,6 +24,10 @@ A line runs between the eyes of two units. Eyes are 6 above the middle of a tile
   from there up to their top. One without any surface next to it blocks nothing.
 - Touching something exactly does not block.
 - A line through a corner needs one of the two ways around it to be open.
+- A shot follows the line of sight between its shooter and its target. What `shatters` reaches from
+  the surface it stands on to 8 above it, and breaks when the line goes through it there.
+- At a corner, a shot takes a way around that is open and has nothing on it that shatters. If
+  there is none, everything on the open ways shatters.
 - A unit can lean only into a tile that meets its own within 2.
 
 Sight MUST be mutual and MUST use whole numbers only. `visible_from` and `sight_line` MUST
