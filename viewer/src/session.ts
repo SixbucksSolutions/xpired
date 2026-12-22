@@ -13,7 +13,7 @@ import type { Recording } from "./recording.ts";
 import { parseRecording, recordingOf } from "./recording.ts";
 import type { BattleState } from "./state.ts";
 import { stateAfter } from "./state.ts";
-import { nameOf } from "./terrain.ts";
+import { nameOf, terrainOf } from "./terrain.ts";
 import { currentAttack, findMoments, writeLog } from "./timeline.ts";
 import type { LogLine } from "./words.ts";
 import { describeEnd } from "./words.ts";
@@ -224,6 +224,15 @@ export function toggleThrow(): void {
   show();
 }
 
+/** Say what is known about a tile, leaving out whatever it does not have. */
+function describeTile(tile: Position): string {
+  if (shown === null || state === null) {
+    return "";
+  }
+  const parts = [nameOf(state, tile), terrainOf(shown.recording.setup.map, tile)];
+  return parts.filter((part) => part !== "").join(" · ");
+}
+
 function tileUnder(event: MouseEvent): Position | null {
   if (shown === null) {
     return null;
@@ -261,7 +270,7 @@ export function hoverOver(event: MouseEvent | null): void {
   const same = tile !== null && hover !== null && sameTile(tile, hover);
   if (!same && tile !== hover) {
     hover = tile;
-    page.canvas.title = tile === null || state === null ? "" : nameOf(state, tile);
+    page.canvas.title = tile === null ? "" : describeTile(tile);
     paint();
   }
 }
