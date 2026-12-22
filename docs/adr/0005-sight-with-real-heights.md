@@ -20,8 +20,9 @@ A line runs between the eyes of two units. Eyes are 6 above the middle of a tile
   they meet.
 - **Floors** above the ground are thin. A line is blocked when it goes through one, and also
   when it goes through exactly where two surfaces of the same height meet.
-- **Obstacles** stand on the higher of the two surfaces of their own level. They block a line
-  from there up to their top. One without any surface next to it blocks nothing.
+- **Obstacles** block a line up to their top. One on an edge stands on the higher of the two
+  surfaces of its level, and blocks nothing if there is none. One on tiles stands on those tiles, so
+  a log in a ditch does not stick out of it.
 - Touching something exactly does not block.
 - A line through a corner needs one of the two ways around it to be open.
 - A unit can lean only into a tile that meets its own within 2.

@@ -21,7 +21,7 @@ function allOf<Type extends Event["type"]>(type: Type): readonly Extract<Event, 
 void test("Files that are not recordings are refused", () => {
   assert.throws(() => parseRecording("hello"), /Line 1 is not a battle event/u);
   assert.throws(() => parseRecording('{"type":"reloaded","unit":1}'), /not an Xpired recording/u);
-  assert.throws(() => parseRecording(TEXT.replace('"format":5', '"format":4')), /not 4/u);
+  assert.throws(() => parseRecording(TEXT.replace('"format":6', '"format":5')), /not 5/u);
 });
 
 void test("The final state matches the recording", () => {
@@ -81,13 +81,14 @@ void test("A person playing is not told whether the enemy sees their soldiers", 
 });
 
 void test("A side does not learn who fired from the dark", () => {
-  const hidden = writeLog(recording).filter(
-    ({ text, unseen }) => unseen !== null && text.includes(" fires "),
-  );
+  const { setup, events } = recording;
+  // Nobody ever spots anybody here, so every shot comes from the dark.
+  const unseen = events.filter(({ type }) => type !== "unit_spotted");
+  const hidden = writeLog({ setup, events: unseen }).filter(({ text }) => / fires /u.test(text));
   assert.ok(hidden.length > 0);
-  for (const { text, unseen } of hidden) {
-    assert.match(text, /from the dark/u);
-    assert.match(unseen?.text ?? "", /^Something fires/u);
+  for (const line of hidden) {
+    assert.match(line.text, /from the dark/u);
+    assert.match(line.unseen?.text ?? "", /^Something fires/u);
   }
 });
 
@@ -153,7 +154,7 @@ void test("Pointing at a tile names what stands on it and its building", () => {
   for (const { name, tiles } of map.structures) {
     const roof = tiles.filter((tile) => tile[2] > 0);
     assert.ok(roof.length > 0);
-    assert.ok(roof.every((tile) => describeTile(tile) === `Roof · ${name}`));
+    assert.ok(roof.every((tile) => describeTile(tile) === `Roof · Height 8 · ${name}`));
   }
   const owned = new Set(map.structures.flatMap(({ tiles }) => tiles.map(String)));
   const ladder = map.links.find((link) => !owned.has(String(link.a)));

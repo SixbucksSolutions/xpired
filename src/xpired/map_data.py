@@ -90,6 +90,7 @@ class Level:
 
     `ground` has a letter for each tile, or a space where there is none. `heights` has the
     height of each tile, which is that of its low side if it slopes, and 0 where there is none.
+    A ditch is below 0.
     """
 
     ground: tuple[str, ...]

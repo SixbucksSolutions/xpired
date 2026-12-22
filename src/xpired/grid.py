@@ -9,6 +9,10 @@ from typing import NamedTuple
 
 from xpired.map_data import (
     DIRECTIONS,
+    HIGH,
+    HIGH_COVER,
+    LOW,
+    LOW_COVER,
     WEST_EDGE,
     Edge,
     MapData,
@@ -22,6 +26,8 @@ from xpired.map_data import (
 
 # People walk from one surface to the next as long as they meet within this height.
 EASY_STEP = 2
+# People climb a step up to this high like a low wall, and nobody gets over a higher one.
+HIGHEST_STEP = LOW
 
 
 class Tile(NamedTuple):
@@ -47,7 +53,10 @@ class Tile(NamedTuple):
 
 
 class Barrier(NamedTuple):
-    """What all obstacles on one edge add up to."""
+    """What all obstacles on one edge add up to.
+
+    `height` counts from the higher of the two surfaces there.
+    """
 
     height: int
     crossable: bool
@@ -70,7 +79,25 @@ class Grid:
         self.open_doors = {obstacle.id for obstacle in data.obstacles if obstacle.starts_open}
         self.blocked: set[Position] = set()
         self.barriers: dict[Edge, Barrier] = {}
+        # Where two surfaces meet at heights too far apart to walk across: how much higher the one
+        # to the east or south of the edge is. The ground never changes, so this does not either.
+        self.steps = dict(self._find_steps())
+        self._heights = {
+            obstacle.id: tuple(
+                self._height_on(edge, obstacle) for edge in self.edges_of[obstacle.id]
+            )
+            for obstacle in data.obstacles
+        }
         self._place_obstacles()
+
+    def _find_steps(self) -> Iterable[tuple[Edge, int]]:
+        for tile in self.tiles:
+            for dx, dy in ((-1, 0), (0, -1)):
+                beside = Position(tile.x + dx, tile.y + dy, tile.level)
+                if beside in self.tiles:
+                    step = self.step_between(beside, tile)
+                    if abs(step) > EASY_STEP:
+                        yield edge_beside(tile, dx, dy), step
 
     def _place_obstacles(self) -> None:
         """Work out which edges and tiles are blocked."""
@@ -80,8 +107,19 @@ class Grid:
             if obstacle.id in self.open_doors:
                 continue
             self.blocked.update(obstacle.tiles)
-            for edge in self.edges_of[obstacle.id]:
-                self.barriers[edge] = _with(self.barriers.get(edge), obstacle)
+            edges, heights = self.edges_of[obstacle.id], self._heights[obstacle.id]
+            for edge, height in zip(edges, heights, strict=True):
+                self.barriers[edge] = _with(self.barriers.get(edge), obstacle, height)
+
+    def _height_on(self, edge: Edge, obstacle: ObstacleData) -> int:
+        """Return how far an obstacle sticks up above the higher surface at an edge.
+
+        Whatever has tiles stands on them, and so a log in a ditch may not stick up at all.
+        """
+        surfaces = dict(self._surfaces_at(edge))
+        own = [height for tile, height in surfaces.items() if tile in obstacle.tiles]
+        depth = max(surfaces.values()) - own[0] if own else 0
+        return max(0, obstacle.height - depth)
 
     def damage(self, obstacle_id: int, amount: int) -> int:
         """Damage an obstacle, remove it at zero and return what it has left."""
@@ -127,57 +165,78 @@ class Grid:
 
     def surface_at(self, edge: Edge) -> int | None:
         """Return how high the ground or floor is at an edge: the higher of its two sides."""
+        return max((height for _, height in self._surfaces_at(edge)), default=None)
+
+    def _surfaces_at(self, edge: Edge) -> Iterable[tuple[Position, int]]:
+        """List the tiles beside an edge, each with the height of its surface there."""
         x, y, level, axis = edge
-        east = axis == WEST_EDGE
-        here = self.tiles.get(Position(x, y, level))
-        there = self.tiles.get(Position(x - east, y - (not east), level))
-        sides = [here.toward(-east, -(not east))] if here else []
-        sides += [there.toward(east, not east)] if there else []
-        return max(sides, default=None)
+        dx, dy = (1, 0) if axis == WEST_EDGE else (0, 1)
+        for tile, side in ((Position(x, y, level), -1), (Position(x - dx, y - dy, level), 1)):
+            if tile in self.tiles:
+                yield tile, self.tiles[tile].toward(dx * side, dy * side)
 
     def step_between(self, tile: Position, beside: Position) -> int:
-        """Return how much higher or lower the surface of the tile beside this one starts."""
+        """Return how much higher the tile beside this one starts, or below 0 if it is lower."""
         dx, dy = beside.x - tile.x, beside.y - tile.y
-        return abs(self.tiles[tile].toward(dx, dy) - self.tiles[beside].toward(-dx, -dy))
+        return self.tiles[beside].toward(-dx, -dy) - self.tiles[tile].toward(dx, dy)
 
     def cover_around(self, tile: Position) -> tuple[int, ...]:
         """Return the cover to the north, east, south and west of a tile."""
-        return tuple(self._cover_on(edge_beside(tile, dx, dy))[0] for dx, dy in DIRECTIONS)
+        return tuple(self._cover_beside(tile, dx, dy)[0] for dx, dy in DIRECTIONS)
 
     def cover(self, tile: Position, attacker: Position) -> tuple[int, int | None]:
-        """Return the best cover between a tile and an attacker, and the ID of what gives it."""
+        """Return the best cover between a tile and an attacker, and the ID of what gives it.
+
+        The ground has no ID, so there is none when somebody stands below a step or a cliff.
+        """
         best: tuple[int, int | None] = (0, None)
         for dx, dy in DIRECTIONS:
             if dx * (attacker.x - tile.x) + dy * (attacker.y - tile.y) > 0:
-                found = self._cover_on(edge_beside(tile, dx, dy))
+                found = self._cover_beside(tile, dx, dy)
                 if found[0] > best[0]:
                     best = found
         return best
 
-    def _cover_on(self, edge: Edge) -> tuple[int, int | None]:
+    def _cover_beside(self, tile: Position, dx: int, dy: int) -> tuple[int, int | None]:
+        """Return the cover on one side of a tile. Nothing can damage the ground, so it is first."""
+        edge = edge_beside(tile, dx, dy)
+        step = self.steps.get(edge, 0)
+        step = step if dx + dy > 0 else -step
+        ground = _cover_below(step)
         barrier = self.barriers.get(edge)
         if barrier is None:
-            return 0, None
-        best = min((self.obstacles[owner] for owner in barrier.owners), key=_first_to_stop)
-        return best.cover, best.id
+            return ground, None
+        owners = (self.obstacles[owner] for owner in barrier.owners)
+        # The best cover stops a shot. When two protect equally well, a shot reaches whatever stands
+        # on the attacker's side before a wall on the edge itself. Nobody can be in cover on a tile
+        # with something on it, so whatever has tiles is on the attacker's side.
+        cover, _, owner = min((-_cover_of(each, step), not each.tiles, each.id) for each in owners)
+        return (-cover, owner) if -cover > ground else (ground, None)
 
 
-def _first_to_stop(obstacle: ObstacleData) -> tuple[int, bool, int]:
-    """Sort the obstacles on one edge by which of them stops a shot.
+def _cover_below(step: int) -> int:
+    """Return the cover for somebody next to ground that is higher by `step`."""
+    if step >= HIGH:
+        return HIGH_COVER
+    return LOW_COVER if step > EASY_STEP else 0
 
-    The best cover comes first. When two protect equally well, a shot reaches whatever stands on
-    the attacker's side before a wall on the edge itself. Nobody can be in cover on a tile with
-    something on it, so whatever has tiles is on the attacker's side.
+
+def _cover_of(obstacle: ObstacleData, step: int) -> int:
+    """Return the cover for somebody whose neighbor tile is higher by `step`.
+
+    Down in a ditch, an obstacle protects only with the part that sticks out.
     """
-    return -obstacle.cover, not obstacle.tiles, obstacle.id
+    if step < 0 and obstacle.tiles:
+        return min(obstacle.cover, _cover_below(obstacle.height + step))
+    return obstacle.cover
 
 
-def _with(barrier: Barrier | None, obstacle: ObstacleData) -> Barrier:
-    """Add an obstacle to what is already on an edge."""
+def _with(barrier: Barrier | None, obstacle: ObstacleData, height: int) -> Barrier:
+    """Add an obstacle, which is this high there, to what is already on an edge."""
     if barrier is None:
-        return Barrier(obstacle.height, obstacle.crossable, (obstacle.id,))
+        return Barrier(height, obstacle.crossable, (obstacle.id,))
     return Barrier(
-        max(barrier.height, obstacle.height),
+        max(barrier.height, height),
         barrier.crossable and obstacle.crossable,
         (*barrier.owners, obstacle.id),
     )

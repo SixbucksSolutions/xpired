@@ -8,13 +8,16 @@ import pytest
 import xpired.places
 from xpired.battle_map import BattleMap
 from xpired.drawing import (
+    ARROWS,
     BLOCKS,
     COBBLES,
     DOORS,
     GRASS,
+    HEIGHTS,
     INDOORS,
     JOINT,
     LADDER,
+    LEVEL,
     PARAPET,
     ROOF,
     SAND,
@@ -77,6 +80,11 @@ def test_only_boats_beside_water_float() -> None:
     assert draw("Landing", drawing, roof=False, yard=SAND).ground == (3 * WATER + 2 * SAND,)
 
 
+def test_a_corner_says_how_high_its_tile_is() -> None:
+    drawing = "< - 8 + . +\n  t        \n+-+-+-+-+-+"
+    assert draw("Hill", drawing, roof=False).relief == ("<-8++",)
+
+
 @drawn
 def test_every_letter_is_in_a_place_where_it_means_something(place: Place) -> None:
     height, width = len(place.rows), len(place.rows[0])
@@ -89,6 +97,8 @@ def test_every_letter_is_in_a_place_where_it_means_something(place: Place) -> No
             allowed = {*BLOCKS, GRASS, LADDER, WATER} if on_tile else {*WALLS}
             if on_corner:
                 allowed = {"+", GRASS}
+                if x + 1 < width and y + 1 < height:
+                    allowed |= {*HEIGHTS, *ARROWS}
             if letter == JOINT and x % 2 != y % 2:
                 sides = {place.rows[y - x % 2][x - y % 2], place.rows[y + x % 2][x + y % 2]}
                 assert len(sides) == 1, f"The joint in column {x} of row {y} joins two things"
@@ -136,7 +146,11 @@ def test_every_part_can_be_reached(place: Place) -> None:
     blank_roof = NOTHING * wide
     roof = [blank_roof, *(f"{NOTHING}{row}{NOTHING}" for row in place.roof), blank_roof]
     building = Building(place.name, roof)
-    battle_map = BattleMap(to_map("Test", ["".join(row) for row in ground], marks, [building]))
+    level = LEVEL * wide
+    relief = [level, *(f"{LEVEL}{row}{LEVEL}" for row in place.relief), level]
+    battle_map = BattleMap(
+        to_map("Test", ["".join(row) for row in ground], marks, [building], relief)
+    )
     reached = battle_map.paths.reach(Position(0, 0, 0))
     missed = battle_map.floors - battle_map.blocked - set(reached)
     assert not missed, f"Nobody can get to {sorted(missed)}, counted with a tile around the place"

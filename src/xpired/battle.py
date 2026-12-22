@@ -48,9 +48,17 @@ from xpired.events import (
     UseDoor,
     other_side,
 )
-from xpired.map_data import ANYTHING, EXPLOSIONS, LOW_COVER, Position, distance_squared
+from xpired.map_data import (
+    ANYTHING,
+    EXPLOSIONS,
+    LOW_COVER,
+    STOREY,
+    Position,
+    distance_squared,
+)
 
 ACTIONS_PER_TURN = 2
+# For whoever shoots from at least one storey higher than the target.
 HEIGHT_BONUS = 20
 CLOSE_RANGE = 5
 LOWEST_CHANCE = 5
@@ -122,7 +130,7 @@ def shot_odds(
     chance = shooter.aim + weapon.aim - cover
     chance += weapon.near * max(0, CLOSE_RANGE - distance)
     chance -= weapon.far * max(0, distance - CLOSE_RANGE)
-    if start.level > target.level:
+    if battle_map.tiles[start].middle - battle_map.tiles[target].middle >= STOREY:
         chance += HEIGHT_BONUS
     if reaction:
         chance = chance * 7 // 10
@@ -137,13 +145,17 @@ def critical_chance(shooter: UnitSetup, odds: ShotOdds) -> int:
 
 
 def blast_tiles(battle_map: BattleMap, center: Position, limit: int) -> set[Position]:
+    """List the tiles an explosion reaches: on its own level and less than a storey away."""
     reach = isqrt(limit)
+    tiles = battle_map.tiles
+    height = tiles[center].middle
     return {
         tile
         for dy in range(-reach, reach + 1)
         for dx in range(-reach, reach + 1)
         if dx * dx + dy * dy <= limit
-        and (tile := Position(center.x + dx, center.y + dy, center.level)) in battle_map.tiles
+        and (tile := Position(center.x + dx, center.y + dy, center.level)) in tiles
+        and abs(tiles[tile].middle - height) < STOREY
     }
 
 

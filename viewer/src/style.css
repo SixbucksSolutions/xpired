@@ -278,9 +278,32 @@ canvas {
   border-radius: 0;
 }
 
-.legend .bank {
+.legend .berm {
   height: 5px;
   background: #77694c;
+}
+
+.legend .step {
+  height: 0;
+  border-top: 1px solid #e8d6aa;
+  border-radius: 0;
+}
+
+.legend .cliff {
+  height: 8px;
+  border-top: 3px solid #e8d6aa;
+  border-radius: 0;
+  background: repeating-linear-gradient(90deg, #e8d6aa 0 1px, transparent 1px 4px);
+}
+
+.legend .slope {
+  width: 9px;
+  height: 9px;
+  margin: 5px 3px 0;
+  border: solid #e8d6aa;
+  border-width: 1.5px 0 0 1.5px;
+  border-radius: 0;
+  transform: rotate(45deg);
 }
 
 .legend .water {

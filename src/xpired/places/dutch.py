@@ -181,18 +181,18 @@ BULB_FIELD = draw(
 DIKE_BEND = draw(
     "Dike bend",
     """
-+ +m+m+m+ +m+ +
- tm         m
-+m+ + +m+m+ +m+
-m   m  t  m   m
-+ +m+     +m+ +
-  m  ~ ~ ~  m m
-+ + +     + + +
-m m~ ~ ~ ~    m
-+ + +     + + +
-m m  ~ ~ N  m
-+ + +     + + +
-m m  t     tm m
++ 4 4 4 4 4 + +
+ t
+4 4 + + + 4 4 +
+       t
+4 + + + + + 4 +
+     ~ ~ ~
+4 + + + + + 4 +
+   ~ ~ ~ ~
+4 + + + + + 4 +
+     ~ ~ N
+^ + + + + + ^ +
+     t     t
 + + + + + + + +
 """,
     roof=False,

@@ -3,8 +3,8 @@
 import heapq
 from collections.abc import Iterable
 
-from xpired.grid import Grid
-from xpired.map_data import DIAGONALS, DIRECTIONS, Position, edge_beside
+from xpired.grid import HIGHEST_STEP, Grid
+from xpired.map_data import DIAGONALS, DIRECTIONS, Edge, Position, edge_beside
 
 STEP_COST = 2
 DIAGONAL_COST = 3
@@ -38,9 +38,8 @@ class Paths:
         for dx, dy in DIRECTIONS:
             target = Position(tile.x + dx, tile.y + dy, tile.level)
             if grid.standable(target):
-                barrier = grid.barriers.get(edge_beside(tile, dx, dy))
-                if barrier is None or barrier.crossable:
-                    step = VAULT_COST if barrier else STEP_COST
+                step = self._cost_over(edge_beside(tile, dx, dy))
+                if step is not None:
                     yield target, step + self._extra(tile, target)
         for dx, dy in DIAGONALS:
             target = Position(tile.x + dx, tile.y + dy, tile.level)
@@ -49,6 +48,19 @@ class Paths:
         for target, cost in self._links.get(tile, ()):
             if grid.standable(target):
                 yield target, cost + self._extra(tile, target)
+
+    def _cost_over(self, edge: Edge) -> int | None:
+        """Return the cost of a step across an edge, or None if nobody gets across.
+
+        A low wall and a step in the ground on the same edge are too high together.
+        """
+        barrier = self._grid.barriers.get(edge)
+        step = abs(self._grid.steps.get(edge, 0))
+        if barrier is None:
+            if step > HIGHEST_STEP:
+                return None
+            return VAULT_COST if step else STEP_COST
+        return VAULT_COST if barrier.crossable and not step else None
 
     def _extra(self, a: Position, b: Position) -> int:
         """Return what the ground adds to a step, which is the same in both directions."""
@@ -62,11 +74,14 @@ class Paths:
         return (
             grid.standable(beside)
             and grid.standable(ahead)
-            and edge_beside(tile, dx, 0) not in grid.barriers
-            and edge_beside(tile, 0, dy) not in grid.barriers
-            and edge_beside(beside, 0, dy) not in grid.barriers
-            and edge_beside(ahead, dx, 0) not in grid.barriers
+            and self._open(edge_beside(tile, dx, 0))
+            and self._open(edge_beside(tile, 0, dy))
+            and self._open(edge_beside(beside, 0, dy))
+            and self._open(edge_beside(ahead, dx, 0))
         )
+
+    def _open(self, edge: Edge) -> bool:
+        return edge not in self._grid.barriers and edge not in self._grid.steps
 
     def step_cost(self, start: Position, end: Position) -> int | None:
         return next((cost for tile, cost in self.neighbors(start) if tile == end), None)

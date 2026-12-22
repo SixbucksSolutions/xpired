@@ -49,9 +49,23 @@ def blocks(grid: Grid, edge: Edge, height: Fraction) -> bool:
             bottom = max(surfaces)
             if level == 0 and height < bottom:
                 return True
-            if bottom <= height < bottom + grid.edge_height(edge._replace(level=level)):
+            if bottom <= height < bottom + top_of(grid, edge._replace(level=level), bottom):
                 return True
     return False
+
+
+def top_of(grid: Grid, edge: Edge, bottom: int) -> int:
+    """Return how far the highest obstacle on an edge sticks up above the higher surface there."""
+    tops = [0]
+    barrier = grid.barriers.get(edge)
+    for obstacle in (grid.obstacles[owner] for owner in barrier.owners) if barrier else ():
+        stands_at = bottom
+        for tile in obstacle.tiles:
+            for dx, dy in DIRECTIONS:
+                if edge_beside(tile, dx, dy) == edge:
+                    stands_at = surface(grid.tiles[tile], (dx, dy))
+        tops.append(stands_at + obstacle.height - bottom)
+    return max(tops)
 
 
 def crossings(dx: int, dy: int) -> list[Fraction]:
@@ -112,6 +126,15 @@ def _side(height: Fraction, other: int) -> int:
     return (height > other) - (height < other)
 
 
+def height_beside(grid: Grid, tile: Position, side: _Point) -> int:
+    """Return how high the obstacles are on one side of a tile, above the higher surface there."""
+    beside = Position(tile.x + side[0], tile.y + side[1], tile.level)
+    surfaces = [surface(grid.tiles[tile], side)]
+    if beside in grid.tiles:
+        surfaces.append(surface(grid.tiles[beside], (-side[0], -side[1])))
+    return top_of(grid, edge_beside(tile, *side), max(surfaces))
+
+
 def points(grid: Grid, tile: Position) -> list[Position]:
     """List the tile of a unit and those it can lean into."""
     found = [tile]
@@ -120,7 +143,7 @@ def points(grid: Grid, tile: Position) -> list[Position]:
         if not grid.standable(beside) or edge_beside(tile, dx, dy) in grid.barriers:
             continue
         # It has to be a step along high cover, so that is to the left or right of the step.
-        covered = [grid.edge_height(edge_beside(tile, *side)) for side in ((dy, dx), (-dy, -dx))]
+        covered = [height_beside(grid, tile, side) for side in ((dy, dx), (-dy, -dx))]
         here, there = grid.tiles[tile], grid.tiles[beside]
         if max(covered) >= HIGH and abs(surface(here, (dx, dy)) - surface(there, (-dx, -dy))) <= 2:
             found.append(beside)

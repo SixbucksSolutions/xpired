@@ -227,7 +227,7 @@ class Bot:
             cover, owner = view.map.cover(tile, goal)
             # Whoever hides behind a closed door still has to go through it. If it counted as much
             # as a wall, the bot would wait there forever.
-            lasting = owner is not None and not view.map.obstacles[owner].crossable
+            lasting = owner is None or not view.map.obstacles[owner].crossable
             worth = 3 if cover >= HIGH_COVER and lasting else 2 if cover >= LOW_COVER else 0
             return to_goal[tile][0] - worth, tile
 
