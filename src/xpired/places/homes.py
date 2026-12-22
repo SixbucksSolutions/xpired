@@ -1,0 +1,153 @@
+"""The homes of a small town, from a trailer to a block of apartments."""
+
+from xpired.places.place import draw
+
+BUNGALOW = draw(
+    "Bungalow",
+    """
++w+-+ +-+w+-+
+|  u|  d   n|
++   +       +
+w          n|
++   +       +
+|x  |Q      w
++-+w+-+ +-+w+
+ L .i. . . .i
+    +i+i+ +i+
+""",
+    roof=True,
+)
+
+DUPLEX = draw(
+    "Duplex",
+    """
++w+-+ +-+ +w+
+|  n  |n    |
++     +     +
+w     |     w
++ +-+-+-+-+ +
+|  d Q|u    |
++     +     +
+|     |x    |
++w+ +-+-+ +w+
+f. . Lf. . .f
++f+ +f+f+ +f+
+""",
+    roof=True,
+)
+
+CORNER_HOUSE = draw(
+    "Corner house",
+    """
+  +-+-+w+-+
+ L|u|    n|
++-+ +     +
+w   |
++-+ +-+ +-+
+|x        w
++         +
+w    d    |
++       + +
+|Q       .
++-+w+-+w+
+""",
+    roof=True,
+)
+
+FAMILY_HOME = draw(
+    "Family home",
+    """
++-+w+w+-+
+|u  |  n|. .
++   +   +
+w   |    . .
++-+ +   +
+|       |. L
++       +-+-+
+w  Q       x|
++       +   +
+|  d    |  v|
++-+w+ +-+   +
+e. . . .|   |
++e+e+ +e+   +
+""",
+    roof=True,
+)
+
+TRAILER_HOME = draw(
+    "Trailer home",
+    """
++y+w+y+ +y+y+
+yu       n ny
++   +       +
+w   yQ      w
++y+w+y+w+ +y+
+ L . .i. . .
+      +i+i+i+
+""",
+    roof=True,
+)
+
+APARTMENT_BLOCK = draw(
+    "Apartment block",
+    """
+  +-+w+w+-+-+w+w+-+
+ .|u  |  n|d  |  u|
+  +   +   +   +   +
+ .w   |   |   |   w
+  +   +   +   +   +
+ .|      Q|n      |
+  +-+-+ +-+-+ +-+-+
+ .
+  +-+ +-+   +-+-+ +
+ .|n    |   |d    |
+  +     +   +     +
+ .w     |   |     w
+  +     +   +     +
+ L|d   u|j  |n   u|
+  +-+w+-+-+ +-+w+-+
+""",
+    roof=True,
+)
+
+PATIO_HOUSE = draw(
+    "Patio house",
+    """
++-+-+w+w+-+-+w+-+
+|n n  |        x|
++     +         +
+      |  Q      w
++     +         +
+|  d            |
++-+-+-+ +w+ + +w+
+|u    | w. . . .s
++     + +       +
+w       |. . . .s
++-+-+-+ + +e+e+ +
+w        . . . .
++     + +       +
+|u   x| |L . . .s
++-+w+-+ +s+s+s+s+
+""",
+    roof=True,
+)
+
+BOARDING_HOUSE = draw(
+    "Boarding house",
+    """
++-+w+w+-+ +-+w+-+
+|u  |      x|  n|
++   +       +   +
+w      d d     n|
++-+-+       +-+-+
+w               w
++   +w+ +-+w+   +
+|  u|. . . .|u  |
++-+-+       +-+-+
+w    . . . .    w
++   +       +   +
+|u  |L . . .|  u|
++-+w+s+ + +s+w+-+
+""",
+    roof=True,
+)

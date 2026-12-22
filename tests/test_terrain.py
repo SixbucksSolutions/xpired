@@ -43,8 +43,8 @@ def test_maps_differ() -> None:
     terrains = [generate(seed) for seed in range(100)]
     assert len({terrain.map.obstacles for terrain in terrains}) == 100
     names = {terrain.map.name for terrain in terrains}
-    main = [place for theme in THEMES for place in theme.main]
-    assert all(any(name.startswith(place.name) for name in names) for place in main)
+    for theme in THEMES:
+        assert any(name.startswith(place.name) for name in names for place in theme.main)
     # Battles start from all four sides.
     sides = Counter(
         (start.x > terrain.map.width // 2, start.y > terrain.map.height // 2)

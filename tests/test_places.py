@@ -6,9 +6,10 @@ from importlib import import_module
 import pytest
 
 import xpired.places
-from xpired.drawing import BLOCKS, GRASS, INDOORS, LADDER, WALLS, WAYS, to_map, turn
+from xpired.drawing import BLOCKS, GRASS, LADDER, WALLS, WATER, WAYS, to_map, turn
 from xpired.grid import BattleMap, Position
-from xpired.places.place import LONGEST, Place
+from xpired.places.place import LONGEST, SAME, Place
+from xpired.themes import THEMES
 
 FOUND = [
     (module.name, place)
@@ -28,6 +29,11 @@ def test_no_two_places_are_the_same() -> None:
     assert sum(map(len, ways)) == len({drawing for facing in ways for drawing in facing})
 
 
+def test_every_place_is_on_some_map() -> None:
+    used = {place.name for theme in THEMES for place in (*theme.main, *theme.others)}
+    assert not {place.name for _, place in FOUND} - used
+
+
 @drawn
 def test_every_letter_is_in_a_place_where_it_means_something(place: Place) -> None:
     height, width = len(place.rows), len(place.rows[0])
@@ -37,7 +43,9 @@ def test_every_letter_is_in_a_place_where_it_means_something(place: Place) -> No
     for y, row in enumerate(place.rows):
         for x, letter in enumerate(row):
             on_tile, on_corner = x % 2 == 1 and y % 2 == 1, x % 2 == 0 and y % 2 == 0
-            allowed = {*BLOCKS, GRASS, LADDER} if on_tile else {"+"} if on_corner else {*WALLS}
+            allowed = {*BLOCKS, GRASS, LADDER, WATER} if on_tile else {*WALLS}
+            if on_corner:
+                allowed = {"+", GRASS}
             assert letter in {*allowed, " "}, f"{letter} in column {x} of row {y}"
 
 
@@ -45,10 +53,9 @@ def test_every_letter_is_in_a_place_where_it_means_something(place: Place) -> No
 def test_every_part_can_be_reached(place: Place) -> None:
     wide, tall = len(place.rows[0]) // 2 + 2, len(place.rows) // 2 + 2
     ground = [[GRASS] * wide for _ in range(tall)]
-    for y, row in enumerate(place.rows[1::2], start=1):
-        for x, letter in enumerate(row[1::2], start=1):
-            if place.roof and letter not in {GRASS, LADDER}:
-                ground[y][x] = INDOORS
+    for y, row in enumerate(place.ground, start=1):
+        for x, letter in enumerate(row, start=1):
+            ground[y][x] = letter if letter != SAME else GRASS
     blank = " " * (2 * wide + 1)
     marks = [blank, blank, *(f"  {row}  " for row in place.rows), blank, blank]
     battle_map = BattleMap(to_map("Test", ["".join(row) for row in ground], marks))

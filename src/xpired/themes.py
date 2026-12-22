@@ -1,33 +1,35 @@
-"""What each kind of map is made of."""
+"""The kinds of maps there are."""
 
-from typing import NamedTuple
-
-from xpired.drawing import GRASS, TRACK
-from xpired.places import farm
-from xpired.places.place import Place
-
-
-class Theme(NamedTuple):
-    # Every map has one main place near the middle and is named after it.
-    main: tuple[Place, ...]
-    others: tuple[Place, ...]
-    # The fewest and the most of each. A map picks a number in between.
-    more_places: tuple[int, int]
-    fields: tuple[int, int]
-    woods: tuple[int, int]
-    # How often a map has water, in percent.
-    water: int
-    ground: str
-    road: str
-    # Whether roads wander over the land instead of running straight.
-    winding: bool
-    beside_road: str
-    # What stands around on open ground. A letter that is there twice is twice as likely.
-    clutter: str
-
+from xpired.drawing import GRASS, PAVEMENT, STREET, TRACK
+from xpired.places import (
+    countryside,
+    farm,
+    farmstead,
+    homes,
+    industry,
+    public,
+    shops,
+    squares,
+    yards,
+)
+from xpired.places.theme import Theme
 
 FARM = Theme(
-    main=(farm.FARMHOUSE, farm.COTTAGE, farm.BARN, farm.STABLE, farm.CHAPEL, farm.RUIN),
+    main=(
+        farm.FARMHOUSE,
+        farm.COTTAGE,
+        farm.BARN,
+        farm.STABLE,
+        farm.CHAPEL,
+        farm.RUIN,
+        farmstead.MANOR,
+        farmstead.DAIRY,
+        farmstead.CIDER_HOUSE,
+        farmstead.GRANARY,
+        countryside.BURNED_HOUSE,
+        countryside.STONE_CIRCLE,
+        countryside.TIMBER_CLEARING,
+    ),
     others=(
         farm.COTTAGE,
         farm.SHED,
@@ -39,16 +41,106 @@ FARM = Theme(
         farm.GRAVEYARD,
         farm.RUIN,
         farm.BARN,
+        farmstead.WINDMILL,
+        farmstead.HENHOUSE,
+        farmstead.SMITHY,
+        farmstead.BUNKHOUSE,
+        countryside.WELL,
+        countryside.BEE_YARD,
+        countryside.VINEYARD,
+        countryside.CAMPSITE,
+        countryside.SUNKEN_LANE,
     ),
-    more_places=(1, 3),
+    where="by the road",
+    by_stream="by the stream",
+    by_creek="by the creek",
+    in_woods="in the woods",
+    ground=GRASS,
+    road=TRACK,
+    path=TRACK,
+    clutter="ttbbkkl",
     fields=(0, 2),
     woods=(0, 3),
     water=66,
-    ground=GRASS,
-    road=TRACK,
-    winding=True,
-    beside_road="by the road",
-    clutter="ttbbkkl",
 )
 
-THEMES = (FARM,)
+TOWN = Theme(
+    main=(
+        public.TOWN_HALL,
+        public.POLICE_STATION,
+        public.SCHOOL,
+        public.FIRE_STATION,
+        shops.BANK,
+        shops.GROCERY,
+        shops.GAS_STATION,
+        shops.DINER,
+        homes.APARTMENT_BLOCK,
+        homes.PATIO_HOUSE,
+        homes.BOARDING_HOUSE,
+        squares.MARKET_SQUARE,
+        squares.BUILDING_SITE,
+        squares.FOUNTAIN_PARK,
+    ),
+    others=(
+        public.LIBRARY,
+        public.CLINIC,
+        public.POST_OFFICE,
+        public.TRAIN_STATION,
+        shops.BARBER_SHOP,
+        shops.CAFE,
+        shops.BAKERY,
+        shops.REPAIR_SHOP,
+        homes.BUNGALOW,
+        homes.DUPLEX,
+        homes.CORNER_HOUSE,
+        homes.FAMILY_HOME,
+        homes.TRAILER_HOME,
+        squares.PLAYGROUND,
+        squares.CAR_PARK,
+        squares.BUS_STOP,
+        squares.MEMORIAL,
+        squares.BACK_ALLEY,
+    ),
+    where="on the main street",
+    ground=GRASS,
+    road=STREET,
+    path=PAVEMENT,
+    clutter="tttbbjzD",
+    streets=True,
+    parked="vvvV",
+    more_places=(3, 5),
+)
+
+INDUSTRY = Theme(
+    main=(
+        industry.POWER_STATION,
+        industry.WAREHOUSE,
+        industry.OFFICE_BLOCK,
+        industry.MACHINE_SHOP,
+        yards.CONTAINER_YARD,
+        yards.SCRAPYARD,
+        yards.TANK_FARM,
+        yards.COAL_YARD,
+    ),
+    others=(
+        industry.LOADING_DOCK,
+        industry.SAWMILL,
+        industry.COLD_STORE,
+        industry.PUMP_HOUSE,
+        yards.LORRY_PARK,
+        yards.TIMBER_YARD,
+        yards.SUBSTATION,
+        yards.BARREL_STORE,
+        yards.COAL_YARD,
+    ),
+    where="in the industrial park",
+    ground=PAVEMENT,
+    road=STREET,
+    path=PAVEMENT,
+    clutter="ccPPBBzG",
+    streets=True,
+    parked="VVvC",
+    more_places=(2, 4),
+)
+
+THEMES = (FARM, TOWN, INDUSTRY)

@@ -13,6 +13,7 @@ import type { Recording } from "./recording.ts";
 import { parseRecording, recordingOf } from "./recording.ts";
 import type { BattleState } from "./state.ts";
 import { stateAfter } from "./state.ts";
+import { nameOf } from "./terrain.ts";
 import { currentAttack, findMoments, writeLog } from "./timeline.ts";
 import type { LogLine } from "./words.ts";
 import { describeEnd } from "./words.ts";
@@ -255,6 +256,7 @@ export function hoverOver(event: MouseEvent | null): void {
   const same = tile !== null && hover !== null && sameTile(tile, hover);
   if (!same && tile !== hover) {
     hover = tile;
+    page.canvas.title = tile === null || state === null ? "" : nameOf(state, tile);
     paint();
   }
 }

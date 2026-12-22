@@ -262,6 +262,11 @@ canvas {
   background: #9a7748;
 }
 
+.legend .bank {
+  height: 5px;
+  background: #77694c;
+}
+
 .legend .water {
   background: #17405a;
 }

@@ -6,8 +6,26 @@ You lead a small squad against an alien force on maps where cover, line of
 sight and the next roll of the dice decide who goes home.
 
 **Status: early in wave 1.** You can lead four soldiers against five aliens on
-a small farm at night, or watch two computer-controlled squads fight it out.
-There is one map and one kind of alien so far.
+a map that is different every time, or watch two computer-controlled squads fight
+it out. There is one kind of alien so far.
+
+## Maps
+
+Every battle gets a new map, and the same seed always gives the same one. The
+buildings are drawn by hand and the land around them comes from the dice, so a
+farmhouse may stand by a creek in one battle and in the woods in the next. A map on
+which one squad could not reach the other, or would have to cross open ground for too
+long, is thrown away before anybody sees it.
+
+| Kind of map | What a fight there is like |
+| --- | --- |
+| Farm | Stone walls, hedges and trees, with water that forces squads to a crossing |
+| Town | Shops and homes along straight streets, with parked cars for cover |
+| Industrial park | Lanes between containers and warehouses with few windows |
+
+A place is a small text drawing, so adding one takes minutes.
+[`farm.py`](src/xpired/places/farm.py) has examples, and
+[`drawing.py`](src/xpired/drawing.py) explains the letters.
 
 ## Play
 

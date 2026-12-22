@@ -17,9 +17,9 @@ from xpired.drawing import (
     CREEK,
     CROPS,
     FORD,
-    GRASS,
     INDOORS,
     LADDER,
+    PAVEMENT,
     SIDEWAYS,
     SOLDIER,
     WALLS,
@@ -30,8 +30,9 @@ from xpired.drawing import (
     turn,
 )
 from xpired.grid import DIRECTIONS, HIGH, BattleMap, MapData, Position, distance_squared
-from xpired.places.place import Place
-from xpired.themes import THEMES, Theme
+from xpired.places.place import SAME, Place
+from xpired.places.theme import Theme
+from xpired.themes import THEMES
 
 # How many rows at the top and at the bottom are kept free of buildings and water.
 START_DEPTH = 4
@@ -47,8 +48,12 @@ NEAR_COVER = 6
 
 # Buildings this many tiles apart look as if they belong together.
 NEIGHBORS = 4
+# How many places to try when there may be no room for one.
+TRIES = 5
 # There is always something to hide behind within this many tiles. Each map picks one.
 SPACING = (1, 2)
+# How often something is parked on a tile of a street, in percent.
+PARKED = 14
 
 type Tile = tuple[int, int]
 
@@ -59,33 +64,34 @@ class Terrain(NamedTuple):
     aliens: tuple[Position, ...]
 
 
+class _Box(NamedTuple):
+    """A rectangle of tiles. The right and bottom ones are still part of it."""
+
+    left: int
+    top: int
+    right: int
+    bottom: int
+
+    def gap(self, other: _Box) -> int:
+        """Return how many tiles are between two boxes."""
+        across = max(self.left - other.right, other.left - self.right)
+        down = max(self.top - other.bottom, other.top - self.bottom)
+        return max(across, down) - 1
+
+    def tiles(self, around: int = 0) -> Iterable[Tile]:
+        """Return the tiles inside, and the ones up to a distance around it."""
+        for y in range(self.top - around, self.bottom + around + 1):
+            for x in range(self.left - around, self.right + around + 1):
+                yield x, y
+
+
 class _Site(NamedTuple):
     """Where a building stands, and how it faces."""
 
     place: Place
     rows: list[str]
-    left: int
-    top: int
-
-    @property
-    def right(self) -> int:
-        return self.left + len(self.rows[0]) // 2 - 1
-
-    @property
-    def bottom(self) -> int:
-        return self.top + len(self.rows) // 2 - 1
-
-    def gap(self, other: _Site) -> int:
-        """Return how many tiles are between two buildings."""
-        across = max(self.left - other.right, other.left - self.right)
-        down = max(self.top - other.bottom, other.top - self.bottom)
-        return max(across, down) - 1
-
-    def surroundings(self) -> Iterable[Tile]:
-        """Return the tiles of the building and the ones right beside it."""
-        for y in range(self.top - 1, self.bottom + 2):
-            for x in range(self.left - 1, self.right + 2):
-                yield x, y
+    ground: list[str]
+    box: _Box
 
 
 class _Land:
@@ -101,6 +107,8 @@ class _Land:
         # Tiles that must stay open, such as the ones around a building.
         self.kept: set[Tile] = set()
         self.sites: list[_Site] = []
+        # Straight streets, with the pavement on both sides.
+        self.streets: list[_Box] = []
 
     def tiles(self) -> Iterable[Tile]:
         return ((x, y) for y in range(self.height) for x in range(self.width))
@@ -174,52 +182,95 @@ class _Land:
         return []
 
 
-def _face(land: _Land, place: Place) -> list[str]:
-    return turn(place.rows, land.dice.roll(0, WAYS - 1))
-
-
 def _spots(land: _Land, place: Place) -> list[_Site]:
     """Return every place where a building fits, facing a random way."""
-    rows = _face(land, place)
+    way = land.dice.roll(0, WAYS - 1)
+    rows, ground = turn(place.rows, way), turn(place.ground, way)
     wide, tall = len(rows[0]) // 2, len(rows) // 2
-    sites = (
-        _Site(place, rows, left, top)
+    boxes = (
+        _Box(left, top, left + wide - 1, top + tall - 1)
         for top in range(START_DEPTH, land.height - START_DEPTH - tall + 1)
         for left in range(1, land.width - wide)
     )
-    return [site for site in sites if all(site.gap(other) > 1 for other in land.sites)]
+    return [
+        _Site(place, rows, ground, box)
+        for box in boxes
+        if all(box.gap(other.box) > 1 for other in land.sites)
+        and all(box.gap(street) >= 0 for street in land.streets)
+    ]
 
 
 def _build(land: _Land, site: _Site) -> None:
     land.sites.append(site)
-    land.kept.update(site.surroundings())
+    land.kept.update(site.box.tiles(around=1))
+    for (x, y), letter in zip(site.box.tiles(), "".join(site.ground), strict=True):
+        if letter != SAME:
+            land.ground[y][x] = letter
     for row, line in enumerate(site.rows):
         for column, mark in enumerate(line):
-            on_tile = row % 2 == 1 and column % 2 == 1
-            if on_tile and site.place.roof and mark not in (GRASS, LADDER):
-                land.ground[site.top + row // 2][site.left + column // 2] = INDOORS
-            if mark in WALLS or mark in BLOCKS or mark == LADDER:
-                land.marks[2 * site.top + row][2 * site.left + column] = mark
+            if (row % 2 or column % 2) and (mark in WALLS or mark in BLOCKS or mark == LADDER):
+                land.marks[2 * site.box.top + row][2 * site.box.left + column] = mark
 
 
-def _add_buildings(land: _Land) -> None:
+def _add_main_place(land: _Land) -> None:
     middle = Position(land.width // 2, land.height // 2, 0)
 
     def off_center(site: _Site) -> int:
-        center = Position((site.left + site.right) // 2, (site.top + site.bottom) // 2, 0)
-        return distance_squared(center, middle)
+        left, top, right, bottom = site.box
+        return distance_squared(Position((left + right) // 2, (top + bottom) // 2, 0), middle)
 
     spots = sorted(_spots(land, land.pick(land.theme.main)), key=off_center)
-    if spots:
-        _build(land, land.pick(spots[: max(1, len(spots) // 3)]))
+    _build(land, land.pick(spots[: max(1, len(spots) // 3)]))
+
+
+def _add_streets(land: _Land) -> None:
+    """Lay a straight street past the main place, and sometimes another one across it."""
+    left, top, right, bottom = land.sites[0].box
+    # Each street is two tiles wide and has pavement on both sides.
+    across = [
+        _Box(0, first, land.width - 1, first + 3)
+        for first in (top - 4, bottom + 1)
+        if START_DEPTH - 2 <= first <= land.height - START_DEPTH - 2
+    ]
+    down = [
+        _Box(first, 0, first + 3, land.height - 1)
+        for first in (left - 4, right + 1)
+        if 0 <= first <= land.width - 4
+    ]
+    ways = [options for options in (across, down) if options]
+    if len(ways) > 1 and land.chance(50):
+        ways = [land.pick(ways)]
+    land.streets = [land.pick(options) for options in ways]
+    for street in land.streets:
+        for x, y in street.tiles():
+            land.ground[y][x] = PAVEMENT
+    for left, top, right, bottom in land.streets:
+        flat = right - left > bottom - top
+        lanes = (
+            _Box(left, top + 1, right, bottom - 1)
+            if flat
+            else _Box(left + 1, top, right - 1, bottom)
+        )
+        for x, y in lanes.tiles():
+            land.ground[y][x] = land.theme.road
+            land.kept.add((x, y))
+
+
+def _add_buildings(land: _Land) -> None:
     for _ in range(land.dice.roll(*land.theme.more_places)):
         used = [site.place for site in land.sites]
-        spots = _spots(land, land.pick([place for place in land.theme.others if place not in used]))
-        # Most buildings stand close to another one, like the parts of a farm do.
+        unused = [place for place in land.theme.others if place not in used]
+        # Big places often have no room left, so try a few before giving up.
+        tries = (_spots(land, place) for place in land.shuffled(unused)[:TRIES])
+        spots = next((found for found in tries if found), None)
+        if spots is None:
+            return
+        # Most buildings stand along a street or close to another one, like the parts of a farm.
+        beside = land.streets or [site.box for site in land.sites]
+        near = 1 if land.streets else NEIGHBORS
         if land.chance(65):
-            spots = [spot for spot in spots if min(map(spot.gap, land.sites)) <= NEIGHBORS] or spots
-        if spots:
-            _build(land, land.pick(spots))
+            spots = [spot for spot in spots if min(map(spot.box.gap, beside)) <= near] or spots
+        _build(land, land.pick(spots))
 
 
 def _winding_way(land: _Land) -> list[Tile]:
@@ -274,8 +325,8 @@ def _add_stream(land: _Land) -> bool:
 def _doorsteps(land: _Land, site: _Site) -> list[Tile]:
     """Return the tiles right outside the doors of a building."""
     steps: list[Tile] = []
-    for x, y in site.surroundings():
-        if land.inside((x, y)) and land.ground[y][x] == INDOORS:
+    for x, y in site.box.tiles():
+        if land.ground[y][x] == INDOORS:
             for dx, dy in DIRECTIONS:
                 beside = (x + dx, y + dy)
                 opening = land.marks[2 * y + 1 + dy][2 * x + 1 + dx] == " "
@@ -285,29 +336,31 @@ def _doorsteps(land: _Land, site: _Site) -> list[Tile]:
 
 
 def _add_roads(land: _Land) -> None:
-    """Run a road across the map, with a track to it from every house."""
+    """Make sure a road crosses the map, and lead a path to it from every house."""
+    built = {tile for site in land.sites for tile in site.box.tiles()}
 
     def cost(tile: Tile) -> int | None:
         x, y = tile
-        if any(s.left <= x <= s.right and s.top <= y <= s.bottom for s in land.sites):
+        if tile in built:
             return None
         return {FORD: 5, CREEK: 15, WATER: 40}.get(land.ground[y][x], 0)
 
-    def pave(starts: Iterable[Tile], ends: set[Tile]) -> None:
-        way = land.wander(starts, ends, cost, winding=land.theme.winding)
+    def pave(starts: Iterable[Tile], ends: set[Tile], surface: str) -> None:
+        way = land.wander(starts, ends, cost, winding=not land.streets)
         for x, y in way:
-            land.ground[y][x] = land.theme.road
+            if land.ground[y][x] != land.theme.road:
+                land.ground[y][x] = surface
         land.kept.update(way)
 
     rows = range(START_DEPTH - 1, land.height - START_DEPTH + 1)
-    if land.chance(50):
-        pave([(0, land.pick(rows))], {(land.width - 1, land.pick(rows))})
-    else:
-        columns = range(2, land.width - 2)
-        pave([(land.pick(columns), 0)], {(land.pick(columns), land.height - 1)})
+    columns = range(2, land.width - 2)
+    if not land.streets and land.chance(50):
+        pave([(0, land.pick(rows))], {(land.width - 1, land.pick(rows))}, land.theme.road)
+    elif not land.streets:
+        pave([(land.pick(columns), 0)], {(land.pick(columns), land.height - 1)}, land.theme.road)
     for site in land.sites:
         road = {(x, y) for x, y in land.tiles() if land.ground[y][x] == land.theme.road}
-        pave(_doorsteps(land, site)[:1], road)
+        pave(_doorsteps(land, site)[:1], road, land.theme.path)
 
 
 def _add_field(land: _Land) -> None:
@@ -324,7 +377,7 @@ def _add_field(land: _Land) -> None:
         return
     for x, y in planted:
         land.ground[y][x] = CROPS
-    border = land.pick("eefs")
+    border = land.pick(land.theme.borders)
     for x, y in sorted(planted):
         for dx, dy in DIRECTIONS:
             beside = (x + dx, y + dy)
@@ -339,7 +392,7 @@ def _add_woods(land: _Land) -> None:
     for x, y in land.tiles():
         distance = isqrt(distance_squared(middle, Position(x, y, 0)))
         if distance <= size and land.free((x, y)) and land.chance(48 - 8 * distance):
-            land.put((x, y), land.pick("tttb"))
+            land.put((x, y), land.pick(land.theme.trees))
 
 
 def _scatter(land: _Land) -> None:
@@ -351,7 +404,20 @@ def _scatter(land: _Land) -> None:
         rows = land.marks[max(0, 2 * (y - spacing)) : 2 * (y + spacing) + 3]
         left, right = max(0, 2 * (x - spacing)), 2 * (x + spacing) + 3
         if not any(mark in WALLS or mark in BLOCKS for row in rows for mark in row[left:right]):
-            land.put((x, y), land.pick("hhc" if land.ground[y][x] == CROPS else land.theme.clutter))
+            land.put(
+                (x, y),
+                land.pick(land.theme.crops if land.ground[y][x] == CROPS else land.theme.clutter),
+            )
+
+
+def _park(land: _Land) -> None:
+    """Leave cars and other things on the streets, never two side by side."""
+    for x, y in land.shuffled(land.tiles()):
+        on_street = land.streets and land.ground[y][x] == land.theme.road
+        if on_street and land.mark((x, y)) == " " and land.chance(PARKED):
+            around = [tile for tile in _Box(x, y, x, y).tiles(around=1) if land.inside(tile)]
+            if not any(land.mark(tile) in BLOCKS for tile in around):
+                land.put((x, y), land.pick(land.theme.parked))
 
 
 def _place_squads(land: _Land) -> None:
@@ -367,7 +433,7 @@ def _place_squads(land: _Land) -> None:
 
 
 def _fill_pockets(land: _Land) -> None:
-    """Grow bushes on tiles nobody can reach, such as a gap in the middle of a thicket."""
+    """Fill tiles nobody can reach, such as a gap in the middle of a thicket."""
 
     def solid(tile: Tile) -> bool:
         return land.ground[tile[1]][tile[0]] == WATER or land.mark(tile) in BLOCKS
@@ -385,7 +451,7 @@ def _fill_pockets(land: _Land) -> None:
                 queue.append(beside)
     for tile in land.tiles():
         if tile not in reached and land.free(tile):
-            land.put(tile, "b")
+            land.put(tile, land.pick(land.theme.clutter))
 
 
 def problem_with(terrain: Terrain) -> str | None:
@@ -411,20 +477,22 @@ def problem_with(terrain: Terrain) -> str | None:
     return None
 
 
-def _lay_out(dice: Dice) -> Terrain:
+def _lay_out(dice: Dice, theme: Theme) -> Terrain:
     way = dice.roll(0, WAYS - 1)
     long, short = dice.roll(24, 27), dice.roll(20, 22)
-    theme = THEMES[dice.roll(0, len(THEMES) - 1)]
     # A finished map is always wider than it is tall, because screens are.
     land = _Land(dice, theme, *((short, long) if way >= SIDEWAYS else (long, short)))
     _place_squads(land)
+    _add_main_place(land)
+    if theme.streets:
+        _add_streets(land)
     _add_buildings(land)
-    where = theme.beside_road
+    where = ""
     if land.chance(theme.water):
         if land.chance(50):
-            where = "by the stream" if _add_stream(land) else where
+            where = theme.by_stream if _add_stream(land) else where
         else:
-            where = "by the creek" if _add_creek(land) else where
+            where = theme.by_creek if _add_creek(land) else where
     _add_roads(land)
     _raise_banks(land)
     for _ in range(dice.roll(*theme.fields)):
@@ -432,15 +500,16 @@ def _lay_out(dice: Dice) -> Terrain:
     woods = dice.roll(*theme.woods)
     for _ in range(woods):
         _add_woods(land)
-    if woods > 1 and where == theme.beside_road:
-        where = "in the woods"
+    if woods > 1 and not where:
+        where = theme.in_woods
+    _park(land)
     _scatter(land)
     _fill_pockets(land)
 
     ground = turn(["".join(row) for row in land.ground], way)
     marks = turn(["".join(row) for row in land.marks], way)
     return Terrain(
-        to_map(f"{land.sites[0].place.name} {where}", ground, marks),
+        to_map(f"{land.sites[0].place.name} {where or theme.where}", ground, marks),
         tuple(places(marks, SOLDIER)),
         tuple(places(marks, ALIEN)),
     )
@@ -450,7 +519,8 @@ def generate(seed: int) -> Terrain:
     """Return the map for a seed. The same seed always gives the same map."""
     # The battle rolls its own dice from the same seed, so start these somewhere else.
     dice = Dice(seed ^ 0x4D415053)
+    theme = THEMES[dice.roll(0, len(THEMES) - 1)]
     while True:
-        terrain = _lay_out(dice)
+        terrain = _lay_out(dice, theme)
         if problem_with(terrain) is None:
             return terrain

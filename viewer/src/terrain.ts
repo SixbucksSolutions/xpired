@@ -1,56 +1,16 @@
 /** Draws the ground and everything that stands on it, apart from the units. */
 
+import { sameTile } from "./command.ts";
 import type { Scene } from "./draw.ts";
 import type { MapData, Position } from "./events.ts";
+import { BLOCKS, GROUND, PLAIN_BLOCK, WALLS } from "./looks.ts";
 import { COLORS, FULL_CIRCLE, TILE, center, tileNumber } from "./paint.ts";
-import type { Obstacle } from "./state.ts";
+import type { BattleState, Obstacle } from "./state.ts";
 
 const HIGH = 8;
 const WEST_EDGE = 0;
 
 const WATER = "~";
-/** The color of each kind of ground, by its letter in the map. */
-const GROUND: ReadonlyMap<string, string> = new Map([
-  [".", COLORS.grass],
-  ["_", COLORS.indoors],
-  ["=", "#3b352b"],
-  [",", "#30371f"],
-  [":", "#33474f"],
-  [";", "#2b3530"],
-  [WATER, "#17405a"],
-]);
-
-interface Look {
-  readonly color: string;
-  readonly round?: boolean;
-  /** How much of its tile it fills, from 0 to 1. Whatever gives high cover fills most of it. */
-  readonly size: number;
-}
-
-const BLOCKS: ReadonlyMap<string, Look> = new Map<string, Look>([
-  ["altar", { color: "#b9b2a4", size: 0.7 }],
-  ["boulder", { color: "#77797c", round: true, size: 0.72 }],
-  ["bush", { color: "#5f8f46", round: true, size: 0.6 }],
-  ["crate", { color: "#8d6b42", size: 0.92 }],
-  ["gravestone", { color: "#9aa0a6", size: 0.46 }],
-  ["hay bale", { color: "#c79b3e", size: 0.72 }],
-  ["log", { color: "#7a5a3c", size: 0.56 }],
-  ["pew", { color: "#8a5f3b", size: 0.6 }],
-  ["rubble", { color: "#8b857a", size: 0.6 }],
-  ["table", { color: "#a07a50", size: 0.66 }],
-  ["tractor", { color: "#a8443a", size: 0.94 }],
-  ["tree", { color: "#3f7a4c", round: true, size: 0.9 }],
-  ["water tank", { color: "#4f8fa8", round: true, size: 0.74 }],
-]);
-const PLAIN_BLOCK: Look = { color: COLORS.low, size: 0.7 };
-
-const LOW_WALLS: ReadonlyMap<string, readonly [color: string, width: number]> = new Map([
-  ["bank", ["#77694c", 5]],
-  ["fence", ["#9a7748", 2]],
-  ["hedge", ["#5f8f46", 6]],
-  ["window", [COLORS.window, 3]],
-]);
-
 function fillTile(
   context: CanvasRenderingContext2D,
   [x, y]: Position,
@@ -80,6 +40,9 @@ function drawTexture(context: CanvasRenderingContext2D, [x, y]: Position, ground
     for (const row of [5, 13, 21]) {
       context.fillRect(left, top + row, TILE, 3);
     }
+  } else if (ground === "#") {
+    context.fillRect(left, top + TILE / 2, TILE, 1);
+    context.fillRect(left + TILE / 2, top, 1, TILE);
   } else if (ground === WATER) {
     context.fillRect(left + 4, top + 9, 12, 2);
     context.fillRect(left + 14, top + 20, 12, 2);
@@ -178,7 +141,7 @@ function drawBlock(context: CanvasRenderingContext2D, { data }: Obstacle, tile: 
 
 function drawWall(context: CanvasRenderingContext2D, { data }: Obstacle): void {
   const high = data.height === HIGH;
-  const [color, width] = high ? [COLORS.wall, 5] : (LOW_WALLS.get(data.kind) ?? [COLORS.low, 3]);
+  const [color, width] = WALLS.get(data.kind) ?? (high ? [COLORS.wall, 5] : [COLORS.low, 3]);
   context.strokeStyle = color;
   context.lineWidth = width;
   context.lineCap = high ? "square" : "butt";
@@ -192,6 +155,17 @@ function drawWall(context: CanvasRenderingContext2D, { data }: Obstacle): void {
     }
   }
   context.stroke();
+}
+
+/** Name what stands on a tile and say how well it protects, or return nothing. */
+export function nameOf(state: BattleState, tile: Position): string {
+  for (const { data } of state.obstacles.values()) {
+    if (data.tile !== null && sameTile(data.tile, tile)) {
+      const name = data.kind.charAt(0).toUpperCase() + data.kind.slice(1);
+      return `${name}, ${data.height === HIGH ? "high" : "low"} cover`;
+    }
+  }
+  return "";
 }
 
 export function drawObstacles(

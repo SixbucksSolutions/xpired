@@ -35,6 +35,11 @@ FORD = ":"
 CREEK = ";"
 STREET = "+"
 PAVEMENT = "#"
+COBBLES = "o"
+DECK = "|"
+DIRT = "-"
+SAND = "'"
+SNOW = "*"
 
 LADDER = "L"
 SOLDIER = "S"
@@ -62,6 +67,10 @@ WALLS = {
     "i": Kind("railing", LOW, 4),
     "m": Kind("bank", LOW, 20),
     "y": Kind("wooden wall", HIGH, 3),
+    "/": Kind("paper wall", HIGH, 1),
+    "{": Kind("canvas", HIGH, 1),
+    "#": Kind("mud wall", HIGH, 8),
+    ":": Kind("trellis", LOW, 1),
 }
 BLOCKS = {
     "a": Kind("altar", LOW, 8),
@@ -70,6 +79,7 @@ BLOCKS = {
     "c": Kind("crate", HIGH, 4),
     "C": Kind("container", HIGH, 16),
     "d": Kind("table", LOW, 3),
+    "D": Kind("flower bed", LOW, 2),
     "E": Kind("wood pile", LOW, 5),
     "F": Kind("fountain", LOW, 12),
     "g": Kind("gravestone", LOW, 4),
@@ -78,10 +88,13 @@ BLOCKS = {
     "H": Kind("beehive", LOW, 2),
     "I": Kind("pillar", HIGH, 12),
     "j": Kind("bench", LOW, 3),
+    "J": Kind("palm tree", HIGH, 6),
     "k": Kind("boulder", LOW, 12),
+    "K": Kind("bicycle rack", LOW, 3),
     "l": Kind("log", LOW, 4),
     "M": Kind("statue", HIGH, 12),
     "n": Kind("counter", LOW, 5),
+    "N": Kind("boat", LOW, 5),
     "o": Kind("water tank", LOW, 8),
     "O": Kind("silo", HIGH, 14),
     "p": Kind("pew", LOW, 3),
@@ -100,6 +113,27 @@ BLOCKS = {
     "X": Kind("wreck", HIGH, 10),
     "Y": Kind("climbing frame", LOW, 4),
     "z": Kind("dumpster", LOW, 8),
+    "Z": Kind("planter", LOW, 6),
+    "!": Kind("standing stone", HIGH, 14),
+    "$": Kind("fuel pump", LOW, 5),
+    "%": Kind("pipes", LOW, 8),
+    "&": Kind("campfire", LOW, 2),
+    ">": Kind("conveyor", LOW, 5),
+    "?": Kind("stove", LOW, 6),
+    "@": Kind("boiler", HIGH, 10),
+    "^": Kind("snowdrift", LOW, 5),
+    "0": Kind("jar", LOW, 3),
+    "1": Kind("stone lantern", LOW, 6),
+    "2": Kind("snowmobile", LOW, 5),
+    "3": Kind("market stall", LOW, 3),
+    "4": Kind("radio mast", HIGH, 5),
+    "5": Kind("termite mound", HIGH, 10),
+    "6": Kind("cactus", HIGH, 3),
+    "7": Kind("bamboo", HIGH, 3),
+    "8": Kind("shrine", HIGH, 8),
+    "9": Kind("scooter", LOW, 2),
+    "=": Kind("bus", HIGH, 12),
+    "[": Kind("scaffolding", LOW, 4),
 }
 PARAPET = Kind("parapet", LOW, 6)
 

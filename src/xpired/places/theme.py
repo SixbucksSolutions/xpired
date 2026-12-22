@@ -1,0 +1,41 @@
+"""What a kind of map is made of."""
+
+from typing import NamedTuple
+
+from xpired.places.place import Place
+
+
+class Theme(NamedTuple):
+    """The options for one kind of map. Letters are explained in `xpired/drawing.py`.
+
+    In a string of things to pick from, a letter that is there twice is twice as likely.
+    """
+
+    # Every map has one main place near the middle and is named after it, followed by `where`.
+    main: tuple[Place, ...]
+    others: tuple[Place, ...]
+    where: str
+    ground: str
+    road: str
+    # What leads from a door to the road.
+    path: str
+    # What stands around on open ground.
+    clutter: str
+    # Whether the roads are straight streets instead of tracks that wander over the land.
+    streets: bool = False
+    # What stands on the streets.
+    parked: str = ""
+    # The fewest and the most of each. A map picks a number in between.
+    more_places: tuple[int, int] = (1, 3)
+    fields: tuple[int, int] = (0, 0)
+    woods: tuple[int, int] = (0, 0)
+    # How often a map has a stream or a creek, in percent.
+    water: int = 0
+    # What woods are made of, what stands in a field and what a field has around it.
+    trees: str = "tttb"
+    crops: str = "hhc"
+    borders: str = "eefs"
+    # What a map is named after instead of `where` when it has one of these.
+    by_stream: str = ""
+    by_creek: str = ""
+    in_woods: str = ""
