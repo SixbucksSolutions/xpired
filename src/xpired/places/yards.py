@@ -6,19 +6,19 @@ CONTAINER_YARD = draw(
     "Container yard",
     """
 + + + + + + + + + +
- C C   C C   C
+ C.C   C.C   C
 + + + + + + + + + +
            P C   C
 + + + + + + + + + +
- C   C C         C
+ C   C.C         C
 + + + + + + + + + +
- C         C C
+ C         C.C
 + + + + + + + + + +
      C P         C
 + + + + + + + + + +
  C   C   C   B   C
 + + + + + + + + + +
- C       C   C C
+ C       C   C.C
 + + + + + + + + + +
 """,
     roof=False,
