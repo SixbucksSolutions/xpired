@@ -61,6 +61,10 @@ Each soldier has two actions a turn. Point at a highlighted tile to see the path
 there and the cover it gives, and click to move. Each alien the soldier can shoot
 shows the chance to hit, and a click fires.
 
+Point at a wall, a car or a crate to see how well it protects and what can break it.
+Bullets chew through a crate or a car, but only an explosion brings down a wall, and
+nothing breaks a boulder.
+
 Every soldier carries a different weapon:
 
 | Weapon | Best at | Drawback |
