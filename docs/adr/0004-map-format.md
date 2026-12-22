@@ -30,6 +30,12 @@ These rules go with it:
 - Movement, sight and cover MUST NOT read structures.
 - A level MUST NOT be used to work out how high a tile is.
 
+A door is an obstacle on an edge that opens. `starts_open` says whether it is open when a
+battle starts, and is null for everything that is not a door. The other fields describe the
+door while it is closed: people can cross it, and a solid one is as high as a wall. An open
+door blocks nothing, but it is still there, so it can be closed again or destroyed. Which
+doors are open during a battle belongs to the state of the battle and not to the map.
+
 `grid.py` puts the separate lists together into one answer for each tile and each edge.
 `paths.py` answers questions about movement and `sight.py` about sight.
 

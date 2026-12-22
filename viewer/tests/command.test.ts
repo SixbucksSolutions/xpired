@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { nextUnit, orderAt, pathTo } from "../src/command.ts";
+import { nextUnit, orderAt, pathTo, sideOf, simpleOrder } from "../src/command.ts";
 import type { Position, UnitChoices, UnitSetup, Weapon } from "../src/events.ts";
 import type { BattleState } from "../src/state.ts";
 
@@ -39,6 +39,7 @@ function choicesFor(unit: number, actions = 2): UnitChoices {
     throws: [[5, 0, 0]],
     overwatch: true,
     reload: false,
+    doors: [],
   };
 }
 
@@ -103,6 +104,31 @@ void test("While throwing, a click only ever throws", () => {
     unit: 1,
   });
   assert.equal(orderAt(choices, state, [1, 0, 0], true), null);
+});
+
+void test("An order without a target is only given when it is allowed", () => {
+  const choices = choicesFor(1);
+  assert.deepEqual(simpleOrder(choices, "overwatch"), { type: "overwatch", unit: 1 });
+  assert.equal(simpleOrder(choices, "reload"), null);
+  assert.equal(simpleOrder(choices, "use_door"), null);
+  assert.deepEqual(simpleOrder({ ...choices, doors: [7, 8] }, "use_door"), {
+    door: 7,
+    type: "use_door",
+    unit: 1,
+  });
+});
+
+void test("A door is named by the side of the tile it is on", () => {
+  const edges = [
+    [4, 5, 0, 1],
+    [5, 5, 0, 0],
+    [4, 6, 0, 1],
+    [4, 5, 0, 0],
+  ] as const;
+  assert.deepEqual(
+    edges.map((edge) => sideOf([4, 5, 0], edge)),
+    ["north", "east", "south", "west"],
+  );
 });
 
 void test("The next unit is the next one that can act", () => {

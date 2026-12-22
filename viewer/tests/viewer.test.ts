@@ -21,7 +21,7 @@ function allOf<Type extends Event["type"]>(type: Type): readonly Extract<Event, 
 void test("Files that are not recordings are refused", () => {
   assert.throws(() => parseRecording("hello"), /Line 1 is not a battle event/u);
   assert.throws(() => parseRecording('{"type":"reloaded","unit":1}'), /not an Xpired recording/u);
-  assert.throws(() => parseRecording(TEXT.replace('"format":4', '"format":3')), /not 3/u);
+  assert.throws(() => parseRecording(TEXT.replace('"format":5', '"format":4')), /not 4/u);
 });
 
 void test("The final state matches the recording", () => {
@@ -81,7 +81,9 @@ void test("A person playing is not told whether the enemy sees their soldiers", 
 });
 
 void test("A side does not learn who fired from the dark", () => {
-  const hidden = writeLog(recording).filter(({ unseen }) => unseen !== null);
+  const hidden = writeLog(recording).filter(
+    ({ text, unseen }) => unseen !== null && text.includes(" fires "),
+  );
   assert.ok(hidden.length > 0);
   for (const { text, unseen } of hidden) {
     assert.match(text, /from the dark/u);
@@ -97,6 +99,33 @@ void test("An unseen enemy on overwatch can fire without being named", () => {
   const longer = { events: [...events, hidden], setup };
   assert.doesNotThrow(() => stateAfter(longer, longer.events.length));
   assert.match(writeLog(longer).at(-1)?.text ?? "", /^Something fires on overwatch from the dark/u);
+});
+
+void test("A door opens and closes, and the enemy may not know who did it", () => {
+  const { setup, events } = recording;
+  const door = setup.map.obstacles.find(({ starts_open: open }) => open === false);
+  const [soldier] = setup.units;
+  assert.ok(door?.edge);
+  assert.ok(soldier);
+  const [x, y, level, axis] = door.edge;
+  const at = [x + (axis === 0 ? 0 : 0.5), y + (axis === 0 ? 0.5 : 0)] as const;
+  function used(unit: number, isOpen: boolean): Event {
+    return { type: "door_used", unit, door: door?.id ?? 0, is_open: isOpen };
+  }
+  const longer = {
+    setup,
+    events: [...events.slice(0, 2), used(soldier.id, true), used(0, false)],
+  };
+  assert.match(describePlace(setup.map, stateAfter(longer, 2), at, level), / door, closed, /u);
+  assert.match(
+    describePlace(setup.map, stateAfter(longer, 3), at, level),
+    / door, open, no cover, /u,
+  );
+  assert.match(describePlace(setup.map, stateAfter(longer, 4), at, level), / door, closed, /u);
+  const [opened, closed] = writeLog(longer).slice(-2);
+  assert.equal(opened?.text, `${soldier.name} opens a ${door.kind}`);
+  assert.deepEqual(opened.unseen, { side: "aliens", text: `Something opens a ${door.kind}` });
+  assert.equal(closed?.text, `Something closes a ${door.kind}`);
 });
 
 void test("An explosion is drawn as wide as its blast", () => {

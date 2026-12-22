@@ -1,7 +1,7 @@
-import type { BattleEnded, Event, ShotFired, Side } from "./events.ts";
+import type { BattleEnded, DoorUsed, Event, ShotFired, Side } from "./events.ts";
 import { HIGH_COVER, LOW_COVER } from "./paint.ts";
 import type { BattleState } from "./state.ts";
-import { known } from "./state.ts";
+import { known, otherSide } from "./state.ts";
 
 export interface LogLine {
   /** How many events have happened once this line is true. */
@@ -69,6 +69,20 @@ function describeShot(state: BattleState, shot: ShotFired): Line {
   };
 }
 
+function describeDoor(state: BattleState, { unit, door, is_open }: DoorUsed): Line {
+  const user = state.units.get(unit);
+  const rest = `${is_open ? "opens" : "closes"} a ${known(state.obstacles, door).data.kind}`;
+  const enemy = user === undefined ? null : otherSide(user.setup.side);
+  const hidden = enemy !== null && !state.sight[enemy].spotted.has(unit);
+  return {
+    detail: "",
+    knownTo: BOTH,
+    text: `${nameOf(state, unit)} ${rest}`,
+    tone: "plain",
+    unseen: hidden ? { side: enemy, text: `Something ${rest}` } : null,
+  };
+}
+
 export function describeEnd(ended: BattleEnded): string {
   if (ended.winner === null) {
     return ended.reason === "eliminated" ? "Nobody is left standing" : "Time ran out";
@@ -109,6 +123,9 @@ export function describe(state: BattleState, event: Event): Line | null {
     case "grenade_exploded": {
       const text = `${nameOf(state, event.unit)} throws a grenade`;
       return { detail: "", knownTo: BOTH, text, tone: "bad" };
+    }
+    case "door_used": {
+      return describeDoor(state, event);
     }
     case "unit_damaged": {
       const text = `${nameOf(state, event.unit)} loses ${event.amount} health`;

@@ -1,7 +1,8 @@
 /** The battle on screen, and what the person is doing with it. */
 
 import { showNote, showOrders } from "./bar.ts";
-import { nextUnit, orderAt, sameTile } from "./command.ts";
+import type { SimpleOrder } from "./command.ts";
+import { nextUnit, orderAt, sameTile, simpleOrder } from "./command.ts";
 import type { Perspective } from "./draw.ts";
 import { draw, prepareCanvas } from "./draw.ts";
 import { gameRecording, giveOrder, listGames } from "./engine.ts";
@@ -285,10 +286,11 @@ export function selectNext(): void {
 }
 
 /** Give the selected soldier an order that needs no target, if it is allowed. */
-export function giveSimple(type: "overwatch" | "reload"): void {
+export function giveSimple(type: SimpleOrder): void {
   const picked = selection();
-  if (picked?.[type] === true) {
-    give({ type, unit: picked.unit });
+  const order = picked && simpleOrder(picked, type);
+  if (order !== null) {
+    give(order);
   }
 }
 

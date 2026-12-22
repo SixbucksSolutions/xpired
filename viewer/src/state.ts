@@ -11,6 +11,8 @@ export interface Unit {
 export interface Obstacle {
   readonly data: ObstacleData;
   hp: number;
+  /** Whether it is a door that stands open. */
+  isOpen: boolean;
 }
 
 /** What one side can see. */
@@ -51,7 +53,12 @@ function newSight(): Sight {
 function startState({ setup }: Recording): BattleState {
   return {
     acting: null,
-    obstacles: new Map(setup.map.obstacles.map((data) => [data.id, { data, hp: data.hp }])),
+    obstacles: new Map(
+      setup.map.obstacles.map((data) => [
+        data.id,
+        { data, hp: data.hp, isOpen: data.starts_open === true },
+      ]),
+    ),
     side: "soldiers",
     sight: { aliens: newSight(), soldiers: newSight() },
     turn: 1,
@@ -139,6 +146,10 @@ export function applyEvent(state: BattleState, event: Event): void {
     }
     case "obstacle_damaged": {
       damageObstacle(state, event.obstacle, event.hp);
+      break;
+    }
+    case "door_used": {
+      known(state.obstacles, event.door).isOpen = event.is_open;
       break;
     }
     case "unit_damaged": {

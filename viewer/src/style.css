@@ -252,6 +252,16 @@ canvas {
   background: #7fc7d9;
 }
 
+.legend .door {
+  height: 5px;
+  background: linear-gradient(90deg, #c8793a 33%, #6f8fae 33% 66%, #5fd0c0 66%);
+}
+
+.legend .open-door {
+  border-left: 5px solid #c8793a;
+  border-radius: 0;
+}
+
 .legend .hedge {
   height: 6px;
   background: #5f8f46;

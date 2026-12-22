@@ -65,6 +65,11 @@ Point at a wall, a car or a crate to see how well it protects and what can break
 Bullets chew through a crate or a car, but only an explosion brings down a wall, and
 nothing breaks a boulder.
 
+A closed door hides what is behind it, unless its top half is glass. Walking through one
+opens it, and it stays open. A soldier beside a door can also open or close it for one
+action, to look inside first or to shut it behind the squad. A steel door only breaks in an
+explosion, and anything breaks the others.
+
 Every soldier carries a different weapon:
 
 | Weapon | Best at | Drawback |
@@ -80,6 +85,7 @@ Every soldier carries a different weapon:
 | G | Aim a grenade, or put it away |
 | O | Go on overwatch, and fire at an alien that moves into view |
 | R | Reload |
+| D | Open or close a door beside the soldier |
 | E | End the turn |
 | F | Switch between the ground and the roof |
 | Space | Skip ahead to your next decision |

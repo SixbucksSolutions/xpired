@@ -10,6 +10,7 @@ from xpired.battle_map import BattleMap
 from xpired.drawing import (
     BLOCKS,
     COBBLES,
+    DOORS,
     GRASS,
     INDOORS,
     JOINT,
@@ -24,7 +25,7 @@ from xpired.drawing import (
     to_map,
     turn,
 )
-from xpired.map_data import NOTHING, UNBREAKABLE, Position
+from xpired.map_data import DIRECTIONS, NOTHING, UNBREAKABLE, Position
 from xpired.places.place import LONGEST, SAME, Place, draw
 from xpired.themes import THEMES
 
@@ -94,6 +95,33 @@ def test_every_letter_is_in_a_place_where_it_means_something(place: Place) -> No
                 assert sides <= BLOCKS.keys()
                 continue
             assert letter in {*allowed, " "}, f"{letter} in column {x} of row {y}"
+
+
+@drawn
+def test_every_door_is_in_a_wall_and_leads_somewhere(place: Place) -> None:
+    def letter(x: int, y: int) -> str:
+        inside = 0 <= y < len(place.rows) and 0 <= x < len(place.rows[0])
+        return place.rows[y][x] if inside else " "
+
+    for y, row in enumerate(place.rows):
+        for x in [x for x, found in enumerate(row) if found in DOORS and x % 2 != y % 2]:
+            where = f"The door in column {x} of row {y}"
+            along_x, along_y = x % 2, y % 2
+            for end in (-1, 1):
+                corner_x, corner_y = x + end * along_x, y + end * along_y
+                around = {letter(corner_x + dx, corner_y + dy) for dx, dy in DIRECTIONS}
+                others = around - {row[x]}
+                assert others & (WALLS.keys() - DOORS), f"{where} has no wall beside it"
+                # Nobody could go through it if something stood right behind it.
+                beside = letter(x + end * along_y, y + end * along_x)
+                assert beside not in {*BLOCKS, WATER}, f"{where} is blocked"
+            tiles = ((x // 2, y // 2), (x // 2 - along_y, y // 2 - along_x))
+            covered = [
+                place.roof[row][column] == ROOF
+                for column, row in tiles
+                if 0 <= row < len(place.roof) and 0 <= column < len(place.roof[0])
+            ]
+            assert any(covered), f"{where} does not belong to a building"
 
 
 @drawn

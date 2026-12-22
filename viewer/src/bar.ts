@@ -1,3 +1,5 @@
+import type { SimpleOrder } from "./command.ts";
+import { sideOf, simpleOrder } from "./command.ts";
 import type { Order, UnitChoices } from "./events.ts";
 import type { BattleState } from "./state.ts";
 import { known } from "./state.ts";
@@ -46,17 +48,14 @@ export function showNote(bar: HTMLElement, text: string, action?: [string, () =>
 }
 
 /** Return what a button for an order without a target does, or null if it is not allowed. */
-function simpleOrder(
-  type: "overwatch" | "reload",
-  choices: UnitChoices,
-  controls: Controls,
-): (() => void) | null {
-  if (!choices[type]) {
-    return null;
-  }
-  return () => {
-    controls.give({ type, unit: choices.unit });
-  };
+function simple(type: SimpleOrder, choices: UnitChoices, controls: Controls): (() => void) | null {
+  const order = simpleOrder(choices, type);
+  return (
+    order &&
+    ((): void => {
+      controls.give(order);
+    })
+  );
 }
 
 /** Show everything the selected unit can do. */
@@ -89,6 +88,15 @@ export function showOrders(bar: HTMLElement, turn: Turn, controls: Controls): vo
     choices.throws.length > 0 ? controls.toggleThrow : null,
   );
   grenade.setAttribute("aria-pressed", String(throwing));
+  const doors = choices.doors.map((door, index) => {
+    const { data, isOpen } = known(state.obstacles, door);
+    const side = data.edge === null ? "" : sideOf(known(state.units, unit).position, data.edge);
+    // The key uses the first door.
+    const key = index === 0 ? " (D)" : "";
+    return button(`${isOpen ? "Close" : "Open"} door${key}`, `${data.kind}, ${side}`, () => {
+      controls.give({ type: "use_door", unit, door });
+    });
+  });
   const end = button("End turn (E)", "", () => {
     controls.give({ type: "end_turn" });
   });
@@ -97,8 +105,9 @@ export function showOrders(bar: HTMLElement, turn: Turn, controls: Controls): vo
     status,
     ...shots,
     grenade,
-    button("Overwatch (O)", "", simpleOrder("overwatch", choices, controls)),
-    button("Reload (R)", "", simpleOrder("reload", choices, controls)),
+    button("Overwatch (O)", "", simple("overwatch", choices, controls)),
+    button("Reload (R)", "", simple("reload", choices, controls)),
+    ...doors,
     end,
   );
 }
