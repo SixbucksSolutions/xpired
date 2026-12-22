@@ -1,4 +1,4 @@
-# ADR0006 · Old saves keep working after a release
+# ADR0006 · Old saves keep working from version 1.0 on
 
 **Accepted · 2026-12-22**
 
@@ -12,23 +12,26 @@ somebody's saves when the game is updated?
 
 ## Decision
 
-They keep working, from the first public release on.
+They keep working, from version 1.0 on.
 
-- A new version MUST open every battle saved by a released version, and the battle MUST
+- A new version MUST open every battle saved by version 1.0 or later, and the battle MUST
   continue under the rules it started with. A new battle gets the newest rules.
 - Numbers that the rules use SHOULD be saved with the battle, as those of weapons, cover and
   ladders already are. Changing one then changes new battles only.
 - When the logic of a rule changes, the engine of the last release MUST be kept, and the game
   MUST use it for the battles that started with it. A rule SHOULD NOT ask which version it is.
-- `./check.ps1` MUST replay a saved battle from every release.
+- `./check.ps1` MUST replay a saved battle from every version since 1.0.
 
-Until the first release, a change MAY still make old recordings unreadable, as long as
-`FORMAT` goes up.
+Before version 1.0 nothing is promised, even for versions that other people can already play.
+Any change MAY make old saves unreadable, as long as `FORMAT` goes up.
 
 ## Why
 
 Starting a battle is a promise that you can come back to it whenever you like. An update must
 not break it.
+
+The promise starts at version 1.0 because the game has to be free to change direction while it
+is being built. Carrying every experiment along would slow down all the work after it.
 
 Most changes to the balance are changes to numbers, and those cost nothing once they are in
 the save. Keeping an old engine is cheap too. It draws nothing and only exchanges messages
