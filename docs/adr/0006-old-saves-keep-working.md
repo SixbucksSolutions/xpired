@@ -27,7 +27,8 @@ Until the first release, a change MAY still make old recordings unreadable, as l
 
 ## Why
 
-Losing a battle to an update is a poor reward for updating.
+Starting a battle is a promise that you can come back to it whenever you like. An update must
+not break it.
 
 Most changes to the balance are changes to numbers, and those cost nothing once they are in
 the save. Keeping an old engine is cheap too. It draws nothing and only exchanges messages
