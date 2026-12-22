@@ -4,7 +4,8 @@ Sight is mutual, because a line is always followed from the same one of its two 
 docs/adr/0005-sight-with-real-heights.md for the rules and for how a whole view is worked out.
 """
 
-from collections.abc import Iterable
+from collections.abc import Callable, Collection, Iterable
+from copy import copy
 from functools import cache
 from typing import NamedTuple
 
@@ -16,6 +17,7 @@ from xpired.map_data import (
     NORTH_EDGE,
     WEST_EDGE,
     Edge,
+    ObstacleData,
     Position,
     edge_beside,
 )
@@ -262,8 +264,13 @@ class Sight:
             slices = self._slope_slices if tile.rise else self._slices
             _fill(slices, tile.height, tile.height + tile.rise + 1, _bit(x, y, _FLOOR, self._rows))
 
-    def _place_edges(self, edges: Iterable[tuple[int, int, int]]) -> None:
-        """Work out at which heights these edges block sight, on all levels."""
+    def _place_edges(
+        self, edges: Iterable[tuple[int, int, int]], gone: Collection[int] = ()
+    ) -> None:
+        """Work out at which heights these edges block sight, on all levels.
+
+        Obstacles that are `gone` do not count.
+        """
         lowest = min(self._eyes.values(), default=0)
         for x, y, axis in edges:
             for level in range(self._grid.levels):
@@ -272,7 +279,7 @@ class Sight:
                 if surface is not None:
                     # The ground is solid, but no line goes below the lowest eyes.
                     bottom = surface if level else min(lowest, surface)
-                    top = surface + self._grid.edge_height(edge)
+                    top = surface + self._grid.edge_height(edge, gone)
                     _fill(self._slices, bottom, top, _bit(x, y, axis, self._rows))
         self._moved_slices = {height: {} for height in self._slices}
         self._between.clear()
@@ -283,10 +290,7 @@ class Sight:
         def far(tile: Position, distance: int) -> bool:
             return all(max(abs(edge.x - tile.x), abs(edge.y - tile.y)) > distance for edge in edges)
 
-        changed = {(edge.x, edge.y, edge.axis) for edge in edges}
-        bits = sum(1 << _bit(*edge, self._rows) for edge in changed)
-        self._slices = {height: old & ~bits for height, old in self._slices.items()}
-        self._place_edges(changed)
+        bits = self._replace_edges(edges)
         self._sight_points = {
             tile: points for tile, points in self._sight_points.items() if far(tile, 2)
         }
@@ -298,6 +302,14 @@ class Sight:
         self._visible = {
             key: tiles for key, tiles in self._visible.items() if far(key[0], key[1] + 2)
         }
+
+    def _replace_edges(self, edges: Iterable[Edge], gone: Collection[int] = ()) -> int:
+        """Work out again what blocks sight on some edges, and return their bits in a slice."""
+        changed = {(edge.x, edge.y, edge.axis) for edge in edges}
+        bits = sum(1 << _bit(*edge, self._rows) for edge in changed)
+        self._slices = {height: old & ~bits for height, old in self._slices.items()}
+        self._place_edges(changed, gone)
+        return bits
 
     def _clear_line(self, a: Position, b: Position) -> bool:
         """Say whether nothing is between the eyes of units in the middle of two tiles."""
@@ -428,6 +440,39 @@ class Sight:
         At a corner, a shot takes a way around that is open and has no glass wall on it.
         If there is none, every glass wall on the open ways shatters.
         """
+        return self._glass_between(start, end, lambda one: not one.height)
+
+    def through_glass(
+        self, start: Position, tiles: Iterable[Position], panes: Collection[int]
+    ) -> set[Position]:
+        """List the tiles at the end of a clear line that goes through some of these panes.
+
+        At a corner, flying glass goes the same way as a shot. It misses everybody to whom there is
+        an open way around the end of a pane.
+        """
+        return {
+            tile
+            for tile in tiles
+            if self._glass_between(start, tile, lambda one: one.id in panes)
+            and self._clear_line(start, tile)
+        }
+
+    def without(self, gone: Collection[int]) -> Sight:
+        """Return a copy for `through_glass`, in which some obstacles block nothing any more."""
+        after = copy(self)
+        after.stop_blocking(gone)
+        return after
+
+    def stop_blocking(self, gone: Collection[int]) -> None:
+        """Let lines pass some obstacles that are still there. This is only for a copy."""
+        # The copy shares this with the original, which has to keep it.
+        self._between = {}
+        self._replace_edges((edge for each in gone for edge in self._grid.edges_of[each]), gone)
+
+    def _glass_between(
+        self, start: Position, end: Position, counts: Callable[[ObstacleData], bool]
+    ) -> tuple[int, ...]:
+        """Return the IDs of the glass on a line, in order, out of the obstacles that count."""
         length, steps = _route(end.x - start.x, end.y - start.y)
         eyes = self._eyes[start]
         rise = self._eyes[end] - eyes
@@ -437,7 +482,7 @@ class Sight:
             height = eyes + rise * step.time_out // length
             here = Position(start.x + step.x, start.y + step.y, 0)
             ways = [
-                {pane for edge in way for pane in self._shattering_on(edge, height)}
+                {pane for edge in way for pane in self._glass_on(edge, height, counts)}
                 for way in _ways_out(here, *step.way_out)
                 if not any(self._is_blocked(edge, height) for edge in way)
             ]
@@ -450,15 +495,21 @@ class Sight:
         bit = _bit(edge.x, edge.y, edge.axis, self._rows)
         return bool(self._slices.get(height, 0) >> bit & 1)
 
-    def _shattering_on(self, edge: Edge, height: int) -> Iterable[int]:
-        """List the glass walls on an edge at a height. They are as tall as a high wall."""
+    def _glass_on(
+        self, edge: Edge, height: int, counts: Callable[[ObstacleData], bool]
+    ) -> Iterable[int]:
+        """List what has glass on an edge at a height. It ends where a high wall would."""
         for level in range(self._grid.levels):
             there = edge._replace(level=level)
             barrier = self._grid.barriers.get(there)
             surface = self._grid.surface_at(there) if barrier else None
             if barrier and surface is not None and surface <= height < surface + HIGH:
                 owners = (self._grid.obstacles[owner] for owner in barrier.owners)
-                yield from (one.id for one in owners if one.glass and not one.height)
+                yield from (
+                    one.id
+                    for one in owners
+                    if one.glass and surface + one.height <= height and counts(one)
+                )
 
     def can_see(self, a: Position, b: Position) -> bool:
         """Say whether units on two tiles could see each other in good light."""

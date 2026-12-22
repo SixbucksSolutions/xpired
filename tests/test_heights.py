@@ -9,10 +9,11 @@ import pytest
 from helpers import battle, field, ground, ladder, unit
 from landscapes import with_floors, with_hills
 from slow_sight import surface
-from xpired.battle import blast_tiles, shot_odds
+from xpired.battle import shot_odds
 from xpired.battle_map import BattleMap
 from xpired.drawing import CREEK, DITCH, GRASS, LADDER_COST, WAYS, to_map, turn, turn_relief
 from xpired.events import ObstacleDamaged, Shoot, ShotFired, ThrowGrenade
+from xpired.explosions import blast_tiles
 from xpired.map_data import (
     DIAGONALS,
     DIRECTIONS,

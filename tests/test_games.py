@@ -50,7 +50,7 @@ def path_to(choices: UnitChoices, tile: Position) -> tuple[Position, ...]:
 
 def every_order(choices: UnitChoices) -> list[Order]:
     orders: list[Order] = [Shoot(choices.unit, shot.target) for shot in choices.shots]
-    orders += [ThrowGrenade(choices.unit, tile) for tile in choices.throws[::9]]
+    orders += [ThrowGrenade(choices.unit, choice.at) for choice in choices.throws[::9]]
     orders += [Move(choices.unit, path_to(choices, step.to)) for step in choices.steps[::9]]
     orders += [Overwatch(choices.unit)] * choices.overwatch
     orders += [Reload(choices.unit)] * choices.reload
@@ -239,5 +239,4 @@ def test_choices_follow_the_grenade_that_would_be_thrown() -> None:
     fight = battle(field(), setup, unit(2, "aliens", ground(11, 5)))
     choices = choices_for(fight, fight.units[1])
     assert choices.grenades == (short, FRAG)
-    assert ground(3, 5) in choices.throws
-    assert ground(4, 5) not in choices.throws
+    assert max(choice.at.x for choice in choices.throws) == 3

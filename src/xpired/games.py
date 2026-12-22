@@ -6,6 +6,7 @@ its orders again, so a loaded battle continues exactly as it would have.
 """
 
 import json
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -22,6 +23,7 @@ from xpired.battle import (
 )
 from xpired.bots import HUNTER, Bot
 from xpired.events import FORMAT, Event, Grenade, Order, Side, other_side
+from xpired.explosions import explosion_of
 from xpired.map_data import Position, distance_squared
 from xpired.scenario import new_battle
 
@@ -55,6 +57,24 @@ class ShotChoice:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class Hit:
+    """What a unit in view would lose. Flying glass does `glass` of the whole damage."""
+
+    unit: int
+    damage: int
+    glass: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ThrowChoice:
+    """A tile the next grenade can land on, the tiles glass would fly to and who gets hurt."""
+
+    at: Position
+    glass: tuple[Position, ...]
+    hits: tuple[Hit, ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class UnitChoices:
     """Everything one unit is allowed to do now."""
 
@@ -64,7 +84,7 @@ class UnitChoices:
     grenades: tuple[Grenade, ...]
     steps: tuple[Step, ...]
     shots: tuple[ShotChoice, ...]
-    throws: tuple[Position, ...]
+    throws: tuple[ThrowChoice, ...]
     overwatch: bool
     reload: bool
 
@@ -105,13 +125,7 @@ def choices_for(battle: Battle, unit: Unit) -> UnitChoices:
             if ready and before
         ),
         shots=tuple(_shots(battle, unit)) if unit.can_fire else (),
-        throws=tuple(
-            tile
-            for tile in sorted(battle.sight[unit.side])
-            if ready
-            and unit.grenades
-            and distance_squared(unit.position, tile) <= unit.grenades[0].reach ** 2
-        ),
+        throws=tuple(_throws(battle, unit)) if ready and unit.grenades else (),
         overwatch=unit.can_fire,
         reload=ready and unit.ammo < unit.setup.weapon.clip,
     )
@@ -133,6 +147,27 @@ def _shots(battle: Battle, unit: Unit) -> list[ShotChoice]:
                 )
             )
     return choices
+
+
+def _throws(battle: Battle, unit: Unit) -> Iterator[ThrowChoice]:
+    grenade = unit.grenades[0]
+    seen = [
+        *battle.living(unit.side),
+        *(battle.units[n] for n in sorted(battle.spotted[unit.side])),
+    ]
+    for tile in sorted(battle.sight[unit.side]):
+        if distance_squared(unit.position, tile) <= grenade.reach**2:
+            explosion = explosion_of(battle.map, tile, grenade)
+            harm = [(other.id, *explosion.harm(other.position)) for other in seen]
+            yield ThrowChoice(
+                at=tile,
+                glass=tuple(sorted(explosion.glass)),
+                hits=tuple(
+                    Hit(unit=number, damage=damage, glass=glass)
+                    for number, damage, glass in harm
+                    if damage
+                ),
+            )
 
 
 class Game:

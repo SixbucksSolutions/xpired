@@ -10,6 +10,7 @@ from xpired.grid import Grid, Tile
 from xpired.map_data import (
     DIRECTIONS,
     HIGH,
+    STOREY,
     WEST_EDGE,
     Edge,
     Position,
@@ -190,3 +191,52 @@ def sees(grid: Grid, a: Position, b: Position) -> bool:
     return any(clear(grid, point, b) for point in points(grid, a)) or any(
         clear(grid, a, point) for point in points(grid, b)
     )
+
+
+def struck_by_glass(before: Grid, after: Grid, center: Position, panes: set[int]) -> set[Position]:
+    """List the tiles at any distance that glass flies to when an explosion breaks some panes.
+
+    `after` is the same map once everything that the explosion destroys is gone.
+    """
+    return {
+        tile
+        for tile in before.tiles
+        if tile.level == center.level
+        and abs(before.tiles[tile].middle - before.tiles[center].middle) < STOREY
+        and clear(after, center, tile)
+        and _meets_glass(before, after, center, tile, panes)
+    }
+
+
+def _meets_glass(before: Grid, after: Grid, a: Position, b: Position, panes: set[int]) -> bool:
+    """Say whether a line goes through one of these panes, with no other open way around it."""
+    dx, dy = b.x - a.x, b.y - a.y
+    eyes = before.tiles[a].middle + 6
+    rise = before.tiles[b].middle + 6 - eyes
+    x, y = a.x, a.y
+    for time in crossings(dx, dy):
+        height = eyes + rise * time
+        aside = (2 * (a.x + dx * time - x), 2 * (a.y + dy * time - y))
+        out = (
+            int(aside[0]) if abs(aside[0]) == 1 else 0,
+            int(aside[1]) if abs(aside[1]) == 1 else 0,
+        )
+        still_open = [
+            way for way in ways(x, y, out) if not any(blocks(after, edge, height) for edge in way)
+        ]
+        if all(any(_has_pane(before, edge, height, panes) for edge in way) for way in still_open):
+            return True
+        x, y = x + out[0], y + out[1]
+    return False
+
+
+def _has_pane(grid: Grid, edge: Edge, height: Fraction, panes: set[int]) -> bool:
+    """Say whether a line meets glass on an edge. It starts at the top of what it stands on."""
+    for pane in panes:
+        for own in grid.edges_of[pane]:
+            bottom = grid.surface_at(own)
+            if own._replace(level=0) == edge and bottom is not None:
+                low = bottom + grid.obstacles[pane].height
+                if low <= height < bottom + 8:
+                    return True
+    return False

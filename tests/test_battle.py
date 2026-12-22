@@ -3,7 +3,7 @@ from dataclasses import replace
 import pytest
 
 from helpers import battle, crate, field, ground, pane, unit, wall
-from xpired.battle import IllegalOrderError, blast_tiles, replay, shot_odds
+from xpired.battle import IllegalOrderError, replay, shot_odds
 from xpired.battle_map import BattleMap
 from xpired.bots import HUNTER, Bot, view_for
 from xpired.drawing import to_map
@@ -26,6 +26,7 @@ from xpired.events import (
     UnitSpotted,
     Weapon,
 )
+from xpired.explosions import blast_tiles
 from xpired.map_data import (
     ANYTHING,
     EXPLOSIONS,

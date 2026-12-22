@@ -66,6 +66,11 @@ Bullets chew through a crate or a car, but only an explosion brings down a wall,
 nothing breaks a boulder. Glass walls protect nobody, and any shot through one breaks it and
 opens a way in.
 
+A grenade hurts everybody near it, but few die of it in the open. When it goes off in front of a
+window or a glass wall, the glass flies at whoever is behind it, one tile farther than the
+explosion itself, and hardly anybody survives both. Before you throw, the map shows
+where the glass will fly and what everybody in view would lose, your own squad included.
+
 The ground has heights too. Somebody in a ditch is in low cover on every side and can still
 shoot over the rim, and the foot of a cliff is high cover. Soldiers climb a small step like a low
 wall, but need a slope or a ladder to get up a cliff. A shot from at least one storey

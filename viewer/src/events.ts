@@ -231,6 +231,7 @@ export interface UnitDamaged {
   readonly unit: number;
   readonly amount: number;
   readonly hp: number;
+  readonly glass: number;
 }
 
 export interface UnitKilled {
@@ -272,7 +273,7 @@ export interface UnitChoices {
   readonly grenades: readonly Grenade[];
   readonly steps: readonly Step[];
   readonly shots: readonly ShotChoice[];
-  readonly throws: readonly Position[];
+  readonly throws: readonly ThrowChoice[];
   readonly overwatch: boolean;
   readonly reload: boolean;
 }
@@ -290,6 +291,18 @@ export interface ShotChoice {
   readonly critical: number;
   readonly cover: number;
   readonly flanked: boolean;
+}
+
+export interface ThrowChoice {
+  readonly at: Position;
+  readonly glass: readonly Position[];
+  readonly hits: readonly Hit[];
+}
+
+export interface Hit {
+  readonly unit: number;
+  readonly damage: number;
+  readonly glass: number;
 }
 
 export interface GameSummary {

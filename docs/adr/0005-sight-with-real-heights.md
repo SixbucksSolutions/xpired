@@ -29,6 +29,10 @@ A line runs between the eyes of two units. Eyes are 6 above the middle of a tile
   the surface it stands on to 8 above it, and breaks when the line goes through it there.
 - At a corner, a shot takes a way around that is open and has no glass wall on it. If there is
   none, every glass wall on the open ways breaks.
+- Glass that an explosion breaks flies along lines from the eye height above its center to the eyes
+  of a unit. It hits when that line is clear once the explosion has destroyed what it
+  destroys, and goes through the glass. The glass is where a high wall would be, above the wall
+  under it if there is one. At a corner, it goes the same way as a shot.
 - A unit can lean only into a tile that meets its own within 2.
 
 Sight MUST be mutual and MUST use whole numbers only. `visible_from` and `sight_line` MUST

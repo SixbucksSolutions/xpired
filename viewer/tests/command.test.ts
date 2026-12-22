@@ -36,7 +36,7 @@ function choicesFor(unit: number, actions = 2): UnitChoices {
       { before: [2, 0, 0], cost: 8, cover: [0, 0, 0, 0], to: [2, 0, 1] },
     ],
     shots: [{ chance: 65, cover: 20, critical: 10, flanked: false, target: 5 }],
-    throws: [[5, 0, 0]],
+    throws: [{ at: [5, 0, 0], glass: [], hits: [] }],
     overwatch: true,
     reload: false,
   };

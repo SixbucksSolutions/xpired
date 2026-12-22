@@ -10,7 +10,7 @@ from typing import ClassVar, Literal
 
 from xpired.map_data import MapData, Position
 
-FORMAT = 6
+FORMAT = 9
 
 # Stands for a unit in what a side knows, when the side has not seen which one it was.
 UNKNOWN_UNIT = 0
@@ -256,10 +256,13 @@ class ObstacleDamaged:
 
 @dataclass(frozen=True, slots=True)
 class UnitDamaged:
+    """A unit was hurt. Flying glass did `glass` of the whole amount."""
+
     tag: ClassVar[str] = "unit_damaged"
     unit: int
     amount: int
     hp: int
+    glass: int
 
 
 @dataclass(frozen=True, slots=True)

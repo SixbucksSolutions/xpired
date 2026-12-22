@@ -30,6 +30,14 @@ export function shotAt(
   return shot ?? null;
 }
 
+/** Return what happens if a unit throws its next grenade at a tile, or null if it cannot. */
+export function throwAt(
+  { throws }: UnitChoices,
+  tile: Position,
+): UnitChoices["throws"][number] | null {
+  return throws.find(({ at }) => sameTile(at, tile)) ?? null;
+}
+
 /** Turn a click on a tile into an order, or null when it does not mean one. */
 export function orderAt(
   choices: UnitChoices,
@@ -37,11 +45,9 @@ export function orderAt(
   tile: Position,
   throwing: boolean,
 ): Order | null {
-  const { unit, throws } = choices;
+  const { unit } = choices;
   if (throwing) {
-    return throws.some((at) => sameTile(at, tile))
-      ? { type: "throw_grenade", unit, at: tile }
-      : null;
+    return throwAt(choices, tile) === null ? null : { type: "throw_grenade", unit, at: tile };
   }
   const shot = shotAt(choices, state, tile);
   if (shot !== null) {

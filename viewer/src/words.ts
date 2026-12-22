@@ -1,4 +1,4 @@
-import type { BattleEnded, Event, ShotFired, Side } from "./events.ts";
+import type { BattleEnded, Event, Hit, ShotFired, Side, UnitDamaged } from "./events.ts";
 import { HIGH_COVER, LOW_COVER } from "./paint.ts";
 import type { BattleState } from "./state.ts";
 import { known } from "./state.ts";
@@ -46,6 +46,14 @@ export function describeToughness(toughness: number): string {
   return TOUGHNESS[toughness] ?? "";
 }
 
+/** Say in a few words what an explosion takes from somebody, and whether glass is part of it. */
+export function describeHit({ damage, glass }: Hit): string {
+  if (glass === 0) {
+    return `-${damage}`;
+  }
+  return glass === damage ? `-${damage}, only glass` : `-${damage} with glass`;
+}
+
 /** Return a unit's name. A side's view uses an ID it was never told about for unseen units. */
 function nameOf(state: BattleState, id: number): string {
   return state.units.get(id)?.setup.name ?? "Something";
@@ -67,6 +75,13 @@ function describeShot(state: BattleState, shot: ShotFired): Line {
     tone: shot.result === "hit" || shot.result === "critical" ? "bad" : "plain",
     unseen: hidden ? { side: enemy, text: `Something ${rest}` } : null,
   };
+}
+
+function describeDamage(state: BattleState, { unit, amount, hp, glass }: UnitDamaged): Line {
+  const loss = `${nameOf(state, unit)} loses ${amount} health`;
+  const part = glass === amount ? "" : `, ${glass} of it`;
+  const text = glass === 0 ? loss : `${loss}${part} to flying glass`;
+  return { detail: `${hp} left`, knownTo: BOTH, text, tone: "bad" };
 }
 
 export function describeEnd(ended: BattleEnded): string {
@@ -111,8 +126,7 @@ export function describe(state: BattleState, event: Event): Line | null {
       return { detail: "", knownTo: BOTH, text, tone: "bad" };
     }
     case "unit_damaged": {
-      const text = `${nameOf(state, event.unit)} loses ${event.amount} health`;
-      return { detail: `${event.hp} left`, knownTo: BOTH, text, tone: "bad" };
+      return describeDamage(state, event);
     }
     case "unit_killed": {
       const text = `${nameOf(state, event.unit)} is dead`;

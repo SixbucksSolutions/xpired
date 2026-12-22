@@ -4,7 +4,7 @@ Obstacles matter to everybody else through the edges they are on. A crate is on 
 edges around its tile, so walls and crates share one set of rules.
 """
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from typing import NamedTuple
 
 from xpired.map_data import (
@@ -130,10 +130,15 @@ class Grid:
     def standable(self, tile: Position) -> bool:
         return tile in self.floors and tile not in self.blocked
 
-    def edge_height(self, edge: Edge) -> int:
-        """Return how far up an edge blocks sight."""
+    def edge_height(self, edge: Edge, gone: Collection[int] = ()) -> int:
+        """Return how far up an edge blocks sight, or would without some obstacles."""
         barrier = self.barriers.get(edge)
-        return barrier.height if barrier else 0
+        if barrier is None:
+            return 0
+        if not gone:
+            return barrier.height
+        left = (self.obstacles[owner] for owner in barrier.owners if owner not in gone)
+        return max((self._height_on(edge, obstacle) for obstacle in left), default=0)
 
     def surface_at(self, edge: Edge) -> int | None:
         """Return how high the ground or floor is at an edge: the higher of its two sides."""

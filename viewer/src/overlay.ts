@@ -1,5 +1,5 @@
 import { blastRadius } from "./attacks.ts";
-import { pathTo, sameTile, shotAt } from "./command.ts";
+import { pathTo, sameTile, shotAt, throwAt } from "./command.ts";
 import type { Position, UnitChoices } from "./events.ts";
 import {
   COLORS,
@@ -10,9 +10,11 @@ import {
   TILE,
   center,
   drawLabel,
+  fillTile,
 } from "./paint.ts";
 import type { BattleState } from "./state.ts";
 import { known } from "./state.ts";
+import { describeHit } from "./words.ts";
 
 /** What the person is about to do. */
 export interface Plan {
@@ -39,7 +41,7 @@ const SIDES = [
 /** Tint the tiles a unit can move or throw to. Units are drawn on top of this. */
 export function drawReach(context: CanvasRenderingContext2D, plan: Plan, level: number): void {
   const { choices, throwing } = plan;
-  const tiles = throwing ? choices.throws : choices.steps.map(({ to }) => to);
+  const tiles = throwing ? choices.throws.map(({ at }) => at) : choices.steps.map(({ to }) => to);
   context.fillStyle = throwing ? COLORS.ladder : COLORS.soldiers;
   context.globalAlpha = throwing ? 0.16 : 0.26;
   for (const [x, y] of tiles.filter((tile) => tile[2] === level)) {
@@ -57,6 +59,24 @@ function drawBlast(context: CanvasRenderingContext2D, tile: Position, blast: num
   context.arc(x, y, TILE * blastRadius(blast), 0, FULL_CIRCLE);
   context.fill();
   context.stroke();
+}
+
+/** Show the explosion, where it blows glass, and what everybody in view would lose. */
+function drawThrow(context: CanvasRenderingContext2D, state: BattleState, plan: Plan): void {
+  const { choices, hover } = plan;
+  const [grenade] = choices.grenades;
+  const landing = hover && throwAt(choices, hover);
+  if (grenade === undefined || landing === null) {
+    return;
+  }
+  for (const tile of landing.glass) {
+    fillTile(context, tile, COLORS.window, 0.5);
+  }
+  drawBlast(context, landing.at, grenade.blast);
+  for (const hit of landing.hits) {
+    const color = hit.glass === hit.damage ? COLORS.window : COLORS.danger;
+    drawLabel(context, describeHit(hit), known(state.units, hit.unit).position, color);
+  }
 }
 
 /** Mark each side of a tile that has cover. The better the cover, the longer the mark. */
@@ -105,10 +125,7 @@ export function drawAim(context: CanvasRenderingContext2D, state: BattleState, p
   const { choices, throwing, hover } = plan;
   const { position } = known(state.units, choices.unit);
   if (throwing) {
-    const [grenade] = choices.grenades;
-    if (grenade && hover !== null && choices.throws.some((tile) => sameTile(tile, hover))) {
-      drawBlast(context, hover, grenade.blast);
-    }
+    drawThrow(context, state, plan);
     return;
   }
   const aimed = hover === null ? null : shotAt(choices, state, hover);

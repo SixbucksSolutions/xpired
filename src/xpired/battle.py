@@ -46,6 +46,7 @@ from xpired.events import (
     UnitSpotted,
     other_side,
 )
+from xpired.explosions import explosion_of
 from xpired.map_data import (
     ANYTHING,
     EXPLOSIONS,
@@ -141,21 +142,6 @@ def shot_odds(
 def critical_chance(shooter: UnitSetup, odds: ShotOdds) -> int:
     """Return the chance that a hit is critical. Reaction shots never are."""
     return shooter.weapon.critical + (FLANK_CRITICAL_BONUS if odds.flanked else 0)
-
-
-def blast_tiles(battle_map: BattleMap, center: Position, limit: int) -> set[Position]:
-    """List the tiles an explosion reaches: on its own level and less than a storey away."""
-    reach = isqrt(limit)
-    tiles = battle_map.tiles
-    height = tiles[center].middle
-    return {
-        tile
-        for dy in range(-reach, reach + 1)
-        for dx in range(-reach, reach + 1)
-        if dx * dx + dy * dy <= limit
-        and (tile := Position(center.x + dx, center.y + dy, center.level)) in tiles
-        and abs(tiles[tile].middle - height) < STOREY
-    }
 
 
 class Battle:
@@ -380,27 +366,13 @@ class Battle:
         unit.actions = 0
         grenade, unit.grenades = unit.grenades[0], unit.grenades[1:]
         self._record(GrenadeExploded(unit.id, at, grenade.blast))
-        blast = blast_tiles(self.map, at, grenade.blast)
-        victims = [u for u in self.units.values() if u.alive and u.position in blast]
-        inner = blast_tiles(self.map, at, grenade.wall_blast)
-        self._damage_obstacles(self._obstacles_beside(inner), grenade.wall_damage, EXPLOSIONS)
-        for victim in victims:
-            self._hurt(victim, grenade.damage, unit)
+        explosion = explosion_of(self.map, at, grenade)
+        self._damage_obstacles(explosion.obstacles, grenade.wall_damage, EXPLOSIONS)
+        for victim in self.units.values():
+            damage, glass = explosion.harm(victim.position)
+            if victim.alive and damage:
+                self._hurt(victim, damage, unit, glass)
         self._after_losses()
-
-    def _obstacles_beside(self, tiles: set[Position]) -> list[int]:
-        def touches(x: int, y: int, level: int) -> bool:
-            return Position(x, y, level) in tiles
-
-        return [
-            obstacle.id
-            for obstacle in self.map.obstacles.values()
-            if any(
-                touches(edge.x, edge.y, edge.level)
-                or touches(edge.x - (edge.axis == 0), edge.y - (edge.axis == 1), edge.level)
-                for edge in self.map.edges_of[obstacle.id]
-            )
-        ]
 
     def _damage_obstacles(self, obstacles: Iterable[int], amount: int, breaks: int) -> None:
         """Damage every obstacle that is no tougher than what `breaks` can break."""
@@ -414,9 +386,9 @@ class Battle:
         if destroyed:
             self._refresh_sight()
 
-    def _hurt(self, unit: Unit, amount: int, by: Unit) -> None:
+    def _hurt(self, unit: Unit, amount: int, by: Unit, glass: int = 0) -> None:
         unit.hp = max(0, unit.hp - amount)
-        self._record(UnitDamaged(unit.id, amount, unit.hp))
+        self._record(UnitDamaged(unit.id, amount, unit.hp, glass))
         if not unit.alive:
             unit.actions = 0
             unit.overwatch = False

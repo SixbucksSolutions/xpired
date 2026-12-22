@@ -13,7 +13,6 @@ from xpired.battle import (
     Battle,
     ShotOdds,
     Unit,
-    blast_tiles,
     has_shot,
     shot_odds,
 )
@@ -21,6 +20,7 @@ from xpired.battle_map import BattleMap
 from xpired.events import (
     BattleStarted,
     EndTurn,
+    Grenade,
     Move,
     Order,
     Overwatch,
@@ -30,6 +30,7 @@ from xpired.events import (
     ThrowGrenade,
     UnitSetup,
 )
+from xpired.explosions import Explosion, blast_tiles, explosion_of, one_tile_farther
 from xpired.map_data import HIGH_COVER, LOW_COVER, Position, distance_squared
 
 # A grenade is worth it for two hits, one kill, or when no shot is any good.
@@ -163,18 +164,12 @@ class Bot:
         if not unit.grenades:
             return None
         grenade = unit.grenades[0]
-        friends = {friend.position for friend in view.units}
         best: tuple[int, Position] | None = None
-        for enemy in view.enemies:
-            at = enemy.position
-            if distance_squared(unit.position, at) > grenade.reach**2 or at not in view.sight:
+        for at, explosion in _worth_a_look(unit.position, view, grenade):
+            if any(explosion.harm(friend.position).damage for friend in view.units):
                 continue
-            blast = blast_tiles(view.map, at, grenade.blast)
-            if friends & blast:
-                continue
-            caught = [other for other in view.enemies if other.position in blast]
-            kills = sum(other.hp <= grenade.damage for other in caught)
-            value = len(caught) + kills
+            harm = [(enemy.hp, explosion.harm(enemy.position).damage) for enemy in view.enemies]
+            value = sum((damage > 0) + (damage >= hp) for hp, damage in harm)
             if (value >= WORTH_A_GRENADE or chance < POOR_SHOT) and (
                 best is None or value > best[0]
             ):
@@ -258,6 +253,20 @@ class Bot:
         # Start with places nobody has looked at, then the ones seen longest ago.
         goal = min(unseen, key=lambda tile: view.last_seen.get(tile, -1), default=search[0])
         return goal, "Searching for the enemy"
+
+
+def _worth_a_look(
+    start: Position, view: View, grenade: Grenade
+) -> Iterator[tuple[Position, Explosion]]:
+    """List what a grenade does at each enemy, and wherever it blows glass into one."""
+    enemies = [enemy.position for enemy in view.enemies]
+    reach = one_tile_farther(grenade.blast)
+    near = set[Position]().union(*(blast_tiles(view.map, enemy, reach) for enemy in enemies))
+    for tile in (*enemies, *sorted(near.difference(enemies))):
+        if distance_squared(start, tile) <= grenade.reach**2 and tile in view.sight:
+            explosion = explosion_of(view.map, tile, grenade)
+            if tile in enemies or not explosion.glass.isdisjoint(enemies):
+                yield tile, explosion
 
 
 def _open_tile_near(battle_map: BattleMap, tile: Position) -> Position:
