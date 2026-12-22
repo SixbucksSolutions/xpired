@@ -270,8 +270,8 @@ def test_two_squads_can_shoot_each_other_through_a_wire_fence() -> None:
 
 
 def test_a_ditch_covers_from_the_sides_but_not_along_it() -> None:
-    marks = ["       ", "       ", " m m m ", "       ", " m m m ", "       ", "       "]
-    battle_map = BattleMap(to_map("Ditch", ["...", ";;;", "..."], marks))
+    relief = ["+++", "---", "+++"]
+    battle_map = BattleMap(to_map("Ditch", ["...", ";;;", "..."], [" " * 7] * 7, relief=relief))
     crouching = Position(1, 1, 0)
     assert battle_map.cover(crouching, Position(1, 0, 0))[0] == LOW_COVER
     assert battle_map.cover(crouching, Position(1, 2, 0))[0] == LOW_COVER

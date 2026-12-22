@@ -67,6 +67,7 @@ FARM = Theme(
         countryside.VINEYARD,
         countryside.CAMPSITE,
         countryside.SUNKEN_LANE,
+        countryside.HILLOCK,
     ),
     where="by the road",
     by_stream="by the stream",
