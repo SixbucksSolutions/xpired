@@ -1,0 +1,161 @@
+import type { Event, ObstacleData, Position, Side, UnitSetup } from "./events.ts";
+import type { Recording } from "./recording.ts";
+
+export interface Unit {
+  readonly setup: UnitSetup;
+  position: Position;
+  hp: number;
+  overwatch: boolean;
+}
+
+export interface Obstacle {
+  readonly data: ObstacleData;
+  hp: number;
+}
+
+/** What one side can see right now. */
+export interface Sight {
+  readonly tiles: Set<number>;
+  readonly spotted: Set<number>;
+}
+
+export interface BattleState {
+  readonly units: Map<number, Unit>;
+  readonly obstacles: Map<number, Obstacle>;
+  readonly sight: Readonly<Record<Side, Sight>>;
+  turn: number;
+  side: Side;
+  acting: number | null;
+}
+
+export function otherSide(side: Side): Side {
+  return side === "soldiers" ? "aliens" : "soldiers";
+}
+
+/** Look up something the recording has already introduced. */
+export function known<Value>(items: ReadonlyMap<number, Value>, id: number): Value {
+  const item = items.get(id);
+  if (item === undefined) {
+    throw new Error(`The recording mentions ${id} before introducing it.`);
+  }
+  return item;
+}
+
+function newSight(): Sight {
+  return { spotted: new Set(), tiles: new Set() };
+}
+
+function startState({ setup }: Recording): BattleState {
+  return {
+    acting: null,
+    obstacles: new Map(setup.map.obstacles.map((data) => [data.id, { data, hp: data.hp }])),
+    side: "soldiers",
+    sight: { aliens: newSight(), soldiers: newSight() },
+    turn: 1,
+    units: new Map(
+      setup.units.map((unit) => [
+        unit.id,
+        { hp: unit.hp, overwatch: false, position: unit.position, setup: unit },
+      ]),
+    ),
+  };
+}
+
+function startTurn(state: BattleState, turn: number, side: Side): void {
+  state.turn = turn;
+  state.side = side;
+  state.acting = null;
+  for (const unit of state.units.values()) {
+    if (unit.setup.side === side) {
+      unit.overwatch = false;
+    }
+  }
+}
+
+function killUnit(state: BattleState, id: number): void {
+  known(state.units, id).overwatch = false;
+  state.sight.soldiers.spotted.delete(id);
+  state.sight.aliens.spotted.delete(id);
+}
+
+function damageObstacle(state: BattleState, id: number, hp: number): void {
+  if (hp === 0) {
+    state.obstacles.delete(id);
+  } else {
+    known(state.obstacles, id).hp = hp;
+  }
+}
+
+/** Update the state with one event. The engine has already applied every rule. */
+export function applyEvent(state: BattleState, event: Event): void {
+  switch (event.type) {
+    case "turn_started": {
+      startTurn(state, event.turn, event.side);
+      break;
+    }
+    case "order_given": {
+      state.acting = "unit" in event.order ? event.order.unit : null;
+      break;
+    }
+    case "unit_moved": {
+      known(state.units, event.unit).position = event.to;
+      break;
+    }
+    case "sight_changed": {
+      const { tiles } = state.sight[event.side];
+      for (const tile of event.gained) {
+        tiles.add(tile);
+      }
+      for (const tile of event.lost) {
+        tiles.delete(tile);
+      }
+      break;
+    }
+    case "unit_spotted": {
+      state.sight[event.side].spotted.add(event.unit);
+      break;
+    }
+    case "unit_lost": {
+      state.sight[event.side].spotted.delete(event.unit);
+      break;
+    }
+    case "shot_fired": {
+      if (event.reaction) {
+        known(state.units, event.unit).overwatch = false;
+      }
+      break;
+    }
+    case "obstacle_damaged": {
+      damageObstacle(state, event.obstacle, event.hp);
+      break;
+    }
+    case "unit_damaged": {
+      known(state.units, event.unit).hp = event.hp;
+      break;
+    }
+    case "unit_killed": {
+      killUnit(state, event.unit);
+      break;
+    }
+    case "overwatch_set": {
+      known(state.units, event.unit).overwatch = true;
+      break;
+    }
+    case "battle_started":
+    case "shooter_revealed":
+    case "grenade_exploded":
+    case "reloaded":
+    case "battle_ended": {
+      break;
+    }
+  }
+}
+
+/** Return the state after the first `count` events. */
+export function stateAfter(recording: Recording, count: number): BattleState {
+  const state = startState(recording);
+  for (const event of recording.events.slice(0, count)) {
+    applyEvent(state, event);
+  }
+  return state;
+}

@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+import type { Event } from "../src/events.ts";
+import { parseRecording } from "../src/recording.ts";
+import { known, stateAfter } from "../src/state.ts";
+import { currentAttack, findMoments, writeLog } from "../src/timeline.ts";
+
+const TEXT = readFileSync(new URL("battle.jsonl", import.meta.url), "utf8");
+const recording = parseRecording(TEXT);
+
+function allOf<Type extends Event["type"]>(type: Type): readonly Extract<Event, { type: Type }>[] {
+  return recording.events.filter(
+    (event): event is Extract<Event, { type: Type }> => event.type === type,
+  );
+}
+
+void test("Files that are not recordings are refused", () => {
+  assert.throws(() => parseRecording("hello"), /Line 1 is not a battle event/u);
+  assert.throws(() => parseRecording('{"type":"reloaded","unit":1}'), /not an Xpired recording/u);
+  assert.throws(() => parseRecording(TEXT.replace('"format":1', '"format":2')), /not 2/u);
+});
+
+void test("The final state matches the recording", () => {
+  const state = stateAfter(recording, recording.events.length);
+  const killed = allOf("unit_killed").map(({ unit }) => unit);
+  assert.ok(killed.length > 0);
+  for (const unit of state.units.values()) {
+    assert.equal(unit.hp === 0, killed.includes(unit.setup.id));
+  }
+  for (const { unit, to } of allOf("unit_moved").slice(-1)) {
+    assert.deepEqual(known(state.units, unit).position, to);
+  }
+});
+
+void test("Moments cover the whole battle in order", () => {
+  const counts = findMoments(recording).map(({ count }) => count);
+  assert.equal(counts.at(-1), recording.events.length);
+  assert.deepEqual(
+    counts,
+    [...new Set(counts)].toSorted((left, right) => left - right),
+  );
+});
+
+void test("A shot stays on screen while its damage plays out", () => {
+  const index = recording.events.findIndex(({ type }) => type === "unit_damaged");
+  assert.ok(index > 0);
+  assert.notEqual(currentAttack(recording, index + 1), null);
+  assert.equal(currentAttack(recording, 1), null);
+});
+
+void test("A side does not learn who fired from the dark", () => {
+  const hidden = writeLog(recording).filter(({ unseen }) => unseen !== null);
+  assert.ok(hidden.length > 0);
+  for (const { text, unseen } of hidden) {
+    assert.match(text, /from the dark/u);
+    assert.match(unseen?.text ?? "", /^Something fires/u);
+  }
+});

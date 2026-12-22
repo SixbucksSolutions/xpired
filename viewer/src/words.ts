@@ -1,0 +1,117 @@
+import type { BattleEnded, Event, ShotFired, Side } from "./events.ts";
+import type { BattleState } from "./state.ts";
+import { known, otherSide } from "./state.ts";
+
+export interface LogLine {
+  /** How many events have happened once this line is true. */
+  readonly count: number;
+  readonly text: string;
+  /** What a side reads instead when it cannot see who did this. */
+  readonly unseen: { readonly side: Side; readonly text: string } | null;
+  readonly detail: string;
+  readonly tone: "turn" | "order" | "good" | "bad" | "plain";
+  /** The sides that know this happened. */
+  readonly knownTo: readonly Side[];
+}
+
+/** A log line before it has a place in the battle. */
+export type Line = Omit<LogLine, "count" | "unseen"> & Partial<Pick<LogLine, "unseen">>;
+
+const BOTH: readonly Side[] = ["soldiers", "aliens"];
+
+const SHOT_RESULTS = {
+  cover: "hits the cover",
+  critical: "lands a critical hit",
+  hit: "hits",
+  miss: "misses",
+} as const;
+
+export const SIDE_NAMES = { aliens: "Aliens", soldiers: "Soldiers" } as const;
+
+function nameOf(state: BattleState, id: number): string {
+  return known(state.units, id).setup.name;
+}
+
+function describeShot(state: BattleState, shot: ShotFired): Line {
+  const shooter = known(state.units, shot.unit).setup;
+  const enemy = otherSide(shooter.side);
+  const hidden = !state.sight[enemy].spotted.has(shot.unit);
+  const reaction = shot.reaction ? " on overwatch" : "";
+  const dark = hidden ? " from the dark" : "";
+  const rest = `fires${reaction}${dark} at ${nameOf(state, shot.target)} and ${SHOT_RESULTS[shot.result]}`;
+  const protection = shot.flanked ? "no cover" : "target in cover";
+  return {
+    detail: `${shot.chance}% chance, rolled ${shot.roll}, ${protection}`,
+    knownTo: BOTH,
+    text: `${shooter.name} ${rest}`,
+    tone: shot.result === "hit" || shot.result === "critical" ? "bad" : "plain",
+    unseen: hidden ? { side: enemy, text: `Something ${rest}` } : null,
+  };
+}
+
+export function describeEnd(ended: BattleEnded): string {
+  if (ended.winner === null) {
+    return ended.reason === "eliminated" ? "Nobody is left standing" : "Time ran out";
+  }
+  return `${SIDE_NAMES[ended.winner]} win in turn ${ended.turn}`;
+}
+
+/** Describe an event in a sentence, or return null if it is not worth a line. */
+export function describe(state: BattleState, event: Event): Line | null {
+  switch (event.type) {
+    case "turn_started": {
+      const text = `Turn ${event.turn}: ${SIDE_NAMES[event.side]}`;
+      return { detail: "", knownTo: BOTH, text, tone: "turn" };
+    }
+    case "order_given": {
+      if (event.order.type !== "move" && event.order.type !== "reload") {
+        return null;
+      }
+      const action = event.order.type === "move" ? "moves" : "reloads";
+      const text = `${nameOf(state, event.order.unit)} ${action}`;
+      return { detail: event.why, knownTo: [event.side], text, tone: "order" };
+    }
+    case "overwatch_set": {
+      const { name, side } = known(state.units, event.unit).setup;
+      return { detail: "", knownTo: [side], text: `${name} goes on overwatch`, tone: "order" };
+    }
+    case "unit_spotted": {
+      const text = `${SIDE_NAMES[event.side]} spot ${nameOf(state, event.unit)}`;
+      return { detail: "", knownTo: [event.side], text, tone: "plain" };
+    }
+    case "shot_fired": {
+      return describeShot(state, event);
+    }
+    case "grenade_exploded": {
+      const text = `${nameOf(state, event.unit)} throws a grenade`;
+      return { detail: "", knownTo: BOTH, text, tone: "bad" };
+    }
+    case "unit_damaged": {
+      const text = `${nameOf(state, event.unit)} loses ${event.amount} health`;
+      return { detail: `${event.hp} left`, knownTo: BOTH, text, tone: "bad" };
+    }
+    case "unit_killed": {
+      const text = `${nameOf(state, event.unit)} is dead`;
+      return { detail: `Killed by ${nameOf(state, event.by)}`, knownTo: BOTH, text, tone: "bad" };
+    }
+    case "obstacle_damaged": {
+      if (event.hp > 0) {
+        return null;
+      }
+      const { kind } = known(state.obstacles, event.obstacle).data;
+      const text = `${kind.charAt(0).toUpperCase()}${kind.slice(1)} destroyed`;
+      return { detail: "", knownTo: BOTH, text, tone: "plain" };
+    }
+    case "battle_ended": {
+      return { detail: "", knownTo: BOTH, text: describeEnd(event), tone: "turn" };
+    }
+    case "battle_started":
+    case "unit_moved":
+    case "sight_changed":
+    case "unit_lost":
+    case "shooter_revealed":
+    case "reloaded": {
+      return null;
+    }
+  }
+}

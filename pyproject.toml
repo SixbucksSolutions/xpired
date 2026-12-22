@@ -1,0 +1,78 @@
+[project]
+name = "xpired"
+version = "0.1.0"
+description = "A turn-based squad tactics engine that records and replays every battle"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.15"
+dependencies = []
+
+[project.scripts]
+xpired = "xpired.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.14,<0.15"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py315"
+src = ["src", "tests"]
+
+# ADR0001: every rule is on. Each exemption says why it costs more than it gives.
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "D101",   # A clear name often says enough. Write a docstring when it does not.
+    "D102",   # Same as D101
+    "D103",   # Same as D101
+    "D107",   # Same as D101
+    "COM812", # The formatter already handles trailing commas and conflicts with this
+    "CPY001", # LICENSE covers every file
+    "EM",     # An error message is easiest to read where it is raised
+    "TRY003", # Same as EM
+    "TC",     # The codec reads type hints at run time, so their imports must be real
+    "PLR0911", # Returning early is often the clearest way to write a decision
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = [
+    "D100",    # A test file's name says what it covers
+    "PLR2004", # Tests compare results with plain numbers
+    "S101",    # Pytest is built on assert
+]
+"src/xpired/cli.py" = ["T201"]     # A command line prints
+"src/xpired/server.py" = ["T201"]  # Same as the command line
+"src/xpired/codec.py" = ["ANN401"]      # Parsed JSON can be anything
+"src/xpired/typescript.py" = ["ANN401"] # Type hints can be anything
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
+
+[tool.pyright]
+include = ["src", "tests"]
+pythonVersion = "3.15"
+typeCheckingMode = "strict"
+venvPath = "."
+venv = ".venv"
+# Strict mode leaves these off
+reportImplicitOverride = "error"
+reportImportCycles = "error"
+reportPropertyTypeMismatch = "error"
+reportUninitializedInstanceVariable = "error"
+reportUnnecessaryTypeIgnoreComment = "error"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-config", "--strict-markers"]
+filterwarnings = ["error"]
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.177.3",
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+    "pytest-xdist>=3.9.0",
+    "ruff>=0.17.8",
+]

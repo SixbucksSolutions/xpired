@@ -1,0 +1,249 @@
+"""The orders that go into a battle and the events that come out.
+
+A recording is one event per line. The first event holds the whole setup, and
+every order is recorded too, so a recording is enough to run the battle again.
+The viewer's TypeScript types are generated from this file.
+"""
+
+from dataclasses import dataclass
+from typing import ClassVar, Literal
+
+from xpired.grid import MapData, Position
+
+FORMAT = 1
+
+type Side = Literal["soldiers", "aliens"]
+type ShotResult = Literal["hit", "critical", "cover", "miss"]
+type EndReason = Literal["eliminated", "turn_limit"]
+
+SIDES: tuple[Side, Side] = ("soldiers", "aliens")
+
+
+def other_side(side: Side) -> Side:
+    return "aliens" if side == "soldiers" else "soldiers"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UnitSetup:
+    id: int
+    name: str
+    side: Side
+    position: Position
+    hp: int
+    aim: int
+    sight: int
+    speed: int
+    damage_low: int
+    damage_high: int
+    critical: int
+    clip: int
+    grenades: int
+
+
+# Orders
+
+
+@dataclass(frozen=True, slots=True)
+class Move:
+    tag: ClassVar[str] = "move"
+    unit: int
+    path: tuple[Position, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Shoot:
+    tag: ClassVar[str] = "shoot"
+    unit: int
+    target: int
+
+
+@dataclass(frozen=True, slots=True)
+class ThrowGrenade:
+    tag: ClassVar[str] = "throw_grenade"
+    unit: int
+    at: Position
+
+
+@dataclass(frozen=True, slots=True)
+class Overwatch:
+    tag: ClassVar[str] = "overwatch"
+    unit: int
+
+
+@dataclass(frozen=True, slots=True)
+class Reload:
+    tag: ClassVar[str] = "reload"
+    unit: int
+
+
+@dataclass(frozen=True, slots=True)
+class EndTurn:
+    tag: ClassVar[str] = "end_turn"
+
+
+type Order = Move | Shoot | ThrowGrenade | Overwatch | Reload | EndTurn
+
+
+# Events
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class BattleStarted:
+    tag: ClassVar[str] = "battle_started"
+    format: int
+    seed: int
+    max_turns: int
+    map: MapData
+    units: tuple[UnitSetup, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class TurnStarted:
+    tag: ClassVar[str] = "turn_started"
+    turn: int
+    side: Side
+
+
+@dataclass(frozen=True, slots=True)
+class OrderGiven:
+    tag: ClassVar[str] = "order_given"
+    side: Side
+    order: Order
+    why: str
+
+
+@dataclass(frozen=True, slots=True)
+class UnitMoved:
+    tag: ClassVar[str] = "unit_moved"
+    unit: int
+    to: Position
+
+
+@dataclass(frozen=True, slots=True)
+class SightChanged:
+    """Tiles a side can now see or no longer sees.
+
+    A tile's number is x + width * (y + height * level).
+    """
+
+    tag: ClassVar[str] = "sight_changed"
+    side: Side
+    gained: tuple[int, ...]
+    lost: tuple[int, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class UnitSpotted:
+    """A side can now see an enemy unit."""
+
+    tag: ClassVar[str] = "unit_spotted"
+    side: Side
+    unit: int
+
+
+@dataclass(frozen=True, slots=True)
+class UnitLost:
+    """A side can no longer see an enemy unit."""
+
+    tag: ClassVar[str] = "unit_lost"
+    side: Side
+    unit: int
+
+
+@dataclass(frozen=True, slots=True)
+class ShooterRevealed:
+    """An unseen unit fired, so the other side knows where the shot came from."""
+
+    tag: ClassVar[str] = "shooter_revealed"
+    side: Side
+    unit: int
+    at: Position
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ShotFired:
+    """A shot. The line it took starts or ends beside a unit that leaned out."""
+
+    tag: ClassVar[str] = "shot_fired"
+    unit: int
+    target: int
+    start: Position
+    end: Position
+    reaction: bool
+    chance: int
+    cover: int
+    flanked: bool
+    roll: int
+    result: ShotResult
+
+
+@dataclass(frozen=True, slots=True)
+class GrenadeExploded:
+    tag: ClassVar[str] = "grenade_exploded"
+    unit: int
+    at: Position
+
+
+@dataclass(frozen=True, slots=True)
+class ObstacleDamaged:
+    """An obstacle took damage. It is gone when its hp reaches zero."""
+
+    tag: ClassVar[str] = "obstacle_damaged"
+    obstacle: int
+    amount: int
+    hp: int
+
+
+@dataclass(frozen=True, slots=True)
+class UnitDamaged:
+    tag: ClassVar[str] = "unit_damaged"
+    unit: int
+    amount: int
+    hp: int
+
+
+@dataclass(frozen=True, slots=True)
+class UnitKilled:
+    tag: ClassVar[str] = "unit_killed"
+    unit: int
+    by: int
+
+
+@dataclass(frozen=True, slots=True)
+class OverwatchSet:
+    tag: ClassVar[str] = "overwatch_set"
+    unit: int
+
+
+@dataclass(frozen=True, slots=True)
+class Reloaded:
+    tag: ClassVar[str] = "reloaded"
+    unit: int
+
+
+@dataclass(frozen=True, slots=True)
+class BattleEnded:
+    tag: ClassVar[str] = "battle_ended"
+    winner: Side | None
+    reason: EndReason
+    turn: int
+
+
+type Event = (
+    BattleStarted
+    | TurnStarted
+    | OrderGiven
+    | UnitMoved
+    | SightChanged
+    | UnitSpotted
+    | UnitLost
+    | ShooterRevealed
+    | ShotFired
+    | GrenadeExploded
+    | ObstacleDamaged
+    | UnitDamaged
+    | UnitKilled
+    | OverwatchSet
+    | Reloaded
+    | BattleEnded
+)

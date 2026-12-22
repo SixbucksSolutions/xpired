@@ -5,9 +5,34 @@ X-COM series, from the 1994 original through the modern Firaxis games.
 You lead a small squad against an alien force on maps where cover, line of
 sight and the next roll of the dice decide who goes home.
 
-**Status: just started.** There is nothing to play yet. The first goal is a
-single battle between two computer-controlled squads, recorded from start to
-finish and replayed in a browser.
+**Status: early in wave 1.** Two computer-controlled squads can fight one
+battle on a small farm at night, and you can watch it in a browser. You cannot
+give orders yet.
+
+## Watch a battle
+
+You need [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/) 26
+or newer. On Windows, with PowerShell 7:
+
+```powershell
+./play.ps1
+```
+
+This starts the engine and the viewer, then opens your browser. Press Ctrl+C to
+stop both. On other systems, run `uv run xpired serve` in one terminal, and
+`npm ci` followed by `npm run dev` in the `viewer` folder in another.
+
+Pause and step through the battle, or click a line in the log to jump to it.
+**See as** switches between everything that happened and what one side could
+see at the time.
+
+The engine also works without the viewer:
+
+| Command | What it does |
+| --- | --- |
+| `uv run xpired battle --seed 7` | Fights one battle and saves its recording |
+| `uv run xpired verify FILE` | Runs a recording again and compares every event |
+| `uv run xpired batch --count 200` | Fights many battles and reports who won |
 
 ## How it is being built
 

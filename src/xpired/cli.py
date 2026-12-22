@@ -1,0 +1,119 @@
+"""Run battles, serve them to the viewer and check recordings."""
+
+import argparse
+import sys
+from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+from xpired import codec, server, typescript
+from xpired.battle import first_difference, replay
+from xpired.bots import play
+from xpired.dice import MAX_SEED
+from xpired.events import SIDES, BattleEnded
+from xpired.scenario import night_farm_battle
+
+RECORDINGS = Path("recordings")
+VIEWER_TYPES = Path("viewer/src/events.ts")
+
+
+def describe(ended: BattleEnded) -> str:
+    winner = f"The {ended.winner} won" if ended.winner else "Nobody won"
+    reason = "by elimination" if ended.reason == "eliminated" else "at the turn limit"
+    return f"{winner} {reason} in turn {ended.turn}."
+
+
+def run_battle(seed: int, out: Path | None) -> int:
+    battle = play(night_farm_battle(seed))
+    path = out or RECORDINGS / f"night-farm-{seed}.jsonl"
+    codec.save(path, battle.events)
+    if battle.ended:
+        print(describe(battle.ended))
+    print(f"Saved {len(battle.events)} events to {path}")
+    return 0
+
+
+def _result(seed: int) -> tuple[str, int, int, int]:
+    battle = play(night_farm_battle(seed))
+    soldiers, aliens = (len(battle.living(side)) for side in SIDES)
+    winner = battle.ended.winner if battle.ended else None
+    return winner or "nobody", battle.turn, soldiers, aliens
+
+
+def run_batch(count: int, first_seed: int) -> int:
+    seeds = range(first_seed, first_seed + count)
+    with ProcessPoolExecutor() as pool:
+        results = list(pool.map(_result, seeds, chunksize=8))
+    winners = Counter(winner for winner, *_ in results)
+    print(f"Battles: {count}, seeds {seeds.start} to {seeds.stop - 1}")
+    for name in (*SIDES, "nobody"):
+        print(f"{name.capitalize()} won: {winners[name]} ({winners[name] / count:.0%})")
+    print(f"Average length: {sum(turns for _, turns, _, _ in results) / count:.1f} turns")
+    print(f"Soldiers left, on average: {sum(left for *_, left, _ in results) / count:.1f}")
+    return 0
+
+
+def verify(path: Path) -> int:
+    try:
+        recorded = codec.load(path)
+        replayed = replay(recorded).events
+    except (OSError, ValueError) as error:
+        print(f"Cannot replay {path}: {error}", file=sys.stderr)
+        return 1
+    index = first_difference(recorded, replayed)
+    if index is not None:
+        print(f"The replay differs from the recording at line {index + 1}.")
+        return 1
+    print(f"The replay matches all {len(recorded)} events.")
+    return 0
+
+
+def seed_argument(text: str) -> int:
+    seed = int(text)
+    if not 0 <= seed <= MAX_SEED:
+        raise argparse.ArgumentTypeError(f"The seed must be from 0 to {MAX_SEED}.")
+    return seed
+
+
+def count_argument(text: str) -> int:
+    count = int(text)
+    if count < 1:
+        raise argparse.ArgumentTypeError("The count must be at least 1.")
+    return count
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog="xpired", description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    battle = commands.add_parser("battle", help="Fight one battle and save its recording")
+    battle.add_argument("--seed", type=seed_argument, default=1)
+    battle.add_argument("--out", type=Path, help="Where to save the recording")
+
+    batch = commands.add_parser("batch", help="Fight many battles and report who won")
+    batch.add_argument("--count", type=count_argument, default=200)
+    batch.add_argument("--first-seed", type=seed_argument, default=0)
+
+    check = commands.add_parser("verify", help="Replay a recording and compare every event")
+    check.add_argument("recording", type=Path)
+
+    serve = commands.add_parser("serve", help="Run the engine for the viewer")
+    serve.add_argument("--port", type=int, default=server.DEFAULT_PORT)
+
+    types = commands.add_parser("types", help="Write the viewer's TypeScript types")
+    types.add_argument("--out", type=Path, default=VIEWER_TYPES)
+
+    arguments = parser.parse_args()
+    match arguments.command:
+        case "battle":
+            return run_battle(arguments.seed, arguments.out)
+        case "batch":
+            return run_batch(arguments.count, arguments.first_seed)
+        case "verify":
+            return verify(arguments.recording)
+        case "serve":
+            return server.serve(arguments.port)
+        case _:
+            arguments.out.write_text(typescript.generate(), encoding="utf-8", newline="\n")
+            print(f"Wrote {arguments.out}")
+            return 0

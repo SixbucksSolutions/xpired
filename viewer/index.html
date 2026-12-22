@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Xpired battle viewer</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <header>
+      <h1>Xpired</h1>
+      <p id="heading">No battle yet</p>
+      <form id="fight">
+        <button class="primary">New battle</button>
+        <label>Seed <input id="seed" type="number" min="0" max="4294967295" /></label>
+        <button id="again">Fight this seed</button>
+        <label class="file">Open recording <input id="file" type="file" accept=".jsonl" /></label>
+      </form>
+    </header>
+    <p id="message" role="alert" hidden></p>
+    <main>
+      <section class="field" aria-label="Battle">
+        <canvas id="map" role="img" aria-label="Map of the battle"></canvas>
+        <div class="transport">
+          <button id="back" aria-label="Back one step">Back</button>
+          <button id="play" class="primary">Play</button>
+          <button id="forward" aria-label="Forward one step">Next</button>
+          <input id="position" type="range" min="0" max="0" value="0" aria-label="Position" />
+          <label>
+            Speed
+            <select id="speed">
+              <option value="0.5">Half</option>
+              <option value="1" selected>Normal</option>
+              <option value="2">Double</option>
+              <option value="4">4 times</option>
+            </select>
+          </label>
+        </div>
+        <ul class="legend">
+          <li><i class="soldier"></i>Soldier</li>
+          <li><i class="alien"></i>Alien</li>
+          <li><i class="hidden-unit"></i>Unseen by the enemy</li>
+          <li><i class="watching"></i>On overwatch</li>
+          <li><i class="high"></i>High wall</li>
+          <li><i class="low"></i>Low wall</li>
+          <li><i class="window"></i>Window</li>
+        </ul>
+      </section>
+      <aside>
+        <p id="turn"></p>
+        <div class="choices">
+          <label>
+            See as
+            <select id="perspective">
+              <option value="everything">Everything</option>
+              <option value="soldiers">Soldiers</option>
+              <option value="aliens">Aliens</option>
+            </select>
+          </label>
+          <label>
+            Floor
+            <select id="level">
+              <option value="0">Ground</option>
+              <option value="1">Roof</option>
+            </select>
+          </label>
+        </div>
+        <div class="squads">
+          <section class="soldiers">
+            <h2>Soldiers</h2>
+            <ul id="soldiers"></ul>
+          </section>
+          <section class="aliens">
+            <h2>Aliens</h2>
+            <ul id="aliens"></ul>
+          </section>
+        </div>
+        <h2>What happened</h2>
+        <ol id="log"></ol>
+      </aside>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

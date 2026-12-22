@@ -1,0 +1,179 @@
+import pytest
+
+from helpers import battle, crate, field, ground, unit, wall
+from xpired.battle import IllegalOrderError, shot_odds
+from xpired.events import (
+    EndTurn,
+    Event,
+    Move,
+    ObstacleDamaged,
+    Overwatch,
+    Reload,
+    Shoot,
+    ShooterRevealed,
+    ShotFired,
+    ThrowGrenade,
+    UnitDamaged,
+    UnitMoved,
+    UnitSetup,
+    UnitSpotted,
+)
+from xpired.grid import HIGH, LOW, WEST_EDGE, BattleMap, Edge
+
+
+def soldier(x: int, y: int, unit_id: int = 1, **changes: int) -> UnitSetup:
+    return unit(unit_id, "soldiers", ground(x, y), **changes)
+
+
+def alien(x: int, y: int, unit_id: int = 2, **changes: int) -> UnitSetup:
+    return unit(unit_id, "aliens", ground(x, y), **changes)
+
+
+def shots(events: list[Event]) -> list[ShotFired]:
+    return [event for event in events if isinstance(event, ShotFired)]
+
+
+def test_cover_lowers_the_chance_to_hit() -> None:
+    open_field = BattleMap(field())
+    low = BattleMap(field(wall(1, Edge(9, 5, 0, WEST_EDGE), LOW)))
+    high = BattleMap(field(wall(1, Edge(9, 5, 0, WEST_EDGE), HIGH)))
+    odds = [shot_odds(m, 70, ground(2, 5), ground(9, 5)) for m in (open_field, low, high)]
+    assert [o.chance for o in odds] == [70, 50, 30]
+    assert [o.flanked for o in odds] == [True, False, False]
+
+
+def test_close_range_helps_and_chances_stay_within_limits() -> None:
+    open_field = BattleMap(field())
+    assert shot_odds(open_field, 60, ground(5, 5), ground(6, 5)).chance == 80
+    assert shot_odds(open_field, 200, ground(5, 5), ground(6, 5)).chance == 95
+    assert shot_odds(open_field, 0, ground(0, 5), ground(9, 5)).chance == 5
+
+
+def test_shooting_uses_ammunition_and_ends_the_units_turn() -> None:
+    fight = battle(field(), soldier(2, 5), alien(8, 5, hp=99))
+    fight.submit(Shoot(1, 2))
+    assert fight.units[1].ammo == 3
+    with pytest.raises(IllegalOrderError, match="no actions left"):
+        fight.submit(Shoot(1, 2))
+
+
+def test_reload_uses_one_action_and_fills_the_clip() -> None:
+    fight = battle(field(), soldier(2, 5, clip=1), alien(8, 5, hp=99))
+    with pytest.raises(IllegalOrderError, match="already loaded"):
+        fight.submit(Reload(1))
+    fight.submit(Shoot(1, 2))
+    fight.submit(EndTurn())
+    fight.submit(EndTurn())
+    with pytest.raises(IllegalOrderError, match="out of ammunition"):
+        fight.submit(Shoot(1, 2))
+    fight.submit(Reload(1))
+    fight.submit(Shoot(1, 2))
+
+
+def test_illegal_orders_change_nothing() -> None:
+    fight = battle(field(crate(1, 3, 5, HIGH)), soldier(2, 5), alien(11, 11))
+    before = list(fight.events)
+    illegal = [
+        Shoot(1, 2),
+        Shoot(2, 1),
+        Move(1, ()),
+        Move(1, (ground(3, 5),)),
+        Move(1, (ground(4, 5),)),
+        Move(1, tuple(ground(2, y) for y in (4, 5, 4, 5, 4, 5, 4))),
+        ThrowGrenade(1, ground(11, 11)),
+        Overwatch(9),
+    ]
+    for order in illegal:
+        with pytest.raises(IllegalOrderError):
+            fight.submit(order)
+    assert fight.events == before
+    assert fight.units[1].actions == 2
+
+
+def test_overwatch_fires_once_at_a_moving_enemy() -> None:
+    fight = battle(field(), soldier(0, 5), alien(9, 5, hp=99))
+    fight.submit(Overwatch(1))
+    fight.submit(EndTurn())
+    events = fight.submit(Move(2, (ground(8, 5), ground(7, 5), ground(6, 5))))
+    assert len(shots(events)) == 1
+    assert shots(events)[0].reaction
+    assert shots(events)[0].chance == 49
+    assert fight.units[2].position == ground(6, 5)
+
+
+def test_unused_overwatch_ends_when_the_units_next_turn_starts() -> None:
+    fight = battle(field(), soldier(0, 5), alien(9, 5))
+    fight.submit(Overwatch(1))
+    fight.submit(EndTurn())
+    fight.submit(EndTurn())
+    assert not fight.units[1].overwatch
+
+
+def test_alien_that_sees_farther_can_shoot_from_the_dark() -> None:
+    fight = battle(field(), soldier(0, 5, sight=5, hp=99), alien(9, 5))
+    fight.submit(EndTurn())
+    assert fight.spotted == {"soldiers": set(), "aliens": {1}}
+    events = fight.submit(Shoot(2, 1))
+    assert ShooterRevealed("soldiers", 2, ground(9, 5)) in events
+    assert fight.last_known["soldiers"] == {2: ground(9, 5)}
+    assert fight.spotted["soldiers"] == set()
+
+
+def test_walking_into_view_spots_the_enemy() -> None:
+    fight = battle(field(), soldier(0, 5, sight=5), alien(7, 5, sight=5))
+    events = fight.submit(Move(1, (ground(1, 5), ground(2, 5))))
+    second_step = events.index(UnitMoved(1, ground(2, 5)))
+    assert events.index(UnitSpotted("soldiers", 2)) > second_step
+
+
+def test_grenade_hurts_everyone_nearby_and_breaks_walls() -> None:
+    data = field(wall(1, Edge(6, 5, 0, WEST_EDGE), LOW))
+    fight = battle(data, soldier(1, 5), alien(6, 5), alien(7, 5, 3), alien(11, 5, 4))
+    events = fight.submit(ThrowGrenade(1, ground(6, 5)))
+    assert [e.unit for e in events if isinstance(e, UnitDamaged)] == [2, 3]
+    assert ObstacleDamaged(1, 8, 0) in events
+    assert fight.map.edge_height(Edge(6, 5, 0, WEST_EDGE)) == 0
+
+
+def test_shot_stopped_by_cover_damages_the_cover() -> None:
+    data = field(wall(1, Edge(9, 5, 0, WEST_EDGE), HIGH))
+    for seed in range(200):
+        fight = battle(data, soldier(3, 5), alien(9, 5), seed=seed)
+        events = fight.submit(Shoot(1, 2))
+        if shots(events)[0].result == "cover":
+            assert 30 < shots(events)[0].roll <= 70
+            assert any(isinstance(e, ObstacleDamaged) for e in events)
+            assert fight.units[2].hp == 5
+            return
+    pytest.fail("No seed produced a shot stopped by cover.")
+
+
+def test_shot_records_the_line_it_took_around_a_corner() -> None:
+    fight = battle(field(crate(1, 3, 5, HIGH)), soldier(2, 5), alien(8, 5, hp=99))
+    shot = shots(fight.submit(Shoot(1, 2)))[0]
+    assert shot.start in (ground(2, 4), ground(2, 6))
+    assert shot.end == ground(8, 5)
+
+
+def test_battle_ends_when_one_side_is_gone() -> None:
+    fight = battle(field(), soldier(5, 5, aim=200), alien(6, 5, hp=1))
+    for _ in range(5):
+        if fight.ended:
+            break
+        fight.submit(Shoot(1, 2))
+        if not fight.ended:
+            fight.submit(EndTurn())
+            fight.submit(EndTurn())
+    assert fight.ended
+    assert fight.ended.winner == "soldiers"
+    with pytest.raises(IllegalOrderError, match="over"):
+        fight.submit(EndTurn())
+
+
+def test_battle_ends_without_a_winner_at_the_turn_limit() -> None:
+    fight = battle(field(), soldier(0, 0), alien(11, 11), max_turns=2)
+    for _ in range(4):
+        fight.submit(EndTurn())
+    assert fight.ended
+    assert fight.ended.winner is None
+    assert fight.ended.reason == "turn_limit"
