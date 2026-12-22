@@ -177,13 +177,13 @@ DRY_CREEK_BED = draw(
     """
 + + + + + + + + + +
  t       t
-+m+m+m+ +m+ + + + +
-       k  m    t
-+ + + + + +m+m+ +m+
+< - - - - + + + + +
+       k       t
+< - - - - - - ^ - +
      l
-+m+ +m+m+ + + + + +
-   t    m  t   l
-+ + + + +m+m+ +m+m+
++ + + + - - v - > +
+   t       t   l
++ + + + + + + + + +
  b         t     k
 + + + + + + + + + +
 """,
@@ -224,6 +224,25 @@ fP     v     Xf
     roof=False,
 )
 
+# A slope leads up to the top of a cliff, and a ledge halfway leads down it.
+QUARRY_EDGE = draw(
+    "Quarry edge",
+    """
+v v v v v v v +
+
+v v v v v v v +
+
+4 4 8 8 8 8 8 +
+     k   c
++ + + + + + + +
+         r   R
++ + + + + + + +
+   r         E
++ + + + + + + +
+""",
+    roof=False,
+)
+
 THEME = Theme(
     main=(
         HOMESTEAD,
@@ -243,6 +262,7 @@ THEME = Theme(
         FUEL_STORE,
         WIND_PUMP,
         DRY_CREEK_BED,
+        QUARRY_EDGE,
         ROUND_YARD,
         UTE_GRAVEYARD,
     ),

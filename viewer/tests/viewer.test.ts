@@ -21,7 +21,7 @@ function allOf<Type extends Event["type"]>(type: Type): readonly Extract<Event, 
 void test("Files that are not recordings are refused", () => {
   assert.throws(() => parseRecording("hello"), /Line 1 is not a battle event/u);
   assert.throws(() => parseRecording('{"type":"reloaded","unit":1}'), /not an Xpired recording/u);
-  assert.throws(() => parseRecording(TEXT.replace('"format":4', '"format":3')), /not 3/u);
+  assert.throws(() => parseRecording(TEXT.replace('"format":5', '"format":4')), /not 4/u);
 });
 
 void test("The final state matches the recording", () => {
@@ -124,7 +124,7 @@ void test("Pointing at a tile names what stands on it and its building", () => {
   for (const { name, tiles } of map.structures) {
     const roof = tiles.filter((tile) => tile[2] > 0);
     assert.ok(roof.length > 0);
-    assert.ok(roof.every((tile) => describeTile(tile) === `Roof · ${name}`));
+    assert.ok(roof.every((tile) => describeTile(tile) === `Roof · Height 8 · ${name}`));
   }
   const owned = new Set(map.structures.flatMap(({ tiles }) => tiles.map(String)));
   const ladder = map.links.find((link) => !owned.has(String(link.a)));

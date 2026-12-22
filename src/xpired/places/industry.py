@@ -97,9 +97,9 @@ LOADING_DOCK = draw(
  L|P     c   B|
   +-+ +-+-+ +-+
  .     P
-  +m+m+m+ +m+m+
+  - - - - - - +
  .   V     V
-  +  .     .  +
+  v v.v v v.v +
  . I V     V I
   + + + + + + +
 """,

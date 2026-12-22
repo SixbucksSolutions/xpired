@@ -10,9 +10,17 @@ of two tiles with a window on its left, a hay bale and a doorway on its right:
 
 A dot on the edge between two tiles with the same letter says that one thing stands on both.
 So `V.V V` is a long van beside a short one.
+
+A relief is a drawing with one letter for each tile, which says how high the ground is there. A
+`+` is level with most of the map, a digit is that much higher and a `-` is a ditch 4 deep. An arrow
+is a slope and points up. It rises evenly from the tile behind it to the one ahead, and so do
+several arrows in a row. This is a hill 8 high with a slope on its left and a cliff on its right:
+
+    +>>88+
 """
 
 from collections.abc import Iterable, Iterator, Sequence
+from dataclasses import replace
 from typing import NamedTuple
 
 from xpired.map_data import (
@@ -35,6 +43,7 @@ from xpired.map_data import (
     MapData,
     ObstacleData,
     Position,
+    Slope,
     Structure,
     TerrainType,
     edge_beside,
@@ -83,6 +92,13 @@ TERRAIN = {
     )
 }
 
+# The letters of a relief.
+LEVEL = "+"
+DITCH = "-"
+HEIGHTS = {LEVEL: 0, DITCH: -LOW} | {str(height): height for height in range(1, 10)}
+# Slopes, by which way is up, in the order of `DIRECTIONS`.
+ARROWS = "^>v<"
+
 # What it costs to climb a ladder up or down.
 LADDER_COST = 4
 
@@ -128,7 +144,8 @@ WALLS = {
     "e": Kind("hedge", LOW, 4),
     "f": Kind("fence", LOW, 2),
     "i": Kind("railing", LOW, 4),
-    "m": Kind("bank", LOW, 0, UNBREAKABLE),
+    # A low ridge of earth, sand or snow that somebody piled up.
+    "m": Kind("berm", LOW, 0, UNBREAKABLE),
     "y": Kind("wooden wall", HIGH, 3, EXPLOSIONS),
     "/": Kind("paper wall", HIGH, 1),
     "{": Kind("canvas", HIGH, 1),
@@ -218,6 +235,19 @@ def turn(rows: Sequence[str], way: int) -> list[str]:
     return turned[::-1] if way & 2 else turned
 
 
+def turn_relief(rows: Sequence[str], way: int) -> list[str]:
+    """Turn or mirror a relief like `turn` does, with its arrows."""
+    arrows = str.maketrans({arrow: _turned_arrow(arrow, way) for arrow in ARROWS})
+    return [row.translate(arrows) for row in turn(rows, way)]
+
+
+def _turned_arrow(arrow: str, way: int) -> str:
+    dx, dy = DIRECTIONS[ARROWS.index(arrow)]
+    if way & 4:
+        dx, dy = dy, dx
+    return ARROWS[DIRECTIONS.index((-dx if way & 1 else dx, -dy if way & 2 else dy))]
+
+
 def places(marks: Sequence[str], mark: str) -> list[Position]:
     """Return every tile with a mark on it, in reading order."""
     return [
@@ -229,9 +259,24 @@ def places(marks: Sequence[str], mark: str) -> list[Position]:
 
 
 def to_map(
-    name: str, ground: Sequence[str], marks: Sequence[str], buildings: Sequence[Building] = ()
+    name: str,
+    ground: Sequence[str],
+    marks: Sequence[str],
+    buildings: Sequence[Building] = (),
+    relief: Sequence[str] = (),
 ) -> MapData:
-    """Turn a drawing of the ground, one of everything on it and the buildings into a map."""
+    """Turn a drawing of the ground, one of everything on it and the buildings into a map.
+
+    The ground is level without a relief.
+    """
+    slopes = {(slope.x, slope.y): (height, slope) for height, slope in _slopes(relief)}
+    heights = tuple(
+        tuple(
+            slopes[x, y][0] if (x, y) in slopes else HEIGHTS[letter] for x, letter in enumerate(row)
+        )
+        for y, row in enumerate(relief)
+    )
+    bottom = _level(ground, 0)
     letters = {tile: letter for building in buildings for tile, letter in _roof_of(building)}
     roof = [
         "".join(letters.get(Position(x, y, 1), NOTHING) for x in range(len(row)))
@@ -252,12 +297,44 @@ def to_map(
         width=len(ground[0]),
         height=len(ground),
         terrain=tuple(kind for letter, kind in TERRAIN.items() if letter in used),
-        levels=(_level(ground, 0), _level(roof, STOREY)),
-        slopes=(),
+        levels=(replace(bottom, heights=heights or bottom.heights), _level(roof, STOREY)),
+        slopes=tuple(slope for _, slope in slopes.values()),
         obstacles=obstacles,
         links=links,
         structures=tuple(_structures(buildings, ground, obstacles, links)),
     )
+
+
+def _slopes(relief: Sequence[str]) -> Iterator[tuple[int, Slope]]:
+    """List the slopes of a relief, each with the height of its low side."""
+    for y, row in enumerate(relief):
+        for x, letter in enumerate(row):
+            if letter in ARROWS:
+                up = ARROWS.index(letter)
+                dx, dy = DIRECTIONS[up]
+                behind, low = _end_of_slope(relief, x, y, -dx, -dy)
+                ahead, high = _end_of_slope(relief, x, y, dx, dy)
+                rise, rest = divmod(high - low, behind + ahead - 1)
+                if rise <= 0 or rise % 2 or rest:
+                    raise ValueError(
+                        f"The slope at {x}, {y} cannot rise evenly from {low} to {high}."
+                    )
+                yield low + rise * (behind - 1), Slope(x, y, 0, up, rise)
+
+
+def _end_of_slope(relief: Sequence[str], x: int, y: int, dx: int, dy: int) -> tuple[int, int]:
+    """Follow the same arrows one way. Return how far away they end, and the height there."""
+    arrow = relief[y][x]
+    steps = 1
+    while True:
+        column, row = x + dx * steps, y + dy * steps
+        inside = 0 <= row < len(relief) and 0 <= column < len(relief[row])
+        letter = relief[row][column] if inside else NOTHING
+        if letter in HEIGHTS:
+            return steps, HEIGHTS[letter]
+        if letter != arrow:
+            raise ValueError(f"The slope at {x}, {y} does not run between two level tiles.")
+        steps += 1
 
 
 def _roof_of(building: Building) -> Iterator[tuple[Position, str]]:
