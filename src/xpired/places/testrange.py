@@ -151,17 +151,17 @@ yu   u   x  yj .
 RANGE_GATE = draw(
     "Range gate",
     """
-+f+f+f+ + +f+f+
-f             f
++*+*+*+ + +*+*+
+*             *
 +-+w+ +s+ + + +
-|n  w         f
+|n  w         *
 +   +         +
-w          I  f
+w          I  *
 +w+-+ + +s+s+ +
-f      v      f
+*      v      *
 + + + +s+ + + +
-f  B         Bf
-+f+f+ + +f+f+f+
+*  B         B*
++*+*+ + +*+*+*+
 """,
     roof=False,
     yard=PAVEMENT,

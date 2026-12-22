@@ -198,7 +198,7 @@ STATION_GATE = draw(
    k     k
 + + +s+s+ + + + + +
 
-+f+f+f+i+ +f+f+f+f+
++*+*+*+i+ +*+*+*+*+
      C       V
 + + + + +s+s+ + + +
    P

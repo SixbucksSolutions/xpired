@@ -145,7 +145,7 @@ POLICE_STATION = draw(
 |u  |u  |u  |x x|
 +   +   +   +   +
 |   |   |   |   w
-+i+ +i+ + +i+ +-+
++]+ +]+ + +]+ +-+
 w
 +           +-+ +
 |  d d      |d  |

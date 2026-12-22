@@ -109,17 +109,17 @@ TIMBER_YARD = draw(
 SUBSTATION = draw(
     "Substation",
     """
-+f+f+f+f+f+f+
-f           f
++*+*+*+*+*+*+
+*           *
 +           +
-f  q|  q|  qf
+*  q|  q|  q*
 +   +   +   +
-f   |   |   f
+*   |   |   *
 +           +
-            f
+            *
 +           +
-fI   G     If
-+f+f+f+f+ +f+
+*I   G     I*
++*+*+*+*+ +*+
 """,
     roof=False,
 )
