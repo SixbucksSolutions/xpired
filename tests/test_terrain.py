@@ -22,7 +22,7 @@ from xpired.drawing import (
     to_map,
     turn,
 )
-from xpired.events import EndTurn, ObstacleDamaged, Shoot, ShotFired, ThrowGrenade
+from xpired.events import BuildingWeakened, EndTurn, ObstacleDamaged, Shoot, ShotFired, ThrowGrenade
 from xpired.map_data import (
     LOW,
     LOW_COVER,
@@ -206,12 +206,13 @@ def test_every_place_with_a_roof_is_a_building() -> None:
         assert (main in names) == roofed[main], seed
 
 
-def test_a_battle_does_not_depend_on_its_structures() -> None:
+def test_a_battle_without_a_collapse_does_not_depend_on_its_structures() -> None:
     # Some maps have no building with a roof.
     setups = [setup for setup in map(new_battle, range(10)) if setup.map.structures]
     assert len(setups) >= 5
     for setup in setups:
         bare = replace(setup, map=replace(setup.map, structures=()))
+        assert not any(isinstance(event, BuildingWeakened) for event in play(setup).events)
         assert play(setup).events[1:] == play(bare).events[1:], setup.seed
 
 
