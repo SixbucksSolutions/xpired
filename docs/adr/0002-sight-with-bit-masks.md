@@ -14,7 +14,8 @@ working out what every unit sees. How should the engine do that?
 For each place around a unit, the engine knows ahead of time which tiles a wall there
 hides. It keeps them as the bits of one large number. A look around then combines the
 numbers of the walls that are really there, and every bit still at zero is a tile the
-unit sees.
+unit sees. The floor of the map is kept as bits too, one number for each row, so tiles
+that do not exist drop out in one step.
 
 - Sight MUST be mutual: if one unit sees another, the other one can see it too.
 - Sight MUST use whole numbers only.
@@ -24,7 +25,7 @@ unit sees.
 ## Why
 
 The first version followed a line to every tile and checked each wall on the way. On the
-same map, a look around took 3.1 milliseconds that way and takes 0.7 now.
+same map, a look around took 3.0 milliseconds that way and takes 0.3 now.
 
 | Option | Why not |
 | --- | --- |

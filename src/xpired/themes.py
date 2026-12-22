@@ -2,16 +2,28 @@
 
 from xpired.drawing import GRASS, PAVEMENT, STREET, TRACK
 from xpired.places import (
+    aegean,
+    alaska,
+    andes,
+    antarctica,
     countryside,
     farm,
     farmstead,
+    highway,
     homes,
+    honolulu,
     industry,
+    japan,
     outback,
     public,
+    river,
+    savanna,
     shops,
     singapore,
     squares,
+    submarine,
+    testrange,
+    venice,
     yards,
 )
 from xpired.places.theme import Theme
@@ -145,4 +157,22 @@ INDUSTRY = Theme(
     more_places=(2, 4),
 )
 
-THEMES = (FARM, TOWN, INDUSTRY, outback.THEME, singapore.THEME)
+THEMES = (
+    FARM,
+    TOWN,
+    INDUSTRY,
+    aegean.THEME,
+    alaska.THEME,
+    andes.THEME,
+    antarctica.THEME,
+    highway.THEME,
+    honolulu.THEME,
+    japan.THEME,
+    outback.THEME,
+    river.THEME,
+    savanna.THEME,
+    singapore.THEME,
+    submarine.THEME,
+    testrange.THEME,
+    venice.THEME,
+)

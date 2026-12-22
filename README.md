@@ -22,8 +22,20 @@ long, is thrown away before anybody sees it.
 | Farm | Stone walls, hedges and trees, with water that forces squads to a crossing |
 | Town | Shops and homes along straight streets, with parked cars for cover |
 | Industrial park | Lanes between containers and warehouses with few windows |
+| Alaskan antenna field | Long lanes between the masts, and dense spruce forest around them |
+| Andean village | Stone terraces up the slope, so a push crosses wall after wall |
+| Antarctic station | Everybody sees far across the snow, and warm rooms have two or three doors |
 | Australian outback | Rails to vault everywhere near the sheds, and bare red dirt between them |
+| Desert highway | Motels and diners with thin walls, and cactus that falls after one hit |
+| Desert test range | Huge hangars, canvas that tears open, and a cold laboratory with four ways in |
+| East African savanna | Cover comes in islands of rocks and trees, with long dashes between them |
+| Greek island village | Few small windows, so squads use doors, passages and the flat roofs |
+| Honolulu neighborhood | Wooden houses that fall apart, open carports and low lava rock walls |
+| Italian lagoon city | Canals nobody can walk, and small bridges everybody wants to hold |
+| Japanese old town | Paper and bamboo that hide a squad until the first hit |
+| Secret submarine base | A black channel through the rock, crossed on bridges or over the submarine |
 | Singapore housing estate | Open ground floors under the buildings, and canals under the streets |
+| Thai river village | Wooden houses on posts, reached by narrow boardwalks over the water |
 
 A place is a small text drawing, so adding one takes minutes.
 [`farm.py`](src/xpired/places/farm.py) has examples, and

@@ -7,12 +7,14 @@ import dataclasses
 import json
 import types
 import typing
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from functools import cache
 from pathlib import Path
 from typing import Any, cast
 
 from xpired.events import Event
+
+type Reader = Callable[[Any], Any]
 
 
 class BadRecordingError(ValueError):
@@ -46,18 +48,29 @@ def is_named_tuple(hint: Any) -> bool:
 
 def decode(hint: Any, value: Any) -> Any:
     """Build a value of the given type from parsed JSON, or raise BadRecordingError."""
+    return _reader(hint)(value)
+
+
+@cache
+def _reader(hint: Any) -> Reader:
+    """Work out once how to read a type, because a recording repeats the same few types."""
     if isinstance(hint, typing.TypeAliasType):
-        return decode(hint.__value__, value)
+        return _reader(hint.__value__)
     origin = typing.get_origin(hint)
     if isinstance(hint, types.UnionType) or origin is typing.Union:
-        return _decode_union(typing.get_args(hint), value)
+        return _union_reader(typing.get_args(hint))
     if dataclasses.is_dataclass(hint):
-        return _decode_dataclass(hint, value)
+        return _dataclass_reader(hint)
     if origin is tuple or is_named_tuple(hint):
-        return _decode_list(hint, value)
-    if type(value) is hint or (origin is typing.Literal and value in typing.get_args(hint)):
-        return value
-    raise _mismatch(hint, value)
+        return _list_reader(hint)
+    choices = typing.get_args(hint) if origin is typing.Literal else ()
+
+    def read(value: Any) -> Any:
+        if type(value) is hint or value in choices:
+            return value
+        raise _mismatch(hint, value)
+
+    return read
 
 
 def _mismatch(hint: Any, value: Any) -> BadRecordingError:
@@ -65,41 +78,55 @@ def _mismatch(hint: Any, value: Any) -> BadRecordingError:
     return BadRecordingError(f"Expected {name}, but found {value!r:.80}.")
 
 
-def _decode_list(hint: Any, value: Any) -> tuple[Any, ...]:
-    if not isinstance(value, list):
-        raise _mismatch(hint, value)
-    items = cast("list[Any]", value)
-    if not is_named_tuple(hint):
-        item_hint = typing.get_args(hint)[0]
-        return tuple(decode(item_hint, item) for item in items)
-    if len(items) != len(hint._fields):
-        raise _mismatch(hint, value)
-    return hint(*(decode(int, item) for item in items))
+def _list_reader(hint: Any) -> Reader:
+    named = is_named_tuple(hint)
+    read_item = _reader(int if named else typing.get_args(hint)[0])
+
+    def read(value: Any) -> tuple[Any, ...]:
+        if not isinstance(value, list):
+            raise _mismatch(hint, value)
+        items = cast("list[Any]", value)
+        if not named:
+            return tuple(map(read_item, items))
+        if len(items) != len(hint._fields):
+            raise _mismatch(hint, value)
+        return hint(*map(read_item, items))
+
+    return read
 
 
-def _decode_union(choices: tuple[Any, ...], value: Any) -> Any:
-    if value is None and types.NoneType in choices:
-        return None
-    if isinstance(value, dict) and "type" in value:
-        tag = cast("dict[str, Any]", value)["type"]
-        for choice in choices:
-            if getattr(choice, "tag", None) == tag:
-                return decode(choice, value)
-        raise BadRecordingError(f"Unknown type {tag!r}.")
-    rest = [choice for choice in choices if choice is not types.NoneType]
-    if len(rest) == 1:
-        return decode(rest[0], value)
-    raise BadRecordingError(f"Expected something with a type, but found {value!r:.80}.")
+def _union_reader(choices: tuple[Any, ...]) -> Reader:
+    tagged = {choice.tag: _reader(choice) for choice in choices if hasattr(choice, "tag")}
+    rest = [_reader(choice) for choice in choices if choice is not types.NoneType]
+    optional = types.NoneType in choices
+
+    def read(value: Any) -> Any:
+        if value is None and optional:
+            return None
+        if isinstance(value, dict) and "type" in value:
+            tag = cast("dict[str, Any]", value)["type"]
+            if isinstance(tag, str) and tag in tagged:
+                return tagged[tag](value)
+            raise BadRecordingError(f"Unknown type {tag!r}.")
+        if len(rest) == 1:
+            return rest[0](value)
+        raise BadRecordingError(f"Expected something with a type, but found {value!r:.80}.")
+
+    return read
 
 
-def _decode_dataclass(cls: Any, value: Any) -> Any:
-    if not isinstance(value, dict):
-        raise _mismatch(cls, value)
-    fields = cast("dict[str, Any]", value)
-    hints = field_hints(cls)
-    if set(fields) - {"type"} != set(hints):
-        raise BadRecordingError(f"The fields of {cls.__name__} do not match: {value!r:.80}.")
-    return cls(**{name: decode(hint, fields[name]) for name, hint in hints.items()})
+def _dataclass_reader(cls: Any) -> Reader:
+    readers = {name: _reader(hint) for name, hint in field_hints(cls).items()}
+
+    def read(value: Any) -> Any:
+        if not isinstance(value, dict):
+            raise _mismatch(cls, value)
+        fields = cast("dict[str, Any]", value)
+        if fields.keys() - {"type"} != readers.keys():
+            raise BadRecordingError(f"The fields of {cls.__name__} do not match: {value!r:.80}.")
+        return cls(**{name: reader(fields[name]) for name, reader in readers.items()})
+
+    return read
 
 
 def to_lines(events: Iterable[Event]) -> str:

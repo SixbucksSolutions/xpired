@@ -19,7 +19,6 @@ from xpired.drawing import (
     FORD,
     INDOORS,
     LADDER,
-    PAVEMENT,
     SIDEWAYS,
     SOLDIER,
     WALLS,
@@ -252,7 +251,7 @@ def _add_streets(land: _Land) -> None:
     land.streets = [land.pick(options) for options in ways]
     for street in land.streets:
         for x, y in street.tiles():
-            land.ground[y][x] = PAVEMENT
+            land.ground[y][x] = land.theme.path
     lanes = [
         _Box(left, top + 1, right, bottom - 1)
         if right - left > bottom - top
@@ -343,17 +342,19 @@ def _raise_banks(land: _Land) -> None:
 def _add_stream(land: _Land) -> bool:
     """Run a stream that nobody can wade through, with places to cross it."""
     way = _winding_way(land)
+    wet: set[Tile] = set()
     for x, y in way:
         for tile in ((x, y), (x, y + 1)):
             if tile not in land.kept and not land.on_street(tile):
                 land.ground[tile[1]][tile[0]] = WATER
+                wet.add(tile)
     crossings = land.dice.roll(2, 3)
     part = land.width // crossings
     for number in range(crossings if way else 0):
         left = number * part + land.dice.roll(1, part - 3)
         for x in (left, left + 1):
             for y in range(land.height):
-                if land.ground[y][x] == WATER:
+                if (x, y) in wet:
                     land.ground[y][x] = FORD
                     land.kept.update({(x, y - 1), (x, y), (x, y + 1)})
     return bool(way)

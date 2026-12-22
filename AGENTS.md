@@ -36,7 +36,8 @@ folder keeps its older name, `XSpired`.
 - Claude MAY run up to 8 subagents at a time, one level deep. When more of them or
   another level would help, Claude SHOULD ask Terry for it.
 - Tools SHOULD be the newest stable release: uv, ruff, pyright, Python 3.15.x,
-  TypeScript 7.x and the rest. `typescript-eslint` does not support TypeScript 7
+  TypeScript 7.x, Rust, the Microsoft C++ compiler and the rest. Update them
+  before starting work that needs them. `typescript-eslint` does not support TypeScript 7
   yet, so the viewer uses Oxlint with `oxlint-tsgolint`, plus Prettier.
 
 ## Engine rules
@@ -46,6 +47,11 @@ folder keeps its older name, `XSpired`.
   the same events.
 - Rules MUST use whole numbers. Another language has to be able to reproduce
   every result exactly.
+- The Python engine MUST stay up to date after the faster wave 2 engine arrives, as
+  a witness. Both engines MUST produce the same events from the same setup and
+  orders. A change to the rules MUST reach both in the same commit, and
+  `./check.ps1` MUST fail when they disagree
+  ([ADR0003](docs/adr/0003-python-engine-as-witness.md)).
 - A computer-controlled squad MUST use only what its own side knows.
 - What a person is sent MUST come from `Battle.known`, which holds only what
   their side has learned.

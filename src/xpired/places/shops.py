@@ -1,5 +1,6 @@
 """Shops and other businesses: glass at the front, brick at the back."""
 
+from xpired.drawing import STREET
 from xpired.places.place import draw
 
 BARBER_SHOP = draw(
@@ -92,6 +93,7 @@ w       |L .
 + + +-+ +w+ +
 """,
     roof=True,
+    yard=STREET,
 )
 
 BANK = draw(
@@ -136,6 +138,7 @@ w  n        w. .
     + + + + + + +
 """,
     roof=True,
+    yard=STREET,
 )
 
 GROCERY = draw(

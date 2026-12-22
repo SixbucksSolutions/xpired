@@ -238,13 +238,42 @@ def _bit(dx: int, dy: int, level: int, reach: int, levels: int) -> int:
 
 
 @cache
-def _around(radius: int, reach: int, start: int, levels: int) -> tuple[tuple[int, int], ...]:
-    """List every tile within a distance, on every level, as a place and a bit of `_bit`."""
+def _places(reach: int, levels: int) -> tuple[int, ...]:
+    """List the place of every bit, in the order of `_bit`."""
+    steps = range(-reach, reach + 1)
     return tuple(
-        (_place(dx, dy, level, 0), 1 << _bit(dx, dy, level, reach, levels))
-        for level in range(-start, levels - start)
+        _place(dx, dy, level, 0)
+        for level in range(1 - levels, levels)
+        for dy in steps
+        for dx in steps
+    )
+
+
+@cache
+def _in_range(radius: int, reach: int, levels: int) -> int:
+    """Return a bit for every tile within a distance, on every level."""
+    bits = (
+        1 << _bit(dx, dy, level, reach, levels)
+        for level in range(1 - levels, levels)
         for dx, dy in _circle(radius)
     )
+    return sum(bits)
+
+
+def _numbers_of(bits: int) -> Iterable[int]:
+    """List which bits are set."""
+    while bits:
+        lowest = bits & -bits
+        yield lowest.bit_length() - 1
+        bits ^= lowest
+
+
+def _rows_of(tiles: Iterable[tuple[int, int, int]]) -> dict[tuple[int, int], int]:
+    """Turn tiles into a number for each row of the map, with a bit for every tile in it."""
+    rows: dict[tuple[int, int], int] = {}
+    for x, y, level in tiles:
+        rows[y, level] = rows.get((y, level), 0) | 1 << x
+    return rows
 
 
 @cache
@@ -275,6 +304,9 @@ class BattleMap:
         self._bare = {_place(x, y, level, _FLOOR): _THIN for x, y, level in data.floors if level}
         self._heights = self._bare
         self._tiles = {_place(*floor, 0): floor for floor in data.floors}
+        self._floor_rows = _rows_of(data.floors)
+        # Only units on these tiles might lean out.
+        self._corner_rows: dict[tuple[int, int], int] = {}
         self._hidden: dict[tuple[Position, int], int] = {}
         self._sight: dict[tuple[Position, Position], tuple[Position, Position] | None] = {}
         self._visible: dict[tuple[Position, int], frozenset[Position]] = {}
@@ -283,13 +315,11 @@ class BattleMap:
         self._place_obstacles()
 
     def _place_obstacles(self) -> None:
-        """Work out which edges and tiles are blocked, and forget most remembered answers."""
+        """Work out which edges and tiles are blocked, and forget answers that depend on it."""
         self.blocked.clear()
         self._edges.clear()
         self._edge_owners.clear()
         self._sight.clear()
-        self._sight_points.clear()
-        self._hidden.clear()
         self._neighbors.clear()
         self._heights = self._bare.copy()
         for obstacle in self.obstacles.values():
@@ -299,6 +329,13 @@ class BattleMap:
                 self._edges[edge] = max(self._edges.get(edge, 0), obstacle.height)
                 self._edge_owners.setdefault(edge, []).append(obstacle.id)
                 self._heights[_place(*edge)] = self._edges[edge]
+        self._corner_rows = _rows_of(
+            tile
+            for (x, y, level, axis), height in self._edges.items()
+            if height >= HIGH
+            for tile in ((x, y, level), (x - (axis == WEST_EDGE), y - (axis == NORTH_EDGE), level))
+            if min(tile) >= 0
+        )
 
     def damage(self, obstacle_id: int, amount: int) -> int:
         """Damage an obstacle, remove it at zero and return what it has left."""
@@ -307,16 +344,25 @@ class BattleMap:
         if left == 0:
             removed = self.obstacles.pop(obstacle_id)
             self._place_obstacles()
-            # What a unit sees can only change when the obstacle was within its view.
-            self._visible = {
-                (tile, radius): tiles
-                for (tile, radius), tiles in self._visible.items()
-                if all(
-                    max(abs(edge.x - tile.x), abs(edge.y - tile.y)) > radius + 2
-                    for edge in removed.edges
-                )
-            }
+            self._forget_around(removed)
         return left
+
+    def _forget_around(self, removed: ObstacleData) -> None:
+        """Forget what units saw from tiles that are close enough for the change to matter."""
+
+        def far(tile: Position, distance: int) -> bool:
+            return all(
+                max(abs(edge.x - tile.x), abs(edge.y - tile.y)) > distance for edge in removed.edges
+            )
+
+        self._sight_points = {
+            tile: points for tile, points in self._sight_points.items() if far(tile, 2)
+        }
+        self._hidden = {key: bits for key, bits in self._hidden.items() if far(key[0], key[1] + 1)}
+        # A unit can lean out by one tile.
+        self._visible = {
+            key: tiles for key, tiles in self._visible.items() if far(key[0], key[1] + 2)
+        }
 
     # Movement
 
@@ -476,16 +522,29 @@ class BattleMap:
             moved = _bit(point.x - tile.x, point.y - tile.y, 0, reach, levels) - start
             view = self._hidden_from(point, reach)
             hidden &= view << moved if moved > 0 else view >> -moved
-        here = _place(*tile, 0)
-        for place, bit in _around(radius, reach, tile.level, levels):
-            target = self._tiles.get(here + place)
-            if target is None:
-                continue
-            if not hidden & bit or any(
+        in_range = _in_range(radius, reach, levels) & self._bits_around(
+            self._floor_rows, tile, reach
+        )
+        seen = in_range & ~hidden
+        here, places = _place(*tile, 0), _places(reach, levels)
+        corners = self._bits_around(self._corner_rows, tile, reach)
+        for number in _numbers_of(in_range & hidden & corners):
+            if any(
                 not straight >> _bit(x - tile.x, y - tile.y, on - tile.level, reach, levels) & 1
-                for x, y, on in self.sight_points(target)[1:]
+                for x, y, on in self.sight_points(self._tiles[here + places[number]])[1:]
             ):
-                yield target
+                seen |= 1 << number
+        return (self._tiles[here + places[number]] for number in _numbers_of(seen))
+
+    def _bits_around(self, rows: dict[tuple[int, int], int], tile: Position, reach: int) -> int:
+        """Cut the part around a tile out of the rows of the map, in the order of `_bit`."""
+        side = 2 * reach + 1
+        found = 0
+        for (y, level), row in rows.items():
+            if abs(y - tile.y) <= reach:
+                part = (row << reach >> tile.x) & ((1 << side) - 1)
+                found |= part << _bit(-reach, y - tile.y, level - tile.level, reach, self.levels)
+        return found
 
     def cover_around(self, tile: Position) -> tuple[int, ...]:
         """Return the height of the cover to the north, east, south and west of a tile."""

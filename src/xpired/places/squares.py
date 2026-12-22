@@ -1,5 +1,6 @@
 """Outdoor places in a small town, from the playground to the back alley."""
 
+from xpired.drawing import COBBLES, DIRT, PAVEMENT, SAND, STREET
 from xpired.places.place import draw
 
 PLAYGROUND = draw(
@@ -18,6 +19,7 @@ fj         tf
 +f+ +f+f+f+f+
 """,
     roof=False,
+    yard=SAND,
 )
 
 CAR_PARK = draw(
@@ -38,6 +40,7 @@ i  v V     v
 + +e+e+e+e+e+
 """,
     roof=False,
+    yard=STREET,
 )
 
 FOUNTAIN_PARK = draw(
@@ -60,6 +63,7 @@ FOUNTAIN_PARK = draw(
 + + + + + + + +
 """,
     roof=False,
+    yard=PAVEMENT,
 )
 
 MARKET_SQUARE = draw(
@@ -82,6 +86,7 @@ y     y        c
 + +y+y+ + +y+y+ +
 """,
     roof=False,
+    yard=COBBLES,
 )
 
 BUS_STOP = draw(
@@ -96,6 +101,7 @@ BUS_STOP = draw(
 + + + + +i+
 """,
     roof=False,
+    yard=STREET,
 )
 
 MEMORIAL = draw(
@@ -114,6 +120,7 @@ e      j  e
 +e+ +e+e+e+
 """,
     roof=False,
+    yard=PAVEMENT,
 )
 
 BUILDING_SITE = draw(
@@ -134,6 +141,7 @@ s  r  s      C C
 +s+-+-+ + + + + +
 """,
     roof=False,
+    yard=DIRT,
 )
 
 BACK_ALLEY = draw(
@@ -154,4 +162,5 @@ BACK_ALLEY = draw(
 + + + +
 """,
     roof=False,
+    yard=STREET,
 )
