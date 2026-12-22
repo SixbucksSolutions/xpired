@@ -17,6 +17,7 @@ from xpired.drawing import (
     BLOCKS,
     CREEK,
     CROPS,
+    DOORS,
     FORD,
     JOINT,
     LADDER,
@@ -392,7 +393,7 @@ def _doorsteps(land: _Land, site: _Site) -> list[Tile]:
         if (x, y) in covered:
             for dx, dy in DIRECTIONS:
                 beside = (x + dx, y + dy)
-                opening = land.marks[2 * y + 1 + dy][2 * x + 1 + dx] == " "
+                opening = land.marks[2 * y + 1 + dy][2 * x + 1 + dx] in {" ", *DOORS}
                 if opening and beside not in covered:
                     steps.append(beside)
     return steps

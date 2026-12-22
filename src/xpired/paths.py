@@ -23,7 +23,7 @@ class Paths:
         self._neighbors: dict[Position, tuple[tuple[Position, int], ...]] = {}
 
     def forget(self) -> None:
-        """Forget every answer, because an obstacle is gone."""
+        """Forget every answer, because an obstacle is gone or a door moved."""
         self._neighbors.clear()
 
     def neighbors(self, tile: Position) -> tuple[tuple[Position, int], ...]:

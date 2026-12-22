@@ -22,7 +22,7 @@ from xpired.battle import (
 )
 from xpired.bots import HUNTER, Bot
 from xpired.events import FORMAT, Event, Grenade, Order, Side, other_side
-from xpired.map_data import Position, distance_squared
+from xpired.map_data import DIRECTIONS, Position, distance_squared
 from xpired.scenario import new_battle
 
 PLAYER: Side = "soldiers"
@@ -67,6 +67,8 @@ class UnitChoices:
     throws: tuple[Position, ...]
     overwatch: bool
     reload: bool
+    # The doors beside it, which it can open or close.
+    doors: tuple[int, ...]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -100,7 +102,7 @@ def choices_for(battle: Battle, unit: Unit) -> UnitChoices:
         ammo=unit.ammo,
         grenades=unit.grenades,
         steps=tuple(
-            Step(to=tile, before=before, cost=cost, cover=battle.map.cover_around(tile))
+            Step(to=tile, before=before, cost=cost, cover=_cover_after(battle, before, tile))
             for tile, (cost, before) in sorted(reach.items())
             if ready and before
         ),
@@ -114,7 +116,20 @@ def choices_for(battle: Battle, unit: Unit) -> UnitChoices:
         ),
         overwatch=unit.can_fire,
         reload=ready and unit.ammo < unit.setup.weapon.clip,
+        doors=battle.map.doors_beside(unit.position) if ready else (),
     )
+
+
+def _cover_after(battle: Battle, before: Position, tile: Position) -> tuple[int, ...]:
+    """Return the cover around a tile for a unit that comes from the one before it.
+
+    A door it came through stays open, so that one protects nobody.
+    """
+    cover = battle.map.cover_around(tile)
+    if not battle.map.closed_doors_between(before, tile):
+        return cover
+    way_back = (before.x - tile.x, before.y - tile.y)
+    return tuple(0 if side == way_back else on for side, on in zip(DIRECTIONS, cover, strict=True))
 
 
 def _shots(battle: Battle, unit: Unit) -> list[ShotChoice]:

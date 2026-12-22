@@ -115,8 +115,10 @@ class ObstacleData:
     - `cover` is what it takes off the chance to hit somebody behind it.
     - `toughness` says what can damage it: anything, only explosions or nothing. What nothing
       can damage has 0 `hp`.
+    - `starts_open` says whether a door is open when a battle starts, and is None for everything
+      that is not a door. An open door blocks nothing, so the other answers are about a closed one.
     - `tiles` touch each other side to side, and nobody can stand on them. An obstacle on an
-      edge has no tiles.
+      edge has no tiles. A door is always on an edge.
     """
 
     id: int
@@ -126,6 +128,7 @@ class ObstacleData:
     cover: int
     hp: int
     toughness: int
+    starts_open: bool | None
     tiles: tuple[Position, ...]
     edge: Edge | None
 

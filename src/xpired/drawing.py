@@ -107,10 +107,12 @@ class Kind(NamedTuple):
     height: int
     hp: int
     toughness: int = ANYTHING
+    # Only doors have this. See `ObstacleData`.
+    starts_open: bool | None = None
 
     @property
     def crossable(self) -> bool:
-        return SEE_THROUGH < self.height < HIGH
+        return self.starts_open is not None or SEE_THROUGH < self.height < HIGH
 
     @property
     def cover(self) -> int:
@@ -136,7 +138,14 @@ WALLS = {
     ":": Kind("trellis", LOW, 1),
     "*": Kind("wire fence", SEE_THROUGH, 2),
     "]": Kind("iron bars", SEE_THROUGH, 4, EXPLOSIONS),
+    # Doors. A doorway without one is a gap.
+    "(": Kind("wooden door", HIGH, 4, starts_open=False),
+    ")": Kind("wooden door", HIGH, 4, starts_open=True),
+    "}": Kind("steel door", HIGH, 6, EXPLOSIONS, starts_open=False),
+    # It has glass in the top half, so people see over the rest of it.
+    "<": Kind("half-glass door", LOW, 4, starts_open=False),
 }
+DOORS = {letter for letter, kind in WALLS.items() if kind.starts_open is not None}
 BLOCKS = {
     "a": Kind("altar", LOW, 8, EXPLOSIONS),
     "b": Kind("bush", LOW, 2),
@@ -323,6 +332,7 @@ def _obstacle(number: int, found: _Found) -> ObstacleData:
         cover=kind.cover,
         hp=kind.hp,
         toughness=kind.toughness,
+        starts_open=kind.starts_open,
         tiles=() if isinstance(place, Edge) else place,
         edge=place if isinstance(place, Edge) else None,
     )

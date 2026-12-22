@@ -55,7 +55,7 @@ class Barrier(NamedTuple):
 
 
 class Grid:
-    """The current state of a map. Obstacles can be damaged and destroyed."""
+    """The current state of a map. Obstacles can be destroyed, and doors open and close."""
 
     def __init__(self, data: MapData) -> None:
         self.width = data.width
@@ -67,6 +67,7 @@ class Grid:
         self.obstacles = {obstacle.id: obstacle for obstacle in data.obstacles}
         self.obstacle_hp = {obstacle.id: obstacle.hp for obstacle in data.obstacles}
         self.edges_of = {obstacle.id: tuple(edges_of(obstacle)) for obstacle in data.obstacles}
+        self.open_doors = {obstacle.id for obstacle in data.obstacles if obstacle.starts_open}
         self.blocked: set[Position] = set()
         self.barriers: dict[Edge, Barrier] = {}
         self._place_obstacles()
@@ -76,6 +77,8 @@ class Grid:
         self.blocked.clear()
         self.barriers.clear()
         for obstacle in self.obstacles.values():
+            if obstacle.id in self.open_doors:
+                continue
             self.blocked.update(obstacle.tiles)
             for edge in self.edges_of[obstacle.id]:
                 self.barriers[edge] = _with(self.barriers.get(edge), obstacle)
@@ -86,8 +89,33 @@ class Grid:
         self.obstacle_hp[obstacle_id] = left
         if left == 0:
             del self.obstacles[obstacle_id]
+            self.open_doors.discard(obstacle_id)
             self._place_obstacles()
         return left
+
+    def use_door(self, door: int) -> bool:
+        """Open a closed door or close an open one, and say whether it is open now."""
+        self.open_doors ^= {door}
+        self._place_obstacles()
+        return door in self.open_doors
+
+    def doors_beside(self, tile: Position) -> tuple[int, ...]:
+        """List the doors on the sides of a tile, whether they are open or closed."""
+        sides = {edge_beside(tile, dx, dy) for dx, dy in DIRECTIONS}
+        return tuple(
+            obstacle.id
+            for obstacle in self.obstacles.values()
+            if obstacle.starts_open is not None and obstacle.edge in sides
+        )
+
+    def closed_doors_between(self, tile: Position, beside: Position) -> tuple[int, ...]:
+        """List the doors somebody has to open to get from a tile to one beside it."""
+        dx, dy = beside.x - tile.x, beside.y - tile.y
+        if tile.level != beside.level or abs(dx) + abs(dy) != 1:
+            return ()
+        barrier = self.barriers.get(edge_beside(tile, dx, dy))
+        owners = barrier.owners if barrier else ()
+        return tuple(door for door in owners if self.obstacles[door].starts_open is not None)
 
     def standable(self, tile: Position) -> bool:
         return tile in self.floors and tile not in self.blocked
