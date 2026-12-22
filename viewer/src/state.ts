@@ -115,6 +115,12 @@ export function applyEvent(state: BattleState, event: Event): void {
       state.sight[event.side].spotted.add(event.unit);
       break;
     }
+    case "enemy_sighted": {
+      const { hp, overwatch, unit: setup } = event;
+      state.units.set(setup.id, { hp, overwatch, position: setup.position, setup });
+      state.sight[event.side].spotted.add(setup.id);
+      break;
+    }
     case "unit_lost": {
       state.sight[event.side].spotted.delete(event.unit);
       break;

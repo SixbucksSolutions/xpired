@@ -16,7 +16,8 @@ if (-not (Test-Path (Join-Path $viewer 'node_modules'))) {
 }
 
 $python = Join-Path $PSScriptRoot '.venv' 'Scripts' 'python.exe'
-$engine = Start-Process $python -ArgumentList '-m', 'xpired', 'serve' -NoNewWindow -PassThru
+$serve = @{ ArgumentList = '-m', 'xpired', 'serve'; WorkingDirectory = $PSScriptRoot }
+$engine = Start-Process $python @serve -NoNewWindow -PassThru
 Push-Location $viewer
 try {
     # Started without npm, whose PowerShell wrapper drops the "--" that --open needs.

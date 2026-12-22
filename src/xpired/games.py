@@ -1,0 +1,244 @@
+"""Battles a person plays against the computer.
+
+The person commands the soldiers and gets only what the soldiers know. A game is
+saved after every order, and its save is an ordinary recording. Loading one runs
+its orders again, so a loaded battle continues exactly as it would have.
+"""
+
+import json
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from threading import Lock
+
+from xpired import codec
+from xpired.battle import (
+    GRENADE_RANGE,
+    Battle,
+    Unit,
+    critical_chance,
+    first_difference,
+    replay,
+    shot_odds,
+)
+from xpired.bots import HUNTER, Bot
+from xpired.events import Event, Order, Side, other_side
+from xpired.grid import Position, distance_squared
+from xpired.scenario import night_farm_battle
+
+PLAYER: Side = "soldiers"
+
+
+class GameError(ValueError):
+    """A game cannot be loaded, or cannot do what was asked."""
+
+
+# What the person can do next
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Step:
+    """A tile a unit can reach. Follow `before` back to the unit to get the path."""
+
+    to: Position
+    before: Position
+    cost: int
+    cover: tuple[int, ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ShotChoice:
+    target: int
+    chance: int
+    critical: int
+    cover: int
+    flanked: bool
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UnitChoices:
+    """Everything one unit is allowed to do now."""
+
+    unit: int
+    actions: int
+    ammo: int
+    grenades: int
+    steps: tuple[Step, ...]
+    shots: tuple[ShotChoice, ...]
+    throws: tuple[Position, ...]
+    overwatch: bool
+    reload: bool
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PlayerUpdate:
+    """What the person's side has learned, and what it can do next."""
+
+    game: int
+    events: tuple[Event, ...]
+    choices: tuple[UnitChoices, ...]
+    over: bool
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class GameSummary:
+    game: int
+    map: str
+    seed: int
+    turn: int
+    over: bool
+    winner: Side | None
+    saved_at: str
+
+
+def choices_for(battle: Battle, unit: Unit) -> UnitChoices:
+    ready = unit.actions > 0
+    reach = battle.map.reach(unit.position, unit.setup.speed, battle.occupied(unit.side))
+    return UnitChoices(
+        unit=unit.id,
+        actions=unit.actions,
+        ammo=unit.ammo,
+        grenades=unit.grenades,
+        steps=tuple(
+            Step(to=tile, before=before, cost=cost, cover=battle.map.cover_around(tile))
+            for tile, (cost, before) in sorted(reach.items())
+            if ready and before
+        ),
+        shots=tuple(_shots(battle, unit)) if ready and unit.ammo else (),
+        throws=tuple(
+            tile
+            for tile in sorted(battle.sight[unit.side])
+            if ready and unit.grenades and distance_squared(unit.position, tile) <= GRENADE_RANGE**2
+        ),
+        overwatch=ready and unit.ammo > 0,
+        reload=ready and unit.ammo < unit.setup.clip,
+    )
+
+
+def _shots(battle: Battle, unit: Unit) -> list[ShotChoice]:
+    choices: list[ShotChoice] = []
+    for enemy in sorted(battle.spotted[unit.side]):
+        target = battle.units[enemy]
+        if battle.can_target(unit, target):
+            odds = shot_odds(battle.map, unit.setup.aim, unit.position, target.position)
+            choices.append(
+                ShotChoice(
+                    target=enemy,
+                    chance=odds.chance,
+                    critical=critical_chance(unit.setup, odds),
+                    cover=odds.cover,
+                    flanked=odds.flanked,
+                )
+            )
+    return choices
+
+
+class Game:
+    def __init__(self, number: int, battle: Battle) -> None:
+        self.battle = battle
+        self._number = number
+        self._bot = Bot(battle.setup, other_side(PLAYER), HUNTER)
+
+    def update(self, start: int = 0) -> PlayerUpdate:
+        """Return what the person's side learned, from its event number `start` on."""
+        battle = self.battle
+        over = battle.ended is not None
+        return PlayerUpdate(
+            game=self._number,
+            events=tuple(battle.known[PLAYER][start:]),
+            choices=() if over else tuple(choices_for(battle, u) for u in battle.living(PLAYER)),
+            over=over,
+        )
+
+    def give(self, order: Order) -> PlayerUpdate:
+        """Carry out an order, and play the aliens' turn if the order ended the person's."""
+        start = len(self.battle.known[PLAYER])
+        self.battle.submit(order)
+        while not self.battle.ended and self.battle.active != PLAYER:
+            self._bot.give_order(self.battle)
+        return self.update(start)
+
+
+class Games:
+    """Every game in a folder, one file each."""
+
+    def __init__(self, folder: Path) -> None:
+        self._folder = folder
+        self._open: dict[int, Game] = {}
+        self._lock = Lock()
+
+    def start(self, seed: int) -> PlayerUpdate:
+        with self._lock:
+            number = max(self._saves(), default=0) + 1
+            game = self._open[number] = Game(number, Battle(night_farm_battle(seed)))
+            self._save(number, game)
+            return game.update()
+
+    def load(self, number: int) -> PlayerUpdate:
+        with self._lock:
+            return self._find(number).update()
+
+    def give(self, number: int, order: Order) -> PlayerUpdate:
+        with self._lock:
+            game = self._find(number)
+            update = game.give(order)
+            self._save(number, game)
+            return update
+
+    def recording(self, number: int) -> str:
+        """Return the whole recording, which gives everything away, once the battle is over."""
+        with self._lock:
+            battle = self._find(number).battle
+            if not battle.ended:
+                raise GameError("The full recording is ready when the battle is over.")
+            return codec.to_lines(battle.events)
+
+    def list(self) -> list[GameSummary]:
+        """Describe every save, newest first."""
+        with self._lock:
+            found = [_summary(number, path) for number, path in self._saves().items()]
+        return sorted(found, key=lambda game: (game.saved_at, game.game), reverse=True)
+
+    def _saves(self) -> dict[int, Path]:
+        paths = self._folder.glob("*.jsonl")
+        return {int(path.stem): path for path in paths if path.stem.isdecimal()}
+
+    def _find(self, number: int) -> Game:
+        if number not in self._open:
+            path = self._saves().get(number)
+            if path is None:
+                raise KeyError(number)
+            self._open[number] = Game(number, _load(path))
+        return self._open[number]
+
+    def _save(self, number: int, game: Game) -> None:
+        # Replacing the file in one step means a crash cannot leave half a save.
+        path = self._folder / f"{number}.jsonl"
+        unfinished = path.with_suffix(".tmp")
+        codec.save(unfinished, game.battle.events)
+        unfinished.replace(path)
+
+
+def _load(path: Path) -> Battle:
+    events = codec.load(path)
+    battle = replay(events)
+    if first_difference(events, battle.events) is not None:
+        raise GameError("This save was made with different rules and cannot be continued.")
+    return battle
+
+
+def _summary(number: int, path: Path) -> GameSummary:
+    lines = path.read_text(encoding="utf-8").splitlines()
+    setup = json.loads(lines[0])
+    last = json.loads(lines[-1])
+    turn = next(line for line in reversed(lines) if line.startswith('{"type":"turn_started"'))
+    over = last["type"] == "battle_ended"
+    return GameSummary(
+        game=number,
+        map=setup["map"]["name"],
+        seed=setup["seed"],
+        turn=json.loads(turn)["turn"],
+        over=over,
+        winner=last["winner"] if over else None,
+        saved_at=datetime.fromtimestamp(path.stat().st_mtime, UTC).isoformat(),
+    )

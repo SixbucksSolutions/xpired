@@ -17,8 +17,11 @@ folder keeps its older name, `XSpired`.
 
 ## Work
 
-- Work is tracked on the **Xpired** localswim board. New cards start in
-  Ready For Work, and move to In Progress when someone starts them.
+- Work is tracked on the **Xpired** localswim board. New cards go in Backlog with
+  a priority from P0 to P5. Link a card to the ones it holds up with `blocks`.
+- Cards MUST be worked in the board's triage order, which `localswim card
+  triage-order` prints. A card moves to In Progress when someone starts it, and
+  to Ready For Review when Terry can try it.
 - `./check.ps1` runs every linter, type checker and test. It MUST pass before
   a push. [ADR0001](docs/adr/0001-strict-sane-linting.md) sets how strict the
   tools are.
@@ -34,6 +37,13 @@ folder keeps its older name, `XSpired`.
 - Rules MUST use whole numbers. Another language has to be able to reproduce
   every result exactly.
 - A computer-controlled squad MUST use only what its own side knows.
-- After changing `src/xpired/events.py`, run `uv run xpired types`. When old
-  recordings can no longer be read, raise `FORMAT` there and in
-  `viewer/src/recording.ts`.
+- What a person is sent MUST come from `Battle.known`, which holds only what
+  their side has learned.
+- A bot MUST NOT remember anything between orders. Whatever it needs belongs in
+  the battle, so that a loaded battle continues exactly as it would have.
+- Loading, starting or restarting a battle MUST take less than half a second,
+  even for the longest battle the rules allow. `tests/test_games.py` enforces it.
+  The limit also applies to the wave 2 engine and the wave 3 graphics.
+- After changing `src/xpired/events.py` or `src/xpired/games.py`, run
+  `uv run xpired types`. When old recordings can no longer be read, raise
+  `FORMAT` in `events.py` and in `viewer/src/recording.ts`.

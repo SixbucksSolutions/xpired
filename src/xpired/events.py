@@ -12,6 +12,9 @@ from xpired.grid import MapData, Position
 
 FORMAT = 1
 
+# Stands for a unit in what a side knows, when the side has not seen which one it was.
+UNKNOWN_UNIT = 0
+
 type Side = Literal["soldiers", "aliens"]
 type ShotResult = Literal["hit", "critical", "cover", "miss"]
 type EndReason = Literal["eliminated", "turn_limit"]
@@ -142,6 +145,20 @@ class UnitSpotted:
 
 
 @dataclass(frozen=True, slots=True)
+class EnemySighted:
+    """What a side learns when it spots an enemy.
+
+    This takes the place of `unit_spotted` in what one side knows. A recording never holds it.
+    """
+
+    tag: ClassVar[str] = "enemy_sighted"
+    side: Side
+    unit: UnitSetup
+    hp: int
+    overwatch: bool
+
+
+@dataclass(frozen=True, slots=True)
 class UnitLost:
     """A side can no longer see an enemy unit."""
 
@@ -236,6 +253,7 @@ type Event = (
     | UnitMoved
     | SightChanged
     | UnitSpotted
+    | EnemySighted
     | UnitLost
     | ShooterRevealed
     | ShotFired

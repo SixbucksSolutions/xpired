@@ -4,21 +4,33 @@ GET  /api/battles              List the battles fought since the engine started
 POST /api/battles {"seed": 7}  Fight a battle and return its summary
 GET  /api/battles/ID/events    Return a battle's recording, one event per line
 
+Two bots fight those battles. A person plays a game, one order at a time:
+
+GET  /api/games                List the saved games, newest first
+POST /api/games {"seed": 7}    Start a game and return what the soldiers know and can do
+GET  /api/games/ID             Load a game and return the same for where it left off
+POST /api/games/ID/orders      Give an order and return what the soldiers learned from it
+GET  /api/games/ID/events      Return the full recording, once the battle is over
+
 The engine listens on this computer only.
 """
 
 import json
+from collections.abc import Callable
 from functools import partial
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from socket import socket
 from threading import Lock
 from typing import Any
 
 from xpired import codec
-from xpired.battle import Battle
+from xpired.battle import Battle, IllegalOrderError
 from xpired.bots import play
 from xpired.dice import MAX_SEED
+from xpired.events import Order
+from xpired.games import GameError, Games
 from xpired.scenario import night_farm_battle
 
 HOST = "127.0.0.1"
@@ -28,9 +40,10 @@ MAX_BODY = 1_000
 
 
 class Engine:
-    """The battles this process has fought."""
+    """The battles this process has fought, and the games people play."""
 
-    def __init__(self) -> None:
+    def __init__(self, saves: Path) -> None:
+        self.games = Games(saves)
         self._battles: dict[int, Battle] = {}
         self._lock = Lock()
 
@@ -45,10 +58,9 @@ class Engine:
         with self._lock:
             return [self._summary(key, battle) for key, battle in self._battles.items()]
 
-    def recording(self, battle_id: str) -> str | None:
+    def recording(self, battle_id: int) -> str:
         with self._lock:
-            battle = self._battles.get(int(battle_id)) if battle_id.isdecimal() else None
-        return codec.to_lines(battle.events) if battle else None
+            return codec.to_lines(self._battles[battle_id].events)
 
     @staticmethod
     def _summary(battle_id: int, battle: Battle) -> dict[str, Any]:
@@ -78,32 +90,52 @@ class Handler(BaseHTTPRequestHandler):
         super().__init__(request, client_address, server)
 
     def do_GET(self) -> None:
+        self._answer(self._get)
+
+    def do_POST(self) -> None:
+        self._answer(self._post)
+
+    def _answer(self, respond: Callable[[list[str]], None]) -> None:
+        """Answer a request, turning anything the caller got wrong into a clear reply."""
         if not self._from_this_computer():
             return
-        match self.path.split("/")[1:]:
+        try:
+            respond(self.path.split("/")[1:])
+        except codec.BadRecordingError as error:
+            self._send_error(HTTPStatus.BAD_REQUEST, str(error))
+        except (IllegalOrderError, GameError) as error:
+            self._send_error(HTTPStatus.CONFLICT, str(error))
+        except KeyError:
+            self._send_error(HTTPStatus.NOT_FOUND, "There is no such battle.")
+
+    def _get(self, path: list[str]) -> None:
+        games = self._engine.games
+        match path:
             case ["api", "battles"]:
                 self._send_json(HTTPStatus.OK, self._engine.list())
-            case ["api", "battles", battle_id, "events"]:
-                recording = self._engine.recording(battle_id)
-                if recording is None:
-                    self._send_error(HTTPStatus.NOT_FOUND, "There is no such battle.")
-                else:
-                    self._send(HTTPStatus.OK, "application/x-ndjson", recording)
+            case ["api", "battles", number, "events"] if number.isdecimal():
+                self._send_recording(self._engine.recording(int(number)))
+            case ["api", "games"]:
+                self._send_json(HTTPStatus.OK, [codec.encode(game) for game in games.list()])
+            case ["api", "games", number] if number.isdecimal():
+                self._send_json(HTTPStatus.OK, codec.encode(games.load(int(number))))
+            case ["api", "games", number, "events"] if number.isdecimal():
+                self._send_recording(games.recording(int(number)))
             case _:
                 self._send_error(HTTPStatus.NOT_FOUND, "There is nothing at this address.")
 
-    def do_POST(self) -> None:
-        if not self._from_this_computer():
-            return
-        if self.path != "/api/battles":
-            self._send_error(HTTPStatus.NOT_FOUND, "There is nothing at this address.")
-            return
-        seed = self._read_seed()
-        if seed is None:
-            message = f"Send JSON with a whole-number seed from 0 to {MAX_SEED}."
-            self._send_error(HTTPStatus.BAD_REQUEST, message)
-        else:
-            self._send_json(HTTPStatus.CREATED, self._engine.fight(seed))
+    def _post(self, path: list[str]) -> None:
+        games = self._engine.games
+        match path:
+            case ["api", "battles"]:
+                self._send_json(HTTPStatus.CREATED, self._engine.fight(self._read_seed()))
+            case ["api", "games"]:
+                self._send_json(HTTPStatus.CREATED, codec.encode(games.start(self._read_seed())))
+            case ["api", "games", number, "orders"] if number.isdecimal():
+                order = codec.decode(Order, self._read_json())
+                self._send_json(HTTPStatus.OK, codec.encode(games.give(int(number), order)))
+            case _:
+                self._send_error(HTTPStatus.NOT_FOUND, "There is nothing at this address.")
 
     def _from_this_computer(self) -> bool:
         """Refuse requests a web page sends under another site's name."""
@@ -113,17 +145,30 @@ class Handler(BaseHTTPRequestHandler):
         self._send_error(HTTPStatus.FORBIDDEN, "The engine answers this computer only.")
         return False
 
-    def _read_seed(self) -> int | None:
-        if self.headers.get_content_type() != "application/json":
-            return None
+    def _read_json(self) -> object:
+        """Read the request's JSON. A web page on another site cannot send this type unasked."""
         length = self.headers.get("Content-Length", "")
-        if not length.isdecimal() or int(length) > MAX_BODY:
-            return None
+        if (
+            self.headers.get_content_type() != "application/json"
+            or not length.isdecimal()
+            or int(length) > MAX_BODY
+        ):
+            raise codec.BadRecordingError(f"Send JSON of at most {MAX_BODY} characters.")
         try:
-            seed = json.loads(self.rfile.read(int(length)))["seed"]
-        except ValueError, KeyError, TypeError:
-            return None
-        return seed if type(seed) is int and 0 <= seed <= MAX_SEED else None
+            return json.loads(self.rfile.read(int(length)))
+        except ValueError as error:
+            raise codec.BadRecordingError("That is not JSON.") from error
+
+    def _read_seed(self) -> int:
+        match self._read_json():
+            case {"seed": int(seed)} if not isinstance(seed, bool) and 0 <= seed <= MAX_SEED:
+                return seed
+            case _:
+                message = f"Send a whole-number seed from 0 to {MAX_SEED}."
+                raise codec.BadRecordingError(message)
+
+    def _send_recording(self, recording: str) -> None:
+        self._send(HTTPStatus.OK, "application/x-ndjson", recording)
 
     def _send_json(self, status: HTTPStatus, body: object) -> None:
         self._send(status, "application/json", json.dumps(body))
@@ -140,12 +185,12 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
-def make_server(port: int) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer((HOST, port), partial(Handler, Engine()))
+def make_server(port: int, saves: Path) -> ThreadingHTTPServer:
+    return ThreadingHTTPServer((HOST, port), partial(Handler, Engine(saves)))
 
 
-def serve(port: int) -> int:
-    with make_server(port) as running:
+def serve(port: int, saves: Path) -> int:
+    with make_server(port, saves) as running:
         print(f"Engine ready at http://{HOST}:{running.server_port}", flush=True)
         try:
             running.serve_forever()

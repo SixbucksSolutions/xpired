@@ -5,7 +5,7 @@ where enemies were last seen. It never uses chance, so the same situation
 always gets the same order.
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 
 from xpired.battle import (
@@ -67,6 +67,8 @@ class View:
     units: tuple[Unit, ...]
     enemies: tuple[Unit, ...]
     last_known: tuple[Position, ...]
+    last_seen: Mapping[Position, int]
+    occupied: frozenset[Position]
 
 
 def view_for(battle: Battle, side: Side) -> View:
@@ -77,6 +79,8 @@ def view_for(battle: Battle, side: Side) -> View:
         units=tuple(battle.living(side)),
         enemies=tuple(battle.units[enemy] for enemy in sorted(battle.spotted[side])),
         last_known=tuple(tile for _, tile in sorted(battle.last_known[side].items())),
+        last_seen=battle.last_seen[side],
+        occupied=battle.occupied(side),
     )
 
 
@@ -89,7 +93,10 @@ class Bot:
         corners = ((3, 3), (width - 4, 3), (width - 4, height - 4), (3, height - 4))
         self._search = [starting_area(other_side(side))]
         self._search += [Position(x, y, 0) for x, y in (middle, *corners)]
-        self._searched = 0
+
+    def give_order(self, battle: Battle) -> None:
+        order, why = self.next_order(view_for(battle, self.side))
+        battle.submit(order, why)
 
     def next_order(self, view: View) -> tuple[Order, str]:
         for unit in view.units:
@@ -146,7 +153,7 @@ class Bot:
         return ThrowGrenade(unit.id, best[1]), "A grenade beats any shot from here"
 
     def _better_tile(self, unit: Unit, view: View) -> tuple[Order, str] | None:
-        reach = view.map.reach(unit.position, unit.setup.speed, _occupied(unit, view))
+        reach = view.map.reach(unit.position, unit.setup.speed, view.occupied)
         stay = self._value(unit, unit.position, view)
         best_value, best_tile = stay[0], unit.position
         best_chance = stay[1]
@@ -177,7 +184,7 @@ class Bot:
             return Overwatch(unit.id), "Covering the others"
         goal, why = self._goal(unit, view)
         to_goal = view.map.reach(goal)
-        reach = view.map.reach(unit.position, unit.setup.speed, _occupied(unit, view))
+        reach = view.map.reach(unit.position, unit.setup.speed, view.occupied)
 
         def score(tile: Position) -> tuple[int, Position]:
             height, _ = view.map.cover(tile, goal)
@@ -199,18 +206,10 @@ class Bot:
                 key=lambda tile: (distance_squared(unit.position, tile), tile),
             )
             return nearest, "Heading for an enemy's last known position"
-        while self._search[self._searched] in view.sight or not view.map.standable(
-            self._search[self._searched]
-        ):
-            self._searched = (self._searched + 1) % len(self._search)
-            if self._searched == 0:
-                break
-        return self._search[self._searched], "Searching for the enemy"
-
-
-def _occupied(unit: Unit, view: View) -> frozenset[Position]:
-    others = (*view.units, *view.enemies)
-    return frozenset(other.position for other in others if other.id != unit.id)
+        unseen = [t for t in self._search if t not in view.sight and view.map.standable(t)]
+        # Start with places nobody has looked at, then the ones seen longest ago.
+        goal = min(unseen, key=lambda tile: view.last_seen.get(tile, -1), default=self._search[0])
+        return goal, "Searching for the enemy"
 
 
 def _path(
@@ -233,6 +232,5 @@ def play(setup: BattleStarted) -> Battle:
         "aliens": Bot(setup, "aliens", HUNTER),
     }
     while not battle.ended:
-        order, why = bots[battle.active].next_order(view_for(battle, battle.active))
-        battle.submit(order, why)
+        bots[battle.active].give_order(battle)
     return battle

@@ -45,7 +45,7 @@ function drawShot(context: CanvasRenderingContext2D, state: BattleState, shot: S
   context.lineJoin = "round";
   context.beginPath();
   // A unit that leaned out fires from the tile beside it, so join the two.
-  context.moveTo(...center(known(state.units, shot.unit).position));
+  context.moveTo(...center(state.units.get(shot.unit)?.position ?? shot.start));
   context.lineTo(startX, startY);
   context.lineTo(endX + alongX * past - alongY * aside, endY + alongY * past + alongX * aside);
   if (isHit(shot)) {

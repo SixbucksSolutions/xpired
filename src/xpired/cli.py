@@ -14,6 +14,7 @@ from xpired.events import SIDES, BattleEnded
 from xpired.scenario import night_farm_battle
 
 RECORDINGS = Path("recordings")
+SAVES = Path("saves")
 VIEWER_TYPES = Path("viewer/src/events.ts")
 
 
@@ -99,6 +100,7 @@ def main() -> int:
 
     serve = commands.add_parser("serve", help="Run the engine for the viewer")
     serve.add_argument("--port", type=int, default=server.DEFAULT_PORT)
+    serve.add_argument("--saves", type=Path, default=SAVES, help="Where to keep saved games")
 
     types = commands.add_parser("types", help="Write the viewer's TypeScript types")
     types.add_argument("--out", type=Path, default=VIEWER_TYPES)
@@ -112,7 +114,7 @@ def main() -> int:
         case "verify":
             return verify(arguments.recording)
         case "serve":
-            return server.serve(arguments.port)
+            return server.serve(arguments.port, arguments.saves)
         case _:
             arguments.out.write_text(typescript.generate(), encoding="utf-8", newline="\n")
             print(f"Wrote {arguments.out}")

@@ -5,17 +5,19 @@ anything or decides what a unit should do.
 """
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import isqrt
 
 from xpired.dice import Dice
 from xpired.events import (
     FORMAT,
     SIDES,
+    UNKNOWN_UNIT,
     BattleEnded,
     BattleStarted,
     EndReason,
     EndTurn,
+    EnemySighted,
     Event,
     GrenadeExploded,
     Move,
@@ -116,6 +118,11 @@ def shot_odds(
     return ShotOdds(chance, height, owner, flanked=height == 0)
 
 
+def critical_chance(shooter: UnitSetup, odds: ShotOdds) -> int:
+    """Return the chance that a hit is critical. Reaction shots never are."""
+    return shooter.critical + (FLANK_CRITICAL_BONUS if odds.flanked else 0)
+
+
 def blast_tiles(battle_map: BattleMap, center: Position, limit: int) -> set[Position]:
     reach = isqrt(limit)
     return {
@@ -141,11 +148,14 @@ class Battle:
         self.turn = 1
         self.active: Side = SIDES[0]
         self.ended: BattleEnded | None = None
-        self.events: list[Event] = [setup]
+        self.events: list[Event] = []
+        self.known: dict[Side, list[Event]] = {side: [] for side in SIDES}
         self.sight: dict[Side, frozenset[Position]] = {side: frozenset() for side in SIDES}
         self.spotted: dict[Side, set[int]] = {side: set() for side in SIDES}
         self.last_known: dict[Side, dict[int, Position]] = {side: {} for side in SIDES}
+        self.last_seen: dict[Side, dict[Position, int]] = {side: {} for side in SIDES}
         self._dice = Dice(setup.seed)
+        self._record(setup)
         self._start_turn()
         self._refresh_sight()
 
@@ -153,6 +163,8 @@ class Battle:
         positions = [unit.position for unit in self.units.values()]
         if len(self.units) != len(self.setup.units) or len(set(positions)) != len(positions):
             raise ValueError("Every unit needs its own ID and its own tile.")
+        if UNKNOWN_UNIT in self.units:
+            raise ValueError(f"A unit cannot have the ID {UNKNOWN_UNIT}.")
         for unit in self.units.values():
             if not self.map.standable(unit.position):
                 raise ValueError(f"{unit.setup.name} cannot stand at {tuple(unit.position)}.")
@@ -171,6 +183,11 @@ class Battle:
         """Say whether a unit has its own view of an enemy. A shot needs one."""
         return target.position in self.map.visible_from(unit.position, unit.setup.sight)
 
+    def occupied(self, side: Side) -> frozenset[Position]:
+        """Return the tiles where a side knows somebody is standing."""
+        tiles = {unit.position for unit in self.living(side)}
+        return frozenset(tiles | {self.units[enemy].position for enemy in self.spotted[side]})
+
     # Orders
 
     def submit(self, order: Order, why: str = "") -> list[Event]:
@@ -179,7 +196,7 @@ class Battle:
             raise IllegalOrderError("The battle is over.")
         self._check(order)
         start = len(self.events)
-        self.events.append(OrderGiven(self.active, order, why))
+        self._record(OrderGiven(self.active, order, why))
         match order:
             case Move():
                 self._move(self.units[order.unit], order.path)
@@ -193,12 +210,12 @@ class Battle:
                 unit = self.units[order.unit]
                 unit.actions = 0
                 unit.overwatch = True
-                self.events.append(OverwatchSet(unit.id))
+                self._record(OverwatchSet(unit.id))
             case Reload():
                 unit = self.units[order.unit]
                 unit.actions -= 1
                 unit.ammo = unit.setup.clip
-                self.events.append(Reloaded(unit.id))
+                self._record(Reloaded(unit.id))
             case EndTurn():
                 self._end_turn()
         return self.events[start:]
@@ -250,8 +267,7 @@ class Battle:
         total = 0
         tile = unit.position
         # Only units this side knows about count here. An unseen one stops the move instead.
-        occupied = {friend.position for friend in self.living(unit.side)}
-        occupied |= {self.units[enemy].position for enemy in self.spotted[unit.side]}
+        occupied = self.occupied(unit.side)
         for step in path:
             cost = self.map.step_cost(tile, step)
             if cost is None:
@@ -273,7 +289,7 @@ class Battle:
             if self.unit_at(step):
                 return
             unit.position = step
-            self.events.append(UnitMoved(unit.id, step))
+            self._record(UnitMoved(unit.id, step))
             self._refresh_sight()
             for watcher in self.living(other_side(unit.side)):
                 if watcher.overwatch and self.can_target(watcher, unit):
@@ -292,12 +308,12 @@ class Battle:
         roll = self._dice.roll(1, 100)
         result: ShotResult = "miss"
         if roll <= odds.chance:
-            critical = unit.setup.critical + (FLANK_CRITICAL_BONUS if odds.flanked else 0)
+            critical = critical_chance(unit.setup, odds)
             lands_critical = not reaction and self._dice.roll(1, 100) <= critical
             result = "critical" if lands_critical else "hit"
         elif roll <= odds.chance + COVER_PENALTY[odds.cover]:
             result = "cover"
-        self.events.append(
+        self._record(
             ShotFired(
                 unit=unit.id,
                 target=target.id,
@@ -325,12 +341,12 @@ class Battle:
         enemy = other_side(shooter.side)
         if shooter.id not in self.spotted[enemy]:
             self.last_known[enemy][shooter.id] = shooter.position
-            self.events.append(ShooterRevealed(enemy, shooter.id, shooter.position))
+            self._record(ShooterRevealed(enemy, shooter.id, shooter.position))
 
     def _throw(self, unit: Unit, at: Position) -> None:
         unit.actions = 0
         unit.grenades -= 1
-        self.events.append(GrenadeExploded(unit.id, at))
+        self._record(GrenadeExploded(unit.id, at))
         blast = blast_tiles(self.map, at, GRENADE_RADIUS_SQUARED)
         victims = [u for u in self.units.values() if u.alive and u.position in blast]
         inner = blast_tiles(self.map, at, GRENADE_WALL_RADIUS_SQUARED)
@@ -358,17 +374,17 @@ class Battle:
         for obstacle in obstacles:
             left = self.map.damage(obstacle, amount)
             destroyed = destroyed or left == 0
-            self.events.append(ObstacleDamaged(obstacle, amount, left))
+            self._record(ObstacleDamaged(obstacle, amount, left))
         if destroyed:
             self._refresh_sight()
 
     def _hurt(self, unit: Unit, amount: int, by: Unit) -> None:
         unit.hp = max(0, unit.hp - amount)
-        self.events.append(UnitDamaged(unit.id, amount, unit.hp))
+        self._record(UnitDamaged(unit.id, amount, unit.hp))
         if not unit.alive:
             unit.actions = 0
             unit.overwatch = False
-            self.events.append(UnitKilled(unit.id, by.id))
+            self._record(UnitKilled(unit.id, by.id))
             for side in SIDES:
                 self.spotted[side].discard(unit.id)
                 self.last_known[side].pop(unit.id, None)
@@ -383,7 +399,7 @@ class Battle:
     # Turns and sight
 
     def _start_turn(self) -> None:
-        self.events.append(TurnStarted(self.turn, self.active))
+        self._record(TurnStarted(self.turn, self.active))
         for unit in self.living(self.active):
             unit.actions = ACTIONS_PER_TURN
             unit.overwatch = False
@@ -401,7 +417,7 @@ class Battle:
 
     def _end(self, winner: Side | None, reason: EndReason) -> None:
         self.ended = BattleEnded(winner, reason, self.turn)
-        self.events.append(self.ended)
+        self._record(self.ended)
 
     def _refresh_sight(self) -> None:
         for side in SIDES:
@@ -412,7 +428,8 @@ class Battle:
             before = self.sight[side]
             if now != before:
                 self.sight[side] = now
-                self.events.append(
+                self.last_seen[side].update(dict.fromkeys(before - now, len(self.events)))
+                self._record(
                     SightChanged(side, self._numbers(now - before), self._numbers(before - now))
                 )
             self._update_spotted(side)
@@ -425,13 +442,52 @@ class Battle:
                 known[enemy.id] = enemy.position
                 if enemy.id not in spotted:
                     spotted.add(enemy.id)
-                    self.events.append(UnitSpotted(side, enemy.id))
+                    self._record(UnitSpotted(side, enemy.id))
             else:
                 if enemy.id in spotted:
                     spotted.remove(enemy.id)
-                    self.events.append(UnitLost(side, enemy.id))
+                    self._record(UnitLost(side, enemy.id))
                 if known.get(enemy.id) in self.sight[side]:
                     del known[enemy.id]
+
+    # What happened, and who knows
+
+    def _record(self, event: Event) -> None:
+        self.events.append(event)
+        for side in SIDES:
+            known = self._as_known_to(side, event)
+            if known:
+                self.known[side].append(known)
+
+    def _as_known_to(self, side: Side, event: Event) -> Event | None:
+        """Return what a side learns from an event, or None if it learns nothing."""
+        if (
+            isinstance(event, OrderGiven | SightChanged | UnitSpotted | UnitLost | ShooterRevealed)
+            and event.side != side
+        ):
+            return None
+        if isinstance(
+            event, UnitMoved | UnitDamaged | UnitKilled | OverwatchSet | Reloaded
+        ) and not self._knows(side, event.unit):
+            return None
+        match event:
+            case BattleStarted():
+                return replace(event, units=tuple(u for u in event.units if u.side == side))
+            case UnitSpotted():
+                unit = self.units[event.unit]
+                setup = replace(unit.setup, position=unit.position)
+                return EnemySighted(side, setup, unit.hp, unit.overwatch)
+            case UnitMoved() if self.units[event.unit].side != side:
+                return event if event.to in self.sight[side] else None
+            case ShooterRevealed() | ShotFired() | GrenadeExploded():
+                return event if self._knows(side, event.unit) else replace(event, unit=UNKNOWN_UNIT)
+            case UnitKilled():
+                return event if self._knows(side, event.by) else replace(event, by=UNKNOWN_UNIT)
+            case _:
+                return event
+
+    def _knows(self, side: Side, unit: int) -> bool:
+        return self.units[unit].side == side or unit in self.spotted[side]
 
     def _numbers(self, tiles: frozenset[Position]) -> tuple[int, ...]:
         width, height = self.map.width, self.map.height

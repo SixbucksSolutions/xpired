@@ -1,6 +1,6 @@
 import type { BattleEnded, Event, ShotFired, Side } from "./events.ts";
 import type { BattleState } from "./state.ts";
-import { known, otherSide } from "./state.ts";
+import { known } from "./state.ts";
 
 export interface LogLine {
   /** How many events have happened once this line is true. */
@@ -28,13 +28,13 @@ const SHOT_RESULTS = {
 
 export const SIDE_NAMES = { aliens: "Aliens", soldiers: "Soldiers" } as const;
 
+/** Return a unit's name. A side's view uses an ID it was never told about for unseen units. */
 function nameOf(state: BattleState, id: number): string {
-  return known(state.units, id).setup.name;
+  return state.units.get(id)?.setup.name ?? "Something";
 }
 
 function describeShot(state: BattleState, shot: ShotFired): Line {
-  const shooter = known(state.units, shot.unit).setup;
-  const enemy = otherSide(shooter.side);
+  const enemy = known(state.units, shot.target).setup.side;
   const hidden = !state.sight[enemy].spotted.has(shot.unit);
   const reaction = shot.reaction ? " on overwatch" : "";
   const dark = hidden ? " from the dark" : "";
@@ -43,7 +43,7 @@ function describeShot(state: BattleState, shot: ShotFired): Line {
   return {
     detail: `${shot.chance}% chance, rolled ${shot.roll}, ${protection}`,
     knownTo: BOTH,
-    text: `${shooter.name} ${rest}`,
+    text: `${nameOf(state, shot.unit)} ${rest}`,
     tone: shot.result === "hit" || shot.result === "critical" ? "bad" : "plain",
     unseen: hidden ? { side: enemy, text: `Something ${rest}` } : null,
   };
@@ -77,6 +77,10 @@ export function describe(state: BattleState, event: Event): Line | null {
     }
     case "unit_spotted": {
       const text = `${SIDE_NAMES[event.side]} spot ${nameOf(state, event.unit)}`;
+      return { detail: "", knownTo: [event.side], text, tone: "plain" };
+    }
+    case "enemy_sighted": {
+      const text = `${SIDE_NAMES[event.side]} spot ${event.unit.name}`;
       return { detail: "", knownTo: [event.side], text, tone: "plain" };
     }
     case "shot_fired": {

@@ -348,6 +348,10 @@ class BattleMap:
             )
         return cached
 
+    def cover_around(self, tile: Position) -> tuple[int, ...]:
+        """Return the height of the cover to the north, east, south and west of a tile."""
+        return tuple(self.edge_height(edge_beside(tile, dx, dy)) for dx, dy in DIRECTIONS)
+
     def cover(self, tile: Position, attacker: Position) -> tuple[int, int | None]:
         """Return the height and ID of the best cover between a tile and an attacker."""
         best: tuple[int, int | None] = (0, None)
