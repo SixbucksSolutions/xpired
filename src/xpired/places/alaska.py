@@ -39,7 +39,7 @@ TRANSMITTER_HALL = draw(
   +               +
  .|  q q q   q q  |
   +               +
- .
+ .}               }
   +               +
  L|  q q   q q    |
   +               +
@@ -62,14 +62,14 @@ w         w. v .
 +         +
 |  d d n  |L . .
 +y+y+ +y+y+-+w+-+
-                |
-+ +y+y+ +y+y+ +y+
+}               |
++ +y+y+ +y+y+(+y+
 |x  y  Q  y    x|
 +   +     +     +
-|x     d  y  d
+|x  (  d  y  d  }
 +   +     +     +
 |   y     y     w
-+w+-+-+ +-+w+-+-+
++w+-+-+<+-+w+-+-+
 """,
     roof=True,
     yard=DIRT,
@@ -83,12 +83,12 @@ GENERATOR_HALL = draw(
 +           + .m+m+
 w  G   G    |. O .m
 +           +
-             . . .
+}           }. . .
 +           + .
 w  G   G    |. O .m
 +           + +m+m+
 |x     @   q|L . .
-+-+-+ +-+-+-+
++-+-+}+-+-+-+
 """,
     roof=True,
     yard=DIRT,
@@ -102,16 +102,16 @@ RADAR_DOME = draw(
   +-+     +-+
  .|      x  |.
 +-+         +-+
-|      q
+|      q      }
 +             +
 w    q I q    w
 +             +
-       q      |
+}      q      |
 +-+         +-+
  L|  d      |.
   +-+     +-+
  . .|     |. .
-    +-+ +-+
+    +-+}+-+
 """,
     roof=True,
 )
@@ -123,15 +123,15 @@ STATION_LODGE = draw(
  .|u  yu  yu    |.
   +   +   +     +
  .|   y   yu   x|.
-+-+y+ +y+ +y+ +y+ +
++-+y+(+y+(+y+(+y+(+
 |                 |
-+ +y+ +y+y+y+ +y+-+
++(+y+ +y+y+y+ +y+-+
  .|             w.
   +             +
  .w  d d   d    |L
   +             +
  .|Q       n n ?|.
-  +-+w+ +w+-+-+-+
+  +-+w+<+w+-+-+-+
 """,
     roof=True,
 )
@@ -144,10 +144,10 @@ LOG_CABIN = draw(
   +       + .
  .w       |. c
   +       +
- L|  d     . .
+ L|  d    (. .
   +       + .
  .|x      w. E
-  +-+ +-+-+ .
+  +-+(+-+-+ .
  .i. . . .i. 2
   +i+i+ +i+
 """,
@@ -162,7 +162,7 @@ RECEIVER_HUT = draw(
     +-+w+-+
  . .|x   n|. .
 .   +     +
- t .      |L .
+ t .}     |L .
     +     + .
  . .w  d x|. G
 .   +-+ +-. .

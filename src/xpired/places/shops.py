@@ -6,7 +6,7 @@ from xpired.places.place import draw
 BARBER_SHOP = draw(
     "Barber shop",
     """
-  +-+-+ +
+  +-+-+(+
  .|x    |
   +     +
  L|     |
@@ -14,7 +14,7 @@ BARBER_SHOP = draw(
  .|n   j|
   +     +
  .w     w
-  +w+ +w+
+  +w+<+w+
 """,
     roof=True,
 )
@@ -22,13 +22,13 @@ BARBER_SHOP = draw(
 CAFE = draw(
     "Cafe",
     """
-+-+-+-+ +-+
++-+-+-+(+-+
 |x        w
 +         +
 |n n     d|
 +         +
 w         |
-+w+ +w+w+-+
++w+<+w+w+-+
 i      diL
 +       +
 id       .
@@ -43,16 +43,16 @@ BAKERY = draw(
 +-+-+-+-+-+
 |q q q   x|
 +         +
-          |
+(         |
 +         +
 |    d    w
-+-+-+w+ +-+
++-+-+w+(+-+
  L|       |
   +       +
  .|  n n n|
   +       +
  .w       w
-  +w+w+ +w+
+  +w+w+<+w+
 """,
     roof=True,
 )
@@ -60,19 +60,19 @@ BAKERY = draw(
 DINER = draw(
     "Diner",
     """
-      +-+ +-+
+      +-+(+-+
  . . .|q    |
       +     +
  . . L|    x|
-+-+-+-+w+ +w+
++-+-+-+w+(+w+
 |           |
 +           +
 w  n n n    w
 +           +
-            w
+<           w
 +           +
 wd   d     dw
-+w+w+w+ +w+w+
++w+w+w+<+w+w+
 """,
     roof=True,
 )
@@ -80,17 +80,17 @@ wd   d     dw
 REPAIR_SHOP = draw(
     "Repair shop",
     """
-+-+-+ +-+
++-+-+}+-+
 |x     x|. .
 +       +
 w       |L .
 +       +-+-+
 |  v   V|  n|
 +       +   +
-|B          w
+|B      (   w
 +       +   +
 |       |   |
-+ + +-+ +w+ +
++ + +-+ +w+<+
 """,
     roof=True,
     yard=STREET,
@@ -99,11 +99,11 @@ w       |L .
 BANK = draw(
     "Bank",
     """
-+-+ +-+-+-+ +-+
++-+}+-+-+-+}+-+
 |    d  |    r|
 +       +     +
 |       |x    |
-+-+-+ +-+]+ +]+
++-+-+(+-+]+}+]+
 |             |
 +             +
 |  n n n n n  |
@@ -111,7 +111,7 @@ BANK = draw(
 w      d      w
 +             +
 |Q           Q|
-+-+w+w+ +w+w+-+
++-+w+w+<+w+w+-+
  L I       I .
   + + + + + +
 """,
@@ -121,13 +121,13 @@ w      d      w
 GAS_STATION = draw(
     "Gas station",
     """
-+-+-+-+ +-+-+
++-+-+-+(+-+-+
 |           |. .
 +           +
 |  n   x x  |L .
 +           +
 w  n        w. .
-+w+w+ +w+w+-+
++w+w+<+w+w+-+
  . .           I
     + + + + + + +
  . .   $ v   $
@@ -145,17 +145,17 @@ GROCERY = draw(
     "Grocery",
     """
 +-+-+w+-+-+-+
-|c P         . . .
+|c P        }. . .
 +           +
 |          c|. L .
-+-+-+ +-+-+-+-+-+-+
++-+-+(+-+-+-+-+-+-+
 |                q|
 +                 +
 |  x   x   x   d  w
 +                 +
 |  x   x   x   d  |
 +                 +
-                  w
+<                 w
 +                 +
 w  n   n       R  w
 +w+w+w+w+w+ + +w+w+
