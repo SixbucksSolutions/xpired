@@ -4,6 +4,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from xpired import terrain
 from xpired.battle import Battle
 from xpired.dice import MAX_SEED
 from xpired.drawing import (
@@ -15,7 +16,7 @@ from xpired.drawing import (
 from xpired.grid import LOW, NORTH_EDGE, WEST_EDGE, BattleMap, Edge, Link, Position
 from xpired.scenario import new_battle
 from xpired.terrain import generate, problem_with
-from xpired.themes import THEMES
+from xpired.themes import THEMES, TOWN
 
 SEEDS = 1_000
 PARTS = 10
@@ -107,3 +108,19 @@ def test_a_ditch_covers_from_the_sides_but_not_along_it() -> None:
     assert battle_map.cover(crouching, Position(1, 0, 0))[0] == LOW
     assert battle_map.cover(crouching, Position(1, 2, 0))[0] == LOW
     assert battle_map.cover(crouching, Position(0, 1, 0))[0] == 0
+
+
+def test_streets_can_be_empty(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(terrain, "THEMES", (TOWN._replace(parked=""),))
+    assert problem_with(generate(1)) is None
+
+
+def test_a_broken_drawing_is_an_error_and_not_an_endless_wait(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def broken(_: terrain.Terrain) -> str:
+        return "part of the map cannot be reached"
+
+    monkeypatch.setattr(terrain, "problem_with", broken)
+    with pytest.raises(RuntimeError, match="cannot be reached"):
+        generate(1)

@@ -49,6 +49,8 @@ NEAR_COVER = 6
 NEIGHBORS = 4
 # How many places to try when there may be no room for one.
 TRIES = 5
+# At most one layout in ten is thrown away, so this many in a row means a drawing is broken.
+MOST_LAYOUTS = 50
 # How often something is parked on a tile of a street, in percent.
 PARKED = 14
 # How much water avoids going under a street, compared to 1 to 9 for other ground.
@@ -398,7 +400,7 @@ def _add_roads(land: _Land) -> None:
         pave([(land.pick(columns), 0)], {(land.pick(columns), land.height - 1)}, land.theme.road)
     for site in land.sites:
         road = {(x, y) for x, y in land.tiles() if land.ground[y][x] == land.theme.road}
-        pave(_doorsteps(land, site)[:1], road, land.theme.path)
+        pave(_doorsteps(land, site), road, land.theme.path)
 
 
 def _add_field(land: _Land) -> None:
@@ -450,7 +452,7 @@ def _scatter(land: _Land) -> None:
 
 def _park(land: _Land) -> None:
     """Leave cars and other things on the streets, never two side by side."""
-    for x, y in land.shuffled(land.tiles()):
+    for x, y in land.shuffled(land.tiles()) if land.theme.parked else ():
         on_street = land.streets and land.ground[y][x] == land.theme.road
         if on_street and land.mark((x, y)) == " " and land.chance(PARKED):
             around = [tile for tile in _Box(x, y, x, y).tiles(around=1) if land.inside(tile)]
@@ -566,7 +568,10 @@ def generate(seed: int) -> Terrain:
     # The battle rolls its own dice from the same seed, so start these somewhere else.
     dice = Dice(seed ^ 0x4D415053)
     theme = THEMES[dice.roll(0, len(THEMES) - 1)]
-    while True:
+    problem = None
+    for _ in range(MOST_LAYOUTS):
         terrain = _lay_out(dice, theme)
-        if problem_with(terrain) is None:
+        problem = problem_with(terrain)
+        if problem is None:
             return terrain
+    raise RuntimeError(f"Seed {seed} has no map that can be played: {problem}.")

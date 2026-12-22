@@ -28,11 +28,13 @@ long, is thrown away before anybody sees it.
 | Australian outback | Rails to vault everywhere near the sheds, and bare red dirt between them |
 | Desert highway | Motels and diners with thin walls, and cactus that falls after one hit |
 | Desert test range | Huge hangars, canvas that tears open, and a cold laboratory with four ways in |
+| Dutch polder | Canals and ditches stop feet but not bullets, so bridges and locks decide the fight |
 | East African savanna | Cover comes in islands of rocks and trees, with long dashes between them |
 | Greek island village | Few small windows, so squads use doors, passages and the flat roofs |
 | Honolulu neighborhood | Wooden houses that fall apart, open carports and low lava rock walls |
 | Italian lagoon city | Canals nobody can walk, and small bridges everybody wants to hold |
 | Japanese old town | Paper and bamboo that hide a squad until the first hit |
+| Moroccan old city | Thick mud walls and short views, with flat roofs that look down into the courts |
 | Secret submarine base | A black channel through the rock, crossed on bridges or over the submarine |
 | Singapore housing estate | Open ground floors under the buildings, and canals under the streets |
 | Thai river village | Wooden houses on posts, reached by narrow boardwalks over the water |
