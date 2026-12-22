@@ -1,0 +1,81 @@
+# ADR0005 · Work out sight in slices of one height
+
+**Accepted · 2026-12-22 · Replaces [ADR0002](0002-sight-with-bit-masks.md)**
+
+> The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in [BCP 14](https://www.rfc-editor.org/bcp/bcp14) [[RFC2119](https://www.rfc-editor.org/info/rfc2119/)] [[RFC8174](https://www.rfc-editor.org/info/rfc8174/)] when, and only when, they appear in all capitals, as shown here.
+
+## Question
+
+ADR0002 counts on flat ground and on levels that are exactly 8 apart. How should sight work
+with hills, ditches and any number of floors, while a long battle still loads in less than
+half a second?
+
+## The rules
+
+A line runs between the eyes of two units. Eyes are 6 above the middle of a tile.
+
+- A sloping tile is `height + rise` high on the side it rises toward, `height` on the opposite
+  side and in between on the other two. A corner belongs to the high or the low side.
+- **Ground** is solid. It blocks a line that is lower than the higher of the two tiles where
+  they meet.
+- **Floors** above the ground are thin. A line is blocked when it goes through one, and also
+  when it goes through exactly where two surfaces of the same height meet.
+- **Obstacles** stand on the higher of the two surfaces of their own level. They block a line
+  from there up to their top. One without any surface next to it blocks nothing.
+- Touching something exactly does not block.
+- A line through a corner needs one of the two ways around it to be open.
+- A unit can lean only into a tile that meets its own within 2.
+
+Sight MUST be mutual and MUST use whole numbers only. `visible_from` and `sight_line` MUST
+agree. A level number MUST NOT be used to work out a height.
+
+## Decision
+
+The engine cuts the map into slices, one for every whole height. A slice is one large number
+with three bits for each tile: is its west edge blocked at this height, is its north edge, and is
+there a floor? Ground, walls and floors of all levels end up in the same slices.
+
+A line passes through a few slices, and in each it can hit only certain bits. Those depend on the
+way to the other tile and on the difference between the eyes, so the engine works them out once
+and remembers them. The line is clear when none of its bits is set.
+
+A look around asks two quick questions first. Is anything in the way at any height between the two
+pairs of eyes? If not, the line is clear. Does a wall fill all of that height? Then it is blocked.
+Only the other lines are followed from slice to slice.
+
+A floor that slopes is not at one height. It has its own check, and only lines that come near one
+need it. When an obstacle is destroyed, only the lines past it are followed again.
+
+`tests/slow_sight.py` follows the rules one step at a time, using fractions and none of this.
+`tests/test_sight.py` compares the two on random rough maps and on whole generated ones.
+
+## Why
+
+These are the times to load a battle of 20 turns in which nobody can die, on 20 maps, with the
+tables already there. They were measured while the computer was busy with other work.
+
+| Maps | Average | Longest |
+| --- | --- | --- |
+| Flat, before | 0.09 s | 0.15 s |
+| Flat | 0.11 s | 0.17 s |
+| Hills up to 12 high | 0.17 s | 0.25 s |
+| Four levels | 0.15 s | 0.27 s |
+| Both together | 0.22 s | 0.34 s |
+
+The first battle after a start also has to fill the tables. On two of these maps, it took up to 0.20
+seconds when flat, 0.31 with hills, 0.28 with four levels and 0.46 with both.
+
+| Option | Why not |
+| --- | --- |
+| Keep the tables of ADR0002, with one for each difference in eye height | Not tried. They are quick when there are two heights, but a test map with hills had 17 of them, and one with floors as well had 33. |
+| Follow every line slice by slice, without the quick questions | A little simpler, but about a tenth slower. The first battle after a start would take half a second on maps with both hills and four levels. |
+| Remember how high the horizon is in every direction | Not tried. It works for solid ground, but it cannot say that a line passes below a floor. |
+
+Another language does not have to copy the slices. The rules decide the answer, so the Rust
+engine MAY follow each line directly if that is fast enough.
+
+## When to reopen
+
+Look at this again if units need to see much farther, if maps get much higher than four floors on
+top of hills, or if something other than a destroyed obstacle can change a map. The slices of
+floors are made once, when a battle starts.

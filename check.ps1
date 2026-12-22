@@ -19,7 +19,7 @@ $checks = @(
     @{ Name = 'Python lint'; Folder = $PSScriptRoot; Command = 'uv run ruff check .' }
     @{ Name = 'Python format'; Folder = $PSScriptRoot; Command = 'uv run ruff format --check .' }
     @{ Name = 'Python types'; Folder = $PSScriptRoot; Command = 'uv run pyright --warnings' }
-    @{ Name = 'Python tests'; Folder = $PSScriptRoot; Command = 'uv run pytest -q -n 6' }
+    @{ Name = 'Python tests'; Folder = $PSScriptRoot; Command = 'uv run pytest -q -n 6 -m "not timing"' }
     @{ Name = 'Viewer lint'; Folder = $viewer; Command = 'npm run --silent lint' }
     @{ Name = 'Viewer format'; Folder = $viewer; Command = 'npm run --silent format:check' }
     @{ Name = 'Viewer types'; Folder = $viewer; Command = 'npm run --silent typecheck' }
@@ -31,6 +31,11 @@ $results = $checks | ForEach-Object -ThrottleLimit 8 -Parallel {
     $output = Invoke-Expression $_.Command 2>&1 | Out-String
     [pscustomobject]@{ Name = $_.Name; Passed = $LASTEXITCODE -eq 0; Output = $output }
 }
+# How long loading takes can only be measured when nothing else is running.
+Push-Location $PSScriptRoot
+$output = uv run pytest -q -m timing 2>&1 | Out-String
+$results = @($results) + [pscustomobject]@{ Name = 'Python timing'; Passed = $LASTEXITCODE -eq 0; Output = $output }
+Pop-Location
 foreach ($result in $results | Sort-Object Name) {
     Write-Host "$($result.Name): $($result.Passed ? 'Passed' : 'Failed')"
     if (-not $result.Passed) { Write-Host $result.Output }

@@ -66,6 +66,7 @@ reportUnnecessaryTypeIgnoreComment = "error"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["--strict-config", "--strict-markers"]
+markers = ["timing: measures speed, so nothing else should run at the same time"]
 filterwarnings = ["error"]
 
 [dependency-groups]

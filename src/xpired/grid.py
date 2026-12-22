@@ -9,6 +9,7 @@ from typing import NamedTuple
 
 from xpired.map_data import (
     DIRECTIONS,
+    WEST_EDGE,
     Edge,
     MapData,
     ObstacleData,
@@ -18,6 +19,9 @@ from xpired.map_data import (
     edges_of,
     positions,
 )
+
+# People walk from one surface to the next as long as they meet within this height.
+EASY_STEP = 2
 
 
 class Tile(NamedTuple):
@@ -35,6 +39,11 @@ class Tile(NamedTuple):
     def middle(self) -> int:
         """How high somebody on this tile stands."""
         return self.height + self.rise // 2
+
+    def toward(self, dx: int, dy: int) -> int:
+        """Return how high the surface is at a side or a corner, named by the way to it."""
+        up_x, up_y = DIRECTIONS[self.up]
+        return self.middle + self.rise // 2 * (dx * up_x + dy * up_y)
 
 
 class Barrier(NamedTuple):
@@ -87,6 +96,21 @@ class Grid:
         """Return how far up an edge blocks sight."""
         barrier = self.barriers.get(edge)
         return barrier.height if barrier else 0
+
+    def surface_at(self, edge: Edge) -> int | None:
+        """Return how high the ground or floor is at an edge: the higher of its two sides."""
+        x, y, level, axis = edge
+        east = axis == WEST_EDGE
+        here = self.tiles.get(Position(x, y, level))
+        there = self.tiles.get(Position(x - east, y - (not east), level))
+        sides = [here.toward(-east, -(not east))] if here else []
+        sides += [there.toward(east, not east)] if there else []
+        return max(sides, default=None)
+
+    def step_between(self, tile: Position, beside: Position) -> int:
+        """Return how much higher or lower the surface of the tile beside this one starts."""
+        dx, dy = beside.x - tile.x, beside.y - tile.y
+        return abs(self.tiles[tile].toward(dx, dy) - self.tiles[beside].toward(-dx, -dy))
 
     def cover_around(self, tile: Position) -> tuple[int, ...]:
         """Return the cover to the north, east, south and west of a tile."""
