@@ -53,7 +53,7 @@ MACHINERY_SHED = draw(
     """
 +y+y+w+y+y+ +y+ +
 yB T   n|     y.
-+       +     +
++  .    +     +
 w  T    |  G  yL
 +       +     +
 y            By.
@@ -105,11 +105,11 @@ AIRSTRIP_HANGAR = draw(
     """
 +y+y+w+y+w+y+y+ +
 yn n   X      y.
-+             +
++      .      +
 y      X     xyL
-+             +
-w    X X X    w.
-+             +
++      .      +
+w    X.X.X    w.
++      .      +
        X      y.
 +             +
 yB           Py.
@@ -150,7 +150,7 @@ s            B
 +         + + +
 sB B     Bs  B
 +s+s+ +s+s+ + +
-   $   $   V V
+   $   $   V.V
 + + + + + + + +
 """,
     roof=False,
