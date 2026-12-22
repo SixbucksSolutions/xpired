@@ -70,6 +70,7 @@ function paint(): void {
     perspective: perspective(),
     level: Number(page.level.value),
     plan: picked === null ? null : { choices: picked, hover, throwing },
+    heights: page.heights.checked,
     remember: shown.update !== null,
   });
 }

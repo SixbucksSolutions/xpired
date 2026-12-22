@@ -27,6 +27,7 @@ export const page = {
   fogChoice: find("fog-choice", HTMLElement),
   fog: find("fog", HTMLInputElement),
   level: find("level", HTMLSelectElement),
+  heights: find("heights", HTMLInputElement),
   log: find("log", HTMLOListElement),
   soldiers: find("soldiers", HTMLUListElement),
   aliens: find("aliens", HTMLUListElement),

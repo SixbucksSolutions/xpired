@@ -85,6 +85,13 @@ const KEYS: ReadonlyMap<string, () => void> = new Map([
   ],
   ["n", selectNext],
   [
+    "t",
+    (): void => {
+      page.heights.checked = !page.heights.checked;
+      show();
+    },
+  ],
+  [
     "f",
     (): void => {
       showLevel(page.level.value === "0" ? 1 : 0);
@@ -161,6 +168,10 @@ page.fog.addEventListener("change", () => {
   show();
 });
 page.level.addEventListener("change", show);
+page.heights.addEventListener("change", () => {
+  page.heights.blur();
+  show();
+});
 page.speed.addEventListener("change", () => {
   playback.schedule();
 });

@@ -1,14 +1,10 @@
-/** Shows how high the ground is: shades, slopes, steps and cliffs. */
+/** Says how high the ground is, and shows its steps and cliffs. */
 
 import type { MapData, Position, Slope } from "./events.ts";
-import { COLORS, TILE, center, fillTile } from "./paint.ts";
+import { COLORS, TILE } from "./paint.ts";
 
 /** Nobody can climb a step that is higher than this. */
 const HIGHEST_STEP = 4;
-/** How much lighter or darker each step of height makes the ground. */
-const LIGHTER = 0.022;
-const DARKER = 0.07;
-const MOST_SHADE = 0.4;
 
 /** Which way is up on a slope, in the order the engine counts directions. */
 const WAYS_UP = [
@@ -26,12 +22,17 @@ export interface Step {
   readonly rise: number;
 }
 
-function slopeAt({ slopes }: MapData, [x, y, level]: Position): Slope | undefined {
+export function slopeAt({ slopes }: MapData, [x, y, level]: Position): Slope | undefined {
   return slopes.find((slope) => slope[0] === x && slope[1] === y && slope[2] === level);
 }
 
-/** Return how high a tile is on one side, or in the middle when both numbers are 0. */
-function heightToward(map: MapData, tile: Position, dx: number, dy: number): number | null {
+/** Return the direction in which a tile rises, or undefined if it is level. */
+export function wayUp(map: MapData, tile: Position): (typeof WAYS_UP)[number] | undefined {
+  return WAYS_UP[slopeAt(map, tile)?.[3] ?? -1];
+}
+
+/** Return how high a tile is at a side or a corner, or in the middle when both numbers are 0. */
+export function heightToward(map: MapData, tile: Position, dx: number, dy: number): number | null {
   const [x, y, level] = tile;
   const surface = map.levels[level];
   if (surface === undefined || (surface.ground[y]?.[x] ?? " ") === " ") {
@@ -39,7 +40,7 @@ function heightToward(map: MapData, tile: Position, dx: number, dy: number): num
   }
   const low = surface.heights[y]?.[x] ?? 0;
   const slope = slopeAt(map, tile);
-  const up = slope && WAYS_UP[slope[3]];
+  const up = wayUp(map, tile);
   if (slope === undefined || up === undefined) {
     return low;
   }
@@ -54,7 +55,7 @@ export function heightOf(map: MapData, tile: Position): number {
 /** Say how high a tile is and which way it slopes, or return nothing for level ground at 0. */
 export function describeHeight(map: MapData, tile: Position): string {
   const height = heightOf(map, tile);
-  const up = WAYS_UP[slopeAt(map, tile)?.[3] ?? -1];
+  const up = wayUp(map, tile);
   const slope = up === undefined ? "" : `, slopes up to the ${up.name}`;
   if (height === 0 && slope === "") {
     return "";
@@ -81,16 +82,6 @@ export function stepsOn(map: MapData, level: number): readonly Step[] {
   return steps;
 }
 
-/** Make high ground lighter and ditches darker. A roof has a color of its own. */
-export function shadeHeight(context: CanvasRenderingContext2D, map: MapData, tile: Position): void {
-  const height = tile[2] === 0 ? heightOf(map, tile) : 0;
-  if (height > 0) {
-    fillTile(context, tile, "#fff", Math.min(MOST_SHADE, height * LIGHTER));
-  } else if (height < 0) {
-    fillTile(context, tile, "#000", Math.min(MOST_SHADE, -height * DARKER));
-  }
-}
-
 /** Draw a line where the height changes, thick and with ticks on the low side for a cliff. */
 function drawStep(context: CanvasRenderingContext2D, { axis, rise, tile: [x, y] }: Step): void {
   const [left, top] = [x * TILE, y * TILE];
@@ -113,33 +104,10 @@ function drawStep(context: CanvasRenderingContext2D, { axis, rise, tile: [x, y] 
   }
 }
 
-/** Draw an arrowhead that points up a slope, or two of them when it is steep. */
-function drawSlope(context: CanvasRenderingContext2D, [column, row, , up, rise]: Slope): void {
-  const way = WAYS_UP[up];
-  if (way === undefined) {
-    return;
-  }
-  const { dx, dy } = way;
-  const [x, y] = center([column, row, 0]);
-  context.lineWidth = 1.5;
-  context.beginPath();
-  for (const ahead of rise > 2 ? [-1, 6] : [3]) {
-    context.moveTo(x + dx * (ahead - 5) - dy * 7, y + dy * (ahead - 5) - dx * 7);
-    context.lineTo(x + dx * ahead, y + dy * ahead);
-    context.lineTo(x + dx * (ahead - 5) + dy * 7, y + dy * (ahead - 5) + dx * 7);
-  }
-  context.stroke();
-}
-
 export function drawRelief(context: CanvasRenderingContext2D, map: MapData, level: number): void {
   context.strokeStyle = COLORS.relief;
   context.lineCap = "butt";
   context.lineJoin = "miter";
-  for (const slope of map.slopes) {
-    if (slope[2] === level) {
-      drawSlope(context, slope);
-    }
-  }
   for (const step of stepsOn(map, level)) {
     drawStep(context, step);
   }
