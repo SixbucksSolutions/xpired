@@ -196,9 +196,10 @@ async function review(game: number): Promise<void> {
   await refreshSaves();
 }
 
-export function give(order: Order): void {
+/** Give an order, or do nothing without one. */
+export function give(order: Order | null): void {
   const update = shown?.update;
-  if (shown === null || !update || choices().length === 0) {
+  if (order === null || shown === null || !update || choices().length === 0) {
     return;
   }
   const { game, recording } = shown;
@@ -260,10 +261,7 @@ export function clickMap(event: MouseEvent): void {
     select(friend.unit);
     return;
   }
-  const order = orderAt(picked, state, tile, throwing);
-  if (order !== null) {
-    give(order);
-  }
+  give(orderAt(picked, state, tile, throwing));
 }
 
 export function hoverOver(event: MouseEvent | null): void {
@@ -289,10 +287,7 @@ export function selectNext(): void {
 /** Give the selected soldier an order that needs no target, if it is allowed. */
 export function giveSimple(type: SimpleOrder): void {
   const picked = selection();
-  const order = picked && simpleOrder(picked, type);
-  if (order !== null) {
-    give(order);
-  }
+  give(picked && simpleOrder(picked, type));
 }
 
 /** Return the seed on screen and whether a person played it, or null before the first battle. */
