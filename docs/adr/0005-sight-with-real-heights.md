@@ -30,6 +30,8 @@ A line runs between the eyes of two units. Eyes are 6 above the middle of a tile
 - At a corner, a shot takes a way around that is open and has no glass wall on it. If there is
   none, every glass wall on the open ways breaks.
 - A unit can lean only into a tile that meets its own within 2.
+- Units at the two ends of a ladder or stairs always see each other, even over the low wall around a
+  roof. Otherwise two enemies could block each other there without either one knowing why.
 
 Sight MUST be mutual and MUST use whole numbers only. `visible_from` and `sight_line` MUST
 agree. A level number MUST NOT be used to work out a height.
