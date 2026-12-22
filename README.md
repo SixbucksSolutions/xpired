@@ -69,7 +69,8 @@ opens a way in.
 The ground has heights too. Somebody in a ditch is in low cover on every side and can still
 shoot over the rim, and the foot of a cliff is high cover. Soldiers climb a small step like a low
 wall, but need a slope or a ladder to get up a cliff. A shot from at least one storey
-above its target hits more often. Point at a tile to see how high it is.
+above its target hits more often. Point at a tile to see how high it is,
+or press T to turn the ground into a walking map with contour lines.
 
 Every soldier carries a different weapon:
 
@@ -88,6 +89,7 @@ Every soldier carries a different weapon:
 | R | Reload |
 | E | End the turn |
 | F | Switch between the ground and the roof |
+| T | Color the ground by its height, with a line for every 2 of it |
 | Space | Skip ahead to your next decision |
 | Left and right arrows | Step back and forward through what happened |
 

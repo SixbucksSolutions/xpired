@@ -291,16 +291,6 @@ canvas {
   background: repeating-linear-gradient(90deg, #e8d6aa 0 1px, transparent 1px 4px);
 }
 
-.legend .slope {
-  width: 9px;
-  height: 9px;
-  margin: 5px 3px 0;
-  border: solid #e8d6aa;
-  border-width: 1.5px 0 0 1.5px;
-  border-radius: 0;
-  transform: rotate(45deg);
-}
-
 .legend .water {
   background: #17405a;
 }
