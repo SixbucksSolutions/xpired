@@ -8,6 +8,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from math import isqrt
 
+from xpired.battle_map import BattleMap
 from xpired.dice import Dice
 from xpired.events import (
     FORMAT,
@@ -44,10 +45,9 @@ from xpired.events import (
     UnitSpotted,
     other_side,
 )
-from xpired.grid import HIGH, LOW, BattleMap, Position, distance_squared
+from xpired.map_data import Position, distance_squared
 
 ACTIONS_PER_TURN = 2
-COVER_PENALTY = {0: 0, LOW: 20, HIGH: 40}
 HEIGHT_BONUS = 20
 CLOSE_RANGE = 5
 LOWEST_CHANCE = 5
@@ -102,10 +102,10 @@ class ShotOdds:
 
 def has_shot(battle_map: BattleMap, shooter: UnitSetup, start: Position, target: Position) -> bool:
     """Say whether a unit on one tile could hit another, if its side sees the target."""
-    if target in battle_map.visible_from(start, shooter.sight):
+    if target in battle_map.sight.visible_from(start, shooter.sight):
         return True
     in_reach = distance_squared(start, target) <= shooter.weapon.reach**2
-    return in_reach and battle_map.can_see(start, target)
+    return in_reach and battle_map.sight.can_see(start, target)
 
 
 def shot_odds(
@@ -117,10 +117,10 @@ def shot_odds(
     reaction: bool = False,
 ) -> ShotOdds:
     """Work out the chance to hit between two tiles, ignoring whether the shooter can see."""
-    height, owner = battle_map.cover(target, start)
+    cover, owner = battle_map.cover(target, start)
     distance = isqrt(distance_squared(start, target))
     weapon = shooter.weapon
-    chance = shooter.aim + weapon.aim - COVER_PENALTY[height]
+    chance = shooter.aim + weapon.aim - cover
     chance += weapon.near * max(0, CLOSE_RANGE - distance)
     chance -= weapon.far * max(0, distance - CLOSE_RANGE)
     if start.level > target.level:
@@ -128,7 +128,7 @@ def shot_odds(
     if reaction:
         chance = chance * 7 // 10
     chance = max(LOWEST_CHANCE, min(HIGHEST_CHANCE, chance))
-    return ShotOdds(chance, height, owner, flanked=height == 0)
+    return ShotOdds(chance, cover, owner, flanked=cover == 0)
 
 
 def critical_chance(shooter: UnitSetup, odds: ShotOdds) -> int:
@@ -154,7 +154,7 @@ class Battle:
         self.setup = setup
         self.map = BattleMap(setup.map)
         self.units = {
-            unit.id: Unit(unit, unit.position, unit.hp, unit.weapon.clip, unit.grenades)
+            unit.id: Unit(unit, unit.position, unit.hp, unit.weapon.clip, len(unit.grenades))
             for unit in sorted(setup.units, key=lambda unit: unit.id)
         }
         self._check_setup()
@@ -287,7 +287,7 @@ class Battle:
         # Only units this side knows about count here. An unseen one stops the move instead.
         occupied = self.occupied(unit.side)
         for step in path:
-            cost = self.map.step_cost(tile, step)
+            cost = self.map.paths.step_cost(tile, step)
             if cost is None:
                 raise IllegalOrderError(f"There is no way from {tuple(tile)} to {tuple(step)}.")
             if step in occupied:
@@ -320,7 +320,7 @@ class Battle:
         unit.ammo -= 1
         weapon = unit.setup.weapon
         odds = shot_odds(self.map, unit.setup, unit.position, target.position, reaction=reaction)
-        line = self.map.sight_line(unit.position, target.position)
+        line = self.map.sight.sight_line(unit.position, target.position)
         start, end = line or (unit.position, target.position)
         roll = self._dice.roll(1, 100)
         result: ShotResult = "miss"
@@ -328,7 +328,7 @@ class Battle:
             critical = critical_chance(unit.setup, odds)
             lands_critical = not reaction and self._dice.roll(1, 100) <= critical
             result = "critical" if lands_critical else "hit"
-        elif roll <= odds.chance + COVER_PENALTY[odds.cover]:
+        elif roll <= odds.chance + odds.cover:
             result = "cover"
         self._record(
             ShotFired(
@@ -362,7 +362,7 @@ class Battle:
     def _throw(self, unit: Unit, at: Position) -> None:
         unit.actions = 0
         unit.grenades -= 1
-        self._record(GrenadeExploded(unit.id, at))
+        self._record(GrenadeExploded(unit.id, at, GRENADE_RADIUS_SQUARED))
         blast = blast_tiles(self.map, at, GRENADE_RADIUS_SQUARED)
         victims = [u for u in self.units.values() if u.alive and u.position in blast]
         inner = blast_tiles(self.map, at, GRENADE_WALL_RADIUS_SQUARED)
@@ -381,7 +381,7 @@ class Battle:
             if any(
                 touches(edge.x, edge.y, edge.level)
                 or touches(edge.x - (edge.axis == 0), edge.y - (edge.axis == 1), edge.level)
-                for edge in obstacle.edges
+                for edge in self.map.edges_of[obstacle.id]
             )
         ]
 
@@ -438,7 +438,8 @@ class Battle:
     def _refresh_sight(self) -> None:
         for side in SIDES:
             views = [
-                self.map.visible_from(unit.position, unit.setup.sight) for unit in self.living(side)
+                self.map.sight.visible_from(unit.position, unit.setup.sight)
+                for unit in self.living(side)
             ]
             now = frozenset[Position]().union(*views)
             before = self.sight[side]

@@ -20,6 +20,7 @@ from xpired.battle import (
     has_shot,
     shot_odds,
 )
+from xpired.battle_map import BattleMap
 from xpired.events import (
     BattleStarted,
     EndTurn,
@@ -32,7 +33,7 @@ from xpired.events import (
     ThrowGrenade,
     UnitSetup,
 )
-from xpired.grid import HIGH, BattleMap, Position, distance_squared
+from xpired.map_data import HIGH_COVER, Position, distance_squared
 
 # A grenade is worth it for two hits, one kill, or when no shot is any good.
 WORTH_A_GRENADE = 2
@@ -185,7 +186,7 @@ class Bot:
         return ThrowGrenade(unit.id, best[1]), "A grenade beats any shot from here"
 
     def _better_tile(self, unit: Unit, view: View) -> tuple[Order, str] | None:
-        reach = view.map.reach(unit.position, unit.setup.speed, view.occupied)
+        reach = view.map.paths.reach(unit.position, unit.setup.speed, view.occupied)
         stay = self._value(unit, unit.position, view)
         best_value, best_tile = stay[0], unit.position
         best_chance = stay[1]
@@ -221,12 +222,12 @@ class Bot:
         if self.temper.creeps and unit.actions == 1 and not slow:
             return self._wait(unit, "Covering the others")
         goal, why = self._goal(unit, view)
-        to_goal = view.map.reach(goal)
-        reach = view.map.reach(unit.position, unit.setup.speed, view.occupied)
+        to_goal = view.map.paths.reach(goal)
+        reach = view.map.paths.reach(unit.position, unit.setup.speed, view.occupied)
 
         def score(tile: Position) -> tuple[int, Position]:
-            height, _ = view.map.cover(tile, goal)
-            return to_goal[tile][0] - (3 if height == HIGH else 2 if height else 0), tile
+            cover, _ = view.map.cover(tile, goal)
+            return to_goal[tile][0] - (3 if cover >= HIGH_COVER else 2 if cover else 0), tile
 
         best = min(
             (tile for tile in reach if tile in to_goal),

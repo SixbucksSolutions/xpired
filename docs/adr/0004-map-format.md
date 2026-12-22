@@ -1,0 +1,55 @@
+# ADR0004 · Describe a map as surfaces, obstacles, links and structures
+
+**Accepted · 2026-12-22**
+
+> The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in [BCP 14](https://www.rfc-editor.org/bcp/bcp14) [[RFC2119](https://www.rfc-editor.org/info/rfc2119/)] [[RFC8174](https://www.rfc-editor.org/info/rfc8174/)] when, and only when, they appear in all capitals, as shown here.
+
+## Question
+
+What does a map have to say, so that hills, ditches, tall buildings, trucks and burning
+ground fit into it without a new trick for each?
+
+## Decision
+
+[`map_data.py`](../../src/xpired/map_data.py) describes a map with four kinds of things:
+
+- **Levels** are surfaces, counted from the ground up. Each has rows of letters for what its
+  tiles are made of and rows of numbers for how high they are. Tiles that slope are listed
+  separately.
+- **Obstacles** stand on one or more tiles, or on the edge between two. The engine works out
+  which edges they block.
+- **Links** are ladders and stairs, each with its own cost.
+- **Structures** list the tiles, obstacles and links that belong to a building.
+
+These rules go with it:
+
+- A tile MUST NOT know which obstacles, links or structures it belongs to. They know their
+  tiles, so any of them can disappear without a change to the tiles.
+- Rules MUST read the answers a terrain type or an obstacle gives, and MUST NOT check its
+  name or letter.
+- Movement, sight and cover MUST NOT read structures.
+- A level MUST NOT be used to work out how high a tile is.
+
+`grid.py` puts the separate lists together into one answer for each tile and each edge.
+`paths.py` answers questions about movement and `sight.py` about sight.
+
+## Why
+
+The first maps left things out instead of describing them. Water was a tile that did not
+exist, a creek was flat ground between low walls, every map had exactly two levels, and every
+indoor tile had a roof over it. That was enough to start with, but the wave 2 engine should
+not have to copy it.
+
+A new kind of ground or obstacle is now a new row in a table. The price is a longer
+recording, because every tile has a height.
+
+| Option | Why not |
+| --- | --- |
+| A tile that holds everything about it | A building or a truck would be spread over many tiles, and removing it would mean changing all of them. |
+| Free shapes made of lines and corners | Movement, cover and sight all count in tiles, and whole numbers would be hard to keep. |
+| Blocks stacked in three directions | It would also allow caves and natural bridges, which no map needs yet, for many times the tiles. |
+
+## When to reopen
+
+Look at this again when a map needs ground on top of ground, such as a natural bridge or a
+cave.

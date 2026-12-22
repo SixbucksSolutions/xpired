@@ -4,21 +4,19 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from helpers import crate, field, ground, wall
-from xpired.grid import (
-    DIAGONAL_COST,
+from helpers import crate, field, ground, ladder, wall
+from xpired.battle_map import BattleMap
+from xpired.map_data import (
     HIGH,
     LOW,
+    LOW_COVER,
     NORTH_EDGE,
-    STEP_COST,
-    VAULT_COST,
     WEST_EDGE,
-    BattleMap,
     Edge,
-    Link,
     Position,
     distance_squared,
 )
+from xpired.paths import DIAGONAL_COST, STEP_COST, VAULT_COST
 from xpired.terrain import generate
 
 SIZE = 7
@@ -36,32 +34,32 @@ roofs = st.sets(st.tuples(st.integers(0, SIZE - 1), st.integers(0, SIZE - 1)))
 
 def test_open_ground_is_visible_in_every_direction() -> None:
     open_field = BattleMap(field())
-    assert all(open_field.can_see(ground(5, 5), tile) for tile in open_field.floors)
+    assert all(open_field.sight.can_see(ground(5, 5), tile) for tile in open_field.floors)
 
 
 def test_high_wall_blocks_sight_and_low_wall_does_not() -> None:
     row = [Edge(5, y, 0, WEST_EDGE) for y in range(12)]
     high = BattleMap(field(*(wall(i, edge, HIGH) for i, edge in enumerate(row))))
     low = BattleMap(field(*(wall(i, edge, LOW) for i, edge in enumerate(row))))
-    assert not high.can_see(ground(2, 5), ground(8, 5))
-    assert low.can_see(ground(2, 5), ground(8, 5))
+    assert not high.sight.can_see(ground(2, 5), ground(8, 5))
+    assert low.sight.can_see(ground(2, 5), ground(8, 5))
 
 
 def test_unit_can_lean_around_the_end_of_a_high_wall() -> None:
     battle_map = BattleMap(field(crate(1, 5, 5, HIGH)))
-    assert battle_map.can_see(ground(4, 5), ground(9, 5))
-    assert not battle_map.can_see(ground(3, 5), ground(9, 5))
-    line = battle_map.sight_line(ground(4, 5), ground(9, 5))
+    assert battle_map.sight.can_see(ground(4, 5), ground(9, 5))
+    assert not battle_map.sight.can_see(ground(3, 5), ground(9, 5))
+    line = battle_map.sight.sight_line(ground(4, 5), ground(9, 5))
     assert line is not None
     assert line == (ground(4, 4), ground(9, 5)) or line == (ground(4, 6), ground(9, 5))
-    assert battle_map.sight_line(ground(9, 5), ground(4, 5)) == (line[1], line[0])
+    assert battle_map.sight.sight_line(ground(9, 5), ground(4, 5)) == (line[1], line[0])
 
 
 def test_floor_above_blocks_sight() -> None:
     roof = tuple(Position(x, y, 1) for x in range(4, 8) for y in range(4, 8))
     battle_map = BattleMap(field(roof=roof))
-    assert not battle_map.can_see(ground(5, 5), Position(5, 5, 1))
-    assert battle_map.can_see(ground(0, 5), Position(4, 5, 1))
+    assert not battle_map.sight.can_see(ground(5, 5), Position(5, 5, 1))
+    assert battle_map.sight.can_see(ground(0, 5), Position(4, 5, 1))
 
 
 @given(walls, roofs, tiles, tiles)
@@ -72,28 +70,28 @@ def test_sight_is_mutual(
     upstairs = tuple(Position(x, y, 1) for x, y in sorted(roof))
     data = field(*obstacles, width=SIZE, height=SIZE, roof=upstairs)
     # A new map for each direction, so a remembered answer cannot hide a difference.
-    assert BattleMap(data).can_see(a, b) == BattleMap(data).can_see(b, a)
+    assert BattleMap(data).sight.can_see(a, b) == BattleMap(data).sight.can_see(b, a)
 
 
 def test_steps_have_different_costs() -> None:
     battle_map = BattleMap(field(wall(1, Edge(6, 5, 0, WEST_EDGE), LOW)))
-    assert battle_map.step_cost(ground(5, 5), ground(4, 5)) == STEP_COST
-    assert battle_map.step_cost(ground(5, 5), ground(4, 4)) == DIAGONAL_COST
-    assert battle_map.step_cost(ground(5, 5), ground(6, 5)) == VAULT_COST
-    assert battle_map.step_cost(ground(5, 5), ground(7, 5)) is None
+    assert battle_map.paths.step_cost(ground(5, 5), ground(4, 5)) == STEP_COST
+    assert battle_map.paths.step_cost(ground(5, 5), ground(4, 4)) == DIAGONAL_COST
+    assert battle_map.paths.step_cost(ground(5, 5), ground(6, 5)) == VAULT_COST
+    assert battle_map.paths.step_cost(ground(5, 5), ground(7, 5)) is None
 
 
 def test_nobody_cuts_the_corner_of_an_obstacle() -> None:
     battle_map = BattleMap(field(crate(1, 5, 5, LOW)))
-    assert battle_map.step_cost(ground(4, 5), ground(5, 4)) is None
-    assert battle_map.step_cost(ground(4, 5), ground(5, 5)) is None
+    assert battle_map.paths.step_cost(ground(4, 5), ground(5, 4)) is None
+    assert battle_map.paths.step_cost(ground(4, 5), ground(5, 5)) is None
 
 
 def test_ladder_connects_levels() -> None:
     top = Position(5, 5, 1)
-    battle_map = BattleMap(field(roof=(top,), links=(Link(a=ground(4, 5), b=top),)))
-    assert top in battle_map.reach(ground(4, 5))
-    assert ground(4, 5) in battle_map.reach(top)
+    battle_map = BattleMap(field(roof=(top,), links=(ladder(ground(4, 5), top),)))
+    assert top in battle_map.paths.reach(ground(4, 5))
+    assert ground(4, 5) in battle_map.paths.reach(top)
 
 
 @given(st.integers(0, 50), st.data())
@@ -101,12 +99,12 @@ def test_movement_costs_the_same_both_ways(seed: int, data: st.DataObject) -> No
     battle_map = BattleMap(generate(seed).map)
     open_tiles = st.sampled_from(sorted(battle_map.floors - battle_map.blocked))
     a, b = data.draw(open_tiles), data.draw(open_tiles)
-    assert battle_map.reach(a)[b][0] == battle_map.reach(b)[a][0]
+    assert battle_map.paths.reach(a)[b][0] == battle_map.paths.reach(b)[a][0]
 
 
 def test_cover_depends_on_where_the_attacker_is() -> None:
     battle_map = BattleMap(field(wall(1, Edge(5, 5, 0, WEST_EDGE), LOW)))
-    assert battle_map.cover(ground(5, 5), ground(1, 5)) == (LOW, 1)
+    assert battle_map.cover(ground(5, 5), ground(1, 5)) == (LOW_COVER, 1)
     assert battle_map.cover(ground(5, 5), ground(9, 5)) == (0, None)
     assert battle_map.cover(ground(5, 5), ground(5, 1)) == (0, None)
 
@@ -115,10 +113,10 @@ def test_destroying_a_wall_opens_sight_and_movement() -> None:
     row = [wall(i, Edge(5, i, 0, WEST_EDGE), HIGH, hp=4) for i in range(12)]
     battle_map = BattleMap(field(*row))
     assert battle_map.damage(5, 3) == 1
-    assert not battle_map.can_see(ground(2, 5), ground(8, 5))
+    assert not battle_map.sight.can_see(ground(2, 5), ground(8, 5))
     assert battle_map.damage(5, 3) == 0
-    assert battle_map.can_see(ground(2, 5), ground(8, 5))
-    assert battle_map.step_cost(ground(4, 5), ground(5, 5)) == STEP_COST
+    assert battle_map.sight.can_see(ground(2, 5), ground(8, 5))
+    assert battle_map.paths.step_cost(ground(4, 5), ground(5, 5)) == STEP_COST
 
 
 @given(walls, roofs, st.lists(st.integers(0, 29), max_size=8, unique=True))
@@ -137,14 +135,14 @@ def test_remembered_sight_is_right_after_walls_are_destroyed(
     for target in [t for t in targets if t < len(placed)]:
         # Ask first, so that there are old answers to get wrong.
         for corner in corners:
-            worn.visible_from(corner, SIZE)
+            worn.sight.visible_from(corner, SIZE)
         worn.damage(target, 1)
     left = [o for o in obstacles if o.id in worn.obstacles]
     fresh = BattleMap(replace(data, obstacles=tuple(left)))
     for corner in corners:
-        assert worn.visible_from(corner, SIZE) == fresh.visible_from(corner, SIZE)
-        for tile in data.floors:
-            assert worn.sight_line(corner, tile) == fresh.sight_line(corner, tile)
+        assert worn.sight.visible_from(corner, SIZE) == fresh.sight.visible_from(corner, SIZE)
+        for tile in fresh.floors:
+            assert worn.sight.sight_line(corner, tile) == fresh.sight.sight_line(corner, tile)
 
 
 @pytest.mark.parametrize("seed", range(4))
@@ -156,5 +154,5 @@ def test_everything_in_view_has_a_line_of_sight(seed: int) -> None:
             battle_map.damage(obstacle, 99)
         for tile in sorted(battle_map.floors)[:: 60 + seed]:
             near = [other for other in battle_map.floors if distance_squared(tile, other) <= 81]
-            lines = {other for other in near if battle_map.can_see(tile, other)}
-            assert battle_map.visible_from(tile, 9) == lines
+            lines = {other for other in near if battle_map.sight.can_see(tile, other)}
+            assert battle_map.sight.visible_from(tile, 9) == lines

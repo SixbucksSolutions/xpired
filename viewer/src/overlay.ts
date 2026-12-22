@@ -1,7 +1,7 @@
 import { BLAST_RADIUS } from "./attacks.ts";
 import { pathTo, sameTile, shotAt } from "./command.ts";
 import type { Position, UnitChoices } from "./events.ts";
-import { COLORS, FULL_CIRCLE, TILE, center, drawLabel } from "./paint.ts";
+import { COLORS, FULL_CIRCLE, HIGH_COVER, LOW_COVER, TILE, center, drawLabel } from "./paint.ts";
 import type { BattleState } from "./state.ts";
 import { known } from "./state.ts";
 
@@ -12,10 +12,10 @@ export interface Plan {
   readonly hover: Position | null;
 }
 
-/** How wide a cover mark is, by the height of the cover. */
+/** How wide a cover mark is, by how much the cover protects. */
 const SHIELDS: ReadonlyMap<number, number> = new Map([
-  [4, 0.3],
-  [8, 0.75],
+  [LOW_COVER, 0.3],
+  [HIGH_COVER, 0.75],
 ]);
 
 /** Which way each side of a tile lies, in the order the engine lists cover. */

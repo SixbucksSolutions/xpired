@@ -7,6 +7,7 @@ from hypothesis import strategies as st
 
 from xpired import typescript
 from xpired.battle import first_difference, replay
+from xpired.battle_map import BattleMap
 from xpired.bots import CAREFUL, Bot, play, view_for
 from xpired.codec import BadRecordingError, from_lines, to_lines
 from xpired.dice import MAX_SEED, Dice
@@ -19,7 +20,6 @@ from xpired.events import (
     UnitKilled,
     UnitMoved,
 )
-from xpired.grid import BattleMap
 from xpired.scenario import new_battle
 from xpired.terrain import ALIENS
 
@@ -108,7 +108,7 @@ def test_broken_recordings_are_refused(line: str) -> None:
 def test_bot_does_not_use_what_its_side_cannot_see() -> None:
     setup = new_battle(1)
     taken = {unit.position for unit in setup.units}
-    neighbors = BattleMap(setup.map).neighbors
+    neighbors = BattleMap(setup.map).paths.neighbors
     hidden = tuple(
         replace(unit, position=next(tile for tile, _ in neighbors(unit.position)))
         if unit.side == "aliens"

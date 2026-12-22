@@ -1,0 +1,25 @@
+"""The battlefield: its current state, with the answers about movement and sight."""
+
+from typing import override
+
+from xpired.grid import Grid
+from xpired.map_data import MapData
+from xpired.paths import Paths
+from xpired.sight import Sight
+
+
+class BattleMap(Grid):
+    """A grid that keeps what it knows about movement and sight up to date."""
+
+    def __init__(self, data: MapData) -> None:
+        super().__init__(data)
+        self.paths = Paths(self)
+        self.sight = Sight(self)
+
+    @override
+    def damage(self, obstacle_id: int, amount: int) -> int:
+        left = super().damage(obstacle_id, amount)
+        if left == 0:
+            self.paths.forget()
+            self.sight.forget_around(self.edges_of[obstacle_id])
+        return left

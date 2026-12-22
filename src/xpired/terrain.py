@@ -10,6 +10,7 @@ from collections.abc import Callable, Iterable, Sequence
 from math import isqrt
 from typing import NamedTuple
 
+from xpired.battle_map import BattleMap
 from xpired.dice import Dice
 from xpired.drawing import (
     ALIEN,
@@ -28,7 +29,7 @@ from xpired.drawing import (
     to_map,
     turn,
 )
-from xpired.grid import DIRECTIONS, HIGH, BattleMap, MapData, Position, distance_squared
+from xpired.map_data import DIRECTIONS, HIGH, MapData, Position, distance_squared
 from xpired.places.place import SAME, Place
 from xpired.places.theme import Theme
 from xpired.themes import THEMES
@@ -510,7 +511,7 @@ def problem_with(terrain: Terrain) -> str | None:
     if min(distance_squared(a, b) for a in soldiers for b in aliens) < SAFE_DISTANCE**2:
         return "the squads start too close together"
     start, end = soldiers[len(soldiers) // 2], aliens[len(aliens) // 2]
-    reach = battle_map.reach(start)
+    reach = battle_map.paths.reach(start)
     if any(tile not in reach for tile in battle_map.floors if battle_map.standable(tile)):
         return "part of the map cannot be reached"
     straight = 2 * isqrt(distance_squared(start, end))
@@ -518,7 +519,9 @@ def problem_with(terrain: Terrain) -> str | None:
         return "the way to the enemy is too long"
     step: Position | None = end
     while step is not None:
-        if not any(any(battle_map.cover_around(t)) for t in battle_map.reach(step, NEAR_COVER)):
+        if not any(
+            any(battle_map.cover_around(t)) for t in battle_map.paths.reach(step, NEAR_COVER)
+        ):
             return "there is no cover along the way"
         step = reach[step][1]
     return None

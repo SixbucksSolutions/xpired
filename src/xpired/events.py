@@ -8,9 +8,9 @@ The viewer's TypeScript types are generated from this file.
 from dataclasses import dataclass
 from typing import ClassVar, Literal
 
-from xpired.grid import MapData, Position
+from xpired.map_data import MapData, Position
 
-FORMAT = 3
+FORMAT = 4
 
 # Stands for a unit in what a side knows, when the side has not seen which one it was.
 UNKNOWN_UNIT = 0
@@ -52,6 +52,23 @@ class Weapon:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class Grenade:
+    """What a unit throws. The rules read these numbers and never the name.
+
+    - `reach` is how many tiles away it can land.
+    - `blast` says who gets hurt: everybody whose squared distance from it is at most this.
+    - `wall_blast` says the same for obstacles, which have to touch a tile that close.
+    """
+
+    name: str
+    reach: int
+    blast: int
+    damage: int
+    wall_blast: int
+    wall_damage: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class UnitSetup:
     id: int
     name: str
@@ -61,8 +78,8 @@ class UnitSetup:
     aim: int
     sight: int
     speed: int
-    grenades: int
     weapon: Weapon
+    grenades: tuple[Grenade, ...]
 
 
 # Orders
@@ -201,7 +218,10 @@ class ShooterRevealed:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ShotFired:
-    """A shot. The line it took starts or ends beside a unit that leaned out."""
+    """A shot. The line it took starts or ends beside a unit that leaned out.
+
+    `cover` is what the target's cover took off the chance to hit.
+    """
 
     tag: ClassVar[str] = "shot_fired"
     unit: int
@@ -221,6 +241,7 @@ class GrenadeExploded:
     tag: ClassVar[str] = "grenade_exploded"
     unit: int
     at: Position
+    blast: int
 
 
 @dataclass(frozen=True, slots=True)

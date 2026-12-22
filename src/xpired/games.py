@@ -23,7 +23,7 @@ from xpired.battle import (
 )
 from xpired.bots import HUNTER, Bot
 from xpired.events import FORMAT, Event, Order, Side, other_side
-from xpired.grid import Position, distance_squared
+from xpired.map_data import Position, distance_squared
 from xpired.scenario import new_battle
 
 PLAYER: Side = "soldiers"
@@ -94,7 +94,7 @@ class GameSummary:
 
 def choices_for(battle: Battle, unit: Unit) -> UnitChoices:
     ready = unit.actions > 0
-    reach = battle.map.reach(unit.position, unit.setup.speed, battle.occupied(unit.side))
+    reach = battle.map.paths.reach(unit.position, unit.setup.speed, battle.occupied(unit.side))
     return UnitChoices(
         unit=unit.id,
         actions=unit.actions,

@@ -65,7 +65,7 @@ folder keeps its older name, `XSpired`.
 - Loading, starting or restarting a battle MUST take less than half a second,
   even for the longest battle the rules allow. `tests/test_games.py` enforces it.
   The limit also applies to the wave 2 engine and the wave 3 graphics.
-- After changing `src/xpired/events.py` or `src/xpired/games.py`, run
+- After changing `map_data.py`, `events.py` or `games.py` in `src/xpired`, run
   `uv run xpired types`.
 - When a change means that old recordings can no longer be read, or no longer
   replay the same, `FORMAT` MUST be raised in `events.py` and in

@@ -4,8 +4,10 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from helpers import ladder
 from xpired import terrain
 from xpired.battle import Battle
+from xpired.battle_map import BattleMap
 from xpired.dice import MAX_SEED
 from xpired.drawing import (
     WATER,
@@ -13,7 +15,7 @@ from xpired.drawing import (
     to_map,
     turn,
 )
-from xpired.grid import LOW, NORTH_EDGE, WEST_EDGE, BattleMap, Edge, Link, Position
+from xpired.map_data import LOW, LOW_COVER, NORTH_EDGE, WEST_EDGE, Edge, Position
 from xpired.scenario import new_battle
 from xpired.terrain import generate, problem_with
 from xpired.themes import THEMES, TOWN
@@ -73,14 +75,18 @@ def test_turning_a_map_changes_nothing_about_how_it_plays(way: int) -> None:
         assert len(battle_map.floors) == 10 + 4
         assert len(battle_map.blocked) == 1
     costs = [
-        sorted(cost for start in battle_map.floors for cost, _ in battle_map.reach(start).values())
+        sorted(
+            cost
+            for start in battle_map.floors
+            for cost, _ in battle_map.paths.reach(start).values()
+        )
         for battle_map in (plain, turned)
     ]
     assert costs[0] == costs[1]
 
 
 def test_a_drawing_becomes_a_map() -> None:
-    battle_map = to_map(
+    shed = to_map(
         "Shed",
         ["._", f".{WATER}"],
         [
@@ -91,22 +97,23 @@ def test_a_drawing_becomes_a_map() -> None:
             "     ",
         ],
     )
-    assert Position(1, 1, 0) not in battle_map.floors
-    assert Position(1, 0, 1) in battle_map.floors
-    assert battle_map.links == (Link(a=Position(0, 0, 0), b=Position(1, 0, 1)),)
-    found = {(o.kind, o.edges[0]) for o in battle_map.obstacles if o.tile is None}
+    floors = BattleMap(shed).floors
+    assert Position(1, 1, 0) not in floors
+    assert Position(1, 0, 1) in floors
+    assert shed.links == (ladder(Position(0, 0, 0), Position(1, 0, 1)),)
+    found = {(o.kind, o.edge) for o in shed.obstacles if o.edge}
     assert ("wall", Edge(1, 0, 0, NORTH_EDGE)) in found
     assert ("window", Edge(1, 0, 0, WEST_EDGE)) in found
-    assert sum(o.kind == "parapet" and o.height == LOW for o in battle_map.obstacles) == 4
-    assert [o.tile for o in battle_map.obstacles if o.tile] == [Position(0, 1, 0)]
+    assert sum(o.kind == "parapet" and o.height == LOW for o in shed.obstacles) == 4
+    assert [o.tiles for o in shed.obstacles if o.tiles] == [(Position(0, 1, 0),)]
 
 
 def test_a_ditch_covers_from_the_sides_but_not_along_it() -> None:
     marks = ["       ", "       ", " m m m ", "       ", " m m m ", "       ", "       "]
     battle_map = BattleMap(to_map("Ditch", ["...", ";;;", "..."], marks))
     crouching = Position(1, 1, 0)
-    assert battle_map.cover(crouching, Position(1, 0, 0))[0] == LOW
-    assert battle_map.cover(crouching, Position(1, 2, 0))[0] == LOW
+    assert battle_map.cover(crouching, Position(1, 0, 0))[0] == LOW_COVER
+    assert battle_map.cover(crouching, Position(1, 2, 0))[0] == LOW_COVER
     assert battle_map.cover(crouching, Position(0, 1, 0))[0] == 0
 
 

@@ -30,10 +30,10 @@ function choicesFor(unit: number, actions = 2): UnitChoices {
     grenades: 1,
     steps: [
       { before: HOME, cost: 2, cover: [0, 0, 0, 0], to: [1, 0, 0] },
-      { before: [1, 0, 0], cost: 4, cover: [8, 0, 0, 0], to: [2, 0, 0] },
+      { before: [1, 0, 0], cost: 4, cover: [40, 0, 0, 0], to: [2, 0, 0] },
       { before: [2, 0, 0], cost: 8, cover: [0, 0, 0, 0], to: [2, 0, 1] },
     ],
-    shots: [{ chance: 65, cover: 4, critical: 10, flanked: false, target: 5 }],
+    shots: [{ chance: 65, cover: 20, critical: 10, flanked: false, target: 5 }],
     throws: [[5, 0, 0]],
     overwatch: true,
     reload: false,
@@ -50,8 +50,8 @@ function unitAt(id: number, position: Position): BattleState["units"] {
     aim: 65,
     sight: 11,
     speed: 14,
-    grenades: 0,
     weapon: RIFLE,
+    grenades: [],
   };
   return new Map([[id, { hp: 4, overwatch: false, position, setup }]]);
 }

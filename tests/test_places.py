@@ -6,6 +6,7 @@ from importlib import import_module
 import pytest
 
 import xpired.places
+from xpired.battle_map import BattleMap
 from xpired.drawing import (
     BLOCKS,
     GRASS,
@@ -18,7 +19,7 @@ from xpired.drawing import (
     to_map,
     turn,
 )
-from xpired.grid import BattleMap, Position
+from xpired.map_data import Position
 from xpired.places.place import LONGEST, SAME, Place, draw
 from xpired.themes import THEMES
 
@@ -82,7 +83,7 @@ def test_every_part_can_be_reached(place: Place) -> None:
     blank = " " * (2 * wide + 1)
     marks = [blank, blank, *(f"  {row}  " for row in place.rows), blank, blank]
     battle_map = BattleMap(to_map("Test", ["".join(row) for row in ground], marks))
-    reached = battle_map.reach(Position(0, 0, 0))
+    reached = battle_map.paths.reach(Position(0, 0, 0))
     missed = battle_map.floors - battle_map.blocked - set(reached)
     assert not missed, f"Nobody can get to {sorted(missed)}, counted with a tile around the place"
     assert place.roof == any(tile.level for tile in reached)

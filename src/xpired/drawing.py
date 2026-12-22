@@ -12,17 +12,24 @@ of two tiles with a window on its left, a hay bale and a doorway on its right:
 from collections.abc import Iterable, Iterator, Sequence
 from typing import NamedTuple
 
-from xpired.grid import (
+from xpired.map_data import (
+    ANYTHING,
     DIRECTIONS,
     HIGH,
+    HIGH_COVER,
     LOW,
+    LOW_COVER,
     NORTH_EDGE,
+    NOTHING,
+    STOREY,
     WEST_EDGE,
     Edge,
+    Level,
     Link,
     MapData,
     ObstacleData,
     Position,
+    TerrainType,
     edge_beside,
 )
 
@@ -40,6 +47,32 @@ DECK = "|"
 DIRT = "-"
 SAND = "'"
 SNOW = "*"
+ROOF = "^"
+
+# What each letter means to the rules: whether anybody can stand there, and what a step costs.
+TERRAIN = {
+    kind.letter: kind
+    for kind in (
+        TerrainType(letter=GRASS, name="grass", passable=True, cost=0),
+        TerrainType(letter=INDOORS, name="floor", passable=True, cost=0),
+        TerrainType(letter=TRACK, name="track", passable=True, cost=0),
+        TerrainType(letter=CROPS, name="crops", passable=True, cost=0),
+        TerrainType(letter=WATER, name="water", passable=False, cost=0),
+        TerrainType(letter=FORD, name="ford", passable=True, cost=0),
+        TerrainType(letter=CREEK, name="creek", passable=True, cost=0),
+        TerrainType(letter=STREET, name="street", passable=True, cost=0),
+        TerrainType(letter=PAVEMENT, name="pavement", passable=True, cost=0),
+        TerrainType(letter=COBBLES, name="cobbles", passable=True, cost=0),
+        TerrainType(letter=DECK, name="deck", passable=True, cost=0),
+        TerrainType(letter=DIRT, name="dirt", passable=True, cost=0),
+        TerrainType(letter=SAND, name="sand", passable=True, cost=0),
+        TerrainType(letter=SNOW, name="snow", passable=True, cost=0),
+        TerrainType(letter=ROOF, name="roof", passable=True, cost=0),
+    )
+}
+
+# What it costs to climb a ladder up or down.
+LADDER_COST = 4
 
 LADDER = "L"
 SOLDIER = "S"
@@ -158,30 +191,57 @@ def places(marks: Sequence[str], mark: str) -> list[Position]:
 
 def to_map(name: str, ground: Sequence[str], marks: Sequence[str]) -> MapData:
     """Turn a drawing of the ground and one of everything on it into a map."""
-    height, width = len(ground), len(ground[0])
-    land = [Position(x, y, 0) for y in range(height) for x in range(width) if ground[y][x] != WATER]
-    roof = {Position(x, y, 1) for x, y, _ in land if ground[y][x] == INDOORS}
-    found = [*_obstacles(marks), *_parapets(roof)]
+    roof = ["".join(ROOF if letter == INDOORS else NOTHING for letter in row) for row in ground]
+    on_roof = {
+        Position(x, y, 1)
+        for y, row in enumerate(roof)
+        for x, letter in enumerate(row)
+        if letter == ROOF
+    }
+    used = {letter for row in (*ground, *roof) for letter in row}
     return MapData(
         name=name,
-        width=width,
-        height=height,
-        levels=2,
-        ground=tuple(ground),
-        floors=(*land, *sorted(roof, key=lambda tile: (tile.y, tile.x))),
+        width=len(ground[0]),
+        height=len(ground),
+        terrain=tuple(kind for letter, kind in TERRAIN.items() if letter in used),
+        levels=(_level(ground, 0), _level(roof, STOREY)),
+        slopes=(),
         obstacles=tuple(
-            ObstacleData(
-                id=number, kind=kind.name, height=kind.height, hp=kind.hp, edges=edges, tile=tile
-            )
-            for number, (kind, edges, tile) in enumerate(found, start=1)
+            _obstacle(number, found)
+            for number, found in enumerate([*_obstacles(marks), *_parapets(on_roof)], start=1)
         ),
         links=tuple(
-            Link(a=foot, b=next(_roof_beside(foot, roof))) for foot in places(marks, LADDER)
+            Link(a=foot, b=next(_roof_beside(foot, on_roof)), kind="ladder", cost=LADDER_COST)
+            for foot in places(marks, LADDER)
         ),
+        structures=(),
     )
 
 
-type _Found = tuple[Kind, tuple[Edge, ...], Position | None]
+def _level(ground: Sequence[str], height: int) -> Level:
+    """Lay out a level that is equally high everywhere."""
+    return Level(
+        ground=tuple(ground),
+        heights=tuple(tuple(0 if at == NOTHING else height for at in row) for row in ground),
+    )
+
+
+type _Found = tuple[Kind, Position | Edge]
+
+
+def _obstacle(number: int, found: _Found) -> ObstacleData:
+    kind, place = found
+    return ObstacleData(
+        id=number,
+        kind=kind.name,
+        height=kind.height,
+        crossable=kind.height < HIGH,
+        cover=HIGH_COVER if kind.height >= HIGH else LOW_COVER,
+        hp=kind.hp,
+        toughness=ANYTHING,
+        tiles=(place,) if isinstance(place, Position) else (),
+        edge=place if isinstance(place, Edge) else None,
+    )
 
 
 def _obstacles(marks: Sequence[str]) -> Iterable[_Found]:
@@ -191,18 +251,16 @@ def _obstacles(marks: Sequence[str]) -> Iterable[_Found]:
             on_column, on_row = column % 2 == 1, row % 2 == 1
             if on_column and on_row:
                 if mark in BLOCKS:
-                    tile = Position(x, y, 0)
-                    edges = tuple(edge_beside(tile, dx, dy) for dx, dy in DIRECTIONS)
-                    yield BLOCKS[mark], edges, tile
+                    yield BLOCKS[mark], Position(x, y, 0)
             elif on_column != on_row and mark in WALLS:
-                yield WALLS[mark], (Edge(x, y, 0, NORTH_EDGE if on_column else WEST_EDGE),), None
+                yield WALLS[mark], Edge(x, y, 0, NORTH_EDGE if on_column else WEST_EDGE)
 
 
 def _parapets(roof: set[Position]) -> Iterable[_Found]:
     for tile in sorted(roof):
         for dx, dy in DIRECTIONS:
             if Position(tile.x + dx, tile.y + dy, 1) not in roof:
-                yield PARAPET, (edge_beside(tile, dx, dy),), None
+                yield PARAPET, edge_beside(tile, dx, dy)
 
 
 def _roof_beside(foot: Position, roof: set[Position]) -> Iterator[Position]:

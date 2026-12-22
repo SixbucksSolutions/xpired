@@ -1,3 +1,4 @@
+import { HIGH_COVER } from "./paint.ts";
 import type { Order, ShotChoice, UnitChoices } from "./events.ts";
 import type { BattleState } from "./state.ts";
 import { known } from "./state.ts";
@@ -41,7 +42,7 @@ function describeCover({ cover, flanked }: ShotChoice): string {
   if (flanked) {
     return "no cover";
   }
-  return cover === 8 ? "high cover" : "low cover";
+  return cover >= HIGH_COVER ? "high cover" : "low cover";
 }
 
 /** Show a line of text in place of the orders, with an optional button. */

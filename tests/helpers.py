@@ -1,17 +1,23 @@
 """Small battles for testing one rule at a time."""
 
 from xpired.battle import Battle
+from xpired.drawing import GRASS, LADDER_COST, ROOF, TERRAIN
 from xpired.events import FORMAT, BattleStarted, Side, UnitSetup, Weapon
-from xpired.grid import (
-    NORTH_EDGE,
-    WEST_EDGE,
+from xpired.map_data import (
+    ANYTHING,
+    HIGH,
+    HIGH_COVER,
+    LOW_COVER,
+    NOTHING,
+    STOREY,
     Edge,
+    Level,
     Link,
     MapData,
     ObstacleData,
     Position,
 )
-from xpired.weapons import RIFLE
+from xpired.weapons import FRAG, RIFLE
 
 
 def ground(x: int, y: int) -> Position:
@@ -19,24 +25,29 @@ def ground(x: int, y: int) -> Position:
 
 
 def wall(obstacle_id: int, edge: Edge, height: int, hp: int = 6) -> ObstacleData:
-    return ObstacleData(id=obstacle_id, kind="wall", height=height, hp=hp, edges=(edge,), tile=None)
+    return _obstacle(obstacle_id, edge, height, hp)
 
 
 def crate(obstacle_id: int, x: int, y: int, height: int, hp: int = 6) -> ObstacleData:
-    edges = (
-        Edge(x, y, 0, WEST_EDGE),
-        Edge(x + 1, y, 0, WEST_EDGE),
-        Edge(x, y, 0, NORTH_EDGE),
-        Edge(x, y + 1, 0, NORTH_EDGE),
-    )
+    return _obstacle(obstacle_id, ground(x, y), height, hp)
+
+
+def _obstacle(obstacle_id: int, place: Position | Edge, height: int, hp: int) -> ObstacleData:
     return ObstacleData(
         id=obstacle_id,
-        kind="crate",
+        kind="crate" if isinstance(place, Position) else "wall",
         height=height,
+        crossable=height < HIGH,
+        cover=HIGH_COVER if height >= HIGH else LOW_COVER,
         hp=hp,
-        edges=edges,
-        tile=ground(x, y),
+        toughness=ANYTHING,
+        tiles=(place,) if isinstance(place, Position) else (),
+        edge=place if isinstance(place, Edge) else None,
     )
+
+
+def ladder(a: Position, b: Position) -> Link:
+    return Link(a=a, b=b, kind="ladder", cost=LADDER_COST)
 
 
 def field(
@@ -46,28 +57,45 @@ def field(
     roof: tuple[Position, ...] = (),
     links: tuple[Link, ...] = (),
 ) -> MapData:
-    floors = tuple(ground(x, y) for y in range(height) for x in range(width))
+    def upstairs(x: int, y: int) -> bool:
+        return Position(x, y, 1) in roof
+
+    columns, rows = range(width), range(height)
     return MapData(
         name="Test field",
         width=width,
         height=height,
-        levels=2,
-        ground=("." * width,) * height,
-        floors=floors + roof,
+        terrain=(TERRAIN[GRASS], TERRAIN[ROOF]),
+        levels=(
+            Level(ground=(GRASS * width,) * height, heights=((0,) * width,) * height),
+            Level(
+                ground=tuple(
+                    "".join(ROOF if upstairs(x, y) else NOTHING for x in columns) for y in rows
+                ),
+                heights=tuple(
+                    tuple(STOREY if upstairs(x, y) else 0 for x in columns) for y in rows
+                ),
+            ),
+        ),
+        slopes=(),
         obstacles=obstacles,
         links=links,
+        structures=(),
     )
 
 
 def unit(
-    unit_id: int, side: Side, position: Position, weapon: Weapon = RIFLE, **changes: int
+    unit_id: int,
+    side: Side,
+    position: Position,
+    weapon: Weapon = RIFLE,
+    **changes: int,
 ) -> UnitSetup:
     values = {
         "hp": 5,
         "aim": 70,
         "sight": 10,
         "speed": 12,
-        "grenades": 1,
     }
     return UnitSetup(
         id=unit_id,
@@ -75,6 +103,7 @@ def unit(
         side=side,
         position=position,
         weapon=weapon,
+        grenades=(FRAG,),
         **(values | changes),
     )
 

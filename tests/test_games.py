@@ -31,7 +31,7 @@ from xpired.events import (
     UnitMoved,
 )
 from xpired.games import GameError, Games, PlayerUpdate, UnitChoices
-from xpired.grid import HIGH, Position
+from xpired.map_data import HIGH, Position
 from xpired.scenario import new_battle
 
 LOAD_LIMIT_SECONDS = 0.5

@@ -1,9 +1,9 @@
 """Who fights: four soldiers against five aliens, on a different map for every seed."""
 
 from xpired.events import FORMAT, BattleStarted, UnitSetup, Weapon
-from xpired.grid import Position
+from xpired.map_data import Position
 from xpired.terrain import generate
-from xpired.weapons import AUTOCANNON, RIFLE, SHARD_GUN, SHOTGUN, SNIPER_RIFLE
+from xpired.weapons import AUTOCANNON, FRAG, RIFLE, SHARD_GUN, SHOTGUN, SNIPER_RIFLE
 
 MAX_TURNS = 20
 # Everybody sees less far than in XCOM on purpose, and aliens see a little farther than soldiers.
@@ -27,8 +27,8 @@ def _soldier(unit_id: int, name: str, position: Position, weapon: Weapon) -> Uni
         aim=70,
         sight=9,
         speed=12,
-        grenades=1,
         weapon=weapon,
+        grenades=(FRAG,),
     )
 
 
@@ -42,8 +42,8 @@ def _alien(unit_id: int, name: str, position: Position) -> UnitSetup:
         aim=65,
         sight=11,
         speed=14,
-        grenades=0,
         weapon=SHARD_GUN,
+        grenades=(),
     )
 
 

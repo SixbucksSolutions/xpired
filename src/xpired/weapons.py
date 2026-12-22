@@ -4,7 +4,7 @@ The numbers start from what works in the XCOM games, scaled to our shorter sight
 autocannon's lower aim is our own, because without it nobody would carry a rifle.
 """
 
-from xpired.events import Weapon
+from xpired.events import Grenade, Weapon
 
 # Good at any range, and still accurate after a move.
 RIFLE = Weapon(
@@ -85,3 +85,5 @@ SHARD_GUN = Weapon(
     cover_damage=3,
     tears=False,
 )
+
+FRAG = Grenade(name="frag grenade", reach=7, blast=4, damage=3, wall_blast=2, wall_damage=8)

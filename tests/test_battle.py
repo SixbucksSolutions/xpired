@@ -4,6 +4,7 @@ import pytest
 
 from helpers import battle, crate, field, ground, unit, wall
 from xpired.battle import IllegalOrderError, shot_odds
+from xpired.battle_map import BattleMap
 from xpired.events import (
     EndTurn,
     Event,
@@ -21,7 +22,7 @@ from xpired.events import (
     UnitSpotted,
     Weapon,
 )
-from xpired.grid import HIGH, LOW, WEST_EDGE, BattleMap, Edge
+from xpired.map_data import HIGH, LOW, WEST_EDGE, Edge
 from xpired.weapons import RIFLE
 
 

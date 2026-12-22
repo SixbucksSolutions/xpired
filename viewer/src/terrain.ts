@@ -2,15 +2,17 @@
 
 import { sameTile } from "./command.ts";
 import type { Scene } from "./draw.ts";
-import type { MapData, Position } from "./events.ts";
+import type { Edge, MapData, Position } from "./events.ts";
 import { BLOCKS, GROUND, PLAIN_BLOCK, WALLS } from "./looks.ts";
-import { COLORS, FULL_CIRCLE, TILE, center, tileNumber } from "./paint.ts";
+import { COLORS, FULL_CIRCLE, HIGH_COVER, TILE, center, tileNumber } from "./paint.ts";
 import type { BattleState, Obstacle } from "./state.ts";
 
 const HIGH = 8;
 const WEST_EDGE = 0;
 
-const WATER = "~";
+/** The letter of a place without a tile. */
+const NOTHING = " ";
+
 function fillTile(
   context: CanvasRenderingContext2D,
   [x, y]: Position,
@@ -43,7 +45,7 @@ function drawTexture(context: CanvasRenderingContext2D, [x, y]: Position, ground
   } else if (ground === "#") {
     context.fillRect(left, top + TILE / 2, TILE, 1);
     context.fillRect(left + TILE / 2, top, 1, TILE);
-  } else if (ground === WATER) {
+  } else if (ground === "~") {
     context.fillRect(left + 4, top + 9, 12, 2);
     context.fillRect(left + 14, top + 20, 12, 2);
   } else if (ground === ";") {
@@ -65,23 +67,26 @@ function drawTexture(context: CanvasRenderingContext2D, [x, y]: Position, ground
   }
 }
 
+/** Return the letter of what a tile is made of. */
+function groundOf({ levels }: MapData, [x, y, level]: Position): string {
+  return levels[level]?.ground[y]?.[x] ?? NOTHING;
+}
+
 /** Return every tile to draw on a level. Water counts, though nobody can stand on it. */
 function tilesOn(map: MapData, level: number): readonly Position[] {
-  if (level > 0) {
-    return map.floors.filter((tile) => tile[2] === level);
-  }
-  return map.ground.flatMap((row, y) => Array.from(row, (_letter, x): Position => [x, y, 0]));
+  const rows = map.levels[level]?.ground ?? [];
+  return rows
+    .flatMap((row, y) => Array.from(row, (_letter, x): Position => [x, y, level]))
+    .filter((tile) => groundOf(map, tile) !== NOTHING);
 }
 
 export function drawTiles(context: CanvasRenderingContext2D, scene: Scene, level: number): void {
   const { map, perspective } = scene;
   for (const tile of tilesOn(map, level)) {
     const [x, y] = tile;
-    const ground = map.ground[y]?.[x] ?? ".";
-    fillTile(context, tile, level > 0 ? COLORS.roof : (GROUND.get(ground) ?? COLORS.grass));
-    if (level === 0) {
-      drawTexture(context, tile, ground);
-    }
+    const ground = groundOf(map, tile);
+    fillTile(context, tile, GROUND.get(ground) ?? COLORS.grass);
+    drawTexture(context, tile, ground);
     if (perspective === "everything") {
       tintSight(context, scene, tile);
     }
@@ -92,9 +97,10 @@ export function drawTiles(context: CanvasRenderingContext2D, scene: Scene, level
 }
 
 /** Return the tiles that decide whether a tile is in view. */
-function tilesToSee({ ground }: MapData, tile: Position): readonly Position[] {
+function tilesToSee(map: MapData, tile: Position): readonly Position[] {
   const [x, y, level] = tile;
-  if (level > 0 || ground[y]?.[x] !== WATER) {
+  const letter = groundOf(map, tile);
+  if (map.terrain.some((terrain) => terrain.letter === letter && terrain.passable)) {
     return [tile];
   }
   // Nobody can stand in water, so it is as clear as the ground beside it.
@@ -104,7 +110,7 @@ function tilesToSee({ ground }: MapData, tile: Position): readonly Position[] {
     [x, y - 1, level],
     [x, y + 1, level],
   ];
-  return beside.filter(([column, row]) => ground[row]?.[column] !== undefined);
+  return beside.filter((near) => groundOf(map, near) !== NOTHING);
 }
 
 /** Dim what one side cannot see now, and hide most of what it has never seen. */
@@ -159,20 +165,22 @@ function drawBlock(context: CanvasRenderingContext2D, { data }: Obstacle, tile: 
   context.fill();
 }
 
-function drawWall(context: CanvasRenderingContext2D, { data }: Obstacle): void {
+function drawWall(
+  context: CanvasRenderingContext2D,
+  { data }: Obstacle,
+  [x, y, , axis]: Edge,
+): void {
   const high = data.height === HIGH;
   const [color, width] = WALLS.get(data.kind) ?? (high ? [COLORS.wall, 5] : [COLORS.low, 3]);
   context.strokeStyle = color;
   context.lineWidth = width;
   context.lineCap = high ? "square" : "butt";
   context.beginPath();
-  for (const [x, y, , axis] of data.edges) {
-    context.moveTo(x * TILE, y * TILE);
-    if (axis === WEST_EDGE) {
-      context.lineTo(x * TILE, (y + 1) * TILE);
-    } else {
-      context.lineTo((x + 1) * TILE, y * TILE);
-    }
+  context.moveTo(x * TILE, y * TILE);
+  if (axis === WEST_EDGE) {
+    context.lineTo(x * TILE, (y + 1) * TILE);
+  } else {
+    context.lineTo((x + 1) * TILE, y * TILE);
   }
   context.stroke();
 }
@@ -180,9 +188,9 @@ function drawWall(context: CanvasRenderingContext2D, { data }: Obstacle): void {
 /** Name what stands on a tile and say how well it protects, or return nothing. */
 export function nameOf(state: BattleState, tile: Position): string {
   for (const { data } of state.obstacles.values()) {
-    if (data.tile !== null && sameTile(data.tile, tile)) {
+    if (data.tiles.some((covered) => sameTile(covered, tile))) {
       const name = data.kind.charAt(0).toUpperCase() + data.kind.slice(1);
-      return `${name}, ${data.height === HIGH ? "high" : "low"} cover`;
+      return `${name}, ${data.cover >= HIGH_COVER ? "high" : "low"} cover`;
     }
   }
   return "";
@@ -194,13 +202,13 @@ export function drawObstacles(
   level: number,
 ): void {
   for (const obstacle of state.obstacles.values()) {
-    if (obstacle.data.edges[0]?.[2] === level) {
-      context.globalAlpha = 0.45 + (0.55 * obstacle.hp) / obstacle.data.hp;
-      if (obstacle.data.tile === null) {
-        drawWall(context, obstacle);
-      } else {
-        drawBlock(context, obstacle, obstacle.data.tile);
-      }
+    const { edge, tiles, hp } = obstacle.data;
+    context.globalAlpha = 0.45 + (0.55 * obstacle.hp) / hp;
+    if (edge !== null && edge[2] === level) {
+      drawWall(context, obstacle, edge);
+    }
+    for (const tile of tiles.filter((covered) => covered[2] === level)) {
+      drawBlock(context, obstacle, tile);
     }
   }
   context.globalAlpha = 1;

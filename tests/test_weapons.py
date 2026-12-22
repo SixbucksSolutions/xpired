@@ -4,8 +4,9 @@ import pytest
 
 from helpers import battle, field, ground, unit, wall
 from xpired.battle import Battle, IllegalOrderError, critical_chance, has_shot, shot_odds
+from xpired.battle_map import BattleMap
 from xpired.events import EndTurn, Move, ObstacleDamaged, Overwatch, Shoot, ShotFired, Weapon
-from xpired.grid import HIGH, WEST_EDGE, BattleMap, Edge
+from xpired.map_data import HIGH, WEST_EDGE, Edge
 from xpired.weapons import AUTOCANNON, RIFLE, SHOTGUN, SNIPER_RIFLE
 
 WEAPONS = (RIFLE, SHOTGUN, SNIPER_RIFLE, AUTOCANNON)
