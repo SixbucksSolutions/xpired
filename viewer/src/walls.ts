@@ -8,12 +8,12 @@ import type { Obstacle } from "./state.ts";
 const HIGH = 8;
 export const WEST_EDGE = 0;
 
-/** Draw an open door as a leaf that has swung away from its doorway. */
+/** Draw an open door as a leaf that has swung away from its doorway, at an angle to all walls. */
 function drawOpenDoor(context: CanvasRenderingContext2D, [x, y, , axis]: Edge): void {
-  const length = TILE * 0.7;
-  const across = axis === WEST_EDGE;
+  const [across, along] = [0.6 * TILE, 0.35 * TILE];
+  const [dx, dy] = axis === WEST_EDGE ? [across, along] : [along, across];
   context.moveTo(x * TILE, y * TILE);
-  context.lineTo(x * TILE + (across ? length : 0), y * TILE + (across ? 0 : length));
+  context.lineTo(x * TILE + dx, y * TILE + dy);
 }
 
 export function drawWall(

@@ -254,12 +254,13 @@ canvas {
 
 .legend .door {
   height: 5px;
-  background: linear-gradient(90deg, #c8793a 33%, #6f8fae 33% 66%, #5fd0c0 66%);
+  background: linear-gradient(90deg, #c8793a 33%, #6f8fae 33% 66%, #b78fe0 66%);
 }
 
 .legend .open-door {
-  border-left: 5px solid #c8793a;
-  border-radius: 0;
+  height: 5px;
+  background: #c8793a;
+  transform: rotate(60deg);
 }
 
 .legend .hedge {
