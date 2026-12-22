@@ -43,10 +43,14 @@ async function begin(): Promise<void> {
   );
 }
 
+/** Start the battle on screen again. A seed the person typed gives the same kind of battle there. */
 async function restart(): Promise<void> {
   const battle = current();
+  const typed = page.seed.value !== "";
   if (battle?.played === true) {
-    await openGame(await startGame(battle.seed));
+    await openGame(await startGame(typed ? takeSeed() : battle.seed));
+  } else if (typed) {
+    await watchBots();
   } else {
     playback.goTo(0);
     playback.play();
