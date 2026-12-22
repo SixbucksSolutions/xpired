@@ -178,6 +178,8 @@ function drawWall(
   context.strokeStyle = color;
   context.lineWidth = width;
   context.lineCap = high ? "square" : "butt";
+  // Dots show that everybody can see through it.
+  context.setLineDash(data.height === 0 ? [3, 3] : []);
   context.beginPath();
   context.moveTo(x * TILE, y * TILE);
   if (axis === WEST_EDGE) {
@@ -186,6 +188,7 @@ function drawWall(
     context.lineTo((x + 1) * TILE, y * TILE);
   }
   context.stroke();
+  context.setLineDash([]);
 }
 
 /** Say whether an obstacle is at a point on a level, which is measured in tiles. */

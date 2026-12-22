@@ -22,6 +22,7 @@ HIGH = 8
 STOREY = 8
 
 # What cover takes off the chance to hit somebody behind it.
+POOR_COVER = 10
 LOW_COVER = 20
 HIGH_COVER = 40
 

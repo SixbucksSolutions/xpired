@@ -105,4 +105,6 @@ export const WALLS: ReadonlyMap<string, readonly [color: string, width: number]>
   ["mud wall", ["#b98a5e", 5]],
   ["trellis", ["#7f9a5a", 2]],
   ["wooden wall", ["#b98d5a", 5]],
+  ["wire fence", ["#aab7c0", 2]],
+  ["iron bars", ["#8d9aa6", 4]],
 ]);

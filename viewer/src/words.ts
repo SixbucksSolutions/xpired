@@ -1,5 +1,5 @@
 import type { BattleEnded, Event, ShotFired, Side } from "./events.ts";
-import { HIGH_COVER } from "./paint.ts";
+import { HIGH_COVER, LOW_COVER } from "./paint.ts";
 import type { BattleState } from "./state.ts";
 import { known } from "./state.ts";
 
@@ -33,6 +33,9 @@ export const SIDE_NAMES = { aliens: "Aliens", soldiers: "Soldiers" } as const;
 const TOUGHNESS = ["anything can break it", "only explosions can break it", "nothing can break it"];
 
 export function describeCover(cover: number): string {
+  if (cover < LOW_COVER) {
+    return "poor cover";
+  }
   return cover >= HIGH_COVER ? "high cover" : "low cover";
 }
 

@@ -49,6 +49,11 @@ void test("Pointing at something says how well it protects and what breaks it", 
   assert.equal(nameOf(state, [1.9, 3.5], 0), "Wall, high cover, only explosions can break it");
   assert.equal(nameOf(state, [5.5, 5.5], 0), "Boulder, low cover, nothing can break it");
   assert.equal(nameOf(state, [1.5, 3.5], 0), "");
+  const fence = { ...wall, kind: "wire fence", height: 0, cover: 10, toughness: 0 };
+  assert.equal(
+    nameOf(stateWith(fence), [2, 3.5], 0),
+    "Wire fence, poor cover, anything can break it",
+  );
   assert.equal(nameOf(state, [2.1, 4.5], 0), "");
   assert.equal(nameOf(state, [2.5, 3.5], 1), "");
 });

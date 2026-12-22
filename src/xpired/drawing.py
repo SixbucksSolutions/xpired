@@ -22,6 +22,7 @@ from xpired.map_data import (
     LOW_COVER,
     NORTH_EDGE,
     NOTHING,
+    POOR_COVER,
     STOREY,
     UNBREAKABLE,
     WEST_EDGE,
@@ -86,11 +87,25 @@ WAYS = 8
 SIDEWAYS = 4
 
 
+# The height of something tall that everybody sees and shoots through.
+SEE_THROUGH = 0
+
+
 class Kind(NamedTuple):
     name: str
     height: int
     hp: int
     toughness: int = ANYTHING
+
+    @property
+    def crossable(self) -> bool:
+        return SEE_THROUGH < self.height < HIGH
+
+    @property
+    def cover(self) -> int:
+        if self.height == SEE_THROUGH:
+            return POOR_COVER
+        return HIGH_COVER if self.height >= HIGH else LOW_COVER
 
 
 WALLS = {
@@ -107,6 +122,8 @@ WALLS = {
     "{": Kind("canvas", HIGH, 1),
     "#": Kind("mud wall", HIGH, 8, EXPLOSIONS),
     ":": Kind("trellis", LOW, 1),
+    "*": Kind("wire fence", SEE_THROUGH, 2),
+    "]": Kind("iron bars", SEE_THROUGH, 4, EXPLOSIONS),
 }
 BLOCKS = {
     "a": Kind("altar", LOW, 8),
@@ -238,8 +255,8 @@ def _obstacle(number: int, found: _Found) -> ObstacleData:
         id=number,
         kind=kind.name,
         height=kind.height,
-        crossable=kind.height < HIGH,
-        cover=HIGH_COVER if kind.height >= HIGH else LOW_COVER,
+        crossable=kind.crossable,
+        cover=kind.cover,
         hp=kind.hp,
         toughness=kind.toughness,
         tiles=(place,) if isinstance(place, Position) else (),

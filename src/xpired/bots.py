@@ -33,7 +33,7 @@ from xpired.events import (
     ThrowGrenade,
     UnitSetup,
 )
-from xpired.map_data import HIGH_COVER, Position, distance_squared
+from xpired.map_data import HIGH_COVER, LOW_COVER, Position, distance_squared
 
 # A grenade is worth it for two hits, one kill, or when no shot is any good.
 WORTH_A_GRENADE = 2
@@ -227,7 +227,9 @@ class Bot:
 
         def score(tile: Position) -> tuple[int, Position]:
             cover, _ = view.map.cover(tile, goal)
-            return to_goal[tile][0] - (3 if cover >= HIGH_COVER else 2 if cover else 0), tile
+            return to_goal[tile][0] - (
+                3 if cover >= HIGH_COVER else 2 if cover >= LOW_COVER else 0
+            ), tile
 
         best = min(
             (tile for tile in reach if tile in to_goal),

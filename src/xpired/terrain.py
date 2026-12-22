@@ -29,7 +29,7 @@ from xpired.drawing import (
     to_map,
     turn,
 )
-from xpired.map_data import DIRECTIONS, HIGH, MapData, Position, distance_squared
+from xpired.map_data import DIRECTIONS, MapData, Position, distance_squared
 from xpired.places.place import SAME, Place
 from xpired.places.theme import Theme
 from xpired.themes import THEMES
@@ -493,7 +493,7 @@ def _fill_pockets(land: _Land) -> None:
         for dx, dy in DIRECTIONS:
             beside = (x + dx, y + dy)
             wall = WALLS.get(land.marks[2 * y + 1 + dy][2 * x + 1 + dx])
-            blocked = wall is not None and wall.height == HIGH
+            blocked = wall is not None and not wall.crossable
             if land.inside(beside) and beside not in reached and not blocked and not solid(beside):
                 reached.add(beside)
                 queue.append(beside)

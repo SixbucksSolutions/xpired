@@ -4,7 +4,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from helpers import ladder
+from helpers import battle, ladder, unit
 from xpired import terrain
 from xpired.battle import Battle
 from xpired.battle_map import BattleMap
@@ -15,7 +15,8 @@ from xpired.drawing import (
     to_map,
     turn,
 )
-from xpired.map_data import LOW, LOW_COVER, NORTH_EDGE, WEST_EDGE, Edge, Position
+from xpired.events import EndTurn, Shoot, ShotFired
+from xpired.map_data import LOW, LOW_COVER, NORTH_EDGE, POOR_COVER, WEST_EDGE, Edge, Position
 from xpired.scenario import new_battle
 from xpired.terrain import generate, problem_with
 from xpired.themes import THEMES, TOWN
@@ -106,6 +107,48 @@ def test_a_drawing_becomes_a_map() -> None:
     assert ("window", Edge(1, 0, 0, WEST_EDGE)) in found
     assert sum(o.kind == "parapet" and o.height == LOW for o in shed.obstacles) == 4
     assert [o.tiles for o in shed.obstacles if o.tiles] == [(Position(0, 1, 0),)]
+
+
+@pytest.mark.parametrize("bars", "*]")
+def test_people_see_through_a_tall_fence_that_nobody_can_cross(bars: str) -> None:
+    blank = " " * 11
+    # The fence runs from top to bottom, between the third and the fourth column.
+    marks = [blank if row % 2 == 0 else f"      {bars}    " for row in range(11)]
+    battle_map = BattleMap(to_map("Fence", ["....."] * 5, marks))
+    here, there = Position(2, 2, 0), Position(3, 2, 0)
+    assert battle_map.cover(here, there)[0] == POOR_COVER
+    assert battle_map.cover_around(there) == (0, 0, 0, POOR_COVER)
+    assert set(battle_map.paths.reach(here)) == {
+        Position(x, y, 0) for x in range(3) for y in range(5)
+    }
+    for tile in battle_map.floors:
+        # Nobody leans out beside it, because nobody has to.
+        assert battle_map.sight.sight_points(tile) == (tile,)
+        assert battle_map.sight.visible_from(tile, 9) == battle_map.floors
+        assert battle_map.sight.sight_line(here, tile) == (here, tile)
+
+
+@pytest.mark.parametrize("bars", "*]")
+def test_nobody_leans_through_a_tall_fence(bars: str) -> None:
+    blank = " " * 7
+    # The wall is to the right of the middle tile. The fence closes it off above and below.
+    marks = [blank, blank, f"   {bars}   ", "    |  ", f"   {bars}   ", blank, blank]
+    middle = Position(1, 1, 0)
+    fenced = BattleMap(to_map("Fenced", ["..."] * 3, marks))
+    assert fenced.sight.sight_points(middle) == (middle,)
+    opened = BattleMap(to_map("Open", ["..."] * 3, [row.replace(bars, " ") for row in marks]))
+    assert len(opened.sight.sight_points(middle)) == 3
+
+
+def test_two_squads_can_shoot_each_other_through_a_wire_fence() -> None:
+    blank = " " * 25
+    marks = [blank if row % 2 == 0 else f"{'*':>13}{' ' * 12}" for row in range(25)]
+    data = to_map("Fence", ["." * 12] * 12, marks)
+    soldier = unit(1, "soldiers", Position(3, 5, 0), hp=99)
+    fight = battle(data, soldier, unit(2, "aliens", Position(6, 5, 0), hp=99))
+    fired = [*fight.submit(Shoot(1, 2)), *fight.submit(EndTurn()), *fight.submit(Shoot(2, 1))]
+    shots = [event for event in fired if isinstance(event, ShotFired)]
+    assert [(shot.unit, shot.cover) for shot in shots] == [(1, POOR_COVER), (2, 0)]
 
 
 def test_a_ditch_covers_from_the_sides_but_not_along_it() -> None:
