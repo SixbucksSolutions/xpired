@@ -208,7 +208,7 @@ function drawWall(
   context.lineWidth = width;
   context.lineCap = high ? "square" : "butt";
   // Dots show that everybody can see through it. Glass is a thin solid line instead.
-  context.setLineDash(data.height === 0 && !data.shatters ? [3, 3] : []);
+  context.setLineDash(data.height === 0 && !data.glass ? [3, 3] : []);
   context.beginPath();
   context.moveTo(x * TILE, y * TILE);
   if (axis === WEST_EDGE) {
@@ -255,7 +255,10 @@ export function nameOf(state: BattleState, point: Point, level: number): string 
   if (data === undefined) {
     return "";
   }
-  const breaks = data.shatters ? "any shot through it breaks it" : describeToughness(data.toughness);
+  const breaks =
+    data.glass && data.height === 0
+      ? "any shot through it breaks it"
+      : describeToughness(data.toughness);
   return `${capitalized(data.kind)}, ${describeCover(data.cover)}, ${breaks}`;
 }
 

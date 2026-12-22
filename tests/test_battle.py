@@ -336,8 +336,14 @@ def test_glass_changes_nothing_about_the_shot_itself() -> None:
 
 
 def test_a_wire_fence_does_not_shatter() -> None:
-    fence = replace(pane(1, Edge(7, 5, 0, WEST_EDGE)), cover=POOR_COVER, shatters=False)
+    fence = replace(pane(1, Edge(7, 5, 0, WEST_EDGE)), cover=POOR_COVER, glass=False)
     fight = battle(field(fence), soldier(2, 5), alien(9, 5, hp=99))
+    assert damaged(fight.submit(Shoot(1, 2))) == []
+
+
+def test_a_shot_through_a_window_leaves_the_wall_below_it() -> None:
+    window = replace(wall(1, Edge(7, 5, 0, WEST_EDGE), LOW), glass=True)
+    fight = battle(field(window), soldier(2, 5), alien(9, 5, hp=99))
     assert damaged(fight.submit(Shoot(1, 2))) == []
 
 

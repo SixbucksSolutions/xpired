@@ -29,10 +29,10 @@ These rules go with it:
   name or letter.
 - Movement, sight and cover MUST NOT read structures.
 - A level MUST NOT be used to work out how high a tile is.
-- Something that `shatters` MUST have a height and a cover of 0. Every shot that goes through it
-  breaks it, whatever the shot's result. Glass from the floor to the ceiling does that. A wire
-  fence also has a height of 0, but bullets pass through it, so the rules need a field that tells
-  the two apart.
+- `glass` says that an obstacle has glass in it, as a window has above its low wall. With a height
+  of 0, there is nothing but glass. Then the cover MUST be 0, and every shot that goes through it
+  breaks it, whatever the shot's result. A wire fence also has a height of 0, but bullets pass
+  through it, so the rules need a field that tells the two apart.
 
 `grid.py` puts the separate lists together into one answer for each tile and each edge.
 `paths.py` answers questions about movement and `sight.py` about sight.

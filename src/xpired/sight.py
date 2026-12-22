@@ -425,8 +425,8 @@ class Sight:
     def shattered_by(self, start: Position, end: Position) -> tuple[int, ...]:
         """Return the IDs of what a shot along a clear line shatters, in the order it gets there.
 
-        At a corner, a shot takes a way around that is open and has nothing on it that shatters.
-        If there is none, everything on the open ways shatters.
+        At a corner, a shot takes a way around that is open and has no glass wall on it.
+        If there is none, every glass wall on the open ways shatters.
         """
         length, steps = _route(end.x - start.x, end.y - start.y)
         eyes = self._eyes[start]
@@ -451,13 +451,14 @@ class Sight:
         return bool(self._slices.get(height, 0) >> bit & 1)
 
     def _shattering_on(self, edge: Edge, height: int) -> Iterable[int]:
-        """List what shatters on an edge at a height, on any level. It is as tall as a high wall."""
+        """List the glass walls on an edge at a height. They are as tall as a high wall."""
         for level in range(self._grid.levels):
             there = edge._replace(level=level)
             barrier = self._grid.barriers.get(there)
             surface = self._grid.surface_at(there) if barrier else None
             if barrier and surface is not None and surface <= height < surface + HIGH:
-                yield from (i for i in barrier.owners if self._grid.obstacles[i].shatters)
+                owners = (self._grid.obstacles[owner] for owner in barrier.owners)
+                yield from (one.id for one in owners if one.glass and not one.height)
 
     def can_see(self, a: Position, b: Position) -> bool:
         """Say whether units on two tiles could see each other in good light."""

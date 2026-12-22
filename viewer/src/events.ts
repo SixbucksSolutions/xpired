@@ -45,7 +45,7 @@ export interface ObstacleData {
   readonly cover: number;
   readonly hp: number;
   readonly toughness: number;
-  readonly shatters: boolean;
+  readonly glass: boolean;
   readonly tiles: readonly Position[];
   readonly edge: Edge | null;
 }

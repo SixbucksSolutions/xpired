@@ -138,7 +138,7 @@ def _panes(grid: Grid, edge: Edge, height: Fraction) -> Iterator[int]:
     """List what shatters on an edge, which reaches from the surface up to 8 above it."""
     for obstacle in grid.obstacles.values():
         for own in grid.edges_of[obstacle.id]:
-            if obstacle.shatters and own._replace(level=0) == edge:
+            if obstacle.glass and obstacle.height == 0 and own._replace(level=0) == edge:
                 bottom = grid.surface_at(own)
                 if bottom is not None and bottom <= height < bottom + 8:
                     yield obstacle.id

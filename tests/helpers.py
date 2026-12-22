@@ -35,7 +35,7 @@ def wall(
 def pane(obstacle_id: int, edge: Edge, hp: int = 1) -> ObstacleData:
     """Put a glass wall on an edge."""
     solid = wall(obstacle_id, edge, 0, hp)
-    return replace(solid, kind="glass wall", crossable=False, cover=0, shatters=True)
+    return replace(solid, kind="glass wall", crossable=False, cover=0, glass=True)
 
 
 def crate(obstacle_id: int, x: int, y: int, height: int, hp: int = 6) -> ObstacleData:
@@ -53,7 +53,7 @@ def _obstacle(
         cover=HIGH_COVER if height >= HIGH else LOW_COVER,
         hp=hp,
         toughness=toughness,
-        shatters=False,
+        glass=False,
         tiles=(place,) if isinstance(place, Position) else (),
         edge=place if isinstance(place, Edge) else None,
     )
