@@ -29,8 +29,10 @@ from xpired.map_data import (
     MapData,
     ObstacleData,
     Position,
+    Structure,
     TerrainType,
     edge_beside,
+    positions,
 )
 
 GRASS = "."
@@ -171,6 +173,13 @@ BLOCKS = {
 PARAPET = Kind("parapet", LOW, 6)
 
 
+class Building(NamedTuple):
+    """The name of a building and a drawing of its roof, as large as the whole map."""
+
+    name: str
+    roof: Sequence[str]
+
+
 def turn(rows: Sequence[str], way: int) -> list[str]:
     """Turn or mirror a drawing. Way 0 leaves it as it is."""
     turned = ["".join(column) for column in zip(*rows, strict=True)] if way & 4 else list(rows)
@@ -189,16 +198,25 @@ def places(marks: Sequence[str], mark: str) -> list[Position]:
     ]
 
 
-def to_map(name: str, ground: Sequence[str], marks: Sequence[str]) -> MapData:
-    """Turn a drawing of the ground and one of everything on it into a map."""
-    roof = ["".join(ROOF if letter == INDOORS else NOTHING for letter in row) for row in ground]
-    on_roof = {
-        Position(x, y, 1)
-        for y, row in enumerate(roof)
-        for x, letter in enumerate(row)
-        if letter == ROOF
-    }
+def to_map(
+    name: str, ground: Sequence[str], marks: Sequence[str], buildings: Sequence[Building] = ()
+) -> MapData:
+    """Turn a drawing of the ground, one of everything on it and the buildings into a map."""
+    letters = {tile: letter for building in buildings for tile, letter in _roof_of(building)}
+    roof = [
+        "".join(letters.get(Position(x, y, 1), NOTHING) for x in range(len(row)))
+        for y, row in enumerate(ground)
+    ]
+    on_roof = set(letters)
     used = {letter for row in (*ground, *roof) for letter in row}
+    obstacles = tuple(
+        _obstacle(number, found)
+        for number, found in enumerate([*_obstacles(marks), *_parapets(on_roof)], start=1)
+    )
+    links = tuple(
+        Link(a=foot, b=next(_roof_beside(foot, on_roof)), kind="ladder", cost=LADDER_COST)
+        for foot in places(marks, LADDER)
+    )
     return MapData(
         name=name,
         width=len(ground[0]),
@@ -206,16 +224,52 @@ def to_map(name: str, ground: Sequence[str], marks: Sequence[str]) -> MapData:
         terrain=tuple(kind for letter, kind in TERRAIN.items() if letter in used),
         levels=(_level(ground, 0), _level(roof, STOREY)),
         slopes=(),
-        obstacles=tuple(
-            _obstacle(number, found)
-            for number, found in enumerate([*_obstacles(marks), *_parapets(on_roof)], start=1)
-        ),
-        links=tuple(
-            Link(a=foot, b=next(_roof_beside(foot, on_roof)), kind="ladder", cost=LADDER_COST)
-            for foot in places(marks, LADDER)
-        ),
-        structures=(),
+        obstacles=obstacles,
+        links=links,
+        structures=tuple(_structures(buildings, ground, obstacles, links)),
     )
+
+
+def _roof_of(building: Building) -> Iterator[tuple[Position, str]]:
+    """List the tiles of a roof, each with the letter of what it is made of."""
+    return positions(_level(building.roof, STOREY), 1)
+
+
+def _structures(
+    buildings: Sequence[Building],
+    ground: Sequence[str],
+    obstacles: Sequence[ObstacleData],
+    links: Sequence[Link],
+) -> Iterator[Structure]:
+    """Work out what belongs to each building. A wall that two of them share goes to the first."""
+    taken: set[int] = set()
+    for building in buildings:
+        roof = [tile for tile, _ in _roof_of(building)]
+        floors = [Position(x, y, 0) for x, y, _ in roof if ground[y][x] != NOTHING]
+        tiles = {*floors, *roof}
+        parts = [
+            obstacle.id
+            for obstacle in obstacles
+            if obstacle.id not in taken and not tiles.isdisjoint(_tiles_at(obstacle))
+        ]
+        taken.update(parts)
+        yield Structure(
+            name=building.name,
+            tiles=(*floors, *roof),
+            obstacles=tuple(parts),
+            links=tuple(number for number, link in enumerate(links) if link.b in tiles),
+            supports=(),
+            needs=0,
+        )
+
+
+def _tiles_at(obstacle: ObstacleData) -> tuple[Position, ...]:
+    """Return the tiles an obstacle stands on, or the two on either side of its edge."""
+    if obstacle.edge is None:
+        return obstacle.tiles
+    x, y, level, axis = obstacle.edge
+    across = Position(x - (axis == WEST_EDGE), y - (axis == NORTH_EDGE), level)
+    return Position(x, y, level), across
 
 
 def _level(ground: Sequence[str], height: int) -> Level:

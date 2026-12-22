@@ -18,18 +18,18 @@ from xpired.drawing import (
     CREEK,
     CROPS,
     FORD,
-    INDOORS,
     LADDER,
     SIDEWAYS,
     SOLDIER,
     WALLS,
     WATER,
     WAYS,
+    Building,
     places,
     to_map,
     turn,
 )
-from xpired.map_data import DIRECTIONS, HIGH, MapData, Position, distance_squared
+from xpired.map_data import DIRECTIONS, HIGH, NOTHING, MapData, Position, distance_squared
 from xpired.places.place import SAME, Place
 from xpired.places.theme import Theme
 from xpired.themes import THEMES
@@ -95,6 +95,7 @@ class _Site(NamedTuple):
     place: Place
     rows: list[str]
     ground: list[str]
+    roof: list[str]
     box: _Box
 
 
@@ -196,7 +197,7 @@ class _Land:
 def _spots(land: _Land, place: Place) -> list[_Site]:
     """Return every place where a building fits, facing a random way."""
     way = land.dice.roll(0, WAYS - 1)
-    rows, ground = turn(place.rows, way), turn(place.ground, way)
+    rows, ground, roof = (turn(part, way) for part in (place.rows, place.ground, place.roof))
     wide, tall = len(rows[0]) // 2, len(rows) // 2
     boxes = (
         _Box(left, top, left + wide - 1, top + tall - 1)
@@ -204,7 +205,7 @@ def _spots(land: _Land, place: Place) -> list[_Site]:
         for left in range(1, land.width - wide)
     )
     return [
-        _Site(place, rows, ground, box)
+        _Site(place, rows, ground, roof, box)
         for box in boxes
         if all(box.gap(other.box) > 1 for other in land.sites)
         and all(box.gap(street) >= 0 for street in land.streets)
@@ -363,15 +364,33 @@ def _add_stream(land: _Land) -> bool:
     return bool(way)
 
 
+def _covered(site: _Site) -> dict[Tile, str]:
+    """Return the tiles under the roof of a building, each with the letter of that roof."""
+    above = zip(site.box.tiles(), "".join(site.roof), strict=True)
+    return {tile: letter for tile, letter in above if letter != NOTHING}
+
+
+def _buildings(land: _Land, way: int) -> Iterable[Building]:
+    """Return every building, turned like the finished map. A place without a roof is not one."""
+    for site in land.sites:
+        if covered := _covered(site):
+            roof = [
+                "".join(covered.get((x, y), NOTHING) for x in range(land.width))
+                for y in range(land.height)
+            ]
+            yield Building(site.place.name, turn(roof, way))
+
+
 def _doorsteps(land: _Land, site: _Site) -> list[Tile]:
     """Return the tiles right outside the doors of a building."""
     steps: list[Tile] = []
+    covered = _covered(site)
     for x, y in site.box.tiles():
-        if land.ground[y][x] == INDOORS:
+        if (x, y) in covered:
             for dx, dy in DIRECTIONS:
                 beside = (x + dx, y + dy)
                 opening = land.marks[2 * y + 1 + dy][2 * x + 1 + dx] == " "
-                if opening and land.ground[beside[1]][beside[0]] != INDOORS:
+                if opening and beside not in covered:
                     steps.append(beside)
     return steps
 
@@ -453,8 +472,11 @@ def _scatter(land: _Land) -> None:
 
 def _park(land: _Land) -> None:
     """Leave cars and other things on the streets, never two side by side."""
+    # A floor can be made of the same thing as the street.
+    indoors = {tile for site in land.sites for tile in _covered(site)}
     for x, y in land.shuffled(land.tiles()) if land.theme.parked else ():
-        on_street = land.streets and land.ground[y][x] == land.theme.road
+        paved = land.ground[y][x] == land.theme.road and (x, y) not in indoors
+        on_street = land.streets and paved
         if on_street and land.mark((x, y)) == " " and land.chance(PARKED):
             around = [tile for tile in _Box(x, y, x, y).tiles(around=1) if land.inside(tile)]
             if not any(land.mark(tile) in BLOCKS for tile in around):
@@ -559,8 +581,9 @@ def _lay_out(dice: Dice, theme: Theme) -> Terrain:
 
     ground = turn(["".join(row) for row in land.ground], way)
     marks = turn(["".join(row) for row in land.marks], way)
+    name = f"{land.sites[0].place.name} {where or theme.where}"
     return Terrain(
-        to_map(f"{land.sites[0].place.name} {where or theme.where}", ground, marks),
+        to_map(name, ground, marks, tuple(_buildings(land, way))),
         tuple(places(marks, SOLDIER)),
         tuple(places(marks, ALIEN)),
     )

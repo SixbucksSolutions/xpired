@@ -9,17 +9,20 @@ import xpired.places
 from xpired.battle_map import BattleMap
 from xpired.drawing import (
     BLOCKS,
+    COBBLES,
     GRASS,
     INDOORS,
     LADDER,
+    ROOF,
     SAND,
     WALLS,
     WATER,
     WAYS,
+    Building,
     to_map,
     turn,
 )
-from xpired.map_data import Position
+from xpired.map_data import NOTHING, Position
 from xpired.places.place import LONGEST, SAME, Place, draw
 from xpired.themes import THEMES
 
@@ -53,6 +56,14 @@ def test_a_place_can_bring_its_own_ground() -> None:
     assert draw("Yard", drawing, roof=False).ground == (4 * SAME,)
 
 
+def test_the_roof_does_not_depend_on_the_ground() -> None:
+    drawing = "+ + . + +\n d       \n+ + + + +"
+    stable = draw("Stable", drawing, roof=True, yard=INDOORS, floor=COBBLES)
+    assert stable.ground == (2 * COBBLES + INDOORS + COBBLES,)
+    assert stable.roof == (2 * ROOF + NOTHING + ROOF,)
+    assert draw("Yard", drawing, roof=False, yard=INDOORS).roof == (4 * NOTHING,)
+
+
 def test_only_boats_beside_water_float() -> None:
     drawing = "+ + + + + +\n N ~ N   N \n+ + + + + +"
     assert draw("Landing", drawing, roof=False, yard=SAND).ground == (3 * WATER + 2 * SAND,)
@@ -82,8 +93,11 @@ def test_every_part_can_be_reached(place: Place) -> None:
             ground[y][x] = letter if letter != SAME else GRASS
     blank = " " * (2 * wide + 1)
     marks = [blank, blank, *(f"  {row}  " for row in place.rows), blank, blank]
-    battle_map = BattleMap(to_map("Test", ["".join(row) for row in ground], marks))
+    blank_roof = NOTHING * wide
+    roof = [blank_roof, *(f"{NOTHING}{row}{NOTHING}" for row in place.roof), blank_roof]
+    building = Building(place.name, roof)
+    battle_map = BattleMap(to_map("Test", ["".join(row) for row in ground], marks, [building]))
     reached = battle_map.paths.reach(Position(0, 0, 0))
     missed = battle_map.floors - battle_map.blocked - set(reached)
     assert not missed, f"Nobody can get to {sorted(missed)}, counted with a tile around the place"
-    assert place.roof == any(tile.level for tile in reached)
+    assert any(ROOF in row for row in place.roof) == any(tile.level for tile in reached)
