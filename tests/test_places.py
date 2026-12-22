@@ -6,9 +6,20 @@ from importlib import import_module
 import pytest
 
 import xpired.places
-from xpired.drawing import BLOCKS, GRASS, LADDER, WALLS, WATER, WAYS, to_map, turn
+from xpired.drawing import (
+    BLOCKS,
+    GRASS,
+    INDOORS,
+    LADDER,
+    SAND,
+    WALLS,
+    WATER,
+    WAYS,
+    to_map,
+    turn,
+)
 from xpired.grid import BattleMap, Position
-from xpired.places.place import LONGEST, SAME, Place
+from xpired.places.place import LONGEST, SAME, Place, draw
 from xpired.themes import THEMES
 
 FOUND = [
@@ -30,8 +41,20 @@ def test_no_two_places_are_the_same() -> None:
 
 
 def test_every_place_is_on_some_map() -> None:
-    used = {place.name for theme in THEMES for place in (*theme.main, *theme.others)}
-    assert not {place.name for _, place in FOUND} - used
+    used = {place for theme in THEMES for place in (*theme.main, *theme.others)}
+    assert not [f"{file}-{place.name}" for file, place in FOUND if place not in used]
+
+
+def test_a_place_can_bring_its_own_ground() -> None:
+    drawing = "+ + . + +\n d       \n+ + + + +"
+    assert draw("Shed", drawing, roof=True, yard=SAND).ground == (2 * INDOORS + SAND + INDOORS,)
+    assert draw("Yard", drawing, roof=False, yard=SAND).ground == (4 * SAND,)
+    assert draw("Yard", drawing, roof=False).ground == (4 * SAME,)
+
+
+def test_only_boats_beside_water_float() -> None:
+    drawing = "+ + + + + +\n N ~ N   N \n+ + + + + +"
+    assert draw("Landing", drawing, roof=False, yard=SAND).ground == (3 * WATER + 2 * SAND,)
 
 
 @drawn
