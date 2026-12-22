@@ -8,7 +8,7 @@ import { BLOCKS, GROUND, PLAIN_BLOCK, WALLS } from "./looks.ts";
 import { COLORS, FULL_CIRCLE, TILE, center, fillTile, tileNumber } from "./paint.ts";
 import { describeHeight, drawRelief } from "./relief.ts";
 import type { BattleState, Obstacle } from "./state.ts";
-import { describeCover, describeToughness } from "./words.ts";
+import { buildingAt, describeCover, describeToughness } from "./words.ts";
 
 const HIGH = 8;
 const WEST_EDGE = 0;
@@ -257,12 +257,6 @@ export function nameOf(state: BattleState, point: Point, level: number): string 
   return `${capitalized(data.kind)}, ${describeCover(data.cover)}, ${breaks}`;
 }
 
-/** Name the building a tile belongs to, or return nothing. */
-function buildingAt(map: MapData, tile: Position): string {
-  const building = map.structures.find(({ tiles }) => tiles.some((own) => sameTile(own, tile)));
-  return building?.name ?? "";
-}
-
 /** Say what is at a point, what the ground is made of, how high it is and what building it is. */
 export function describePlace(
   map: MapData,
@@ -275,7 +269,7 @@ export function describePlace(
     nameOf(state, point, level),
     terrainOf(map, tile),
     describeHeight(map, tile),
-    buildingAt(map, tile),
+    buildingAt(state, tile),
   ];
   return parts.filter((part) => part !== "").join(" · ");
 }

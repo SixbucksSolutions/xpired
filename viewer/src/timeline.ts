@@ -25,6 +25,8 @@ const DURATIONS: Readonly<Record<Event["type"], number>> = {
   shot_fired: 900,
   grenade_exploded: 900,
   obstacle_damaged: 0,
+  building_weakened: 1200,
+  building_collapsed: 1200,
   unit_damaged: 400,
   unit_killed: 800,
   overwatch_set: 300,
@@ -34,6 +36,7 @@ const DURATIONS: Readonly<Record<Event["type"], number>> = {
 
 const AFTERMATH: ReadonlySet<Event["type"]> = new Set([
   "battle_ended",
+  "building_weakened",
   "enemy_sighted",
   "obstacle_damaged",
   "shooter_revealed",

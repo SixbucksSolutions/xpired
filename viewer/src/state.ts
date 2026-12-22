@@ -1,4 +1,5 @@
-import type { Event, ObstacleData, Position, Side, UnitSetup } from "./events.ts";
+import { collapse } from "./collapse.ts";
+import type { Event, MapData, ObstacleData, Position, Side, UnitSetup } from "./events.ts";
 import type { Recording } from "./recording.ts";
 
 export interface Unit {
@@ -23,6 +24,10 @@ export interface Sight {
 }
 
 export interface BattleState {
+  /** The map without the buildings that have collapsed. */
+  map: MapData;
+  /** The buildings about to collapse, each with the side at the end of whose turn that happens. */
+  readonly weakened: Map<number, Side>;
   readonly units: Map<number, Unit>;
   readonly obstacles: Map<number, Obstacle>;
   readonly sight: Readonly<Record<Side, Sight>>;
@@ -51,6 +56,7 @@ function newSight(): Sight {
 function startState({ setup }: Recording): BattleState {
   return {
     acting: null,
+    map: setup.map,
     obstacles: new Map(setup.map.obstacles.map((data) => [data.id, { data, hp: data.hp }])),
     side: "soldiers",
     sight: { aliens: newSight(), soldiers: newSight() },
@@ -61,6 +67,7 @@ function startState({ setup }: Recording): BattleState {
         { hp: unit.hp, overwatch: false, position: unit.position, setup: unit },
       ]),
     ),
+    weakened: new Map(),
   };
 }
 
@@ -139,6 +146,14 @@ export function applyEvent(state: BattleState, event: Event): void {
     }
     case "obstacle_damaged": {
       damageObstacle(state, event.obstacle, event.hp);
+      break;
+    }
+    case "building_weakened": {
+      state.weakened.set(event.building, event.side);
+      break;
+    }
+    case "building_collapsed": {
+      collapse(state, event);
       break;
     }
     case "unit_damaged": {
