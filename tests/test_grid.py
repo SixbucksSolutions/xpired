@@ -6,6 +6,7 @@ from hypothesis import strategies as st
 
 from helpers import crate, field, ground, ladder, wall
 from xpired.battle_map import BattleMap
+from xpired.drawing import DEEP_SNOW, LADDER_COST, MUD, to_map
 from xpired.map_data import (
     HIGH,
     LOW,
@@ -81,6 +82,33 @@ def test_steps_have_different_costs() -> None:
     assert battle_map.paths.step_cost(ground(5, 5), ground(7, 5)) is None
 
 
+def test_slow_ground_costs_extra_both_ways() -> None:
+    marks = [" " * 9, " " * 9, " " * 9, " L       ", " " * 9, " " * 9, " " * 9]
+    marks[1] = "    s    "
+    ground_rows = [f".{MUD}{DEEP_SNOW}.", f"{MUD}_..", "...."]
+    paths = BattleMap(to_map("Bog", ground_rows, marks)).paths
+    steps = {
+        (ground(2, 0), ground(3, 0)): STEP_COST + 1,
+        # The harder of the two tiles counts, and not both.
+        (ground(1, 0), ground(2, 0)): VAULT_COST + 1,
+        (ground(3, 1), ground(2, 0)): DIAGONAL_COST + 1,
+        (ground(0, 1), Position(1, 1, 1)): LADDER_COST + 1,
+        (ground(2, 1), ground(3, 1)): STEP_COST,
+    }
+    for (a, b), cost in steps.items():
+        assert paths.step_cost(a, b) == paths.step_cost(b, a) == cost
+
+
+def test_water_can_be_seen_but_not_entered() -> None:
+    battle_map = BattleMap(to_map("Pond", [".~~."] * 3, [" " * 9] * 7))
+    pond = ground(1, 1)
+    assert pond in battle_map.sight.visible_from(ground(0, 1), 3)
+    assert ground(3, 1) in battle_map.sight.visible_from(ground(0, 1), 3)
+    assert not battle_map.standable(pond)
+    assert battle_map.paths.step_cost(ground(0, 1), pond) is None
+    assert ground(3, 1) not in battle_map.paths.reach(ground(0, 1))
+
+
 def test_nobody_cuts_the_corner_of_an_obstacle() -> None:
     battle_map = BattleMap(field(crate(1, 5, 5, LOW)))
     assert battle_map.paths.step_cost(ground(4, 5), ground(5, 4)) is None
@@ -153,6 +181,6 @@ def test_everything_in_view_has_a_line_of_sight(seed: int) -> None:
         for obstacle in list(battle_map.obstacles)[:destroyed]:
             battle_map.damage(obstacle, 99)
         for tile in sorted(battle_map.floors)[:: 60 + seed]:
-            near = [other for other in battle_map.floors if distance_squared(tile, other) <= 81]
+            near = [other for other in battle_map.tiles if distance_squared(tile, other) <= 81]
             lines = {other for other in near if battle_map.sight.can_see(tile, other)}
             assert battle_map.sight.visible_from(tile, 9) == lines

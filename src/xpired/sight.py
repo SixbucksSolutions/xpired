@@ -216,10 +216,10 @@ class Sight:
     def __init__(self, grid: Grid) -> None:
         self._grid = grid
         # The height of everything that can block sight.
-        self._bare = {_place(x, y, level, _FLOOR): _THIN for x, y, level in grid.floors if level}
+        self._bare = {_place(x, y, level, _FLOOR): _THIN for x, y, level in grid.tiles if level}
         self._heights = self._bare
-        self._tiles = {_place(*floor, 0): floor for floor in grid.floors}
-        self._floor_rows = _rows_of(grid.floors)
+        self._tiles = {_place(*floor, 0): floor for floor in grid.tiles}
+        self._floor_rows = _rows_of(grid.tiles)
         # Only units on these tiles might lean out.
         self._corner_rows: dict[tuple[int, int], int] = {}
         self._hidden: dict[tuple[Position, int], int] = {}
@@ -330,7 +330,7 @@ class Sight:
         return self.sight_line(a, b) is not None
 
     def visible_from(self, tile: Position, radius: int) -> frozenset[Position]:
-        """Return every floor tile a unit can see, limited by how far it sees at night."""
+        """Return every tile a unit can see, limited by how far it sees at night."""
         key = (tile, radius)
         cached = self._visible.get(key)
         if cached is None:

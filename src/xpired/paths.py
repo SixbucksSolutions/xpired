@@ -40,14 +40,20 @@ class Paths:
             if grid.standable(target):
                 barrier = grid.barriers.get(edge_beside(tile, dx, dy))
                 if barrier is None or barrier.crossable:
-                    yield target, VAULT_COST if barrier else STEP_COST
+                    step = VAULT_COST if barrier else STEP_COST
+                    yield target, step + self._extra(tile, target)
         for dx, dy in DIAGONALS:
             target = Position(tile.x + dx, tile.y + dy, tile.level)
             if grid.standable(target) and self._open_corner(tile, dx, dy):
-                yield target, DIAGONAL_COST
+                yield target, DIAGONAL_COST + self._extra(tile, target)
         for target, cost in self._links.get(tile, ()):
             if grid.standable(target):
-                yield target, cost
+                yield target, cost + self._extra(tile, target)
+
+    def _extra(self, a: Position, b: Position) -> int:
+        """Return what the ground adds to a step, which is the same in both directions."""
+        tiles = self._grid.tiles
+        return max(tiles[a].terrain.cost, tiles[b].terrain.cost)
 
     def _open_corner(self, tile: Position, dx: int, dy: int) -> bool:
         grid = self._grid

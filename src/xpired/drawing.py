@@ -47,6 +47,8 @@ DECK = "|"
 DIRT = "-"
 SAND = "'"
 SNOW = "*"
+MUD = "m"
+DEEP_SNOW = "%"
 ROOF = "^"
 
 # What each letter means to the rules: whether anybody can stand there, and what a step costs.
@@ -67,6 +69,8 @@ TERRAIN = {
         TerrainType(letter=DIRT, name="dirt", passable=True, cost=0),
         TerrainType(letter=SAND, name="sand", passable=True, cost=0),
         TerrainType(letter=SNOW, name="snow", passable=True, cost=0),
+        TerrainType(letter=MUD, name="mud", passable=True, cost=1),
+        TerrainType(letter=DEEP_SNOW, name="deep snow", passable=True, cost=1),
         TerrainType(letter=ROOF, name="roof", passable=True, cost=0),
     )
 }

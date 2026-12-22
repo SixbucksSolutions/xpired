@@ -1,5 +1,6 @@
 """The farm: a house, the buildings around it and what stands in the fields."""
 
+from xpired.drawing import MUD
 from xpired.places.place import draw
 
 FARMHOUSE = draw(
@@ -168,6 +169,7 @@ f         f
 +f+ +f+f+f+
 """,
     roof=False,
+    yard=MUD,
 )
 
 PADDOCK = draw(
@@ -186,6 +188,7 @@ f             f
 +f+f+f+ +f+f+f+
 """,
     roof=False,
+    yard=MUD,
 )
 
 TRACTOR_YARD = draw(
