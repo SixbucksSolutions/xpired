@@ -26,6 +26,7 @@ long, is thrown away before anybody sees it.
 | Andean village | Stone terraces up the slope, so a push crosses wall after wall |
 | Antarctic station | Everybody sees far across the snow, and warm rooms have two or three doors |
 | Australian outback | Rails to vault everywhere near the sheds, and bare red dirt between them |
+| Chinese courtyard lanes | High blank walls, so a court stays a secret until a squad is inside it |
 | Desert highway | Motels and diners with thin walls, and cactus that falls after one hit |
 | Desert test range | Huge hangars, canvas that tears open, and a cold laboratory with four ways in |
 | Dutch polder | Canals and ditches stop feet but not bullets, so bridges and locks decide the fight |
