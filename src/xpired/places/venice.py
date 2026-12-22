@@ -139,7 +139,7 @@ GLASS_WORKSHOP = draw(
  .|     w
   +     +
  .wx d  |
-  +w+w+ +
+  +g+g+ +
 """,
     roof=True,
 )

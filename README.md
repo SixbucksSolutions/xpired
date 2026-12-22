@@ -63,7 +63,8 @@ shows the chance to hit, and a click fires.
 
 Point at a wall, a car or a crate to see how well it protects and what can break it.
 Bullets chew through a crate or a car, but only an explosion brings down a wall, and
-nothing breaks a boulder.
+nothing breaks a boulder. Glass walls protect nobody, and any shot through one breaks it and
+opens a way in.
 
 A closed door hides what is behind it, unless its top half is glass. Walking through one
 opens it, and it stays open. A soldier beside a door can also open or close it for one

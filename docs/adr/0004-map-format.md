@@ -29,6 +29,10 @@ These rules go with it:
   name or letter.
 - Movement, sight and cover MUST NOT read structures.
 - A level MUST NOT be used to work out how high a tile is.
+- `glass` says that an obstacle has glass in it, as a window has above its low wall. With a height
+  of 0, there is nothing but glass. Then the cover MUST be 0, and every shot that goes through it
+  breaks it, whatever the shot's result. A wire fence also has a height of 0, but bullets pass
+  through it, so the rules need a field that tells the two apart.
 
 A door is an obstacle on an edge that opens. `starts_open` says whether it is open when a
 battle starts, and is null for everything that is not a door. The other fields describe the

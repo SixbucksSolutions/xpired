@@ -8,7 +8,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 import slow_sight
-from helpers import battle, door, field, ground, unit, wall
+from helpers import battle, door, field, ground, pane, unit, wall
 from xpired import codec, terrain
 from xpired.battle import Battle, IllegalOrderError, first_difference, replay
 from xpired.battle_map import BattleMap
@@ -22,6 +22,7 @@ from xpired.events import (
     Move,
     ObstacleDamaged,
     Overwatch,
+    Shoot,
     ShotFired,
     ThrowGrenade,
     UnitKilled,
@@ -181,6 +182,37 @@ def test_sight_on_whole_maps_agrees_with_the_witness_when_doors_move(first: int)
             battle_map.use_door(each.id)
 
 
+@pytest.mark.parametrize("is_open", [False, True])
+def test_a_shot_leaves_a_half_glass_door_and_breaks_the_glass_wall_behind_it(
+    *, is_open: bool
+) -> None:
+    data = divided(LOW, is_open=is_open)
+    behind = pane(100, Edge(7, 5, 0, WEST_EDGE))
+    obstacles = tuple(
+        replace(thing, glass=True) if thing.id == DOOR else thing for thing in data.obstacles
+    )
+    fight = battle(
+        replace(data, obstacles=(*obstacles, behind)),
+        unit(1, "soldiers", FAR_WEST, hp=99),
+        unit(2, "aliens", FAR_EAST, hp=99),
+    )
+    events = fight.submit(Shoot(1, 2))
+    broken = [event.obstacle for event in events if isinstance(event, ObstacleDamaged)]
+    assert broken == [100]
+
+
+def test_a_closed_door_at_a_step_in_the_ground_is_too_high_to_go_through() -> None:
+    data = divided()
+    rows = (((0,) * 5 + (LOW,) * (data.width - 5)),) * data.height
+    data = replace(data, levels=(replace(data.levels[0], heights=rows), *data.levels[1:]))
+    battle_map = BattleMap(data)
+    # Once somebody has opened it, only the step is left to climb.
+    for cost in (None, VAULT_COST, None):
+        assert battle_map.paths.step_cost(WEST, EAST) == cost
+        assert battle_map.paths.step_cost(EAST, WEST) == cost
+        battle_map.use_door(DOOR)
+
+
 def test_walking_through_a_door_opens_it_before_the_step() -> None:
     fight = fight_at_the_door(soldier=ground(3, 5))
     events = fight.submit(Move(1, (WEST, EAST, ground(6, 5))))
@@ -327,6 +359,7 @@ def test_a_bot_does_not_wait_forever_behind_a_door(temper: Temper) -> None:
 def test_a_drawing_says_what_kind_of_door_it_has() -> None:
     blank = " " * 9
     doors = to_map("Doors", ["....", "...."], [blank, "  ( ) }  ", blank, "  <      ", blank])
+    assert [o.glass for o in doors.obstacles] == [False, False, False, True]
     found = [(o.kind, o.height, o.toughness, o.starts_open) for o in doors.obstacles]
     assert found == [
         ("wooden door", HIGH, ANYTHING, False),

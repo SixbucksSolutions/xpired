@@ -27,8 +27,8 @@ export function drawWall(
   context.strokeStyle = color;
   context.lineWidth = width;
   context.lineCap = high ? "square" : "butt";
-  // Dots show that everybody can see through it.
-  context.setLineDash(data.height === 0 ? [3, 3] : []);
+  // Dots show that everybody can see through it. Glass is a thin solid line instead.
+  context.setLineDash(data.height === 0 && !data.glass ? [3, 3] : []);
   context.beginPath();
   if (isOpen) {
     drawOpenDoor(context, edge);

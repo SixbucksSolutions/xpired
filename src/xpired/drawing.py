@@ -123,6 +123,7 @@ class Kind(NamedTuple):
     height: int
     hp: int
     toughness: int = ANYTHING
+    glass: bool = False
     # Only doors have this. See `ObstacleData`.
     starts_open: bool | None = None
 
@@ -133,7 +134,7 @@ class Kind(NamedTuple):
     @property
     def cover(self) -> int:
         if self.height == SEE_THROUGH:
-            return POOR_COVER
+            return 0 if self.glass else POOR_COVER
         return HIGH_COVER if self.height >= HIGH else LOW_COVER
 
 
@@ -141,7 +142,9 @@ WALLS = {
     "-": Kind("wall", HIGH, 6, EXPLOSIONS),
     "|": Kind("wall", HIGH, 6, EXPLOSIONS),
     # The wall under the glass is as tough as the wall around it.
-    "w": Kind("window", LOW, 6, EXPLOSIONS),
+    "w": Kind("window", LOW, 6, EXPLOSIONS, glass=True),
+    # Glass from the floor to the ceiling.
+    "g": Kind("glass wall", SEE_THROUGH, 1, glass=True),
     "s": Kind("stone wall", LOW, 6, EXPLOSIONS),
     "e": Kind("hedge", LOW, 4),
     "f": Kind("fence", LOW, 2),
@@ -160,7 +163,7 @@ WALLS = {
     ")": Kind("wooden door", HIGH, 4, starts_open=True),
     "}": Kind("steel door", HIGH, 6, EXPLOSIONS, starts_open=False),
     # It has glass in the top half, so people see over the rest of it.
-    "<": Kind("half-glass door", LOW, 4, starts_open=False),
+    "<": Kind("half-glass door", LOW, 4, glass=True, starts_open=False),
 }
 DOORS = {letter for letter, kind in WALLS.items() if kind.starts_open is not None}
 BLOCKS = {
@@ -409,6 +412,7 @@ def _obstacle(number: int, found: _Found) -> ObstacleData:
         cover=kind.cover,
         hp=kind.hp,
         toughness=kind.toughness,
+        glass=kind.glass,
         starts_open=kind.starts_open,
         tiles=() if isinstance(place, Edge) else place,
         edge=place if isinstance(place, Edge) else None,

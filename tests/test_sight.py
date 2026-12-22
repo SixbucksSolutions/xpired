@@ -7,7 +7,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 import slow_sight
-from helpers import crate, field, ground, wall
+from helpers import crate, field, ground, pane, wall
 from landscapes import with_floors, with_hills
 from xpired.battle_map import BattleMap
 from xpired.drawing import GRASS, ROOF
@@ -232,6 +232,45 @@ def test_wall_stands_on_the_higher_side() -> None:
     assert not seen(LOW)
 
 
+def shattered(a: Position, b: Position, *obstacles: ObstacleData) -> tuple[int, ...]:
+    return BattleMap(field(*obstacles)).sight.shattered_by(a, b)
+
+
+def test_a_shot_shatters_all_glass_on_its_way_in_the_order_it_gets_there() -> None:
+    glass = [pane(i, Edge(x, 5, 0, WEST_EDGE)) for i, x in enumerate((8, 4, 6, 10), start=1)]
+    fence = wall(5, Edge(5, 5, 0, WEST_EDGE), SEE_THROUGH)
+    aside = pane(6, Edge(5, 5, 0, NORTH_EDGE))
+    assert shattered(ground(2, 5), ground(8, 5), *glass, fence, aside) == (2, 3, 1)
+    assert shattered(ground(8, 5), ground(2, 5), *glass, fence, aside) == (1, 3, 2)
+
+
+def test_a_shot_through_a_corner_shatters_only_glass_it_cannot_get_around() -> None:
+    # From one tile to the next one diagonally, through the corner where four edges meet.
+    a, b = ground(4, 4), ground(5, 5)
+    north, south = Edge(5, 4, 0, WEST_EDGE), Edge(5, 5, 0, WEST_EDGE)
+    west, east = Edge(4, 5, 0, NORTH_EDGE), Edge(5, 5, 0, NORTH_EDGE)
+    # One way goes past `north` and `east`, and the other past `west` and `south`.
+    for one, other in ((north, west), (north, south), (east, west), (east, south)):
+        for start, end in ((a, b), (b, a)):
+            assert shattered(start, end, pane(1, one)) == ()
+            assert shattered(start, end, pane(1, one), pane(2, other)) == (1, 2)
+            assert shattered(start, end, pane(1, one), wall(2, other, HIGH)) == (1,)
+    assert shattered(a, b, pane(1, north), pane(2, east)) == ()
+    assert shattered(a, b, wall(1, north, HIGH), pane(2, east), pane(3, west)) == (3,)
+
+
+def test_a_shot_shatters_only_glass_at_its_own_height() -> None:
+    below, above = pane(1, Edge(5, 3, 0, WEST_EDGE)), pane(2, Edge(5, 3, 1, WEST_EDGE))
+    house = land([0] * 10, below, above, floor=dict.fromkeys(range(5), 8))
+    assert house.sight.shattered_by(ground(1, 3), ground(8, 3)) == (1,)
+    # This line is 13 high where the glass is, and the lower glass ends at 8.
+    assert house.sight.shattered_by(upstairs(4, 3), ground(8, 3)) == (2,)
+    # At the bottom of a pit, glass goes from -12 to -4. Eyes beside the pit are at 6.
+    pit = land([0, 0, 0, -12, -12, -12, -12, 0, 0, 0], below)
+    assert pit.sight.shattered_by(ground(2, 3), ground(7, 3)) == ()
+    assert pit.sight.shattered_by(ground(3, 3), ground(6, 3)) == (1,)
+
+
 @pytest.mark.parametrize(("height", "leans"), [(2, True), (3, False), (-2, True), (-3, False)])
 def test_unit_leans_only_where_it_could_walk(height: int, *, leans: bool) -> None:
     flat = field(crate(1, 5, 3, HIGH), width=12, height=SIZE)
@@ -304,7 +343,10 @@ def rough_maps(draw: st.DrawFn) -> MapData:
     )
     return replace(
         field(
-            *(wall(i, edge, height, hp=1) for i, (edge, height) in enumerate(draw(some_walls))),
+            *(
+                wall(i, edge, height, hp=1) if height else pane(i, edge)
+                for i, (edge, height) in enumerate(draw(some_walls))
+            ),
             width=SIZE,
             height=SIZE,
         ),
@@ -324,6 +366,11 @@ def test_fast_way_agrees_with_the_witness(data: MapData, choices: st.DataObject)
             sees = slow_sight.sees(battle_map, tile, other)
             assert battle_map.sight.can_see(tile, other) == sees
             assert (other in seen) == (sees and distance_squared(tile, other) <= 25)
+            line = battle_map.sight.sight_line(tile, other)
+            if line:
+                broken = slow_sight.shattered(battle_map, *line)
+                in_order = [pane for panes in broken for pane in sorted(panes)]
+                assert list(battle_map.sight.shattered_by(*line)) == in_order
         # Then once more with fewer walls, while there are old answers to get wrong.
         for obstacle in list(battle_map.obstacles)[::2]:
             battle_map.damage(obstacle, 1)

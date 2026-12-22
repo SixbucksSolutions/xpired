@@ -25,6 +25,10 @@ A line runs between the eyes of two units. Eyes are 6 above the middle of a tile
   a log in a ditch does not stick out of it.
 - Touching something exactly does not block.
 - A line through a corner needs one of the two ways around it to be open.
+- A shot follows the line of sight between its shooter and its target. A glass wall reaches from
+  the surface it stands on to 8 above it, and breaks when the line goes through it there.
+- At a corner, a shot takes a way around that is open and has no glass wall on it. If there is
+  none, every glass wall on the open ways breaks.
 - A unit can lean only into a tile that meets its own within 2.
 
 Sight MUST be mutual and MUST use whole numbers only. `visible_from` and `sight_line` MUST

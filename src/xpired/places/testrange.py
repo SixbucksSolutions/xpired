@@ -15,7 +15,7 @@ COLD_LABORATORY = draw(
 |x x   x I   d    |
 +                 +
 |I I   I I       n|
-+         +w+w+<+w+
++         +g+g+<+g+
 w           <     }
 +-+-+-+ +-+-+-.-+w+
  . L|   |  x|. G .

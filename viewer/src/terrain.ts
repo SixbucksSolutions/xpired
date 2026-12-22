@@ -219,6 +219,10 @@ function isAt({ edge, tiles }: ObstacleData, [x, y]: Point, level: number): bool
   return on === level && Math.abs(across) <= NEAR_WALL && along >= 0 && along < 1;
 }
 
+function describeBreaking({ glass, height, toughness }: ObstacleData): string {
+  return glass && height === 0 ? "any shot through it breaks it" : describeToughness(toughness);
+}
+
 /** Say what is at a point, how well it protects and what breaks it, or return nothing. */
 export function nameOf(state: BattleState, point: Point, level: number): string {
   const found = [...state.obstacles.values()].filter(({ data }) => isAt(data, point, level));
@@ -231,7 +235,7 @@ export function nameOf(state: BattleState, point: Point, level: number): string 
     capitalized(data.kind),
     ...(data.starts_open === null ? [] : [isOpen ? "open" : "closed"]),
     describeCover(isOpen ? 0 : data.cover),
-    describeToughness(data.toughness),
+    describeBreaking(data),
   ];
   return parts.join(", ");
 }
