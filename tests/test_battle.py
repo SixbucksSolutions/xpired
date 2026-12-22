@@ -3,9 +3,10 @@ from dataclasses import replace
 import pytest
 
 from helpers import battle, crate, field, ground, unit, wall
-from xpired.battle import IllegalOrderError, shot_odds
+from xpired.battle import IllegalOrderError, blast_tiles, shot_odds
 from xpired.battle_map import BattleMap
 from xpired.bots import HUNTER, Bot, view_for
+from xpired.drawing import to_map
 from xpired.events import (
     EndTurn,
     Event,
@@ -143,6 +144,15 @@ def test_grenade_hurts_everyone_nearby_and_breaks_walls() -> None:
     assert [e.unit for e in events if isinstance(e, UnitDamaged)] == [2, 3]
     assert ObstacleDamaged(1, 8, 0) in events
     assert fight.map.edge_height(Edge(6, 5, 0, WEST_EDGE)) == 0
+
+
+def test_grenade_can_land_in_water() -> None:
+    pond = to_map("Pond", ["......", "..~~..", "......"], [" " * 13] * 7)
+    fight = battle(pond, soldier(0, 1), alien(4, 1))
+    blast = blast_tiles(fight.map, ground(3, 1), FRAG.blast)
+    assert {ground(2, 1), ground(3, 1)} <= blast
+    events = fight.submit(ThrowGrenade(1, ground(3, 1)))
+    assert [e.unit for e in events if isinstance(e, UnitDamaged)] == [2]
 
 
 def test_shot_stopped_by_cover_damages_the_cover() -> None:

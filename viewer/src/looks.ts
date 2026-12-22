@@ -18,6 +18,8 @@ export const GROUND: ReadonlyMap<string, string> = new Map([
   ["-", "#463628"],
   ["'", "#5a5038"],
   ["*", "#5b6670"],
+  ["m", "#392a1c"],
+  ["%", "#8494a1"],
   ["^", COLORS.roof],
 ]);
 

@@ -1,6 +1,6 @@
 """An antenna station in Alaska: a grid of masts with long lanes, in the middle of thick forest."""
 
-from xpired.drawing import DIRT, SNOW, TRACK
+from xpired.drawing import DEEP_SNOW, DIRT, SNOW, TRACK
 from xpired.places.place import draw
 from xpired.places.theme import Theme
 
@@ -227,6 +227,7 @@ WOOD_LOT = draw(
 + + + + + + + + +
 """,
     roof=False,
+    yard=DEEP_SNOW,
 )
 
 BEAVER_POND = draw(

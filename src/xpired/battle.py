@@ -140,7 +140,7 @@ def blast_tiles(battle_map: BattleMap, center: Position, limit: int) -> set[Posi
         for dy in range(-reach, reach + 1)
         for dx in range(-reach, reach + 1)
         if dx * dx + dy * dy <= limit
-        and (tile := Position(center.x + dx, center.y + dy, center.level)) in battle_map.floors
+        and (tile := Position(center.x + dx, center.y + dy, center.level)) in battle_map.tiles
     }
 
 

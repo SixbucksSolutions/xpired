@@ -115,15 +115,16 @@ void test("Pointing at a tile names what stands on it and its building", () => {
   for (const { building, kind, tile } of inside) {
     const text = describeTile(map, state, tile);
     assert.ok(text.toLowerCase().startsWith(`${kind}, `), text);
-    assert.ok(text.endsWith(` cover · ${building.name}`), text);
+    assert.match(text, / cover · Floor · /u);
+    assert.ok(text.endsWith(` · ${building.name}`), text);
   }
   for (const { name, tiles } of map.structures) {
     const roof = tiles.filter((tile) => tile[2] > 0);
     assert.ok(roof.length > 0);
-    assert.ok(roof.every((tile) => describeTile(map, state, tile) === name));
+    assert.ok(roof.every((tile) => describeTile(map, state, tile) === `Roof · ${name}`));
   }
   const owned = new Set(map.structures.flatMap(({ tiles }) => tiles.map(String)));
   const ladder = map.links.find((link) => !owned.has(String(link.a)));
   assert.ok(ladder !== undefined);
-  assert.equal(describeTile(map, state, ladder.a), "");
+  assert.doesNotMatch(describeTile(map, state, ladder.a), / · /u);
 });

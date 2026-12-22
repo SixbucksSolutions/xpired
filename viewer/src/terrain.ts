@@ -34,7 +34,7 @@ function tintSight(context: CanvasRenderingContext2D, { map, state }: Scene, til
   }
 }
 
-/** Add lines that tell crops, water and fords apart from bare ground. */
+/** Add lines that tell crops, water, fords and slow ground apart from the rest. */
 function drawTexture(context: CanvasRenderingContext2D, [x, y]: Position, ground: string): void {
   const [left, top] = [x * TILE, y * TILE];
   context.fillStyle = "rgb(255 255 255 / 7%)";
@@ -45,6 +45,15 @@ function drawTexture(context: CanvasRenderingContext2D, [x, y]: Position, ground
   } else if (ground === "#") {
     context.fillRect(left, top + TILE / 2, TILE, 1);
     context.fillRect(left + TILE / 2, top, 1, TILE);
+  } else if (ground === "m") {
+    context.fillStyle = "rgb(0 0 0 / 25%)";
+    context.fillRect(left + 5, top + 8, 9, 3);
+    context.fillRect(left + 15, top + 18, 10, 3);
+  } else if (ground === "%") {
+    context.fillStyle = "rgb(255 255 255 / 18%)";
+    context.fillRect(left + 3, top + 7, 14, 3);
+    context.fillRect(left + 12, top + 16, 15, 3);
+    context.fillRect(left + 5, top + 24, 10, 3);
   } else if (ground === "~") {
     context.fillRect(left + 4, top + 9, 12, 2);
     context.fillRect(left + 14, top + 20, 12, 2);
@@ -96,23 +105,6 @@ export function drawTiles(context: CanvasRenderingContext2D, scene: Scene, level
   }
 }
 
-/** Return the tiles that decide whether a tile is in view. */
-function tilesToSee(map: MapData, tile: Position): readonly Position[] {
-  const [x, y, level] = tile;
-  const letter = groundOf(map, tile);
-  if (map.terrain.some((terrain) => terrain.letter === letter && terrain.passable)) {
-    return [tile];
-  }
-  // Nobody can stand in water, so it is as clear as the ground beside it.
-  const beside: readonly Position[] = [
-    [x - 1, y, level],
-    [x + 1, y, level],
-    [x, y - 1, level],
-    [x, y + 1, level],
-  ];
-  return beside.filter((near) => groundOf(map, near) !== NOTHING);
-}
-
 /** Dim what one side cannot see now, and hide most of what it has never seen. */
 export function drawFog(context: CanvasRenderingContext2D, scene: Scene, level: number): void {
   const { map, state, perspective } = scene;
@@ -121,10 +113,9 @@ export function drawFog(context: CanvasRenderingContext2D, scene: Scene, level: 
   }
   const { explored, tiles } = state.sight[perspective];
   for (const tile of tilesOn(map, level)) {
-    const numbers = tilesToSee(map, tile).map((near) => tileNumber(map, near));
-    if (!numbers.some((number) => tiles.has(number))) {
-      const known = numbers.some((number) => explored.has(number));
-      fillTile(context, tile, COLORS.dark, known ? 0.55 : 0.85);
+    const number = tileNumber(map, tile);
+    if (!tiles.has(number)) {
+      fillTile(context, tile, COLORS.dark, explored.has(number) ? 0.55 : 0.85);
     }
   }
 }
@@ -185,12 +176,29 @@ function drawWall(
   context.stroke();
 }
 
+function capitalized(name: string): string {
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+/** Name what a tile is made of and say what is special about it, or return nothing. */
+export function terrainOf(map: MapData, tile: Position): string {
+  const letter = groundOf(map, tile);
+  const terrain = map.terrain.find((kind) => kind.letter === letter);
+  if (terrain === undefined) {
+    return "";
+  }
+  const name = capitalized(terrain.name);
+  if (!terrain.passable) {
+    return `${name}, nobody can stand here`;
+  }
+  return terrain.cost > 0 ? `${name}, slow to cross` : name;
+}
+
 /** Name what stands on a tile and say how well it protects, or return nothing. */
 function nameOf(state: BattleState, tile: Position): string {
   for (const { data } of state.obstacles.values()) {
     if (data.tiles.some((covered) => sameTile(covered, tile))) {
-      const name = data.kind.charAt(0).toUpperCase() + data.kind.slice(1);
-      return `${name}, ${data.cover >= HIGH_COVER ? "high" : "low"} cover`;
+      return `${capitalized(data.kind)}, ${data.cover >= HIGH_COVER ? "high" : "low"} cover`;
     }
   }
   return "";
@@ -202,9 +210,9 @@ function buildingAt(map: MapData, tile: Position): string {
   return building?.name ?? "";
 }
 
-/** Say what is on a tile and which building it belongs to. */
+/** Say what is on a tile, what it is made of and which building it belongs to. */
 export function describeTile(map: MapData, state: BattleState, tile: Position): string {
-  const parts = [nameOf(state, tile), buildingAt(map, tile)];
+  const parts = [nameOf(state, tile), terrainOf(map, tile), buildingAt(map, tile)];
   return parts.filter((part) => part !== "").join(" · ");
 }
 

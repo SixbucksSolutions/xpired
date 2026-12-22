@@ -1,6 +1,6 @@
 """A research station in Antarctica: warm, narrow modules with few doors and open snow between."""
 
-from xpired.drawing import DECK, SNOW, TRACK
+from xpired.drawing import DECK, DEEP_SNOW, SNOW, TRACK
 from xpired.places.place import draw
 from xpired.places.theme import Theme
 
@@ -230,6 +230,7 @@ ANTENNA_FIELD = draw(
 + + + + + + + +
 """,
     roof=False,
+    yard=DEEP_SNOW,
 )
 
 THEME = Theme(
