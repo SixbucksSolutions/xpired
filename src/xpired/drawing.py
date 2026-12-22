@@ -122,7 +122,8 @@ class Kind(NamedTuple):
 WALLS = {
     "-": Kind("wall", HIGH, 6, EXPLOSIONS),
     "|": Kind("wall", HIGH, 6, EXPLOSIONS),
-    "w": Kind("window", LOW, 3),
+    # The wall under the glass is as tough as the wall around it.
+    "w": Kind("window", LOW, 6, EXPLOSIONS),
     "s": Kind("stone wall", LOW, 6, EXPLOSIONS),
     "e": Kind("hedge", LOW, 4),
     "f": Kind("fence", LOW, 2),
