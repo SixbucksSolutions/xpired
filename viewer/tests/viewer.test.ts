@@ -6,6 +6,7 @@ import { blastRadius } from "../src/attacks.ts";
 import type { Event } from "../src/events.ts";
 import { parseRecording } from "../src/recording.ts";
 import { known, stateAfter } from "../src/state.ts";
+import { describeTile } from "../src/terrain.ts";
 import { currentAttack, findMoments, writeLog } from "../src/timeline.ts";
 
 const TEXT = readFileSync(new URL("battle.jsonl", import.meta.url), "utf8");
@@ -101,4 +102,28 @@ void test("An unseen enemy on overwatch can fire without being named", () => {
 void test("An explosion is drawn as wide as its blast", () => {
   assert.equal(blastRadius(4), 2.3);
   assert.equal(blastRadius(9), 3.3);
+});
+
+void test("Pointing at a tile names what stands on it and its building", () => {
+  const { map } = recording.setup;
+  const state = stateAfter(recording, 1);
+  const inside = map.obstacles.flatMap(({ id, kind, tiles }) => {
+    const building = map.structures.find(({ obstacles }) => obstacles.includes(id));
+    return building === undefined ? [] : tiles.map((tile) => ({ building, kind, tile }));
+  });
+  assert.ok(inside.length > 0);
+  for (const { building, kind, tile } of inside) {
+    const text = describeTile(map, state, tile);
+    assert.ok(text.toLowerCase().startsWith(`${kind}, `), text);
+    assert.ok(text.endsWith(` cover · ${building.name}`), text);
+  }
+  for (const { name, tiles } of map.structures) {
+    const roof = tiles.filter((tile) => tile[2] > 0);
+    assert.ok(roof.length > 0);
+    assert.ok(roof.every((tile) => describeTile(map, state, tile) === name));
+  }
+  const owned = new Set(map.structures.flatMap(({ tiles }) => tiles.map(String)));
+  const ladder = map.links.find((link) => !owned.has(String(link.a)));
+  assert.ok(ladder !== undefined);
+  assert.equal(describeTile(map, state, ladder.a), "");
 });

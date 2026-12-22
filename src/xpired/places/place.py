@@ -2,19 +2,24 @@
 
 `xpired/drawing.py` explains how a drawing works and lists what every letter means. A dot is
 a tile outside a building that has to stay open. A ~ is water, which nobody can walk on, and
-boats beside it float. An L is a tile with a ladder to the roof. Everything else inside a
-drawing with a roof is indoors. To put something outside next to a building, such as a car or
+boats beside it float. An L is a tile with a ladder to the roof. In a drawing with a roof,
+everything else is under that roof. To put something outside next to a building, such as a car or
 a well, draw a dot in the corner above it and to its left. These are a wall with a table and a
 parked car:
 
     -+.+
     d|v
     -+ +
+
+What the ground is made of does not matter to the roof. Indoor ground is a plain floor unless
+`floor` says something else, such as `floor=DIRT` for a stable.
 """
 
+from collections.abc import Callable
 from typing import NamedTuple
 
-from xpired.drawing import GRASS, INDOORS, LADDER, WATER
+from xpired.drawing import GRASS, INDOORS, LADDER, ROOF, WATER
+from xpired.map_data import NOTHING
 
 # A place has to fit between the two starting areas, whichever way it faces.
 LONGEST = 9
@@ -24,8 +29,14 @@ BOAT = "N"
 
 
 class Place(NamedTuple):
+    """A drawing, and a letter for every tile of its ground and its roof.
+
+    `roof` says what is above each tile, with `NOTHING` where that is the open sky. A place
+    without a roof has nothing anywhere.
+    """
+
     name: str
-    roof: bool
+    roof: tuple[str, ...]
     rows: tuple[str, ...]
     ground: tuple[str, ...]
 
@@ -38,17 +49,33 @@ def _by_water(rows: tuple[str, ...], x: int, y: int) -> bool:
     )
 
 
-def draw(name: str, drawing: str, *, roof: bool, yard: str = SAME) -> Place:
-    """Read a drawing. `yard` is what the ground outside is made of, such as asphalt."""
+def draw(name: str, drawing: str, *, roof: bool, yard: str = SAME, floor: str = INDOORS) -> Place:
+    """Read a drawing.
+
+    `yard` is what the ground outside is made of, such as asphalt, and `floor` is what it is
+    made of under the roof.
+    """
     lines = drawing.strip("\n").split("\n")
     width = max(map(len, lines))
     rows = tuple(line.ljust(width) for line in lines)
 
-    def ground(x: int, y: int) -> str:
-        if rows[y][x] == WATER or (rows[y][x] == BOAT and _by_water(rows, x, y)):
-            return WATER
-        outside = rows[y][x] in (GRASS, LADDER) or rows[y - 1][x - 1] == GRASS
-        return INDOORS if roof and not outside else yard
+    def wet(x: int, y: int) -> bool:
+        return rows[y][x] == WATER or (rows[y][x] == BOAT and _by_water(rows, x, y))
 
-    floor = ("".join(ground(x, y) for x in range(1, width, 2)) for y in range(1, len(rows), 2))
-    return Place(name, roof, rows, tuple(floor))
+    def covered(x: int, y: int) -> bool:
+        outside = rows[y][x] in (GRASS, LADDER) or rows[y - 1][x - 1] == GRASS
+        return roof and not outside and not wet(x, y)
+
+    def ground(x: int, y: int) -> str:
+        if wet(x, y):
+            return WATER
+        return floor if covered(x, y) else yard
+
+    def above(x: int, y: int) -> str:
+        return ROOF if covered(x, y) else NOTHING
+
+    def each_tile(letter: Callable[[int, int], str]) -> tuple[str, ...]:
+        columns = range(1, width, 2)
+        return tuple("".join(letter(x, y) for x in columns) for y in range(1, len(rows), 2))
+
+    return Place(name, each_tile(above), rows, each_tile(ground))

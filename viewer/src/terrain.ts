@@ -186,7 +186,7 @@ function drawWall(
 }
 
 /** Name what stands on a tile and say how well it protects, or return nothing. */
-export function nameOf(state: BattleState, tile: Position): string {
+function nameOf(state: BattleState, tile: Position): string {
   for (const { data } of state.obstacles.values()) {
     if (data.tiles.some((covered) => sameTile(covered, tile))) {
       const name = data.kind.charAt(0).toUpperCase() + data.kind.slice(1);
@@ -194,6 +194,18 @@ export function nameOf(state: BattleState, tile: Position): string {
     }
   }
   return "";
+}
+
+/** Name the building a tile belongs to, or return nothing. */
+function buildingAt(map: MapData, tile: Position): string {
+  const building = map.structures.find(({ tiles }) => tiles.some((own) => sameTile(own, tile)));
+  return building?.name ?? "";
+}
+
+/** Say what is on a tile and which building it belongs to. */
+export function describeTile(map: MapData, state: BattleState, tile: Position): string {
+  const parts = [nameOf(state, tile), buildingAt(map, tile)];
+  return parts.filter((part) => part !== "").join(" · ");
 }
 
 export function drawObstacles(
