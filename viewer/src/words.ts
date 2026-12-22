@@ -1,4 +1,4 @@
-import type { BattleEnded, DoorUsed, Event, ShotFired, Side } from "./events.ts";
+import type { BattleEnded, DoorBlocked, DoorUsed, Event, ShotFired, Side } from "./events.ts";
 import { HIGH_COVER, LOW_COVER } from "./paint.ts";
 import type { BattleState } from "./state.ts";
 import { known, otherSide } from "./state.ts";
@@ -69,9 +69,14 @@ function describeShot(state: BattleState, shot: ShotFired): Line {
   };
 }
 
-function describeDoor(state: BattleState, { unit, door, is_open }: DoorUsed): Line {
+function describeDoor(state: BattleState, event: DoorBlocked | DoorUsed): Line {
+  const { unit } = event;
   const user = state.units.get(unit);
-  const rest = `${is_open ? "opens" : "closes"} a ${known(state.obstacles, door).data.kind}`;
+  const { data, isOpen } = known(state.obstacles, event.door);
+  const rest =
+    event.type === "door_used"
+      ? `${event.is_open ? "opens" : "closes"} a ${data.kind}`
+      : `cannot ${isOpen ? "close" : "open"} the ${data.kind}, something is in its way`;
   const enemy = user === undefined ? null : otherSide(user.setup.side);
   const hidden = enemy !== null && !state.sight[enemy].spotted.has(unit);
   return {
@@ -124,6 +129,7 @@ export function describe(state: BattleState, event: Event): Line | null {
       const text = `${nameOf(state, event.unit)} throws a grenade`;
       return { detail: "", knownTo: BOTH, text, tone: "bad" };
     }
+    case "door_blocked":
     case "door_used": {
       return describeDoor(state, event);
     }

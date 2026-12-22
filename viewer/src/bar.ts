@@ -1,7 +1,7 @@
 import type { SimpleOrder } from "./command.ts";
-import { sideOf, simpleOrder } from "./command.ts";
+import { heldDoors, sideOf, simpleOrder } from "./command.ts";
 import type { Order, UnitChoices } from "./events.ts";
-import type { BattleState } from "./state.ts";
+import type { BattleState, Obstacle } from "./state.ts";
 import { known } from "./state.ts";
 import { describeWeapon } from "./weapons.ts";
 import { describeCover } from "./words.ts";
@@ -88,15 +88,29 @@ export function showOrders(bar: HTMLElement, turn: Turn, controls: Controls): vo
     choices.throws.length > 0 ? controls.toggleThrow : null,
   );
   grenade.setAttribute("aria-pressed", String(throwing));
-  const doors = choices.doors.map((door, index) => {
-    const { data, isOpen } = known(state.obstacles, door);
-    const side = data.edge === null ? "" : sideOf(known(state.units, unit).position, data.edge);
+  const { position } = known(state.units, unit);
+  function doorButton(
+    { data, isOpen }: Obstacle,
+    key: string,
+    note: string,
+    action: (() => void) | null,
+  ): HTMLButtonElement {
+    const side = data.edge === null ? "" : sideOf(position, data.edge);
+    return button(
+      `${isOpen ? "Close" : "Open"} door${key}`,
+      `${data.kind}, ${side}${note}`,
+      action,
+    );
+  }
+  const doors = choices.doors.map((door, index) =>
     // The key uses the first door.
-    const key = index === 0 ? " (D)" : "";
-    return button(`${isOpen ? "Close" : "Open"} door${key}`, `${data.kind}, ${side}`, () => {
+    doorButton(known(state.obstacles, door), index === 0 ? " (D)" : "", "", () => {
       controls.give({ type: "use_door", unit, door });
-    });
-  });
+    }),
+  );
+  // Without actions no door can be used, so there is nothing to explain.
+  const held = choices.actions > 0 ? heldDoors(state, position, choices.doors) : [];
+  const heldButtons = held.map((door) => doorButton(door, "", ", something is in its way", null));
   const end = button("End turn (E)", "", () => {
     controls.give({ type: "end_turn" });
   });
@@ -108,6 +122,7 @@ export function showOrders(bar: HTMLElement, turn: Turn, controls: Controls): vo
     button("Overwatch (O)", "", simple("overwatch", choices, controls)),
     button("Reload (R)", "", simple("reload", choices, controls)),
     ...doors,
+    ...heldButtons,
     end,
   );
 }

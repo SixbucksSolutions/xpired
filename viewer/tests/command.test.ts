@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { nextUnit, orderAt, pathTo, sideOf, simpleOrder } from "../src/command.ts";
-import type { Position, UnitChoices, UnitSetup, Weapon } from "../src/events.ts";
-import type { BattleState } from "../src/state.ts";
+import { heldDoors, nextUnit, orderAt, pathTo, sideOf, simpleOrder } from "../src/command.ts";
+import type {
+  Edge,
+  ObstacleData,
+  Position,
+  UnitChoices,
+  UnitSetup,
+  Weapon,
+} from "../src/events.ts";
+import type { BattleState, Obstacle } from "../src/state.ts";
 
 const HOME: Position = [0, 0, 0];
 
@@ -128,6 +135,39 @@ void test("A door is named by the side of the tile it is on", () => {
   assert.deepEqual(
     edges.map((edge) => sideOf([4, 5, 0], edge)),
     ["north", "east", "south", "west"],
+  );
+});
+
+function doorAt(id: number, edge: Edge): readonly [number, Obstacle] {
+  const data: ObstacleData = {
+    id,
+    kind: "wooden door",
+    height: 8,
+    crossable: true,
+    cover: 40,
+    hp: 4,
+    toughness: 0,
+    glass: false,
+    starts_open: false,
+    swings_into: [4, 5, 0],
+    tiles: [],
+    edge,
+  };
+  return [id, { data, hp: 4, isOpen: false }];
+}
+
+void test("A door beside a unit that is not a choice is held", () => {
+  const obstacles = new Map([
+    doorAt(1, [4, 5, 0, 1]),
+    doorAt(2, [5, 5, 0, 0]),
+    doorAt(3, [4, 6, 0, 1]),
+    doorAt(4, [6, 5, 0, 0]),
+    doorAt(5, [4, 5, 1, 0]),
+  ]);
+  const held = heldDoors({ obstacles }, [4, 5, 0], [2]);
+  assert.deepEqual(
+    held.map(({ data }) => data.id),
+    [1, 3],
   );
 });
 

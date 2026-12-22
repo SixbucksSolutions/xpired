@@ -165,6 +165,7 @@ export function applyEvent(state: BattleState, event: Event): void {
       break;
     }
     case "battle_started":
+    case "door_blocked":
     case "shooter_revealed":
     case "grenade_exploded":
     case "reloaded":

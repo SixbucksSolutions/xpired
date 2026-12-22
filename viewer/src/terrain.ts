@@ -8,7 +8,7 @@ import { BLOCKS, GROUND, PLAIN_BLOCK } from "./looks.ts";
 import { COLORS, FULL_CIRCLE, TILE, center, fillTile, tileNumber } from "./paint.ts";
 import { describeHeight, drawRelief } from "./relief.ts";
 import type { BattleState, Obstacle } from "./state.ts";
-import { WEST_EDGE, drawWall } from "./walls.ts";
+import { WEST_EDGE, drawWall, swingOf } from "./walls.ts";
 import { describeCover, describeToughness } from "./words.ts";
 
 /** How close to a wall somebody has to point to mean the wall, in tiles. */
@@ -223,6 +223,15 @@ function describeBreaking({ glass, height, toughness }: ObstacleData): string {
   return glass && height === 0 ? "any shot through it breaks it" : describeToughness(toughness);
 }
 
+/** Say whether a door is open and which way it opens, or return nothing for everything else. */
+function describeSwing({ data, isOpen }: Obstacle): readonly string[] {
+  const swing = swingOf(data);
+  if (swing === null) {
+    return [];
+  }
+  return isOpen ? [`open to the ${swing}`] : ["closed", `opens to the ${swing}`];
+}
+
 /** Say what is at a point, how well it protects and what breaks it, or return nothing. */
 export function nameOf(state: BattleState, point: Point, level: number): string {
   const found = [...state.obstacles.values()].filter(({ data }) => isAt(data, point, level));
@@ -233,7 +242,7 @@ export function nameOf(state: BattleState, point: Point, level: number): string 
   const { data, isOpen } = obstacle;
   const parts = [
     capitalized(data.kind),
-    ...(data.starts_open === null ? [] : [isOpen ? "open" : "closed"]),
+    ...describeSwing(obstacle),
     describeCover(isOpen ? 0 : data.cover),
     describeBreaking(data),
   ];

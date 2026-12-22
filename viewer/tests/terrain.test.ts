@@ -15,6 +15,7 @@ const CRATE: ObstacleData = {
   toughness: 0,
   glass: false,
   starts_open: null,
+  swings_into: null,
   tiles: [[2, 3, 0]],
   edge: null,
 };

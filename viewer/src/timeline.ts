@@ -26,6 +26,7 @@ const DURATIONS: Readonly<Record<Event["type"], number>> = {
   grenade_exploded: 900,
   obstacle_damaged: 0,
   door_used: 300,
+  door_blocked: 700,
   unit_damaged: 400,
   unit_killed: 800,
   overwatch_set: 300,

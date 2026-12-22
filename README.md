@@ -68,7 +68,10 @@ opens a way in.
 
 A closed door hides what is behind it, unless its top half is glass. Walking through one
 opens it, and it stays open. A soldier beside a door can also open or close it for one
-action, to look inside first or to shut it behind the squad. A steel door only breaks in an
+action, to look inside first or to shut it behind the squad. Every door swings to one side,
+which the text shows when you point at it. It cannot move while somebody or something is in the
+way there, and whoever uses it never is. If that is an enemy the squad has not seen, the soldier
+finds out by trying, which takes an action and tells both squads where the other one is. A steel door only breaks in an
 explosion, and anything breaks the others.
 
 The ground has heights too. Somebody in a ditch is in low cover on every side and can still

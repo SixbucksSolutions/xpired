@@ -1,6 +1,6 @@
 /** Draws walls, fences and doors, which stand on the edge between two tiles. */
 
-import type { Edge } from "./events.ts";
+import type { Edge, ObstacleData } from "./events.ts";
 import { WALLS } from "./looks.ts";
 import { COLORS, TILE } from "./paint.ts";
 import type { Obstacle } from "./state.ts";
@@ -8,9 +8,29 @@ import type { Obstacle } from "./state.ts";
 const HIGH = 8;
 export const WEST_EDGE = 0;
 
-/** Draw an open door as a leaf that has swung away from its doorway, at an angle to all walls. */
-function drawOpenDoor(context: CanvasRenderingContext2D, [x, y, , axis]: Edge): void {
-  const [across, along] = [0.6 * TILE, 0.35 * TILE];
+/** Return the direction a door swings to when it opens, or null for everything else. */
+export function swingOf({
+  edge,
+  swings_into: space,
+}: Pick<ObstacleData, "edge" | "swings_into">): "north" | "east" | "south" | "west" | null {
+  if (edge === null || space === null) {
+    return null;
+  }
+  const [x, y, , axis] = edge;
+  if (axis === WEST_EDGE) {
+    return space[0] === x ? "east" : "west";
+  }
+  return space[1] === y ? "south" : "north";
+}
+
+/** Draw an open door as a leaf that has swung into a tile, at an angle to all walls. */
+function drawOpenDoor(
+  context: CanvasRenderingContext2D,
+  [x, y, , axis]: Edge,
+  swing: ReturnType<typeof swingOf>,
+): void {
+  const back = swing === "north" || swing === "west";
+  const [across, along] = [(back ? -0.6 : 0.6) * TILE, 0.35 * TILE];
   const [dx, dy] = axis === WEST_EDGE ? [across, along] : [along, across];
   context.moveTo(x * TILE, y * TILE);
   context.lineTo(x * TILE + dx, y * TILE + dy);
@@ -31,7 +51,7 @@ export function drawWall(
   context.setLineDash(data.height === 0 && !data.glass ? [3, 3] : []);
   context.beginPath();
   if (isOpen) {
-    drawOpenDoor(context, edge);
+    drawOpenDoor(context, edge, swingOf(data));
     context.stroke();
     return;
   }
