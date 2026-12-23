@@ -77,8 +77,8 @@ door only breaks in an explosion, and anything breaks the others.
 Blow away more than half of the outer and inner walls of a building's ground floor, and it is
 about to collapse. Both sides are told, and the map marks it in red. It comes down when the other
 side ends its next turn, so everybody has a chance to get out. Whoever is still inside loses 3
-health, and whoever is higher up falls and loses 2 for every floor. The walls that were left become rubble that
-people can climb over and hide behind.
+health, and whoever is higher up falls and loses 2 for every floor. The walls that were left become
+rubble that people can climb over and hide behind.
 
 Some buildings have two or three floors, and stairs that people see, shoot and throw
 grenades through. The floor beside them stops all of that. **Floor** lists every level, and
