@@ -13,7 +13,6 @@ from typing import Any, cast
 from xpired import places
 from xpired.codec import encode
 from xpired.drawing import BLOCKS, PARAPET, TERRAIN, WALLS, Kind
-from xpired.events import FORMAT
 from xpired.map_data import Position
 from xpired.places.place import Place
 from xpired.places.theme import Theme
@@ -32,7 +31,6 @@ def generate() -> str:
     drawn = _places()
     keys = {place: key for key, place in drawn.items()}
     data = {
-        "format": FORMAT,
         "max_turns": MAX_TURNS,
         "rules": encode(RULES),
         "units": encode(squads([NOWHERE] * len(SOLDIERS), [NOWHERE] * len(ALIENS))),
