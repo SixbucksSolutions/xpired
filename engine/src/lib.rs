@@ -6,18 +6,22 @@
 //! Everything uses whole numbers. A map is checked when it is loaded, and the limits in [`grid`] and
 //! [`rules`] keep every later sum far from overflowing.
 
+pub mod battle;
+pub mod choices;
 pub mod cover;
 pub mod data;
 pub mod dice;
 pub mod drawing;
 pub mod errors;
 pub mod events;
+pub mod explosions;
 pub mod grid;
 pub mod land;
 pub mod map_data;
 pub mod paths;
 pub mod rules;
 pub mod scenario;
+pub mod shots;
 pub mod sight;
 pub mod terrain;
 pub mod to_map;

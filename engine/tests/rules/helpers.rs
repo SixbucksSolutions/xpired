@@ -1,10 +1,21 @@
 //! Small maps for testing one rule at a time.
 
-use xpired_engine::grid::Grid;
-use xpired_engine::map_data::{
-    ANYTHING, Edge, HIGH, HIGH_COVER, LOW_COVER, MapData, ObstacleData, Position, TerrainType, Tile,
+use std::thread;
+
+use xpired_engine::battle::Battle;
+use xpired_engine::battle::unit::Unit;
+use xpired_engine::events::{
+    BattleStarted, Event, FORMAT, Grenade, Order, ShotResult, Side, UnitSetup, Weapon,
 };
-use xpired_engine::rules::RULES;
+use xpired_engine::grid::{Grid, Obstacle};
+use xpired_engine::map_data::{
+    ANYTHING, Edge, HIGH, HIGH_COVER, LOW_COVER, Link, MapData, ObstacleData, Position, Structure,
+    TerrainType, Tile,
+};
+use xpired_engine::rules::{self, Rules};
+
+/// The rules of every test that does not change them.
+pub(crate) const RULES: Rules = rules::RULES;
 
 pub(crate) const fn at(x: i32, y: i32) -> Position {
     upstairs(x, y, 0)
@@ -102,4 +113,230 @@ pub(crate) fn raise(mut map: MapData, height: impl Fn(Position) -> i32) -> MapDa
 #[expect(clippy::panic, reason = "A test has to stop when its own map is wrong")]
 pub(crate) fn grid(map: &MapData) -> Grid {
     Grid::new(map, RULES).unwrap_or_else(|error| panic!("{error}"))
+}
+
+/// Put a door on an edge. It swings to the south or east.
+pub(crate) fn door(id: u32, place: Edge, is_open: bool) -> ObstacleData {
+    ObstacleData {
+        kind: "door".to_owned(),
+        crossable: true,
+        starts_open: Some(is_open),
+        swings_into: Some(upstairs(place.x, place.y, place.level)),
+        ..wall(id, place, HIGH)
+    }
+}
+
+/// Put a glass wall on an edge.
+pub(crate) fn pane(id: u32, place: Edge) -> ObstacleData {
+    ObstacleData {
+        kind: "glass wall".to_owned(),
+        crossable: false,
+        cover: 0,
+        hp: 1,
+        glass: true,
+        ..wall(id, place, 0)
+    }
+}
+
+/// Make ground with a hut on it, which is 2 by 2 tiles with a roof, a ladder and four supports.
+///
+/// The hut is at (4, 4) to (5, 5). Its western and eastern walls are supports with the IDs 1 to 4,
+/// and it needs 3 of them. The other sides are open. The ladder is on the south side.
+pub(crate) fn hut(size: i32) -> MapData {
+    let walls = [(4, 4), (4, 5), (6, 4), (6, 5)];
+    let supports = (1..).zip(walls);
+    let supports = supports.map(|(id, (x, y))| wall(id, edge(x, y, 0), HIGH));
+    let mut map = field(size, size, supports.collect());
+    let places = [(4, 4), (4, 5), (5, 4), (5, 5)];
+    let roof = places.map(|(x, y)| upstairs(x, y, 1));
+    map.tiles.extend(roof.map(|tile| floor(tile, 8)));
+    map.links = vec![Link {
+        a: at(4, 6),
+        b: upstairs(4, 5, 1),
+        kind: "ladder".to_owned(),
+        cost: 4,
+    }];
+    map.structures = vec![Structure {
+        name: "Hut".to_owned(),
+        tiles: places
+            .map(|(x, y)| at(x, y))
+            .into_iter()
+            .chain(roof)
+            .collect(),
+        obstacles: vec![1, 2, 3, 4],
+        links: vec![0],
+        supports: vec![4, 3, 2, 1],
+        needs: 3,
+    }];
+    map
+}
+
+pub(crate) fn rifle() -> Weapon {
+    Weapon {
+        name: "Rifle".to_owned(),
+        aim: 0,
+        near: 6,
+        far: 0,
+        damage_low: 2,
+        damage_high: 4,
+        critical: 10,
+        clip: 4,
+        actions: 1,
+        reach: 0,
+        cover_damage: 2,
+        tears: false,
+    }
+}
+
+pub(crate) fn frag() -> Grenade {
+    Grenade {
+        name: "frag grenade".to_owned(),
+        reach: 7,
+        blast: 4,
+        damage: 3,
+        wall_blast: 2,
+        wall_damage: 8,
+    }
+}
+
+pub(crate) fn soldier(id: u32, position: Position) -> UnitSetup {
+    unit(id, Side::Soldiers, position)
+}
+
+pub(crate) fn alien(id: u32, position: Position) -> UnitSetup {
+    unit(id, Side::Aliens, position)
+}
+
+fn unit(id: u32, side: Side, position: Position) -> UnitSetup {
+    UnitSetup {
+        id,
+        name: format!("Unit {id}"),
+        side,
+        position,
+        hp: 5,
+        aim: 70,
+        sight: 10,
+        speed: 12,
+        weapon: rifle(),
+        grenades: vec![frag()],
+    }
+}
+
+pub(crate) const fn setup(map: MapData, units: Vec<UnitSetup>) -> BattleStarted {
+    BattleStarted {
+        format: FORMAT,
+        seed: 1,
+        max_turns: 10,
+        rules: RULES,
+        map,
+        units,
+    }
+}
+
+/// A battle in which a test says what the dice roll. All of it has to come up before the end.
+pub(crate) struct Fight(pub Battle);
+
+impl Fight {
+    pub(crate) fn new(map: MapData, units: Vec<UnitSetup>, rolls: &[i32]) -> Self {
+        Self::from_setup(setup(map, units), rolls)
+    }
+
+    #[expect(
+        clippy::panic,
+        reason = "A test has to stop when its own setup is wrong"
+    )]
+    pub(crate) fn from_setup(setup: BattleStarted, rolls: &[i32]) -> Self {
+        let battle = Battle::with_rolls(setup, rolls.to_vec());
+        Self(battle.unwrap_or_else(|error| panic!("{error}")))
+    }
+
+    /// Give an order that has to be legal, and return what happened.
+    #[expect(clippy::panic, reason = "A test has to stop when its order is refused")]
+    pub(crate) fn give(&mut self, order: Order) -> Vec<Event> {
+        let events = self.0.submit(order, "");
+        events.unwrap_or_else(|error| panic!("{error}")).to_vec()
+    }
+
+    pub(crate) fn walk(&mut self, unit: u32, path: &[Position]) -> Vec<Event> {
+        let path = path.to_vec();
+        self.give(Order::Move { unit, path })
+    }
+
+    pub(crate) fn shoot(&mut self, unit: u32, target: u32) -> Vec<Event> {
+        self.give(Order::Shoot { unit, target })
+    }
+
+    pub(crate) fn throw(&mut self, unit: u32, at: Position) -> Vec<Event> {
+        self.give(Order::ThrowGrenade { unit, at })
+    }
+
+    pub(crate) fn end_turn(&mut self) -> Vec<Event> {
+        self.give(Order::EndTurn {})
+    }
+
+    /// Return why an order is refused, after checking that it changed nothing.
+    pub(crate) fn refusal(&mut self, order: Order) -> String {
+        let before = format!("{:?}", self.0);
+        let refused = self.0.submit(order, "").map(<[Event]>::len);
+        assert_eq!(format!("{:?}", self.0), before);
+        refused.map_or_else(|error| error.to_string(), |_| "It is allowed.".to_owned())
+    }
+
+    pub(crate) fn hp(&self, unit: u32) -> i32 {
+        self.0.unit(unit).map_or(0, Unit::hp)
+    }
+
+    pub(crate) fn position(&self, unit: u32) -> Option<Position> {
+        self.0.unit(unit).map(Unit::position)
+    }
+
+    /// Return what an obstacle can still take, or None when it is gone.
+    pub(crate) fn wall_hp(&self, id: u32) -> Option<i32> {
+        self.0.grid().obstacle(id).map(Obstacle::hp)
+    }
+}
+
+impl Drop for Fight {
+    fn drop(&mut self) {
+        if !thread::panicking() {
+            assert_eq!(self.0.rolls_left(), 0, "Some rolls never came up.");
+        }
+    }
+}
+
+/// What a test wants to know about a shot.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct Shot {
+    pub unit: u32,
+    pub line: (Position, Position),
+    pub chance: i32,
+    pub cover: i32,
+    pub result: ShotResult,
+}
+
+/// List the shots among some events.
+pub(crate) fn shots(events: &[Event]) -> Vec<Shot> {
+    let shot = |event: &Event| {
+        if let Event::ShotFired {
+            unit,
+            start,
+            end,
+            chance,
+            cover,
+            result,
+            ..
+        } = event
+        {
+            Some(Shot {
+                unit: *unit,
+                line: (*start, *end),
+                chance: *chance,
+                cover: *cover,
+                result: *result,
+            })
+        } else {
+            None
+        }
+    };
+    events.iter().filter_map(shot).collect()
 }

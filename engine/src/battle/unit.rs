@@ -1,0 +1,184 @@
+//! Somebody who fights.
+
+use crate::errors::BadSetupError;
+use crate::events::{Grenade, Side, UnitSetup};
+use crate::map_data::Position;
+use crate::rules::{HIGHEST_CHANCE, HIGHEST_HP};
+use crate::shots::Shooter;
+
+/// A unit as it is now. Only the battle can change it.
+#[derive(Clone, Debug)]
+pub struct Unit {
+    /// What it was at the start. Its position there is where it started.
+    setup: UnitSetup,
+    position: Position,
+    hp: i32,
+    ammo: u32,
+    /// How many of its grenades it has thrown. It throws them in the order of the list.
+    thrown: usize,
+    actions: u32,
+    is_on_overwatch: bool,
+}
+
+impl Unit {
+    /// Make a unit that is ready for its first turn.
+    pub(super) fn new(setup: UnitSetup) -> Result<Self, BadSetupError> {
+        check_unit(&setup)?;
+        Ok(Self {
+            position: setup.position,
+            hp: setup.hp,
+            ammo: setup.weapon.clip,
+            thrown: 0,
+            actions: 0,
+            is_on_overwatch: false,
+            setup,
+        })
+    }
+
+    #[must_use]
+    pub const fn setup(&self) -> &UnitSetup {
+        &self.setup
+    }
+
+    #[must_use]
+    pub const fn id(&self) -> u32 {
+        self.setup.id
+    }
+
+    #[must_use]
+    pub const fn side(&self) -> Side {
+        self.setup.side
+    }
+
+    #[must_use]
+    pub const fn position(&self) -> Position {
+        self.position
+    }
+
+    #[must_use]
+    pub const fn hp(&self) -> i32 {
+        self.hp
+    }
+
+    #[must_use]
+    pub const fn ammo(&self) -> u32 {
+        self.ammo
+    }
+
+    /// List what the unit still carries. It throws the first one next.
+    #[must_use]
+    pub fn grenades(&self) -> &[Grenade] {
+        self.setup.grenades.get(self.thrown..).unwrap_or_default()
+    }
+
+    /// Return how many actions it has left in this turn.
+    #[must_use]
+    pub const fn actions(&self) -> u32 {
+        self.actions
+    }
+
+    #[must_use]
+    pub const fn is_on_overwatch(&self) -> bool {
+        self.is_on_overwatch
+    }
+
+    #[must_use]
+    pub const fn is_alive(&self) -> bool {
+        self.hp > 0
+    }
+
+    #[must_use]
+    pub const fn can_fire(&self) -> bool {
+        self.ammo > 0 && self.actions >= self.setup.weapon.actions
+    }
+
+    #[must_use]
+    pub const fn shooter(&self) -> Shooter<'_> {
+        Shooter {
+            aim: self.setup.aim,
+            sight: self.setup.sight,
+            weapon: &self.setup.weapon,
+        }
+    }
+
+    /// Get ready for a turn of its side. Overwatch ends here if nobody came along.
+    pub(super) const fn start_turn(&mut self, actions: u32) {
+        self.actions = actions;
+        self.is_on_overwatch = false;
+    }
+
+    pub(super) const fn use_one_action(&mut self) {
+        self.actions = self.actions.saturating_sub(1);
+    }
+
+    pub(super) const fn use_all_actions(&mut self) {
+        self.actions = 0;
+    }
+
+    pub(super) const fn move_to(&mut self, tile: Position) {
+        self.position = tile;
+    }
+
+    pub(super) const fn go_on_overwatch(&mut self) {
+        self.is_on_overwatch = true;
+    }
+
+    pub(super) const fn end_overwatch(&mut self) {
+        self.is_on_overwatch = false;
+    }
+
+    pub(super) const fn use_one_shot(&mut self) {
+        self.ammo = self.ammo.saturating_sub(1);
+    }
+
+    pub(super) const fn reload(&mut self) {
+        self.ammo = self.setup.weapon.clip;
+    }
+
+    pub(super) const fn use_one_grenade(&mut self) {
+        self.thrown += 1;
+    }
+
+    /// Lose health. Whoever has none left is dead and does nothing any more.
+    pub(super) fn lose_hp(&mut self, amount: i32) {
+        self.hp = (self.hp - amount).max(0);
+        if self.hp == 0 {
+            self.use_all_actions();
+            self.end_overwatch();
+        }
+    }
+}
+
+/// Refuse numbers that make no sense, or that are so large that a sum might not fit.
+fn check_unit(unit: &UnitSetup) -> Result<(), BadSetupError> {
+    let weapon = &unit.weapon;
+    let chances = -HIGHEST_CHANCE..=HIGHEST_CHANCE;
+    let any_damage = 0..=HIGHEST_HP;
+    let of_the_unit = [
+        ("hp", unit.hp, 1..=HIGHEST_HP),
+        ("aim", unit.aim, chances.clone()),
+        ("aim of its weapon", weapon.aim, chances.clone()),
+        ("near of its weapon", weapon.near, chances.clone()),
+        ("far of its weapon", weapon.far, chances.clone()),
+        ("critical of its weapon", weapon.critical, chances),
+        ("damage_high", weapon.damage_high, any_damage.clone()),
+        ("damage_low", weapon.damage_low, 0..=weapon.damage_high),
+        ("cover_damage", weapon.cover_damage, any_damage.clone()),
+    ];
+    let of_its_grenades = unit.grenades.iter().flat_map(|grenade| {
+        [
+            ("damage of a grenade", grenade.damage, any_damage.clone()),
+            (
+                "wall_damage of a grenade",
+                grenade.wall_damage,
+                any_damage.clone(),
+            ),
+        ]
+    });
+    for (name, value, allowed) in of_the_unit.into_iter().chain(of_its_grenades) {
+        if !allowed.contains(&value) {
+            return Err(format!("{} cannot have {value} as its {name}.", unit.name).into());
+        }
+    }
+    Ok(())
+}

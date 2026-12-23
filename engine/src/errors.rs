@@ -15,8 +15,53 @@ impl fmt::Display for BadMapError {
 
 impl Error for BadMapError {}
 
+/// What is wrong with the setup of a battle.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BadSetupError(String);
+
+impl fmt::Display for BadSetupError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl Error for BadSetupError {}
+
+impl From<String> for BadSetupError {
+    fn from(message: String) -> Self {
+        Self(message)
+    }
+}
+
+impl From<BadMapError> for BadSetupError {
+    fn from(error: BadMapError) -> Self {
+        Self(error.0)
+    }
+}
+
+/// Why the rules do not allow an order right now.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct IllegalOrderError(String);
+
+impl fmt::Display for IllegalOrderError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl Error for IllegalOrderError {}
+
+impl From<String> for IllegalOrderError {
+    fn from(message: String) -> Self {
+        Self(message)
+    }
+}
+
 /// Return an error with this message unless something is true.
-pub(crate) fn check(is_fine: bool, message: impl FnOnce() -> String) -> Result<(), BadMapError> {
+pub(crate) fn check<Message>(is_fine: bool, message: Message) -> Result<(), BadMapError>
+where
+    Message: FnOnce() -> String,
+{
     if is_fine {
         Ok(())
     } else {

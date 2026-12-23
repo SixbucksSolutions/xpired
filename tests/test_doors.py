@@ -582,3 +582,17 @@ def test_a_door_opens_when_whoever_stood_in_its_way_is_dead() -> None:
     assert UnitKilled(3, 1) in fight.submit(ThrowGrenade(1, EAST))
     assert choices_for(fight, fight.units[2]).doors == (DOOR,)
     assert door_events(fight.submit(UseDoor(2, DOOR))) == [DoorUsed(2, DOOR, is_open=True)]
+
+
+def test_doors_are_listed_by_their_ids_whatever_their_place_in_the_map() -> None:
+    doors = [
+        door(9, Edge(1, 1, 0, WEST_EDGE)),
+        door(4, Edge(1, 2, 0, NORTH_EDGE), is_open=True),
+        door(7, Edge(1, 1, 0, WEST_EDGE)),
+        door(5, Edge(2, 1, 0, WEST_EDGE)),
+    ]
+    data = field(*(replace(each, swings_into=None) for each in doors))
+    fight = battle(data, unit(1, "soldiers", ground(1, 1)), unit(2, "aliens", ground(9, 9)))
+    assert choices_for(fight, fight.units[1]).doors == (4, 5, 7, 9)
+    events = fight.submit(Move(1, (ground(0, 1),)))
+    assert [event.door for event in events if isinstance(event, DoorUsed)] == [7, 9]

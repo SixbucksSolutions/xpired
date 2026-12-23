@@ -7,6 +7,7 @@
     reason = "The indexes are made here, and `check` has seen every number from outside"
 )]
 
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
 use std::ops::Range;
@@ -50,6 +51,12 @@ impl Spot {
     #[must_use]
     pub fn links(&self) -> &[(usize, u32)] {
         &self.links
+    }
+
+    /// Say whether its ground or floor is something people can stand on.
+    #[must_use]
+    pub const fn is_passable(&self) -> bool {
+        self.is_passable
     }
 
     #[must_use]
@@ -250,6 +257,21 @@ impl Grid {
         &self.spots.items[self.spots.range(x, y)]
     }
 
+    /// List the tiles whose squared distance from another one is at most this, in the order of their
+    /// positions.
+    pub fn spots_near(&self, center: Position, limit: u64) -> impl Iterator<Item = &Spot> {
+        let reach = u32::try_from(limit.isqrt()).unwrap_or(u32::MAX);
+        let nearby = move |middle: i32, end: i32| {
+            let last = middle.saturating_add_unsigned(reach).min(end - 1);
+            middle.saturating_sub_unsigned(reach).max(0)..=last
+        };
+        let rows = nearby(center.y, self.height);
+        nearby(center.x, self.width)
+            .flat_map(move |x| rows.clone().map(move |y| (x, y)))
+            .filter(move |&(x, y)| center.distance_squared(Position { x, y, level: 0 }) <= limit)
+            .flat_map(|(x, y)| self.column(x, y))
+    }
+
     /// Return the number of a tile in the list of spots.
     #[must_use]
     pub fn index_of(&self, tile: Position) -> Option<usize> {
@@ -261,6 +283,12 @@ impl Grid {
     #[must_use]
     pub fn spot(&self, tile: Position) -> Option<&Spot> {
         self.index_of(tile).map(|index| &self.spots.items[index])
+    }
+
+    /// Say whether there is a tile here that somebody can stand on.
+    #[must_use]
+    pub fn is_standable(&self, tile: Position) -> bool {
+        self.spot(tile).is_some_and(Spot::is_standable)
     }
 
     /// List what is on an edge, on every level.
@@ -296,7 +324,8 @@ impl Grid {
             .map(Obstacle::data)
     }
 
-    fn all_on(&self, edge: Edge) -> impl Iterator<Item = &Obstacle> {
+    /// List everything on an edge, open doors too, in the order of the IDs.
+    pub fn all_on(&self, edge: Edge) -> impl Iterator<Item = &Obstacle> {
         let owners = &self.owners[edge.axis];
         owners.items[owners.range(edge.x, edge.y)]
             .iter()
@@ -319,6 +348,30 @@ impl Grid {
         was_there
     }
 
+    /// Return this map as it would be if some obstacles were gone.
+    #[must_use]
+    pub fn without(&self, obstacles: &[u32]) -> Self {
+        let mut other = self.clone();
+        for id in obstacles {
+            other.obstacles.remove(id);
+        }
+        other.place_obstacles();
+        other
+    }
+
+    /// Damage an obstacle, remove it when it has nothing left, and return what it has left.
+    ///
+    /// Returns None when it was gone already.
+    pub fn damage(&mut self, obstacle: u32, amount: i32) -> Option<i32> {
+        let hit = self.obstacles.get_mut(&obstacle)?;
+        hit.hp = hit.hp.saturating_sub(amount).max(0);
+        let left = hit.hp;
+        if left == 0 {
+            self.destroy(obstacle);
+        }
+        Some(left)
+    }
+
     /// Open a closed door or close an open one, and say whether it is open now.
     ///
     /// Returns None when there is no such door.
@@ -328,6 +381,89 @@ impl Grid {
         let now = *is_open;
         self.place_obstacles();
         Some(now)
+    }
+
+    /// Say whether a door has room to move, when somebody stands on some of the tiles.
+    ///
+    /// Something that is not a door never moves.
+    pub fn can_swing<Taken>(&self, door: u32, is_taken: Taken) -> bool
+    where
+        Taken: Fn(Position) -> bool,
+    {
+        self.obstacles.get(&door).is_some_and(|door| {
+            let has_room = |space| self.is_standable(space) && !is_taken(space);
+            door.is_open.is_some() && door.data.swings_into.is_none_or(has_room)
+        })
+    }
+
+    /// List the doors on the sides of a tile, open or closed, in the order of their IDs.
+    #[must_use]
+    pub fn doors_beside(&self, tile: Position) -> Vec<u32> {
+        if self.spot(tile).is_none() {
+            return Vec::new();
+        }
+        let mut doors: Vec<u32> = DIRECTIONS
+            .into_iter()
+            .flat_map(|(dx, dy)| self.all_on(Edge::beside(tile, dx, dy)))
+            .filter(|obstacle| obstacle.is_open.is_some())
+            .map(|door| door.data.id)
+            .collect();
+        doors.sort_unstable();
+        doors
+    }
+
+    /// List the doors somebody has to open to get from a tile to another, in the order of their
+    /// IDs. There are none on the way to a tile that is not right beside the first one.
+    #[must_use]
+    pub fn closed_doors_between(&self, tile: Position, beside: Position) -> Vec<u32> {
+        if self.spot(tile).is_none() {
+            return Vec::new();
+        }
+        DIRECTIONS
+            .into_iter()
+            .filter(|&(dx, dy)| tile.beside(dx, dy) == beside)
+            .flat_map(|(dx, dy)| self.standing_on(Edge::beside(tile, dx, dy)))
+            .filter(|obstacle| obstacle.starts_open.is_some())
+            .map(|door| door.id)
+            .collect()
+    }
+
+    /// List the buildings that have too few supports left to stand, by their numbers.
+    #[must_use]
+    pub fn weakened(&self) -> Vec<usize> {
+        let is_weak = |building: &Structure| {
+            let supports = building.supports.iter();
+            let left = supports.filter(|id| self.obstacles.contains_key(id));
+            left.count() < building.needs
+        };
+        self.structures
+            .iter()
+            .filter(|(_, building)| is_weak(building))
+            .map(|(&number, _)| number)
+            .collect()
+    }
+
+    /// Return where somebody lands who falls: the nearest free tile on the surface below.
+    ///
+    /// When every tile on the level of that surface is taken, it is one on the next level below it,
+    /// and so on. Of two that are equally near, the first one by position counts. Returns None when
+    /// there is no free tile at all.
+    pub fn landing<Taken>(&self, from: Position, is_taken: Taken) -> Option<Position>
+    where
+        Taken: Fn(Position) -> bool,
+    {
+        let column = self.column(from.x, from.y).iter();
+        let levels = column.map(|spot| spot.tile.at.level);
+        let below = levels
+            .filter(|&level| level < from.level)
+            .max()
+            .unwrap_or(0);
+        self.spots()
+            .iter()
+            .filter(|spot| spot.is_standable())
+            .map(Spot::position)
+            .filter(|&tile| tile.level <= below && !is_taken(tile))
+            .min_by_key(|&tile| (Reverse(tile.level), from.distance_squared(tile), tile))
     }
 
     /// Bring down a building, by its number in the map's list.

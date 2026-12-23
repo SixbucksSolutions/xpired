@@ -43,6 +43,13 @@ impl Position {
             level: self.level,
         }
     }
+
+    /// Return the square of the distance between two tiles, whatever their levels are.
+    #[must_use]
+    pub fn distance_squared(self, other: Self) -> u64 {
+        let squared = |a: i32, b: i32| u64::from(a.abs_diff(b)).pow(2);
+        squared(self.x, other.x).saturating_add(squared(self.y, other.y))
+    }
 }
 
 impl From<(i32, i32, i32)> for Position {

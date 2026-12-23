@@ -1,0 +1,149 @@
+//! Which orders the rules allow.
+//!
+//! A refusal never tells a side anything that it does not know. Somebody unseen who is in the way
+//! stops a move or a door only when it is tried.
+
+use crate::errors::IllegalOrderError;
+use crate::events::Order;
+use crate::explosions::can_throw;
+use crate::map_data::Position;
+use crate::paths;
+
+use super::Battle;
+use super::unit::Unit;
+
+type Answer = Result<(), IllegalOrderError>;
+
+/// Refuse an order with this message unless something is true.
+fn demand<Message>(is_fine: bool, message: Message) -> Answer
+where
+    Message: FnOnce() -> String,
+{
+    if is_fine {
+        Ok(())
+    } else {
+        Err(message().into())
+    }
+}
+
+impl Battle {
+    /// Say why an order is not allowed, if it is not. This changes nothing.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first reason that the rules have against the order.
+    pub fn check(&self, order: &Order) -> Answer {
+        demand(!self.is_over, || "The battle is over.".to_owned())?;
+        if let Order::Move { unit, path } = order {
+            return self.check_path(self.ready_unit(*unit)?, path);
+        }
+        match *order {
+            Order::Shoot { unit, target } => self.check_shot(self.ready_unit(unit)?, target),
+            Order::ThrowGrenade { unit, at } => self.check_throw(self.ready_unit(unit)?, at),
+            Order::Overwatch { unit } => check_weapon(self.ready_unit(unit)?),
+            Order::Reload { unit } => check_reload(self.ready_unit(unit)?),
+            Order::UseDoor { unit, door } => self.check_door(self.ready_unit(unit)?, door),
+            Order::Move { .. } | Order::EndTurn {} => Ok(()),
+        }
+    }
+
+    /// Find a unit that can take orders and has actions left.
+    fn ready_unit(&self, id: u32) -> Result<&Unit, IllegalOrderError> {
+        let unit = self
+            .unit(id)
+            .filter(|unit| unit.is_alive() && unit.side() == self.active)
+            .ok_or_else(|| format!("Unit {id} cannot take orders now."))?;
+        demand(unit.actions() > 0, || {
+            format!("{} has no actions left.", unit.setup().name)
+        })?;
+        Ok(unit)
+    }
+
+    fn check_path(&self, unit: &Unit, path: &[Position]) -> Answer {
+        demand(!path.is_empty(), || {
+            "A move needs at least one step.".to_owned()
+        })?;
+        let occupied = self.view(unit.side()).occupied();
+        let mut total = 0_u64;
+        let mut tile = unit.position();
+        for &step in path {
+            let (_, cost) = paths::neighbors(self.grid(), tile)
+                .into_iter()
+                .find(|&(neighbor, _)| neighbor == step)
+                .ok_or_else(|| format!("There is no way from {} to {}.", show(tile), show(step)))?;
+            demand(!occupied.contains(&step), || {
+                format!("Somebody is standing at {}.", show(step))
+            })?;
+            total += u64::from(cost);
+            tile = step;
+        }
+        let limit = unit.setup().speed;
+        demand(total <= limit.into(), || {
+            format!("That path costs {total}, but the limit is {limit}.")
+        })
+    }
+
+    fn check_shot(&self, unit: &Unit, target: u32) -> Answer {
+        let enemy = self
+            .unit(target)
+            .filter(|enemy| enemy.is_alive() && enemy.side() != unit.side())
+            .ok_or_else(|| format!("Unit {target} is not a living enemy."))?;
+        check_weapon(unit)?;
+        demand(self.can_target(unit, enemy), || {
+            let (name, other) = (&unit.setup().name, &enemy.setup().name);
+            format!("{name} has no shot at {other}.")
+        })
+    }
+
+    fn check_throw(&self, unit: &Unit, at: Position) -> Answer {
+        let grenade = unit
+            .grenades()
+            .first()
+            .ok_or_else(|| format!("{} has no grenades.", unit.setup().name))?;
+        let reach = u64::from(grenade.reach).pow(2);
+        demand(unit.position().distance_squared(at) <= reach, || {
+            "That tile is too far to throw to.".to_owned()
+        })?;
+        demand(self.known(unit.side()).sees(at), || {
+            "Nobody on this side can see that tile.".to_owned()
+        })?;
+        // Both sides know the map, so this tells nobody anything new.
+        demand(can_throw(self.grid(), unit.position(), at), || {
+            "Something solid is in the way of a throw to that tile.".to_owned()
+        })
+    }
+
+    fn check_door(&self, unit: &Unit, door: u32) -> Answer {
+        let name = &unit.setup().name;
+        let beside = self.grid().doors_beside(unit.position());
+        let obstacle = self
+            .grid()
+            .obstacle(door)
+            .filter(|_| beside.contains(&door))
+            .ok_or_else(|| format!("{name} is not beside a door with the ID {door}."))?;
+        demand(self.view(unit.side()).can_use_door(unit, door), || {
+            let kind = &obstacle.data().kind;
+            format!("The {kind} cannot move, because something is in its way.")
+        })
+    }
+}
+
+fn check_weapon(unit: &Unit) -> Answer {
+    let (name, needed) = (&unit.setup().name, unit.setup().weapon.actions);
+    demand(unit.actions() >= needed, || {
+        format!("{name} needs {needed} actions to fire.")
+    })?;
+    demand(unit.ammo() > 0, || format!("{name} is out of ammunition."))
+}
+
+fn check_reload(unit: &Unit) -> Answer {
+    demand(unit.ammo() != unit.setup().weapon.clip, || {
+        format!("{} is already loaded.", unit.setup().name)
+    })
+}
+
+/// Write a position the way the Python engine does.
+fn show(tile: Position) -> String {
+    let Position { x, y, level } = tile;
+    format!("({x}, {y}, {level})")
+}
