@@ -3,14 +3,15 @@
 //! Every line is followed from tile to tile, and nothing is remembered.
 
 use std::cmp::Ordering;
+use std::iter::once_with;
 
 use crate::grid::{Grid, Spot};
 use crate::map_data::{DIRECTIONS, Edge, Position};
 
-/// Return the ends of a clear line between units on two tiles, or None.
+/// Return the ends of every clear line between units on two tiles, in a fixed order.
 ///
-/// One of the ends is a tile beside its unit when that unit has to lean. Several lines can be
-/// clear. A line without leaning comes first, then the unit whose position comes first leans. It
+/// One of the ends is a tile beside its unit when that unit has to lean. The line without leaning
+/// comes first, then those where the unit whose position comes first leans, then the others. A unit
 /// looks for high cover to its north, east, south and west, and leans to its right before its left
 /// when it faces the cover to the east or west, and to its left first otherwise.
 #[must_use]
@@ -18,12 +19,15 @@ use crate::map_data::{DIRECTIONS, Edge, Position};
     clippy::module_name_repetitions,
     reason = "The Python engine calls it that too"
 )]
-pub fn sight_line(grid: &Grid, a: Position, b: Position) -> Option<(Position, Position)> {
+pub fn sight_lines(grid: &Grid, a: Position, b: Position) -> Vec<(Position, Position)> {
     if b < a {
-        return sight_line(grid, b, a).map(|(from, to)| (to, from));
+        let lines = sight_lines(grid, b, a);
+        return lines.into_iter().map(|(from, to)| (to, from)).collect();
     }
-    let (start, end) = (grid.spot(a)?, grid.spot(b)?);
-    find_line(grid, start, &leans(grid, start), end)
+    let (Some(start), Some(end)) = (grid.spot(a), grid.spot(b)) else {
+        return Vec::new();
+    };
+    find_lines(grid, start, &leans(grid, start), end).collect()
 }
 
 /// List every tile a unit can see within a distance, in the order of their positions.
@@ -44,7 +48,8 @@ pub fn visible_from(grid: &Grid, tile: Position, radius: u32) -> Vec<Position> {
         for y in nearby(tile.y, height) {
             let away = squared(x.abs_diff(tile.x)) + squared(y.abs_diff(tile.y));
             if away <= squared(radius) {
-                let visible = |there: &&Spot| find_line(grid, here, &leaning, there).is_some();
+                let visible =
+                    |there: &&Spot| find_lines(grid, here, &leaning, there).next().is_some();
                 let column = grid.column(x, y).iter().filter(visible);
                 seen.extend(column.map(Spot::position));
             }
@@ -53,30 +58,29 @@ pub fn visible_from(grid: &Grid, tile: Position, radius: u32) -> Vec<Position> {
     seen
 }
 
-/// Find a clear line between two units, when it is known where the first one can lean.
-fn find_line(
+/// Find the clear lines between two units one by one, when it is known where the first can lean.
+fn find_lines(
     grid: &Grid,
     start: &Spot,
     leaning: &[&Spot],
     end: &Spot,
-) -> Option<(Position, Position)> {
+) -> impl Iterator<Item = (Position, Position)> {
     let (a, b) = (start.position(), end.position());
-    let is_linked = || {
-        start
-            .links()
-            .iter()
-            .any(|&(target, _)| grid.numbered(target).position() == b)
-    };
-    if is_linked() || is_clear(grid, start, end) {
-        return Some((a, b));
-    }
-    if let Some(point) = leaning.iter().find(|point| is_clear(grid, point, end)) {
-        return Some((point.position(), b));
-    }
-    leans(grid, end)
+    let is_linked = start
+        .links()
         .iter()
-        .find(|point| is_clear(grid, start, point))
-        .map(|point| (a, point.position()))
+        .any(|&(target, _)| grid.numbered(target).position() == b);
+    let direct = once_with(move || is_linked || is_clear(grid, start, end))
+        .filter_map(move |is_open| is_open.then_some((a, b)));
+    let from_beside = leaning
+        .iter()
+        .filter(move |point| is_clear(grid, point, end))
+        .map(move |point| (point.position(), b));
+    let to_beside = once_with(move || leans(grid, end))
+        .flatten()
+        .filter(move |point| is_clear(grid, start, point))
+        .map(move |point| (a, point.position()));
+    direct.chain(from_beside).chain(to_beside)
 }
 
 /// List the tiles that a unit can lean into around high cover.

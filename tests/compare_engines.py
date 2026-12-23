@@ -158,10 +158,11 @@ class Judge:
             self.compare("visible_from", seen, tile=start, radius=radius)
             pairs += [(start, pick(everywhere)), (pick(everywhere), start), (start, pick(seen))]
             pairs += [(start, start._replace(x=start.x + dice.roll(-6, 6))) for _ in range(2)]
-        lines = [sight.sight_line(*pair) for pair in pairs]
+        lines = [sight.sight_lines(*pair) for pair in pairs]
         self.compare("sight_lines", lines, pairs=pairs)
-        for pair, line in zip(pairs, lines, strict=True):
-            self._count_leaning(pair, line)
+        for pair, found in zip(pairs, lines, strict=True):
+            COVERED["Two people had several clear lines"] += len(found) > 1
+            self._count_leaning(pair, next(iter(found), None))
 
     def _count_floors(self) -> None:
         grid = self.map
@@ -258,6 +259,7 @@ COVERED = dict.fromkeys(
         "A ledge kept somebody from leaning",
         "A line was clear",
         "A line was blocked",
+        "Two people had several clear lines",
         *(_leaning(cover, way) for cover in DIRECTIONS for way in _sides_of(cover)),
     ),
     0,

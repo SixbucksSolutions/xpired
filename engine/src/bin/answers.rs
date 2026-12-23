@@ -62,7 +62,7 @@ enum Answer {
     Neighbors(Vec<(Position, u32)>),
     Reach(Vec<(Position, u32, Option<Position>)>),
     Tiles(Vec<Position>),
-    Lines(Vec<Option<(Position, Position)>>),
+    Lines(Vec<Vec<(Position, Position)>>),
     Error { error: String },
 }
 
@@ -116,7 +116,7 @@ fn answer(loaded: &mut Option<Grid>, line: &str) -> Result<Answer, Box<dyn Error
         }
         Question::SightLines { pairs } => {
             let grid = in_use(loaded)?;
-            let lines = pairs.iter().map(|&(a, b)| sight::sight_line(grid, a, b));
+            let lines = pairs.iter().map(|&(a, b)| sight::sight_lines(grid, a, b));
             Answer::Lines(lines.collect())
         }
     })

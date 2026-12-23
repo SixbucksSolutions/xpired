@@ -16,7 +16,7 @@ use xpired_engine::grid::{BadMapError, Grid, Spot};
 use xpired_engine::map_data::{Edge, MapData, NORTH_EDGE, Position, WEST_EDGE};
 use xpired_engine::paths::{Stop, neighbors, reach};
 use xpired_engine::rules::Rules;
-use xpired_engine::sight::{sight_line, visible_from};
+use xpired_engine::sight::{sight_lines, visible_from};
 
 const RULES: Rules = Rules {
     step_cost: 2,
@@ -98,7 +98,7 @@ fn cost(grid: &Grid, start: Position, end: Position) -> Option<u32> {
 }
 
 fn sees(grid: &Grid, a: Position, b: Position) -> bool {
-    sight_line(grid, a, b).is_some()
+    !sight_lines(grid, a, b).is_empty()
 }
 
 #[test]
@@ -199,12 +199,12 @@ fn a_closed_door_and_a_wall_block_sight_until_they_are_gone() {
 fn people_lean_around_high_cover() {
     let crates = [obstacle(1, HIGH, ("tiles", json!([[2, 2, 0]])))];
     let open = grid(field(5, 5, &crates));
-    let line = Some((at(1, 3), at(4, 2)));
     // Facing the crate to the east, right comes before left.
-    assert_eq!(sight_line(&open, at(1, 2), at(4, 2)), line);
+    let lines = [(at(1, 3), at(4, 2)), (at(1, 1), at(4, 2))];
+    assert_eq!(sight_lines(&open, at(1, 2), at(4, 2)), lines);
     assert_eq!(
-        sight_line(&open, at(4, 2), at(1, 2)),
-        line.map(|(from, to)| (to, from))
+        sight_lines(&open, at(4, 2), at(1, 2)),
+        lines.map(|(from, to)| (to, from))
     );
     assert!(!sees(&open, at(0, 2), at(4, 2)));
 }
