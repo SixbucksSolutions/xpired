@@ -140,7 +140,10 @@ def critical_chance(rules: Rules, shooter: UnitSetup, odds: ShotOdds) -> int:
 
 
 def blast_tiles(battle_map: BattleMap, center: Position, limit: int) -> set[Position]:
-    """List the tiles an explosion reaches: on its own level and at about the same height."""
+    """List the tiles an explosion reaches, which are all at about the same height.
+
+    It gets to another level only in a straight line, such as down some stairs.
+    """
     reach = isqrt(limit)
     tiles = battle_map.tiles
     height, reach_up = tiles[center].middle, battle_map.rules.blast_height
@@ -149,8 +152,10 @@ def blast_tiles(battle_map: BattleMap, center: Position, limit: int) -> set[Posi
         for dy in range(-reach, reach + 1)
         for dx in range(-reach, reach + 1)
         if dx * dx + dy * dy <= limit
-        and (tile := Position(center.x + dx, center.y + dy, center.level)) in tiles
+        for level in range(battle_map.levels)
+        if (tile := Position(center.x + dx, center.y + dy, level)) in tiles
         and abs(tiles[tile].middle - height) < reach_up
+        and (level == center.level or battle_map.sight.can_see(center, tile))
     }
 
 

@@ -62,6 +62,8 @@
           <li><i class="berm"></i>Berm</li>
           <li><i class="rubble"></i>Rubble</li>
           <li><i class="weakened"></i>About to collapse</li>
+          <li><i class="stairs"></i>Stairs, wider at the top</li>
+          <li><i class="elsewhere"></i>On a higher floor than this one</li>
           <li><i class="step"></i>Change in height</li>
           <li><i class="cliff"></i>Cliff, with ticks on its low side</li>
           <li><i class="water"></i>Water</li>
@@ -81,11 +83,8 @@
             </select>
           </label>
           <label>
-            Floor
-            <select id="level">
-              <option value="0">Ground</option>
-              <option value="1">Roof</option>
-            </select>
+            Floor (F, V)
+            <select id="level"></select>
           </label>
           <label><input id="heights" type="checkbox" /> Heights (T)</label>
         </div>

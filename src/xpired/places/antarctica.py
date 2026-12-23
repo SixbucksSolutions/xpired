@@ -96,7 +96,7 @@ SNOW_VEHICLE_SHED = draw(
   +       +y+(+y+
  .}             }
   +             +
- L|    T     T  |
+ .|    T     T  |
   +    .     .  +
  .|q   T     T B|
   +-+ + +-+ + +-+
@@ -106,6 +106,7 @@ SNOW_VEHICLE_SHED = draw(
   + + + + + + + +
 """,
     roof=True,
+    steep=True,
 )
 
 STATION_HUB = draw(
@@ -233,8 +234,36 @@ ANTENNA_FIELD = draw(
     yard=DEEP_SNOW,
 )
 
+POLAR_DORMITORY = draw(
+    "Polar dormitory",
+    """
+  +-+w+-+w+-+w+-+
+ .|x   d|d   n ?|
+  +     +       +
+ L}     (       w
+  +     +-+-+(+-+
+ .|  Q          }
+  + > >         +
+ .|  U U   j   j|
+  +-+-+-+w+-+w+-+
+""",
+    """
+  +-+w+-+w+-+w+-+
+ .|u   u|u     u|
+  +     +       +
+ .|     |       w
+  +-+(+-+-+(+-+-+
+ .|             w
+  +             +
+ .|  : :   x   x|
+  +-+-+-+w+-+w+-+
+""",
+    roof=True,
+)
+
 THEME = Theme(
     main=(
+        POLAR_DORMITORY,
         WINTERING_QUARTERS,
         STATION_GALLEY,
         ICE_LABORATORY,
@@ -245,6 +274,7 @@ THEME = Theme(
         FIELD_CAMP,
     ),
     others=(
+        POLAR_DORMITORY,
         WINTERING_QUARTERS,
         ICE_LABORATORY,
         STATION_HUB,

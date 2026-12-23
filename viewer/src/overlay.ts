@@ -97,7 +97,12 @@ function drawPath(
 }
 
 /** Show the odds of every shot, and what a click on the tile under the pointer would do. */
-export function drawAim(context: CanvasRenderingContext2D, state: BattleState, plan: Plan): void {
+export function drawAim(
+  context: CanvasRenderingContext2D,
+  state: BattleState,
+  plan: Plan,
+  level: number,
+): void {
   const { choices, throwing, hover } = plan;
   const { position } = known(state.units, choices.unit);
   if (throwing) {
@@ -120,6 +125,9 @@ export function drawAim(context: CanvasRenderingContext2D, state: BattleState, p
     if (shot === aimed) {
       drawPath(context, position, [target]);
     }
-    drawLabel(context, `${shot.chance}%`, target, shot === aimed ? COLORS.danger : COLORS.text);
+    // Of two enemies one above the other, only one can be clicked on.
+    if (shotAt(choices, state, [target[0], target[1], level]) === shot) {
+      drawLabel(context, `${shot.chance}%`, target, shot === aimed ? COLORS.danger : COLORS.text);
+    }
   }
 }

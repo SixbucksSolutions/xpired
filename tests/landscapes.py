@@ -42,10 +42,18 @@ def with_hills(data: MapData, seed: int = 1) -> MapData:
     return with_tiles(data, raised)
 
 
+def _is_tall(building: Structure) -> bool:
+    return any(tile.level > 1 for tile in building.tiles)
+
+
 def with_floors(data: MapData, extra: int = 2, seed: int = 1) -> MapData:
-    """Build more floors on every roof, with the walls of the ground floor, holes and ladders."""
+    """Build more floors on every roof, with the walls of the ground floor, holes and ladders.
+
+    A building that already has several floors stays as it is.
+    """
     dice = Dice(seed)
-    roof = [tile for tile in data.tiles if tile.level == 1]
+    tall = {at for each in data.structures if _is_tall(each) for at in each.tiles}
+    roof = [tile for tile in data.tiles if tile.level == 1 and tile.position not in tall]
     inside = [tile.position for tile in roof]
     holes = {(at.x, at.y) for at in inside if dice.roll(1, 25) == 1}
     floors = [
@@ -76,6 +84,8 @@ def with_floors(data: MapData, extra: int = 2, seed: int = 1) -> MapData:
     ]
 
     def taller(building: Structure) -> Structure:
+        if _is_tall(building):
+            return building
         above = [
             at._replace(level=level)
             for level in range(2, extra + 2)

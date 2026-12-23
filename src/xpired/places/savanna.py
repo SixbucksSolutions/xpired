@@ -29,7 +29,7 @@ CLASSROOM_BLOCK = draw(
     "Classroom block",
     """
 +-+w+w+-+-+w+w+-+ +
-|  d d  |  d d  |L
+|  d d  |  d d  |.
 +       +       + +
 w               w.
 +       +       + +
@@ -43,6 +43,7 @@ w               w.
 + + + + + + + + + +
 """,
     roof=True,
+    steep=True,
     yard=DIRT,
 )
 
@@ -263,8 +264,37 @@ WEEKLY_MARKET = draw(
     yard=DIRT,
 )
 
+SAFARI_LODGE = draw(
+    "Safari lodge",
+    """
++y+w+y+w+y+w+y+
+y      I     xy
++             +
+w  Q   d   Q  (
++             +
+y             y
++     < <     +
+y      U U    y
++y+w+y+y+y+(+w+
+""",
+    """
++y+w+y+w+y+w+y+
+y             y
++     +i+i+   +
+wu    i: :i   w
++y+(+y+ + +(+y+
+y     y: :y   y
++     + + +   +
+wu     : :y  uw
++y+w+y+y+y+w+y+
+""",
+    roof=True,
+    steep=True,
+)
+
 THEME = Theme(
     main=(
+        SAFARI_LODGE,
         RANGER_STATION,
         CLASSROOM_BLOCK,
         DUKA_ROW,
@@ -277,6 +307,7 @@ THEME = Theme(
         AIRSTRIP,
     ),
     others=(
+        SAFARI_LODGE,
         DUKA_ROW,
         DISPENSARY,
         AIRSTRIP,

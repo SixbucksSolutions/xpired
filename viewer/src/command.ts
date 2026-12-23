@@ -17,17 +17,21 @@ export function pathTo({ steps }: UnitChoices, tile: Position): readonly Positio
   return path;
 }
 
-/** Return the shot a unit has at whoever stands on a tile, whichever floor is showing. */
+/**
+ * Return the shot a unit has at whoever stands on a tile, whichever floor is showing. When two
+ * stand one above the other, it is the one on that floor.
+ */
 export function shotAt(
   { shots }: UnitChoices,
   { units }: BattleState,
-  [x, y]: Position,
+  tile: Position,
 ): UnitChoices["shots"][number] | null {
-  const shot = shots.find(({ target }) => {
+  const there = shots.filter(({ target }) => {
     const position = units.get(target)?.position;
-    return position?.[0] === x && position[1] === y;
+    return position?.[0] === tile[0] && position[1] === tile[1];
   });
-  return shot ?? null;
+  const here = there.find(({ target }) => units.get(target)?.position[2] === tile[2]);
+  return here ?? there[0] ?? null;
 }
 
 /** Turn a click on a tile into an order, or null when it does not mean one. */

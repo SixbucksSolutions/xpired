@@ -108,12 +108,13 @@ w    q I q    w
 +             +
 }      q      |
 +-+         +-+
- L|  d      |.
+ .|  d      |.
   +-+     +-+
  . .|     |. .
     +-+}+-+
 """,
     roof=True,
+    steep=True,
 )
 
 STATION_LODGE = draw(
@@ -125,15 +126,31 @@ STATION_LODGE = draw(
  .|   y   yu   x|.
 +-+y+(+y+(+y+(+y+(+
 |                 |
-+(+y+ +y+y+y+ +y+-+
- .|             w.
-  +             +
- .w  d d   d    |L
++(+y^ +y+y+y+ +y+-+
+ .|  U          w.
+  + ^           +
+ .w  U d   d    |.
   +             +
  .|Q       n n ?|.
   +-+w+<+w+-+-+-+
 """,
+    """
+  +-+w+w+-+w+w+-+
+ .|u  yu  yu   x|.
+  +   +   +     +
+ .|   y   y     |.
+  +y+(+y+(+y+(+y+
+ .|             |.
+  +   +y+y+y+ +y+
+ .|  :y         w.
+  +   +         +
+ .w  :y  d     d|.
+  +   +         +
+ .|   y    Q   n|.
+  +-+w+-+-+w+-+-+
+""",
     roof=True,
+    steep=True,
 )
 
 LOG_CABIN = draw(
@@ -144,7 +161,7 @@ LOG_CABIN = draw(
   +       + .
  .w       |. c
   +       +
- L|  d    (. .
+ .|  d    (. .
   +       + .
  .|x      w. E
   +-+(+-+-+ .
@@ -152,6 +169,7 @@ LOG_CABIN = draw(
   +i+i+ +i+
 """,
     roof=True,
+    steep=True,
 )
 
 RECEIVER_HUT = draw(
@@ -162,7 +180,7 @@ RECEIVER_HUT = draw(
     +-+w+-+
  . .|x   n|. .
 .   +     +
- t .}     |L .
+ t .}     |. .
     +     + .
  . .w  d x|. G
 .   +-+ +-. .
@@ -170,6 +188,7 @@ RECEIVER_HUT = draw(
 + + + + + + + +
 """,
     roof=True,
+    steep=True,
 )
 
 MAST_ROW = draw(
