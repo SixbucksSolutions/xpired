@@ -172,6 +172,7 @@ fn a_path_stays_within_its_budget_and_off_tiles_to_avoid() {
 fn a_closed_door_and_a_wall_block_sight_until_they_are_gone() {
     let mut door = wall(1, HIGH, 1, 0, WEST_EDGE);
     door["starts_open"] = json!(false);
+    door["swings_into"] = json!([1, 0, 0]);
     let mut row = grid(field(3, 1, &[door, wall(2, HIGH, 2, 0, WEST_EDGE)]));
     assert!(!sees(&row, at(0, 0), at(1, 0)));
     assert_eq!(row.use_door(1), Some(true));

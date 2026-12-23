@@ -151,8 +151,11 @@ def test_a_half_glass_door_hides_nothing_and_gives_low_cover() -> None:
 def test_remembered_answers_are_right_after_doors_move(
     placed: list[tuple[Edge, bool | None, int]], changes: list[tuple[int, bool]]
 ) -> None:
+    # A door in the south or east wall of the map has no tile to swing into.
     obstacles = [
-        wall(i, edge, height) if is_open is None else door(i, edge, height, is_open=is_open)
+        wall(i, edge, height)
+        if is_open is None or 7 in edge[:2]
+        else door(i, edge, height, is_open=is_open)
         for i, (edge, is_open, height) in enumerate(placed)
     ]
     data = field(*obstacles, width=7, height=7)
@@ -591,7 +594,7 @@ def test_doors_are_listed_by_their_ids_whatever_their_place_in_the_map() -> None
         door(7, Edge(1, 1, 0, WEST_EDGE)),
         door(5, Edge(2, 1, 0, WEST_EDGE)),
     ]
-    data = field(*(replace(each, swings_into=None) for each in doors))
+    data = field(*doors)
     fight = battle(data, unit(1, "soldiers", ground(1, 1)), unit(2, "aliens", ground(9, 9)))
     assert choices_for(fight, fight.units[1]).doors == (4, 5, 7, 9)
     events = fight.submit(Move(1, (ground(0, 1),)))

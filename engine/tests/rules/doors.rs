@@ -125,10 +125,7 @@ fn doors_are_listed_by_their_ids_whatever_their_place_in_the_map() {
         door(7, edge(1, 1, WEST_EDGE), false),
         door(5, edge(2, 1, WEST_EDGE), false),
     ];
-    let mut map = field(4, 3, obstacles);
-    for obstacle in &mut map.obstacles {
-        obstacle.swings_into = None;
-    }
+    let map = field(4, 3, obstacles);
     let units = vec![soldier(1, at(1, 1)), alien(2, at(3, 1))];
     let mut fight = Fight::new(map, units, &[]);
     let doors = fight.0.choices().into_iter().map(|unit| unit.doors);

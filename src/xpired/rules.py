@@ -163,6 +163,35 @@ _MAY_BE_ZERO = {
     "rubble_toughness",
 }
 
+# The limits for numbers are far beyond any battle we want, and all engines share them.
+LARGEST_NUMBER = (1 << 32) - 1
+HIGHEST_COST = 1_000
+HIGHEST_CHANCE = 1_000
+HIGHEST_HP = 1_000_000
+GREATEST_HEIGHT = 10_000
+
+# Everything else is a height.
+_MOST = {
+    "version": LARGEST_NUMBER,
+    "actions_per_turn": HIGHEST_COST,
+    "close_range": HIGHEST_CHANCE,
+    "height_bonus": HIGHEST_CHANCE,
+    "reaction_percent": 100,
+    "lowest_chance": 100,
+    "highest_chance": 100,
+    "flank_critical_bonus": HIGHEST_CHANCE,
+    "critical_damage": HIGHEST_HP,
+    "low_cover": HIGHEST_CHANCE,
+    "high_cover": HIGHEST_CHANCE,
+    "step_cost": HIGHEST_COST,
+    "diagonal_cost": HIGHEST_COST,
+    "vault_cost": HIGHEST_COST,
+    "fall_damage": HIGHEST_CHANCE,
+    "collapse_damage": HIGHEST_HP,
+    "rubble_hp": HIGHEST_HP,
+    "rubble_toughness": UNBREAKABLE,
+}
+
 
 def check_rules(rules: Rules) -> None:
     """Raise a ValueError if a set of rules makes no sense."""
@@ -180,10 +209,7 @@ def check_rules(rules: Rules) -> None:
     for low, high in in_order:
         if values[low] > values[high]:
             raise ValueError(f"The rules cannot have a {low} above the {high}.")
-    for name, most in (
-        ("highest_chance", 100),
-        ("reaction_percent", 100),
-        ("rubble_toughness", UNBREAKABLE),
-    ):
-        if values[name] > most:
+    for name, value in values.items():
+        most = _MOST.get(name, GREATEST_HEIGHT)
+        if value > most:
             raise ValueError(f"The rules cannot have a {name} above {most}.")

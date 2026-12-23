@@ -501,6 +501,13 @@ def _bots_at_doors() -> Iterator[RareFight]:
         _setup(divided(), near, far, alien(EAST, hp=9)),
         [UseDoor(1, DOOR), Move(1, (ground(3, 4),)), EndTurn(), EndTurn()],
     )
+    room = divided()
+    crated = replace(room, obstacles=(*room.obstacles, crate(50, EAST.x, EAST.y, LOW)))
+    yield (
+        "a door that something stands behind",
+        _setup(crated, near, alien(FAR_EAST, hp=9)),
+        [Refused(UseDoor(1, DOOR))],
+    )
     # Only somebody on the other side sees an enemy, and the way there leads through the door.
     scout = replace(soldier(ground(9, 0), 2, hp=9), sight=3, aim=10)
     prey = replace(alien(ground(11, 1), 8, hp=9), aim=10)
@@ -512,7 +519,6 @@ def _bots_at_doors() -> Iterator[RareFight]:
     )
     # From this side of the wall, a shot over its low end is the second best choice.
     low_end = replace(wall(1, Edge(5, 0, 0, WEST_EDGE), LOW), crossable=False)
-    room = divided()
     with_low_end = replace(
         room, obstacles=tuple(low_end if each.id == 1 else each for each in room.obstacles)
     )

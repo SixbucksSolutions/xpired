@@ -14,7 +14,8 @@ use std::ops::Range;
 
 use crate::errors::{BadMapError, check};
 use crate::map_data::{
-    DIRECTIONS, Edge, Link, MapData, NORTH_EDGE, ObstacleData, Position, Structure, Tile, WEST_EDGE,
+    DIRECTIONS, Edge, Link, MapData, NORTH_EDGE, ObstacleData, Position, Structure, Tile,
+    UNBREAKABLE, WEST_EDGE,
 };
 use crate::rules::{GREATEST_HEIGHT, HIGHEST_CHANCE, HIGHEST_COST, HIGHEST_HP, Rules, check_rules};
 
@@ -769,20 +770,22 @@ fn check_the_rest(data: &MapData) -> Result<(), BadMapError> {
         check((0..=GREATEST_HEIGHT).contains(&obstacle.height), || {
             format!("Obstacle {id} cannot be {} high.", obstacle.height)
         })?;
-        for (name, value, highest) in [
-            ("cover", obstacle.cover, HIGHEST_CHANCE),
-            ("hp", obstacle.hp, HIGHEST_HP),
-            ("toughness", obstacle.toughness, HIGHEST_HP),
+        let least_hp = i32::from(obstacle.toughness != UNBREAKABLE);
+        for (name, value, lowest, highest) in [
+            ("cover", obstacle.cover, 0, HIGHEST_CHANCE),
+            ("hp", obstacle.hp, least_hp, HIGHEST_HP),
+            ("toughness", obstacle.toughness, 0, UNBREAKABLE),
         ] {
-            check((0..=highest).contains(&value), || {
+            check((lowest..=highest).contains(&value), || {
                 format!("Obstacle {id} cannot have a {name} of {value}.")
             })?;
         }
         check(obstacle.edge.is_some() == obstacle.tiles.is_empty(), || {
             format!("Obstacle {id} has to be either on an edge or on tiles.")
         })?;
-        check(!is_door || obstacle.edge.is_some(), || {
-            format!("Obstacle {id} is a door, so it has to be on an edge.")
+        let own_tiles: BTreeSet<&Position> = obstacle.tiles.iter().collect();
+        check(own_tiles.len() == obstacle.tiles.len(), || {
+            format!("Obstacle {id} is on the same tile twice.")
         })?;
         let is_on_map = obstacle.tiles.iter().all(|tile| tiles.contains(tile))
             && obstacle.edge.is_none_or(|edge| {
@@ -793,6 +796,11 @@ fn check_the_rest(data: &MapData) -> Result<(), BadMapError> {
             });
         check(is_on_map, || {
             format!("Obstacle {id} is in a place that is not on the map.")
+        })?;
+        check(swings_well(obstacle, &tiles), || {
+            format!(
+                "Obstacle {id} has to swing into a tile beside its edge if it is a door, and only then."
+            )
         })?;
     }
     for (number, link) in data.links.iter().enumerate() {
@@ -806,7 +814,8 @@ fn check_the_rest(data: &MapData) -> Result<(), BadMapError> {
     for structure in &data.structures {
         let name = &structure.name;
         let is_on_map = structure.tiles.iter().all(|tile| tiles.contains(tile))
-            && structure.obstacles.iter().all(|id| doors.contains_key(id));
+            && structure.obstacles.iter().all(|id| doors.contains_key(id))
+            && structure.links.iter().all(|&link| link < data.links.len());
         check(is_on_map, || {
             format!("The building {name:?} has parts that are not on the map.")
         })?;
@@ -815,6 +824,33 @@ fn check_the_rest(data: &MapData) -> Result<(), BadMapError> {
             supports.iter().all(|id| doors.get(id) == Some(&false)),
             || format!("The building {name:?} has a support that is a door or not on the map."),
         )?;
+        let count = supports.iter().collect::<BTreeSet<_>>().len();
+        check(count == supports.len(), || {
+            format!("The building {name:?} has the same support twice.")
+        })?;
+        check(structure.needs <= count, || {
+            format!(
+                "The building {name:?} cannot need {} of {count} supports.",
+                structure.needs
+            )
+        })?;
     }
     Ok(())
+}
+
+/// Say whether a door swings into a tile on one side of its edge, and anything else into none.
+fn swings_well(obstacle: &ObstacleData, tiles: &BTreeSet<Position>) -> bool {
+    let (Some(_), Some(edge)) = (obstacle.starts_open, obstacle.edge) else {
+        return obstacle.starts_open.is_none() && obstacle.swings_into.is_none();
+    };
+    let Edge { x, y, level, axis } = edge;
+    let after = Position { x, y, level };
+    let before = if axis == WEST_EDGE {
+        after.beside(-1, 0)
+    } else {
+        after.beside(0, -1)
+    };
+    obstacle
+        .swings_into
+        .is_some_and(|tile| (tile == after || tile == before) && tiles.contains(&tile))
 }

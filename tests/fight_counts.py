@@ -150,6 +150,8 @@ _NAMES = (
     "A unit was killed by its own side",
     # Setups
     "A setup was refused",
+    "A setup with an odd number was refused",
+    "A setup with an odd number was accepted",
     *(f"The rules had another {field.name}" for field in fields(Rules)),
     "Obstacles were not listed in the order of their IDs",
     "Units were not listed in the order of their IDs",

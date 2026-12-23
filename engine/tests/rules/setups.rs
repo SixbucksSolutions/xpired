@@ -62,7 +62,9 @@ fn a_building_can_only_fall_where_there_is_room_to_land() {
     for building in &mut full.map.structures {
         building.tiles = vec![at(0, 0), at(1, 0), upstairs(0, 0, 1), upstairs(1, 0, 1)];
         building.obstacles.clear();
+        building.links.clear();
         building.supports.clear();
+        building.needs = 0;
     }
     let roof = [0, 1].map(|x| floor(upstairs(x, 0, 1), 8));
     full.map.tiles.extend(roof);

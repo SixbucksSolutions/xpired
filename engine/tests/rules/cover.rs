@@ -86,6 +86,7 @@ fn a_shot_gets_to_a_crate_before_a_wall_that_protects_as_well() {
 fn an_open_door_protects_nobody() {
     let mut door = wall(1, edge(2, 1, WEST_EDGE), HIGH);
     door.starts_open = Some(false);
+    door.swings_into = Some(at(2, 1));
     let mut map = grid(&field(4, 3, vec![door]));
     assert_eq!(cover_against(&map, at(1, 1), at(3, 1)), by(1, 40));
     assert_eq!(map.use_door(1), Some(true));

@@ -19,6 +19,9 @@ A seed stands for the battle that a new game with it starts, and two on other la
 numbers. The rough battles are small and random, and a few more are written by hand for what is
 rare. The comparison fails when something that matters never came up.
 
+Before the battles, both engines have to refuse the same setups: some with something wrong, and one
+with each odd number in the place of each number.
+
 The written rules decide which engine is wrong. Each disagreement is made as short as it easily gets
 and saved in engine/target/disagreements. Once "expected" has the right answer in it, the file can
 move to engine/tests/saved, where `cargo test` asks the same questions again.
@@ -34,7 +37,7 @@ from functools import partial
 from itertools import chain
 from typing import Any, NamedTuple, cast
 
-from battle_answers import PLAYERS, TEMPERS, BattleAnswers, python_program
+from battle_answers import PLAYERS, TEMPERS, BattleAnswers, answer_line, python_program
 from bot_counts import CountingBot
 from fight_counts import (
     COVERED,
@@ -45,20 +48,24 @@ from fight_counts import (
     count_refusal,
 )
 from fight_orders import chance, pick, random_order, random_reason, strange_order
-from fight_setups import bad_setups, generated_setups, rough_setup
+from fight_setups import generated_setups, rough_setup
+from odd_setups import Json, bad_setups, extreme_setups, setups_with_odd_numbers
 from rare_fights import Refused, rare_fights
 from rust_engine import Program, RustEngine, save, text
+from xpired import codec
 from xpired.battle import Battle, IllegalOrderError
 from xpired.bots import Bot
 from xpired.dice import Dice
 from xpired.events import BattleStarted, EndTurn, Order, OrderGiven, ThrowGrenade
 from xpired.games import Blast, UnitChoices
+from xpired.map_data import MapData, Structure
 from xpired.scenario import new_battle
 
 # A battle stops after this many orders, because random ones may never end it.
 MOST_ORDERS = 120
 MOST_ORDERS_ON_ROUGH_LAND = 40
 ORDERS_AFTER_A_SCRIPT = 8
+ORDERS_WITH_HUGE_NUMBERS = 12
 # On generated maps, the state and some grenades are compared after every so many orders.
 EVERY = 6
 # Stop after this many battles in which the engines disagree.
@@ -311,6 +318,35 @@ def _try(rust: Program, setup: BattleStarted, orders: list[Given], last: Questio
     return None
 
 
+def _without_loose_ends(data: MapData) -> MapData:
+    """Leave out what belongs to tiles and obstacles that are not there, as no engine accepts it."""
+    tiles = {tile.position for tile in data.tiles}
+    obstacles = {
+        each.id: each
+        for each in data.obstacles
+        if tiles.issuperset(each.tiles) and (each.swings_into is None or each.swings_into in tiles)
+    }
+
+    def rest_of(building: Structure) -> Structure:
+        supports = tuple(each for each in building.supports if each in obstacles)
+        return replace(
+            building,
+            tiles=tuple(tile for tile in building.tiles if tile in tiles),
+            obstacles=tuple(each for each in building.obstacles if each in obstacles),
+            # No rule reads these numbers, which may not fit any more.
+            links=(),
+            supports=supports,
+            needs=min(building.needs, len(supports)),
+        )
+
+    return replace(
+        data,
+        obstacles=tuple(obstacles.values()),
+        links=tuple(link for link in data.links if tiles.issuperset((link.a, link.b))),
+        structures=tuple(map(rest_of, data.structures)),
+    )
+
+
 def _is_error(found: Difference) -> bool:
     return found.rust.startswith('{"error":')
 
@@ -346,7 +382,7 @@ def _shorten(rust: Program, case: _Case) -> _Case:
     for name in ("structures", "links", "tiles", "obstacles"):
 
         def change(parts: list[Any], name: str = name) -> _Case:
-            data = replace(case.setup.map, **{name: tuple(parts)})
+            data = _without_loose_ends(replace(case.setup.map, **{name: tuple(parts)}))
             return case._replace(setup=replace(case.setup, map=data))
 
         leave_out(list(getattr(case.setup.map, name)), change)
@@ -437,6 +473,13 @@ def whole_fights(seeds: Iterable[int]) -> Iterator[Fight]:
         yield f"Whole seed {seed}", new_battle(seed), play
 
 
+def extreme_fights() -> Iterator[Fight]:
+    """Play a few battles with huge numbers, whose sums still have to fit."""
+    for number, (name, setup) in enumerate(extreme_setups()):
+        play = partial(_play, dice=Dice(number), player=_at_random, most=ORDERS_WITH_HUGE_NUMBERS)
+        yield f"Extreme {name}", setup, play
+
+
 def scripted_fights() -> Iterator[Fight]:
     for number, (name, setup, orders) in enumerate(rare_fights()):
 
@@ -472,21 +515,38 @@ def compare(rust: Program | None, fights: Iterable[Fight], most: int = MOST_FAIL
     return failed
 
 
-def compare_bad_setups(rust: Program | None) -> int:
-    """Check that both engines refuse the same setups. Only Python's reasons are written down."""
+def compare_odd_setups(rust: Program | None) -> int:
+    """Check that both engines refuse the same setups. Why they do is not compared."""
     failed = 0
     for what, setup in bad_setups():
-        try:
-            Battle(setup)
-        except ValueError:
-            count("A setup was refused")
-        else:
+        if not _refuses(answer_line(BattleAnswers(), _start(codec.encode(setup)))):
             raise ValueError(f"The Python engine accepts {what}.")
-        answer = rust.ask({"ask": "start_battle", "setup": setup}) if rust else '{"error":'
-        if not answer.startswith('{"error":'):
-            print(f"The Rust engine does not refuse {what}: {answer:.600}", flush=True)
-            failed += 1
+        count("A setup was refused")
+        failed += rust is not None and not _is_same_start(rust, what, codec.encode(setup))
+    for what, setup in setups_with_odd_numbers():
+        failed += not _is_same_start(rust, what, setup)
     return failed
+
+
+def _start(setup: Json) -> Question:
+    return {"ask": "start_battle", "setup": setup}
+
+
+def _refuses(answer: str) -> bool:
+    return answer.startswith('{"error":')
+
+
+def _is_same_start(rust: Program | None, what: str, setup: Json) -> bool:
+    """Say whether both engines refuse a setup, or start the same battle with it."""
+    python = answer_line(BattleAnswers(), _start(setup))
+    count("A setup with an odd number was refused", _refuses(python))
+    count("A setup with an odd number was accepted", not _refuses(python))
+    answer = rust.ask(_start(setup)) if rust else python
+    if answer == python or (_refuses(answer) and _refuses(python)):
+        return True
+    print(f"The engines disagree about a setup with {what}.")
+    print(f"  Python: {python:.300}\n  Rust:   {answer:.300}", flush=True)
+    return False
 
 
 def main() -> None:
@@ -511,8 +571,10 @@ def main() -> None:
     numbers = range(first, first + options.rough)
     seeds = range(first, first + options.seeds)
     whole = whole_fights(range(first, first + options.whole))
-    fights = chain(scripted_fights(), rough_fights(numbers), generated_fights(seeds), whole)
-    failed = compare_bad_setups(rust) + compare(rust, fights)
+    fights = chain(
+        scripted_fights(), extreme_fights(), rough_fights(numbers), generated_fights(seeds), whole
+    )
+    failed = compare_odd_setups(rust) + compare(rust, fights)
     if rust:
         rust.stop()
     for what, times in COVERED.items():
