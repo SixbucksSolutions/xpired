@@ -1,0 +1,358 @@
+//! Every change to a save is noticed, and the right one is blamed.
+//!
+//! Most tests change a save twice: once only that, and once with a new `file_checksum`, as somebody
+//! would do who knows how it is made.
+
+use std::error::Error;
+use std::fs;
+use std::io;
+
+use serde_json::{Value, json};
+use uuid::Uuid;
+use xpired_engine::events::Order;
+use xpired_mediator::checksum::Checksum;
+use xpired_mediator::mediator::SimMediator;
+use xpired_mediator::players::person_against_bot;
+use xpired_mediator::problem::ProblemKind;
+
+use crate::Tested;
+use crate::folder::Folder;
+use crate::helpers::{BREAK_THE_HUT, SOLDIERS, doomed_hut, kind_of, mediator, read_save};
+
+/// A battle with a save that a test can change.
+struct Case {
+    folder: Folder,
+    mediator: SimMediator,
+    id: Uuid,
+    /// The lines of the right save, without their ends.
+    lines: Vec<String>,
+}
+
+const LABEL: usize = 1;
+const SETUP: usize = 2;
+const FIRST_ORDER: usize = 3;
+
+impl Case {
+    fn new() -> Result<Self, Box<dyn Error>> {
+        let folder = Folder::new();
+        let mut mediator = mediator(&folder);
+        let id = mediator
+            .start_from(doomed_hut(), person_against_bot())?
+            .battle_id;
+        for order in [
+            Order::Overwatch { unit: 1 },
+            Order::EndTurn {},
+            BREAK_THE_HUT,
+        ] {
+            mediator.order(id, SOLDIERS, order)?;
+        }
+        let lines = read_save(&folder, id).lines().map(str::to_owned).collect();
+        Ok(Self {
+            folder,
+            mediator,
+            id,
+            lines,
+        })
+    }
+
+    /// Return what is wrong with a save, or None if it can be loaded.
+    fn blame<Bytes>(&mut self, save: Bytes) -> io::Result<Option<ProblemKind>>
+    where
+        Bytes: AsRef<[u8]>,
+    {
+        fs::write(self.folder.file(self.id, "save.jsonl"), save)?;
+        let checked = kind_of(self.mediator.check(self.id));
+        let loaded = kind_of(self.mediator.load(self.id, person_against_bot(), None));
+        assert_eq!(
+            checked, loaded,
+            "To check and to load ask the same questions."
+        );
+        Ok(checked)
+    }
+
+    /// Change the lines without the last one, and return what is wrong before and after somebody
+    /// makes a new `file_checksum`.
+    fn change(
+        &mut self,
+        change: impl FnOnce(&mut Vec<String>),
+    ) -> io::Result<[Option<ProblemKind>; 2]> {
+        let mut lines = self.lines.clone();
+        let old = lines.pop().unwrap_or_default();
+        change(&mut lines);
+        let above = joined(&lines, "\n");
+        let before = self.blame(format!("{above}{old}\n"))?;
+        Ok([before, self.blame(sealed(&above))?])
+    }
+
+    /// Change the JSON of one line.
+    fn change_json(
+        &mut self,
+        line: usize,
+        change: impl FnOnce(&mut Value),
+    ) -> Result<[Option<ProblemKind>; 2], Box<dyn Error>> {
+        let mut json = serde_json::from_str(&self.lines[line])?;
+        change(&mut json);
+        Ok(self.change(|lines| lines[line] = json.to_string())?)
+    }
+}
+
+/// Put lines into one text, with this at the end of each.
+fn joined(lines: &[String], end: &str) -> String {
+    lines.iter().flat_map(|line| [line, end]).collect()
+}
+
+/// Add the checksum that these lines should have.
+fn sealed(above: &str) -> String {
+    let checksum = json!({"file_checksum": Checksum::of(above.as_bytes())});
+    format!("{above}{checksum}\n")
+}
+
+/// The file is to blame first, and with a new checksum something else.
+const fn then(kind: ProblemKind) -> [Option<ProblemKind>; 2] {
+    [Some(ProblemKind::File), Some(kind)]
+}
+
+/// List the way to every value that holds no others, and to every object.
+fn places(json: &Value, at: &str, leaves: &mut Vec<String>, objects: &mut Vec<String>) {
+    match json {
+        Value::Object(fields) => {
+            objects.push(at.to_owned());
+            for (name, value) in fields {
+                places(value, &format!("{at}/{name}"), leaves, objects);
+            }
+        }
+        Value::Array(items) if !items.is_empty() => {
+            for (number, value) in items.iter().enumerate() {
+                places(value, &format!("{at}/{number}"), leaves, objects);
+            }
+        }
+        Value::Array(_) | Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {
+            leaves.push(at.to_owned());
+        }
+    }
+}
+
+fn other(value: &Value) -> Value {
+    match value {
+        Value::Bool(is_true) => json!(!is_true),
+        Value::Number(number) => json!(number.as_i64().unwrap_or_default() + 1),
+        // A letter of the map has to stay one letter, or it could not be read.
+        Value::String(text) if text.chars().count() == 1 => json!("?"),
+        Value::String(text) => json!(format!("{text}s")),
+        Value::Null | Value::Array(_) | Value::Object(_) => json!([[1, 1, 0]]),
+    }
+}
+
+#[test]
+fn the_right_save_can_be_loaded() -> Tested {
+    let mut case = Case::new()?;
+    // Otherwise, the tests here would not say anything.
+    assert_eq!(case.change(|_| {})?, [None, None]);
+    assert!(case.lines.len() > FIRST_ORDER + 5);
+    Ok(())
+}
+
+#[test]
+fn every_byte_counts() -> Tested {
+    let case = Case::new()?;
+    let save = joined(&case.lines, "\n").into_bytes();
+    for place in 0..save.len() {
+        let mut changed = save.clone();
+        changed[place] ^= 1;
+        fs::write(case.folder.file(case.id, "save.jsonl"), changed)?;
+        let blamed = kind_of(case.mediator.check(case.id));
+        assert_eq!(blamed, Some(ProblemKind::File), "Byte {place}");
+    }
+    Ok(())
+}
+
+#[test]
+fn every_field_of_the_setup_counts() -> Tested {
+    let mut case = Case::new()?;
+    let setup = serde_json::from_str(&case.lines[SETUP])?;
+    let (mut leaves, mut objects) = (Vec::new(), Vec::new());
+    places(&setup, "", &mut leaves, &mut objects);
+    let late = [
+        ProblemKind::Setup,
+        ProblemKind::Replay,
+        ProblemKind::ReplayChecksum,
+    ];
+    let mut seen = Vec::new();
+    for leaf in leaves {
+        // There are 144 tiles that are all alike.
+        if leaf.starts_with("/battle_setup/map/tiles/1") {
+            continue;
+        }
+        let [before, after] = case.change_json(SETUP, |json| {
+            if let Some(value) = json.pointer_mut(&leaf) {
+                *value = other(value);
+            }
+        })?;
+        assert_eq!(before, Some(ProblemKind::File), "{leaf}");
+        let after = after.ok_or_else(|| format!("Nobody noticed {leaf}"))?;
+        assert!(late.contains(&after), "{leaf}: {after:?}");
+        seen.push(after);
+    }
+    assert!(late.iter().all(|kind| seen.contains(kind)), "{seen:?}");
+    for object in objects {
+        let result = case.change_json(SETUP, |json| {
+            if let Some(Value::Object(fields)) = json.pointer_mut(&object) {
+                fields.insert("more".to_owned(), json!(1));
+            }
+        })?;
+        assert_eq!(result, then(ProblemKind::Setup), "{object}");
+    }
+    Ok(())
+}
+
+#[test]
+fn every_order_counts() -> Tested {
+    let mut case = Case::new()?;
+    let not_allowed = json!({"order": {"type": "reload", "unit": 1}});
+    let result = case.change_json(FIRST_ORDER, |json| *json = not_allowed)?;
+    assert_eq!(result, then(ProblemKind::Replay));
+    // This is allowed, but nobody did it.
+    let other = json!({"order": {"type": "end_turn"}});
+    let result = case.change(|lines| {
+        let end = lines.len() - 1;
+        lines.insert(end, other.to_string());
+    })?;
+    assert_eq!(result, then(ProblemKind::ReplayChecksum));
+    let result = case.change_json(FIRST_ORDER, |json| json["order"]["more"] = json!(1))?;
+    assert_eq!(result, then(ProblemKind::Replay));
+    let result = case.change_json(FIRST_ORDER, |json| json["more"] = json!(1))?;
+    assert_eq!(result, then(ProblemKind::Replay));
+    // The last order is missing.
+    let result = case.change(|lines| {
+        lines.remove(lines.len() - 2);
+    })?;
+    assert_eq!(result, then(ProblemKind::ReplayChecksum));
+    Ok(())
+}
+
+#[test]
+fn no_battle_depends_on_its_label() -> Tested {
+    let mut case = Case::new()?;
+    for (field, value) in [
+        ("turn", json!(9)),
+        ("is_over", json!(true)),
+        ("winner", json!("aliens")),
+        ("saved_at", json!(5)),
+    ] {
+        let result = case.change_json(LABEL, |json| json["label"][field] = value)?;
+        assert_eq!(result, [Some(ProblemKind::File), None], "{field}");
+    }
+    for (field, value) in [
+        ("more", json!(1)),
+        ("turn", json!("9")),
+        ("winner", json!("nobody")),
+        ("battle_id", json!(5)),
+        // This is one of version 7.
+        ("battle_id", json!("01936f3e-7b1c-7000-8000-000000000000")),
+        ("battle_id", json!(Uuid::new_v4())),
+    ] {
+        let result = case.change_json(LABEL, |json| json["label"][field] = value)?;
+        assert_eq!(result, then(ProblemKind::File), "{field}");
+    }
+    Ok(())
+}
+
+#[test]
+fn the_layout_counts() -> Tested {
+    let mut case = Case::new()?;
+    // Whatever takes the place of the setup or of an order is judged as one.
+    let missing = [
+        ProblemKind::File,
+        ProblemKind::File,
+        ProblemKind::Setup,
+        ProblemKind::Replay,
+    ];
+    for (line, kind) in missing.into_iter().enumerate() {
+        let result = case.change(|lines| {
+            lines.remove(line);
+        })?;
+        assert_eq!(result, then(kind), "Without line {line}");
+    }
+    let checksum = case.lines.len() - 2;
+    let result = case.change(|lines| {
+        lines.remove(checksum);
+    })?;
+    assert_eq!(result, then(ProblemKind::File));
+    let swapped = [
+        ProblemKind::File,
+        ProblemKind::File,
+        ProblemKind::Setup,
+        ProblemKind::Replay,
+    ];
+    for (line, kind) in swapped.into_iter().enumerate() {
+        let result = case.change(|lines| lines.swap(line, line + 1))?;
+        assert_eq!(result, then(kind), "Line {line} after the next");
+    }
+    let result = case.change(|lines| lines.insert(FIRST_ORDER, String::new()))?;
+    assert_eq!(result, then(ProblemKind::Replay));
+    Ok(())
+}
+
+#[test]
+fn only_a_whole_file_with_the_right_ends_of_lines_is_accepted() -> Tested {
+    let mut case = Case::new()?;
+    let save = joined(&case.lines, "\n");
+    let start = save.get(..save.len() / 2).unwrap_or_default();
+    let above = joined(&case.lines[..case.lines.len() - 1], "\r\n");
+    let broken = [
+        String::new(),
+        "\n".to_owned(),
+        start.to_owned(),
+        joined(&case.lines[..5], "\n"),
+        save.trim_end().to_owned(),
+        format!("{save}\n"),
+        format!("{save}{save}"),
+        format!("\u{feff}{save}"),
+        save.replace('\n', "\r\n"),
+        format!("{}\r\n", save.trim_end()),
+        format!(" {save}"),
+        format!("{} \n", save.trim_end()),
+        sealed(&above),
+        sealed(""),
+    ];
+    for text in broken {
+        assert_eq!(case.blame(&text)?, Some(ProblemKind::File), "{text:.40}");
+    }
+    assert_eq!(case.blame([0xff, 0xfe, b'\n'])?, Some(ProblemKind::File));
+    Ok(())
+}
+
+#[test]
+fn every_other_algorithm_is_refused() -> Tested {
+    let mut case = Case::new()?;
+    let checksum = case.lines.len() - 2;
+    let rename = |line: &mut String| *line = line.replace("sha2-256", "sha3-256");
+    let result = case.change(|lines| rename(&mut lines[checksum]))?;
+    assert_eq!(result, then(ProblemKind::File));
+    let mut lines = case.lines.clone();
+    rename(&mut lines[checksum + 1]);
+    assert_eq!(case.blame(joined(&lines, "\n"))?, Some(ProblemKind::File));
+    // This one has the right algorithm and is that of something else.
+    let wrong = json!({"replay_checksum": Checksum::of(b"")}).to_string();
+    let result = case.change(|lines| lines[checksum] = wrong)?;
+    assert_eq!(result, then(ProblemKind::ReplayChecksum));
+    Ok(())
+}
+
+#[test]
+fn another_format_is_named_before_anything_else_is_read() -> Tested {
+    let mut case = Case::new()?;
+    for (format, word) in [(14, "older"), (16, "newer")] {
+        let result = case.change(|lines| {
+            *lines = vec![
+                json!({ "format": format }).to_string(),
+                "{\"something\":\"else\"}".to_owned(),
+            ];
+        })?;
+        assert_eq!(result, then(ProblemKind::Format));
+        let problem = case.mediator.check(case.id).err();
+        let message = problem.map_or_default(|problem| problem.message);
+        assert!(message.contains(word), "{message}");
+    }
+    Ok(())
+}
