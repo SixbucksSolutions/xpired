@@ -45,6 +45,12 @@ folder keeps its older name, `XSpired`.
   before starting work that needs them. `typescript-eslint` does not support TypeScript 7
   yet, so the viewer uses Oxlint with `oxlint-tsgolint`, plus Prettier.
 
+## Keeper and architect
+
+- The keeper is the session on Terry's laptop that holds the lease for the
+  architect's host. It exists to protect the architect: it MUST NOT archive or
+  delete the architect's session. The agentspace host MAY come and go.
+
 ## Engine rules
 
 - The engine MUST NOT depend on the viewer or know how a battle is drawn.
