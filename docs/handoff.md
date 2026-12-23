@@ -24,11 +24,11 @@ Recordings are in format 14, and new battles start with version 3 of the rules.
 
 Nothing starts until Terry says so.
 
-- **Pick up here:** Terry was asked what comes after the Rust engine, and has not chosen yet. The two
-  suggestions are playing in the browser with the Rust engine (#74, P3) and better maps (#73, P2).
-  No work is in progress.
+- **Pick up here:** the speed of both engines is measured (#64), with the results in
+  [speed.md](speed.md). The profile (#65) SHOULD start with replaying a battle with many units, where
+  Rust loses most of its lead. No work is in progress.
 - The cards in Ready For Work are his preparation. An architect MUST NOT start one because it is
-  there. #64, #65, #66 and #72 are about speed, and the Rust engine is ready for them now.
+  there. #65, #66 and #72 are about speed, and the Rust engine is ready for them now.
 - When the two engines differ by a single byte, stop, find out which one is right, and make both
   agree. That is Terry's rule. A new rule also has to come up in `tests/compare_fights.py`, which
   counts what it has seen and fails when something that matters is missing.
