@@ -17,7 +17,7 @@ export function describeWeapon({ actions, far, reach, tears }: Weapon): string {
     return "tears down cover, even with a miss";
   }
   if (reach > 0 && actions > 1) {
-    return "hits whatever the squad can see, but needs both actions";
+    return `hits whatever the squad can see, but needs ${actions} actions`;
   }
   return far > 0 ? "deadly up close, weak from far away" : "good at any range";
 }

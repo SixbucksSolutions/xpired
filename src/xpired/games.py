@@ -146,7 +146,7 @@ def _shots(battle: Battle, unit: Unit) -> list[ShotChoice]:
                 ShotChoice(
                     target=enemy,
                     chance=odds.chance,
-                    critical=critical_chance(unit.setup, odds),
+                    critical=critical_chance(battle.setup.rules, unit.setup, odds),
                     cover=odds.cover,
                     flanked=odds.flanked,
                 )

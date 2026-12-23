@@ -69,14 +69,14 @@ export function showOrders(bar: HTMLElement, turn: Turn, controls: Controls): vo
   const about = document.createElement("small");
   const trait =
     actions < weapon.actions
-      ? "needs both actions, so it cannot fire this turn"
+      ? `needs ${weapon.actions} actions, so it cannot fire this turn`
       : describeWeapon(weapon);
   about.textContent = `${weapon.name}: ${trait}`;
   status.append(about);
   const shots = choices.shots.map((shot) =>
     button(
       `Shoot ${known(state.units, shot.target).setup.name}, ${shot.chance}%`,
-      `${describeCover(shot.cover)}, ${shot.critical}% critical`,
+      `${describeCover(state.rules, shot.cover)}, ${shot.critical}% critical`,
       () => {
         controls.give({ type: "shoot", unit, target: shot.target });
       },

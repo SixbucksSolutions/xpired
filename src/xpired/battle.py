@@ -54,25 +54,11 @@ from xpired.events import (
 from xpired.map_data import (
     ANYTHING,
     EXPLOSIONS,
-    LOW_COVER,
-    STOREY,
     UNBREAKABLE,
     Position,
     distance_squared,
 )
-
-ACTIONS_PER_TURN = 2
-# For whoever shoots from at least one storey higher than the target.
-HEIGHT_BONUS = 20
-CLOSE_RANGE = 5
-LOWEST_CHANCE = 5
-HIGHEST_CHANCE = 95
-FLANK_CRITICAL_BONUS = 50
-CRITICAL_DAMAGE = 2
-# What it does to somebody when the floor above comes down on them.
-COLLAPSE_DAMAGE = 3
-# For each storey that somebody falls.
-FALL_DAMAGE = 2
+from xpired.rules import Rules, check_rules
 
 
 class IllegalOrderError(ValueError):
@@ -134,32 +120,33 @@ def shot_odds(
     """Work out the chance to hit between two tiles, ignoring whether the shooter can see."""
     cover, owner = battle_map.cover(target, start)
     distance = isqrt(distance_squared(start, target))
-    weapon = shooter.weapon
+    weapon, rules = shooter.weapon, battle_map.rules
     chance = shooter.aim + weapon.aim - cover
-    chance += weapon.near * max(0, CLOSE_RANGE - distance)
-    chance -= weapon.far * max(0, distance - CLOSE_RANGE)
-    if battle_map.tiles[start].middle - battle_map.tiles[target].middle >= STOREY:
-        chance += HEIGHT_BONUS
+    chance += weapon.near * max(0, rules.close_range - distance)
+    chance -= weapon.far * max(0, distance - rules.close_range)
+    tiles = battle_map.tiles
+    if tiles[start].middle - tiles[target].middle >= rules.bonus_height:
+        chance += rules.height_bonus
     if reaction:
-        chance = chance * 7 // 10
-    chance = max(LOWEST_CHANCE, min(HIGHEST_CHANCE, chance))
+        chance = chance * rules.reaction_percent // 100
+    chance = max(rules.lowest_chance, min(rules.highest_chance, chance))
     # Poor cover, such as a wire fence, does not keep anybody from being flanked.
-    return ShotOdds(chance, cover, owner, flanked=cover < LOW_COVER)
+    return ShotOdds(chance, cover, owner, flanked=cover < rules.low_cover)
 
 
-def critical_chance(shooter: UnitSetup, odds: ShotOdds) -> int:
+def critical_chance(rules: Rules, shooter: UnitSetup, odds: ShotOdds) -> int:
     """Return the chance that a hit is critical. Reaction shots never are."""
-    return shooter.weapon.critical + (FLANK_CRITICAL_BONUS if odds.flanked else 0)
+    return shooter.weapon.critical + (rules.flank_critical_bonus if odds.flanked else 0)
 
 
 def blast_tiles(battle_map: BattleMap, center: Position, limit: int) -> set[Position]:
-    """List the tiles an explosion reaches, which are all less than a storey higher or lower.
+    """List the tiles an explosion reaches, which are all at about the same height.
 
     It gets to another level only in a straight line, such as down some stairs.
     """
     reach = isqrt(limit)
     tiles = battle_map.tiles
-    height = tiles[center].middle
+    height, reach_up = tiles[center].middle, battle_map.rules.blast_height
     return {
         tile
         for dy in range(-reach, reach + 1)
@@ -167,7 +154,7 @@ def blast_tiles(battle_map: BattleMap, center: Position, limit: int) -> set[Posi
         if dx * dx + dy * dy <= limit
         for level in range(battle_map.levels)
         if (tile := Position(center.x + dx, center.y + dy, level)) in tiles
-        and abs(tiles[tile].middle - height) < STOREY
+        and abs(tiles[tile].middle - height) < reach_up
         and (level == center.level or battle_map.sight.can_see(center, tile))
     }
 
@@ -188,8 +175,9 @@ class Battle:
     def __init__(self, setup: BattleStarted) -> None:
         if setup.format != FORMAT:
             raise ValueError(f"This engine reads format {FORMAT}, not {setup.format}.")
+        check_rules(setup.rules)
         self.setup = setup
-        self.map = BattleMap(setup.map)
+        self.map = BattleMap(setup.map, setup.rules)
         self.units = {
             unit.id: Unit(unit, unit.position, unit.hp, unit.weapon.clip, unit.grenades)
             for unit in sorted(setup.units, key=lambda unit: unit.id)
@@ -416,7 +404,7 @@ class Battle:
         roll = self._dice.roll(1, 100)
         result: ShotResult = "miss"
         if roll <= odds.chance:
-            critical = critical_chance(unit.setup, odds)
+            critical = critical_chance(self.setup.rules, unit.setup, odds)
             lands_critical = not reaction and self._dice.roll(1, 100) <= critical
             result = "critical" if lands_critical else "hit"
         elif roll <= odds.chance + odds.cover:
@@ -442,7 +430,9 @@ class Battle:
         if result in ("cover", "miss"):
             return
         damage = self._dice.roll(weapon.damage_low, weapon.damage_high)
-        self._hurt(target, damage + (CRITICAL_DAMAGE if result == "critical" else 0), unit)
+        if result == "critical":
+            damage += self.setup.rules.critical_damage
+        self._hurt(target, damage, unit)
         self._after_losses()
 
     def _shatter(self, obstacles: tuple[int, ...], by: Unit) -> None:
@@ -534,13 +524,14 @@ class Battle:
         self._fall(falling, by)
         for unit in buried:
             if unit.alive:
-                self._hurt(unit, COLLAPSE_DAMAGE, by)
+                self._hurt(unit, self.setup.rules.collapse_damage, by)
 
     def _fall(self, falling: list[tuple[Unit, int]], by: Unit) -> None:
         """Drop units whose tiles are gone, each from a height, to the surface below.
 
         They all land before anybody looks around, because nobody can see from a tile that is gone.
         """
+        rules = self.setup.rules
         taken = {unit.position for unit in self.units.values() if unit.alive}
         for unit, _ in falling:
             unit.position = landing(self.map, unit.position, frozenset(taken))
@@ -549,7 +540,7 @@ class Battle:
         for unit, height in falling:
             self._record(UnitMoved(unit.id, unit.position))
             drop = height - self.map.tiles[unit.position].middle
-            damage = FALL_DAMAGE * drop // STOREY
+            damage = rules.fall_damage * drop // rules.fall_height
             if damage > 0:
                 self._hurt(unit, damage, by)
 
@@ -576,7 +567,7 @@ class Battle:
     def _start_turn(self) -> None:
         self._record(TurnStarted(self.turn, self.active))
         for unit in self.living(self.active):
-            unit.actions = ACTIONS_PER_TURN
+            unit.actions = self.setup.rules.actions_per_turn
             unit.overwatch = False
 
     def _end_turn(self) -> None:

@@ -10,11 +10,6 @@ from typing import NamedTuple
 
 from xpired.map_data import (
     DIRECTIONS,
-    EXPLOSIONS,
-    HIGH,
-    HIGH_COVER,
-    LOW,
-    LOW_COVER,
     WEST_EDGE,
     Edge,
     MapData,
@@ -26,14 +21,7 @@ from xpired.map_data import (
     edge_beside,
     edges_of,
 )
-
-# People walk from one surface to the next as long as they meet within this height.
-EASY_STEP = 2
-# People climb a step up to this high like a low wall, and nobody gets over a higher one.
-HIGHEST_STEP = LOW
-
-# As tough as a plain wall.
-RUBBLE_HP = 6
+from xpired.rules import Rules
 
 
 class Barrier(NamedTuple):
@@ -50,7 +38,8 @@ class Barrier(NamedTuple):
 class Grid:
     """The current state of a map. Doors move, obstacles break and buildings can collapse."""
 
-    def __init__(self, data: MapData) -> None:
+    def __init__(self, data: MapData, rules: Rules) -> None:
+        self.rules = rules
         self.width = data.width
         self.height = data.height
         self.links = data.links
@@ -93,7 +82,7 @@ class Grid:
                 beside = Position(tile.x + dx, tile.y + dy, tile.level)
                 if beside in self.tiles:
                     step = self.step_between(beside, tile)
-                    if abs(step) > EASY_STEP:
+                    if abs(step) > self.rules.easy_step:
                         yield edge_beside(tile, dx, dy), step
 
     def _find_walls_beside_holes(self) -> Iterable[tuple[Edge, int]]:
@@ -184,7 +173,7 @@ class Grid:
         """Bring down a building and return the rubble that its last supports leave behind."""
         building = self.structures.pop(number)
         left = (self.obstacles[each] for each in building.supports if each in self.obstacles)
-        rubble = {obstacle.id: _rubble_of(obstacle) for obstacle in left}
+        rubble = {obstacle.id: _rubble_of(obstacle, self.rules) for obstacle in left}
         above = {tile for tile in building.tiles if tile.level}
         self.tiles = {at: tile for at, tile in self.tiles.items() if at not in above}
         self.links = tuple(link for link in self.links if above.isdisjoint((link.a, link.b)))
@@ -193,7 +182,7 @@ class Grid:
             for each, obstacle in self.obstacles.items()
             if each in rubble or each not in building.obstacles
         }
-        self.obstacle_hp.update(dict.fromkeys(rubble, RUBBLE_HP))
+        self.obstacle_hp.update(dict.fromkeys(rubble, self.rules.rubble_hp))
         self.open_doors &= self.obstacles.keys()
         self._measure()
         return tuple(rubble.values())
@@ -252,7 +241,7 @@ class Grid:
         edge = edge_beside(tile, dx, dy)
         step = self.steps.get(edge, 0)
         step = step if dx + dy > 0 else -step
-        ground = _cover_below(step)
+        ground = self._cover_below(step)
         barrier = self.barriers.get(edge)
         if barrier is None:
             return ground, None
@@ -260,39 +249,40 @@ class Grid:
         # The best cover stops a shot. When two protect equally well, a shot reaches whatever stands
         # on the attacker's side before a wall on the edge itself. Nobody can be in cover on a tile
         # with something on it, so whatever has tiles is on the attacker's side.
-        cover, _, owner = min((-_cover_of(each, step), not each.tiles, each.id) for each in owners)
+        cover, _, owner = min(
+            (-self._cover_of(each, step), not each.tiles, each.id) for each in owners
+        )
         return (-cover, owner) if -cover > ground else (ground, None)
 
+    def _cover_below(self, step: int) -> int:
+        """Return the cover for somebody next to ground that is higher by `step`."""
+        rules = self.rules
+        if step >= rules.cliff_height:
+            return rules.high_cover
+        return rules.low_cover if step > rules.easy_step else 0
 
-def _rubble_of(support: ObstacleData) -> ObstacleData:
+    def _cover_of(self, obstacle: ObstacleData, step: int) -> int:
+        """Return the cover for somebody whose neighbor tile is higher by `step`.
+
+        Down in a ditch, an obstacle protects only with the part that sticks out.
+        """
+        if step < 0 and obstacle.tiles:
+            return min(obstacle.cover, self._cover_below(obstacle.height + step))
+        return obstacle.cover
+
+
+def _rubble_of(support: ObstacleData, rules: Rules) -> ObstacleData:
     """Return what is left of a wall or a pillar after its building collapsed."""
     return replace(
         support,
         kind="rubble",
-        height=LOW,
+        height=rules.rubble_height,
         crossable=True,
-        cover=LOW_COVER,
-        hp=RUBBLE_HP,
-        toughness=EXPLOSIONS,
+        cover=rules.low_cover,
+        hp=rules.rubble_hp,
+        toughness=rules.rubble_toughness,
         glass=False,
     )
-
-
-def _cover_below(step: int) -> int:
-    """Return the cover for somebody next to ground that is higher by `step`."""
-    if step >= HIGH:
-        return HIGH_COVER
-    return LOW_COVER if step > EASY_STEP else 0
-
-
-def _cover_of(obstacle: ObstacleData, step: int) -> int:
-    """Return the cover for somebody whose neighbor tile is higher by `step`.
-
-    Down in a ditch, an obstacle protects only with the part that sticks out.
-    """
-    if step < 0 and obstacle.tiles:
-        return min(obstacle.cover, _cover_below(obstacle.height + step))
-    return obstacle.cover
 
 
 def _with(barrier: Barrier | None, obstacle: ObstacleData, height: int) -> Barrier:

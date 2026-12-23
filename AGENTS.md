@@ -65,7 +65,7 @@ folder keeps its older name, `XSpired`.
 - Loading, starting or restarting a battle MUST take less than half a second,
   even for the longest battle the rules allow. `tests/test_games.py` enforces it.
   The limit also applies to the wave 2 engine and the wave 3 graphics.
-- After changing `map_data.py`, `events.py` or `games.py` in `src/xpired`, run
+- After changing `map_data.py`, `rules.py`, `events.py` or `games.py` in `src/xpired`, run
   `uv run xpired types`.
 - When a change means that old recordings can no longer be read, or no longer
   replay the same, `FORMAT` MUST be raised in `events.py` and in
@@ -76,3 +76,6 @@ folder keeps its older name, `XSpired`.
 - A new place for the map generator goes in a file in `src/xpired/places` and in a
   theme in `src/xpired/themes.py`. `tests/test_places.py` checks every drawing.
 - Rules MUST read a weapon's numbers and MUST NOT check its name.
+- What a rule needs MUST come from the set of rules that the battle saves, described in
+  `src/xpired/rules.py`, or from what its map and units say. Its `version` MUST go up when anything
+  about the balance changes, weapons and obstacles included. `tests/test_rules.py` enforces it.

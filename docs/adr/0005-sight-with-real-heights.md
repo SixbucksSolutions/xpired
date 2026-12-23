@@ -13,6 +13,8 @@ half a second?
 ## The rules
 
 A line runs between the eyes of two units. Eyes are 6 above the middle of a tile.
+The heights in this section are those of the first set of rules. Each battle saves its own, which
+[`rules.py`](../../src/xpired/rules.py) describes.
 
 - A sloping tile is `height + rise` high on the side it rises toward, `height` on the opposite
   side and in between on the other two. A corner belongs to the high or the low side.
@@ -21,8 +23,10 @@ A line runs between the eyes of two units. Eyes are 6 above the middle of a tile
 - **Floors** above the ground are thin. A line is blocked when it goes through one, and also
   when it goes through exactly where two surfaces of the same height meet.
 - **Obstacles** block a line up to their top. One on an edge stands on the higher of the two
-  surfaces of its level, and blocks nothing if there is none. One on tiles stands on those tiles, so
-  a log in a ditch does not stick out of it.
+  surfaces of its level. Beside a hole in a floor, such as the one above some stairs, there is none.
+  Then it is as high as the wall next to it: it stands at the height of the nearest tile of its level
+  that does not slope. One on tiles stands on those tiles, so a log in a ditch does not stick out of
+  it.
 - Touching something exactly does not block.
 - A line through a corner needs one of the two ways around it to be open.
 - A shot follows the line of sight between its shooter and its target. A glass wall reaches from

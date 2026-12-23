@@ -2,6 +2,7 @@
 
 from xpired.events import FORMAT, BattleStarted, UnitSetup, Weapon
 from xpired.map_data import Position
+from xpired.rules import RULES
 from xpired.terrain import generate
 from xpired.weapons import AUTOCANNON, FRAG, RIFLE, SHARD_GUN, SHOTGUN, SNIPER_RIFLE
 
@@ -66,6 +67,7 @@ def new_battle(seed: int) -> BattleStarted:
         format=FORMAT,
         seed=seed,
         max_turns=MAX_TURNS,
+        rules=RULES,
         map=terrain.map,
         units=(*soldiers, *aliens),
     )

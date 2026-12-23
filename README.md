@@ -77,8 +77,14 @@ door only breaks in an explosion, and anything breaks the others.
 Blow away more than half of the outer and inner walls of a building's ground floor, and it is
 about to collapse. Both sides are told, and the map marks it in red. It comes down when the other
 side ends its next turn, so everybody has a chance to get out. Whoever is still inside loses 3
-health, and whoever is on the roof falls and loses 2. The walls that were left become rubble that
+health, and whoever is higher up falls and loses 2 for every floor. The walls that were left become rubble that
 people can climb over and hide behind.
+
+Some buildings have two or three floors, and stairs that people see, shoot and throw
+grenades through. The floor beside them stops all of that. **Floor** lists every level, and
+the view follows whoever acts. A soldier or alien on another floor is faint, with an arrow
+that points up or down for each floor between. A flat roof can be reached by stairs or a
+ladder, and nobody can stand on a steep one or on a tent.
 
 The ground has heights too. Somebody in a ditch is in low cover on every side and can still
 shoot over the rim, and the foot of a cliff is high cover. Soldiers climb a small step like a low
@@ -103,7 +109,7 @@ Every soldier carries a different weapon:
 | R | Reload |
 | D | Open or close a door beside the soldier |
 | E | End the turn |
-| F | Switch between the ground and the roof |
+| F and V | Look one floor up, or one floor down |
 | T | Color the ground by its height, with a line for every 2 of it |
 | Space | Skip ahead to your next decision |
 | Left and right arrows | Step back and forward through what happened |

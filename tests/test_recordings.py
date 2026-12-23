@@ -1,3 +1,4 @@
+from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
@@ -5,7 +6,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from helpers import field
+from helpers import battle, field, ground, unit
 from xpired import typescript
 from xpired.battle import first_difference, replay
 from xpired.battle_map import BattleMap
@@ -141,3 +142,29 @@ def test_bot_does_not_use_what_its_side_cannot_see() -> None:
 def test_viewer_types_are_up_to_date() -> None:
     path = Path(__file__).parents[1] / "viewer" / "src" / "events.ts"
     assert path.read_text(encoding="utf-8") == typescript.generate()
+
+
+@pytest.mark.parametrize("seed", [0, MAX_SEED])
+def test_a_battle_with_the_first_or_the_last_seed_replays_exactly(seed: int) -> None:
+    events = play(new_battle(seed)).events
+    start = events[0]
+    assert isinstance(start, BattleStarted)
+    assert start.seed == seed
+    assert replay(from_lines(to_lines(events))).events == events
+
+
+@pytest.mark.parametrize("seed", [-1, MAX_SEED + 1])
+def test_a_battle_with_a_seed_out_of_range_is_refused(seed: int) -> None:
+    units = unit(1, "soldiers", ground(1, 1)), unit(2, "aliens", ground(9, 9))
+    with pytest.raises(ValueError, match="seed must be"):
+        battle(field(), *units, seed=seed)
+
+
+@pytest.mark.parametrize(("low", "high"), [(1, 100), (2, 4), (7, 7)])
+def test_every_roll_is_about_equally_likely(low: int, high: int) -> None:
+    # Neighboring seeds are the ones people try, so each one gives only a few rolls.
+    dice = [Dice(seed) for seed in range(3_000)]
+    rolls = Counter(each.roll(low, high) for each in dice for _ in range(20))
+    assert set(rolls) == set(range(low, high + 1))
+    average = rolls.total() / len(rolls)
+    assert all(0.8 * average < count < 1.2 * average for count in rolls.values())

@@ -1,5 +1,6 @@
 """Who sees whom. The rules are in ADR0005, and `slow_sight.py` is the witness for them."""
 
+from collections import Counter
 from dataclasses import replace
 
 import pytest
@@ -9,12 +10,14 @@ from hypothesis import strategies as st
 import slow_sight
 from helpers import crate, field, ground, ladder, pane, wall, with_tiles
 from landscapes import with_floors, with_hills
+from test_rules import OTHER
 from xpired.battle_map import BattleMap
 from xpired.drawing import GRASS, ROOF
 from xpired.map_data import (
     HIGH,
     LOW,
     NORTH_EDGE,
+    STOREY,
     WEST_EDGE,
     Edge,
     MapData,
@@ -22,7 +25,9 @@ from xpired.map_data import (
     Position,
     Tile,
     distance_squared,
+    edge_beside,
 )
+from xpired.rules import RULES
 from xpired.terrain import generate
 
 SIZE = 7
@@ -350,7 +355,7 @@ def rough_maps(draw: st.DrawFn) -> MapData:
 @settings(deadline=None, max_examples=50)
 @given(rough_maps(), st.data())
 def test_fast_way_agrees_with_the_witness(data: MapData, choices: st.DataObject) -> None:
-    battle_map = BattleMap(data)
+    battle_map = BattleMap(data, choices.draw(st.sampled_from([RULES, OTHER])))
     tile = choices.draw(st.sampled_from(sorted(battle_map.floors)))
     for _ in range(2):
         seen = battle_map.sight.visible_from(tile, 5)
@@ -381,3 +386,48 @@ def test_whole_maps_agree_with_the_witness(seed: int) -> None:
                 sees = {at for at in near if slow_sight.sees(battle_map, tile, at)}
                 assert battle_map.sight.visible_from(tile, 9) == sees
                 assert {at for at in near if battle_map.sight.can_see(tile, at)} == sees
+
+
+@pytest.mark.parametrize("apart", [0, 1, 2])
+@pytest.mark.parametrize("floors", [(1,), (1, 2), (2,)])
+def test_people_on_different_floors_do_not_see_each_other(
+    floors: tuple[int, ...], apart: int
+) -> None:
+    data = field()
+    above = (
+        tile._replace(level=level, terrain=ROOF, height=STOREY * level)
+        for level in floors
+        for tile in data.tiles
+    )
+    battle_map = BattleMap(replace(data, tiles=(*data.tiles, *above)))
+    below, top = ground(5, 5), Position(5 + apart, 5, floors[-1])
+    assert not battle_map.sight.can_see(below, top)
+    assert top not in battle_map.sight.visible_from(below, 9)
+    assert below not in battle_map.sight.visible_from(top, 9)
+
+
+def test_every_step_leads_to_a_tile_in_view_except_through_a_closed_door() -> None:
+    steps: Counter[str] = Counter()
+    # Together, these maps have every kind of step.
+    for seed in (0, 7):
+        flat = generate(seed).map
+        for data in (flat, with_floors(flat)):
+            battle_map = BattleMap(data)
+            for tile in filter(battle_map.standable, battle_map.floors):
+                seen = battle_map.sight.visible_from(tile, 9)
+                for target, _ in battle_map.paths.neighbors(tile):
+                    if battle_map.closed_doors_between(tile, target):
+                        continue
+                    assert target in seen, (seed, tile, target)
+                    dx, dy = target.x - tile.x, target.y - tile.y
+                    if target.level != tile.level:
+                        steps["link"] += 1
+                    elif dx and dy:
+                        steps["diagonal"] += 1
+                    elif edge_beside(tile, dx, dy) in battle_map.barriers:
+                        steps["over a wall"] += 1
+                    elif edge_beside(tile, dx, dy) in battle_map.steps:
+                        steps["up or down"] += 1
+                    else:
+                        steps["straight"] += 1
+    assert len(steps) == 5
