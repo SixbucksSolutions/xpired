@@ -186,31 +186,34 @@ labelled(
     258,
     120,
     170,
-    124,
+    84,
     "state",
     "SeededRandom",
-    "Decides hits",
-    "and damage",
+    "Decides hits and damage",
     "Starts from the seed",
     size=14,
     sub=12,
-    gap=20,
+    gap=19,
 )
-labelled(258, 256, 170, 104, "state", "Turn", "number", "team_moving", size=14, sub=12, gap=20)
+labelled(258, 212, 170, 76, "state", "Turn", "number", "team_moving", size=14, sub=12, gap=19)
+labelled(258, 296, 170, 56, "state", "event_count", "Dates the last view", size=14, sub=12, gap=19)
 labelled(
     258,
-    372,
+    360,
     170,
-    148,
+    160,
     "computed",
     "Computed, not stored",
     "Who is on a tile",
     "Is the battle over",
     "What a bot may see",
     "All events",
+    "",
+    "Kept, only for speed:",
+    "What is in view now",
     size=13,
     sub=12,
-    gap=21,
+    gap=18,
 )
 box(440, 100, 514, 422)
 text(454, 114, "Battlefield", 15, BOLD, "l")
@@ -223,15 +226,16 @@ box(464, 222, 276, 146)
 text(602, 235, "BattlefieldKnowledge", 14, BOLD)
 labelled(
     476,
-    248,
+    246,
     252,
-    52,
+    56,
     "state",
     "FogOfWar",
-    "In view now, last time in view",
+    "In view now, kept for speed",
+    "Last time in view",
     size=14,
     sub=11.5,
-    gap=17,
+    gap=16,
 )
 labelled(
     476,
@@ -255,17 +259,35 @@ labelled(
     "state",
     "Unit (0..*)",
     "Position: x, y, level",
-    "Health, ammo, actions left",
+    "Health, ammo, grenades left",
+    "Actions left, on overwatch or not",
     size=15,
     sub=12,
-    gap=20,
+    gap=19,
 )
 box(812, 126, 130, 384)
 text(877, 140, "TerrainGrid", 14, BOLD)
 text(877, 155, "Public", 11.5)
-labelled(822, 166, 110, 40, "state", "Obstacle", "With health", sub=11)
-labelled(822, 212, 110, 54, "state", "Building", "Supports", "Pending collapse", sub=11, gap=14)
-labelled(822, 272, 110, 226, "state", "Tile", "Ground, height", size=15, sub=12, gap=19)
+labelled(
+    822, 162, 110, 50, "state", "Obstacle", "Health, is it open,", "is it rubble", sub=11, gap=14
+)
+labelled(822, 216, 110, 50, "state", "Building", "Supports", "Pending collapse", sub=11, gap=14)
+labelled(
+    822,
+    270,
+    110,
+    192,
+    "fixed",
+    "Tile",
+    "Ground, height",
+    "",
+    "Gone when its",
+    "building falls",
+    size=15,
+    sub=12,
+    gap=19,
+)
+labelled(822, 467, 110, 36, "fixed", "Ladder, stairs", "Gone with it too", sub=11, gap=14)
 for x, y, s in [(728, 282, "0..*"), (728, 333, "0..*"), (740, 451, "1..1")]:
     arrow(x, y, 822, y)
     text(782, y - 9, s, 12, BOLD)
