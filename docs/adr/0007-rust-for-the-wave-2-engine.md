@@ -72,6 +72,9 @@ The bots came last. They were asked for an order in both tempers before every or
 between bots, 300 random ones as above and 2,450 on small random maps with doors, glass and a
 second floor. Both engines gave the same order for the same reason every time.
 
+After that, each engine made and played 3,000 battles between bots on its own, starting from nothing
+but the seed. More than a million events, and what each side knew of them, were the same to the byte.
+
 These are the fastest of five runs in Rust and the first run in Python, in milliseconds. The
 computer was a laptop with an Intel Core i7-13700H, 64 GB of memory and Windows 11, and little else
 was running. All other times in this document are from the same one, while it was busier.
