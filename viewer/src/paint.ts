@@ -44,12 +44,16 @@ export function fillTile(
   context.globalAlpha = 1;
 }
 
-/** Write a short label above a tile, or below it at the top of the map. */
-export function drawLabel(
+interface LabelColors {
+  readonly text: string;
+  readonly background: string;
+}
+
+function writeLabel(
   context: CanvasRenderingContext2D,
   text: string,
   tile: Position,
-  color: string,
+  colors: LabelColors,
 ): void {
   const [x, y] = center(tile);
   const mapWidth = context.canvas.width / context.getTransform().a;
@@ -59,10 +63,25 @@ export function drawLabel(
   const half = context.measureText(text).width / 2 + 6;
   const labelX = Math.min(Math.max(x, half), mapWidth - half);
   const labelY = y < TILE * 1.5 ? y + TILE : y - TILE;
-  context.fillStyle = "rgb(12 17 23 / 88%)";
+  context.fillStyle = colors.background;
   context.beginPath();
   context.roundRect(labelX - half, labelY - 11, half * 2, 22, 4);
   context.fill();
-  context.fillStyle = color;
+  context.fillStyle = colors.text;
   context.fillText(text, labelX, labelY);
+}
+
+/** Write a short label above a tile, or below it at the top of the map. */
+export function drawLabel(
+  context: CanvasRenderingContext2D,
+  text: string,
+  tile: Position,
+  color: string,
+): void {
+  writeLabel(context, text, tile, { background: "rgb(12 17 23 / 88%)", text: color });
+}
+
+/** Write a label that nobody can miss. */
+export function drawWarning(context: CanvasRenderingContext2D, text: string, tile: Position): void {
+  writeLabel(context, text, tile, { background: COLORS.danger, text: COLORS.ink });
 }

@@ -1,10 +1,10 @@
 import type { SimpleOrder } from "./command.ts";
 import { heldDoors, sideOf, simpleOrder } from "./command.ts";
-import type { Order, UnitChoices } from "./events.ts";
+import type { BattleEnded, Order, UnitChoices } from "./events.ts";
 import type { BattleState, Obstacle } from "./state.ts";
 import { known } from "./state.ts";
 import { describeWeapon } from "./weapons.ts";
-import { describeCover } from "./words.ts";
+import { describeCover, describeEnd } from "./words.ts";
 
 /** What the bar needs to know about the person's turn. */
 export interface Turn {
@@ -45,6 +45,11 @@ export function showNote(bar: HTMLElement, text: string, action?: [string, () =>
   const note = document.createElement("p");
   note.textContent = text;
   bar.replaceChildren(note, ...(action === undefined ? [] : [button(action[0], "", action[1])]));
+}
+
+/** Say how a battle that a person played ended. */
+export function showEnd(bar: HTMLElement, ending: BattleEnded): void {
+  showNote(bar, `${describeEnd(ending)}. Turn off Fog of war to see what you missed.`);
 }
 
 /** Return what a button for an order without a target does, or null if it is not allowed. */

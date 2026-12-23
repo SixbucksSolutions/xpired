@@ -1,3 +1,5 @@
+import type { Perspective } from "./draw.ts";
+
 function find<Kind extends Element>(id: string, kind: new () => Kind): Kind {
   const element = document.querySelector(`#${id}`);
   if (!(element instanceof kind)) {
@@ -45,4 +47,13 @@ export async function attempt(action: () => Promise<void>): Promise<void> {
   } catch (error) {
     say(error instanceof Error ? error.message : "Something went wrong.");
   }
+}
+
+/** Return whose eyes to look through. A person who is playing always sees what the soldiers do. */
+export function chosenPerspective(playing: boolean): Perspective {
+  if (playing) {
+    return "soldiers";
+  }
+  const side = page.side.value === "aliens" ? "aliens" : "soldiers";
+  return page.fog.checked ? side : "everything";
 }

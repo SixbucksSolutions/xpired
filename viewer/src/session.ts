@@ -1,13 +1,14 @@
 /** The battle on screen, and what the person is doing with it. */
 
-import { showNote, showOrders } from "./bar.ts";
+import { showEnd, showNote, showOrders } from "./bar.ts";
+import { BlastPreview } from "./blast.ts";
 import type { SimpleOrder } from "./command.ts";
-import { nextUnit, orderAt, sameTile, simpleOrder } from "./command.ts";
+import { nextUnit, orderAt, sameTile, simpleOrder, throwAt } from "./command.ts";
 import type { Perspective } from "./draw.ts";
-import { canSee, draw, prepareCanvas } from "./draw.ts";
-import { gameRecording, giveOrder, listGames } from "./engine.ts";
-import type { Order, PlayerUpdate, Position, UnitChoices } from "./events.ts";
-import { attempt, page, say } from "./page.ts";
+import { canSee, draw, pointUnder, prepareCanvas } from "./draw.ts";
+import { gameRecording, giveOrder, listGames, previewThrow } from "./engine.ts";
+import type { Blast, Order, PlayerUpdate, Position, UnitChoices } from "./events.ts";
+import { attempt, chosenPerspective, page, say } from "./page.ts";
 import { listFloors, showLog, showSaves, showSquad } from "./panels.ts";
 import { Playback } from "./playback.ts";
 import type { Recording } from "./recording.ts";
@@ -18,7 +19,6 @@ import type { Point } from "./terrain.ts";
 import { describePlace } from "./terrain.ts";
 import { currentAttack, findMoments, writeLog } from "./timeline.ts";
 import type { LogLine } from "./words.ts";
-import { describeEnd } from "./words.ts";
 
 interface Shown {
   readonly recording: Recording;
@@ -39,13 +39,19 @@ let waiting = false;
 
 export const playback = new Playback(changed, () => Number(page.speed.value));
 
-/** Return whose eyes to look through. A person who is playing always sees what the soldiers do. */
-function perspective(): Perspective {
-  if (shown?.update) {
-    return "soldiers";
+const preview = new BlastPreview(async (order) => {
+  const game = shown?.game ?? null;
+  let blast: Blast | null = null;
+  if (game !== null) {
+    await attempt(async () => {
+      blast = await previewThrow(game, order);
+    });
   }
-  const side = page.side.value === "aliens" ? "aliens" : "soldiers";
-  return page.fog.checked ? side : "everything";
+  return blast;
+}, paint);
+
+function perspective(): Perspective {
+  return chosenPerspective(Boolean(shown?.update));
 }
 
 /** Return what the person can do right now, or nothing while events play out. */
@@ -63,13 +69,14 @@ function paint(): void {
     return;
   }
   const picked = selection();
+  preview.aim(picked && hover && throwing ? throwAt(picked, hover) : null);
   draw(shown.context, {
     map: state.map,
     state,
     attack: picked === null ? currentAttack(shown.recording, playback.count) : null,
     perspective: perspective(),
     level: Number(page.level.value),
-    plan: picked === null ? null : { choices: picked, hover, throwing },
+    plan: picked === null ? null : { blast: preview.blast, choices: picked, hover, throwing },
     heights: page.heights.checked,
     remember: shown.update !== null,
   });
@@ -83,7 +90,7 @@ function showBar(): void {
     const unfinished = choices().some(({ actions }) => actions > 0);
     showOrders(page.bar, { choices: picked, state, throwing, unfinished }, { give, toggleThrow });
   } else if (playback.atEnd && ending?.type === "battle_ended") {
-    showNote(page.bar, `${describeEnd(ending)}. Turn off Fog of war to see what you missed.`);
+    showEnd(page.bar, ending);
   } else if (playback.playing || waiting) {
     showNote(page.bar, "Space skips ahead");
   } else {
@@ -155,6 +162,8 @@ function selectReady(update: PlayerUpdate): void {
 
 function open(recording: Recording, game: number | null, update: PlayerUpdate | null): void {
   const { map, seed } = recording.setup;
+  // What a grenade would do in the battle that was on screen means nothing in this one.
+  preview.aim(null);
   shown = {
     recording,
     log: writeLog(recording),
@@ -213,11 +222,13 @@ export function give(order: Order | null): void {
     try {
       const next = await giveOrder(update.game, order);
       const longer = recordingOf([...recording.events, ...next.events]);
-      const before = playback.index;
+      const moments = findMoments(longer);
       open(longer, game, next);
       selectReady(next);
       waiting = false;
-      playback.load(findMoments(longer), before);
+      // Start with what is new, because everything before it has been shown.
+      const first = moments.findIndex(({ count }) => count > recording.events.length);
+      playback.load(moments, first);
       playback.play();
     } finally {
       waiting = false;
@@ -231,21 +242,12 @@ export function toggleThrow(): void {
   show();
 }
 
-/** Return where on the map the pointer is. */
-function pointUnder(event: MouseEvent): Point | null {
-  if (shown === null) {
-    return null;
-  }
-  const { width, height } = shown.recording.setup.map;
-  const box = page.canvas.getBoundingClientRect();
-  return [
-    ((event.clientX - box.left) / box.width) * width,
-    ((event.clientY - box.top) / box.height) * height,
-  ];
+function pointOnMap(event: MouseEvent): Point | null {
+  return shown && pointUnder(page.canvas, shown.recording.setup.map, event);
 }
 
 function tileUnder(event: MouseEvent): Position | null {
-  const point = pointUnder(event);
+  const point = pointOnMap(event);
   return point && [Math.floor(point[0]), Math.floor(point[1]), Number(page.level.value)];
 }
 
@@ -268,7 +270,7 @@ export function clickMap(event: MouseEvent): void {
 }
 
 export function hoverOver(event: MouseEvent | null): void {
-  const point = event === null ? null : pointUnder(event);
+  const point = event === null ? null : pointOnMap(event);
   page.canvas.title =
     point && state ? describePlace(state.map, state, point, Number(page.level.value)) : "";
   const tile = event === null ? null : tileUnder(event);

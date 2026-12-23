@@ -87,16 +87,26 @@ def crossings(dx: int, dy: int) -> list[Fraction]:
     return sorted(across_x | across_y)
 
 
-def clear(grid: Grid, a: Position, b: Position) -> bool:
-    """Follow a line between the eyes of two units, from tile to tile."""
+def height_at(grid: Grid, a: Position, b: Position, time: Fraction, *, arc: bool) -> Fraction:
+    """Say how high a line is between two units. An arc is highest after half the time."""
+    start, end = (grid.tiles[tile].middle + grid.rules.eye_height for tile in (a, b))
+    if not arc:
+        return start + (end - start) * time
+    top = max(grid.tiles[tile].middle for tile in (a, b)) + grid.rules.throw_height
+    left = abs(1 - 2 * time)
+    return top + ((start if time < Fraction(1, 2) else end) - top) * left
+
+
+def clear(grid: Grid, a: Position, b: Position, *, arc: bool = False) -> bool:
+    """Follow a line or an arc between the eyes of two units, from tile to tile."""
     dx, dy = b.x - a.x, b.y - a.y
-    eyes = grid.tiles[a].middle + grid.rules.eye_height
-    rise = grid.tiles[b].middle - grid.tiles[a].middle
-    x, y, entered, point = a.x, a.y, Fraction(eyes), MIDDLE
+    x, y, entered, point = a.x, a.y, height_at(grid, a, b, Fraction(0), arc=arc), MIDDLE
     # The line was above (1) or below (-1) these surfaces before it touched the end of them.
     came_from: set[int] = set()
-    for time in [*crossings(dx, dy), Fraction(1)]:
-        height = eyes + rise * time
+    # An arc also has to be followed to its top and down from there.
+    stops = {Fraction(1, 2), Fraction(1)} if arc else {Fraction(1)}
+    for time in sorted(stops.union(crossings(dx, dy))):
+        height = height_at(grid, a, b, time, arc=arc)
         # Where the line is now, counted from the middle of the tile. Half a tile is a side.
         aside_x, aside_y = a.x + dx * time - x, a.y + dy * time - y
         out = (int(aside_x * 2) if abs(aside_x) * 2 == 1 else 0, 0)
@@ -134,15 +144,13 @@ def ways(x: int, y: int, out: _Point) -> Iterator[list[Edge]]:
         yield [edge_beside(here, dx, dy)]
 
 
-def shattered(grid: Grid, a: Position, b: Position) -> list[set[int]]:
+def shattered(grid: Grid, a: Position, b: Position, *, arc: bool = False) -> list[set[int]]:
     """List what a shot along a clear line shatters, each time it gets to the next tile."""
     dx, dy = b.x - a.x, b.y - a.y
-    eyes = grid.tiles[a].middle + grid.rules.eye_height
-    rise = grid.tiles[b].middle - grid.tiles[a].middle
     x, y = a.x, a.y
     found: list[set[int]] = []
     for time in crossings(dx, dy):
-        height = eyes + rise * time
+        height = height_at(grid, a, b, time, arc=arc)
         # Half a tile from the middle is a side, and there twice the distance is 1 or -1.
         aside = (2 * (a.x + dx * time - x), 2 * (a.y + dy * time - y))
         out = (
@@ -199,9 +207,12 @@ def points(grid: Grid, tile: Position) -> list[Position]:
     return found
 
 
+def lines(grid: Grid, a: Position, b: Position) -> set[tuple[Position, Position]]:
+    """List the ends of every open line between units on two tiles, of whom one may lean out."""
+    linked = any({a, b} == {link.a, link.b} for link in grid.links)
+    leaning = [(point, b) for point in points(grid, a)] + [(a, point) for point in points(grid, b)]
+    return {ends for ends in leaning if (linked and ends == (a, b)) or clear(grid, *ends)}
+
+
 def sees(grid: Grid, a: Position, b: Position) -> bool:
-    return (
-        any({a, b} == {link.a, link.b} for link in grid.links)
-        or any(clear(grid, point, b) for point in points(grid, a))
-        or any(clear(grid, a, point) for point in points(grid, b))
-    )
+    return bool(lines(grid, a, b))

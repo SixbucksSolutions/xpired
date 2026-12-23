@@ -262,7 +262,11 @@ def test_a_grenade_has_its_own_range_blast_and_damage() -> None:
     with pytest.raises(IllegalOrderError, match="too far"):
         fight.submit(ThrowGrenade(1, ground(11, 5)))
     events = fight.submit(ThrowGrenade(1, ground(10, 5)))
-    assert GrenadeExploded(1, ground(10, 5), 9) in events
+    [explosion] = [e for e in events if isinstance(e, GrenadeExploded)]
+    assert explosion.at == ground(10, 5)
+    # Three tiles in a straight line, which is farther than an ordinary grenade reaches.
+    assert {ground(7, 5), ground(13, 5)} <= set(explosion.tiles)
+    assert ground(14, 5) not in explosion.tiles
     hurt = [(e.unit, e.amount) for e in events if isinstance(e, UnitDamaged)]
     assert hurt == [(2, 2), (3, 2)]
     assert ObstacleDamaged(1, 5, 1) in events
@@ -273,7 +277,9 @@ def test_the_first_grenade_is_thrown_first() -> None:
     fight = battle(field(), carrying(soldier(1, 5), small, FRAG), alien(6, 5, hp=99))
     for grenade in (small, FRAG):
         events = fight.submit(ThrowGrenade(1, ground(6, 5)))
-        assert GrenadeExploded(1, ground(6, 5), grenade.blast) in events
+        [explosion] = [e for e in events if isinstance(e, GrenadeExploded)]
+        assert explosion.at == ground(6, 5)
+        assert (ground(8, 5) in explosion.tiles) == (grenade == FRAG)
         assert [e.amount for e in events if isinstance(e, UnitDamaged)] == [grenade.damage]
         fight.submit(EndTurn())
         fight.submit(EndTurn())
@@ -563,15 +569,16 @@ def test_nobody_wins_when_one_grenade_kills_the_last_unit_of_both_sides() -> Non
 
 @pytest.mark.parametrize("hp", [5, 3])
 def test_a_side_does_not_learn_that_its_grenade_hurt_somebody_unseen(hp: int) -> None:
-    walls = [wall(y + 1, Edge(6, y, 0, WEST_EDGE), HIGH, 0, UNBREAKABLE) for y in range(12)]
+    # The grenade explodes right past the end of a wall, where nobody sees who is around the corner.
+    walls = [wall(y + 1, Edge(6, y, 0, WEST_EDGE), HIGH, 0, UNBREAKABLE) for y in range(5)]
 
     def learned(hidden: Position) -> tuple[int, list[Event]]:
         others = alien(*hidden[:2], hp=hp), alien(11, 0, 3)
-        fight = battle(field(*walls), soldier(2, 5), *others)
-        fight.submit(ThrowGrenade(1, ground(5, 5)))
+        fight = battle(field(*walls), soldier(2, 3), *others)
+        fight.submit(ThrowGrenade(1, ground(6, 5)))
         return fight.units[2].hp, fight.known["soldiers"]
 
-    (hurt, after_a_hit), (unhurt, after_a_miss) = learned(ground(6, 5)), learned(ground(11, 11))
+    (hurt, after_a_hit), (unhurt, after_a_miss) = learned(ground(7, 4)), learned(ground(11, 11))
     assert (hurt, unhurt) == (hp - 3, hp)
     assert after_a_hit == after_a_miss
 

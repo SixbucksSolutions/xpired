@@ -1,4 +1,4 @@
-import type { GameSummary, Order, PlayerUpdate } from "./events.ts";
+import type { Blast, GameSummary, Order, PlayerUpdate, ThrowGrenade } from "./events.ts";
 
 const ENGINE_DOWN = "The engine is not answering. Start it with: uv run xpired serve";
 const JSON_HEADERS = { "Content-Type": "application/json" };
@@ -59,6 +59,19 @@ export async function loadGame(game: number): Promise<PlayerUpdate> {
 
 export async function giveOrder(game: number, order: Order): Promise<PlayerUpdate> {
   return askForUpdate(`/api/games/${game}/orders`, order);
+}
+
+function isBlast(reply: unknown): reply is Blast {
+  return typeof reply === "object" && reply !== null && "tiles" in reply && "units" in reply;
+}
+
+/** Ask what a grenade would do, without throwing it. */
+export async function previewThrow(game: number, order: ThrowGrenade): Promise<Blast> {
+  const reply = parse(await ask(`/api/games/${game}/preview`, order));
+  if (!isBlast(reply)) {
+    throw new Error("The engine sent an unexpected reply.");
+  }
+  return reply;
 }
 
 /** Return the full recording of a finished game, including what the soldiers never saw. */

@@ -34,6 +34,7 @@ export interface Rules {
   readonly eye_height: number;
   readonly lean_height: number;
   readonly glass_height: number;
+  readonly throw_height: number;
   readonly blast_height: number;
   readonly fall_damage: number;
   readonly fall_height: number;
@@ -250,7 +251,7 @@ export interface GrenadeExploded {
   readonly type: "grenade_exploded";
   readonly unit: number;
   readonly at: Position;
-  readonly blast: number;
+  readonly tiles: readonly Position[];
 }
 
 export interface ObstacleDamaged {
@@ -350,6 +351,11 @@ export interface ShotChoice {
   readonly critical: number;
   readonly cover: number;
   readonly flanked: boolean;
+}
+
+export interface Blast {
+  readonly tiles: readonly Position[];
+  readonly units: readonly number[];
 }
 
 export interface GameSummary {

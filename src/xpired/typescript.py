@@ -22,7 +22,7 @@ PLAIN_TYPES: dict[Any, str] = {
 
 def generate() -> str:
     declarations: dict[str, str] = {}
-    for hint in (events.Event, games.PlayerUpdate, games.GameSummary):
+    for hint in (events.Event, games.PlayerUpdate, games.Blast, games.GameSummary):
         _reference(hint, declarations)
     return "\n".join([HEADER, *declarations.values()])
 
