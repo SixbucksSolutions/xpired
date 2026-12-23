@@ -16,7 +16,7 @@ STILT_HOUSE = draw(
 + +   + .   +   + +
  ~wu  w. t .y   w~
 + .y+(+ + + +w+y+ +
- . 0 . . . . . L ~
+ . 0 . . . . . . ~
 + +i+i+ + +i+i+ + +
  ~ ~ ~ . N ~ ~ ~ ~
 + + + + + + + + + +
@@ -24,6 +24,7 @@ STILT_HOUSE = draw(
 + + + + + + + + + +
 """,
     roof=True,
+    steep=True,
     yard=DECK,
 )
 
@@ -31,7 +32,7 @@ RAFT_HOUSE = draw(
     "Raft house",
     """
 + + +y+w+y+ + +
- ~iLyu    y~ ~
+ ~i.yu    y~ ~
 + + +     +i+ +
  ~i.w      . .
 + + +     .i+ +
@@ -43,6 +44,7 @@ RAFT_HOUSE = draw(
 + + + + + + + +
 """,
     roof=True,
+    steep=True,
     yard=DECK,
 )
 
@@ -58,12 +60,13 @@ y  n  y    xy  n  y
 + + +w+ +w+y+ + +w+
      3     j     B
 +i+ + + + + + + +i+
- L . . . . . . . .
+ . . . . . . . . .
 + +i+ + +i+i+ +i+i+
  N ~ ~ . ~ N N ~ ~
 + + + + + + + + + +
 """,
     roof=True,
+    steep=True,
     yard=DECK,
 )
 
@@ -73,7 +76,7 @@ PLANK_HOUSE = draw(
 + +y+w+y. +
  ~yu   xy0
 + +     + +
- ~w     yL
+ ~w     y.
 + +     + +
  ~y  d   .
 + +w+ +y. +
@@ -83,6 +86,7 @@ PLANK_HOUSE = draw(
 + + + + + +
 """,
     roof=True,
+    steep=True,
     yard=DECK,
 )
 
@@ -94,12 +98,13 @@ RICE_BARN = draw(
   + +y+y+y+ . +
  .  yP P  y iR
   + +     + + +
- Li y        .
+ .i y        .
   + +y+ +y+ . +
  .i         ih
   +i+ +i+i+i+ +
 """,
     roof=True,
+    steep=True,
 )
 
 TEMPLE_HALL = draw(
@@ -112,7 +117,7 @@ TEMPLE_HALL = draw(
   +             +
  .     I   I
   +             +
- L|             |
+ .|             |
   +             +
  .s  I   I   I  s
   +s+ + + + + +s+
@@ -124,6 +129,7 @@ TEMPLE_HALL = draw(
 + + + + + + + + +
 """,
     roof=True,
+    steep=True,
 )
 
 RICE_MILL = draw(

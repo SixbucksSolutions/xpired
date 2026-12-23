@@ -18,10 +18,11 @@ iQ       d  i
 +           +
 i  j
 +i+i+ +i+i.i+
-sL . . . . bs
+s. . . . . bs
 +s+s+s+ +s+s+
 """,
     roof=True,
+    steep=True,
 )
 
 CARPORT_HOUSE = draw(
@@ -88,7 +89,7 @@ SURF_SHACK = draw(
     "Surf shack",
     """
 +y+y+y+
-yx   xyL
+yx   xy.
 +     + +
 w      .
 +     +f+
@@ -98,6 +99,7 @@ yn n  y.
 + + + + +
 """,
     roof=True,
+    steep=True,
     yard=SAND,
 )
 
@@ -113,12 +115,13 @@ w  n|
 +   +           +
 |        d   d  s
 .-+-+           +
- J L   I       I
+ J .   I       I
 + + + + +s.s+ . +
  . . . . . J . &
 + + + + + + + + +
 """,
     roof=True,
+    steep=True,
     yard=SAND,
 )
 

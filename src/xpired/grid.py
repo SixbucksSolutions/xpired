@@ -22,6 +22,7 @@ from xpired.map_data import (
     Position,
     TerrainType,
     Tile,
+    distance_squared,
     edge_beside,
     edges_of,
 )
@@ -69,12 +70,15 @@ class Grid:
         # to the east or south of the edge is.
         self.steps: dict[Edge, int] = {}
         self._heights: dict[int, tuple[int, ...]] = {}
+        # How high the walls beside a hole in a floor stand, where neither side has a tile.
+        self._beside_holes: dict[Edge, int] = {}
         self._measure()
 
     def _measure(self) -> None:
         """Work out everything that follows from the tiles, and place the obstacles on them."""
         self.floors = frozenset(at for at in self.tiles if self.terrain_at(at).passable)
         self.steps = dict(self._find_steps())
+        self._beside_holes = dict(self._find_walls_beside_holes())
         self._heights = {
             obstacle.id: tuple(
                 self._height_on(edge, obstacle) for edge in self.edges_of[obstacle.id]
@@ -91,6 +95,21 @@ class Grid:
                     step = self.step_between(beside, tile)
                     if abs(step) > EASY_STEP:
                         yield edge_beside(tile, dx, dy), step
+
+    def _find_walls_beside_holes(self) -> Iterable[tuple[Edge, int]]:
+        """List the walls without a tile beside them, each as high as the nearest level tile."""
+        for obstacle in self.obstacles.values():
+            edge = obstacle.edge
+            if edge and not any(True for _ in self._surfaces_at(edge)):
+                level = [
+                    at
+                    for at, tile in self.tiles.items()
+                    if at.level == edge.level and not tile.rise
+                ]
+                if level:
+                    corner = Position(edge.x, edge.y, edge.level)
+                    nearest = min(level, key=lambda at: (distance_squared(at, corner), at))
+                    yield edge, self.tiles[nearest].height
 
     def _place_obstacles(self) -> None:
         """Work out which edges and tiles are blocked."""
@@ -191,8 +210,12 @@ class Grid:
         return barrier.height if barrier else 0
 
     def surface_at(self, edge: Edge) -> int | None:
-        """Return how high the ground or floor is at an edge: the higher of its two sides."""
-        return max((height for _, height in self._surfaces_at(edge)), default=None)
+        """Return how high the ground or floor is at an edge: the higher of its two sides.
+
+        A wall beside a hole in a floor has no floor on either side, but it still stands there.
+        """
+        found = (height for _, height in self._surfaces_at(edge))
+        return max(found, default=self._beside_holes.get(edge))
 
     def _surfaces_at(self, edge: Edge) -> Iterable[tuple[Position, int]]:
         """List the tiles beside an edge, each with the height of its surface there."""

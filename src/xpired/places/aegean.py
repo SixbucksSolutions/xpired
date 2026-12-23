@@ -140,7 +140,7 @@ HILL_CHAPEL = draw(
 + + +-+ + +
  . .|a|. .
 +s+-+ +-+s+
-sL|     |.s
+s.|     |.s
 + +     + +
 s.w  j  w.s
 + +     + +
@@ -152,6 +152,7 @@ s. t . . js
 +s+s+ +s+s+
 """,
     roof=True,
+    steep=True,
 )
 
 RUINED_MILL = draw(

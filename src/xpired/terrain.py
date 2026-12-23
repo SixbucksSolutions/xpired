@@ -30,10 +30,12 @@ from xpired.drawing import (
     WATER,
     WAYS,
     Building,
+    Storey,
     places,
     to_map,
     turn,
     turn_relief,
+    turn_storey,
 )
 from xpired.map_data import DIRECTIONS, MapData, Position, distance_squared
 from xpired.places.place import SAME, Place
@@ -103,6 +105,7 @@ class _Site(NamedTuple):
     ground: list[str]
     roof: list[str]
     relief: list[str]
+    upper: list[Storey]
     box: _Box
 
 
@@ -207,6 +210,7 @@ def _spots(land: _Land, place: Place) -> list[_Site]:
     way = land.dice.roll(0, WAYS - 1)
     rows, ground, roof = (turn(part, way) for part in (place.rows, place.ground, place.roof))
     relief = turn_relief(place.relief, way)
+    upper = [turn_storey(storey, way) for storey in place.upper]
     wide, tall = len(rows[0]) // 2, len(rows) // 2
     boxes = (
         _Box(left, top, left + wide - 1, top + tall - 1)
@@ -214,7 +218,7 @@ def _spots(land: _Land, place: Place) -> list[_Site]:
         for left in range(1, land.width - wide)
     )
     return [
-        _Site(place, rows, ground, roof, relief, box)
+        _Site(place, rows, ground, roof, relief, upper, box)
         for box in boxes
         if all(box.gap(other.box) > 1 for other in land.sites)
         and all(box.gap(street) >= 0 for street in land.streets)
@@ -382,12 +386,34 @@ def _covered(site: _Site) -> dict[Tile, str]:
 def _buildings(land: _Land, way: int) -> Iterable[Building]:
     """Return every building, turned like the finished map. A place without a roof is not one."""
     for site in land.sites:
-        if covered := _covered(site):
-            roof = [
-                "".join(covered.get((x, y), NOTHING) for x in range(land.width))
-                for y in range(land.height)
+        if _covered(site):
+            upper = [
+                turn_storey(
+                    Storey(
+                        _spread(land, site, marks, scale=2),
+                        _spread(land, site, relief),
+                        _spread(land, site, roof),
+                    ),
+                    way,
+                )
+                for marks, relief, roof in site.upper
             ]
-            yield Building(site.place.name, turn(roof, way))
+            roof = turn(_spread(land, site, site.roof), way)
+            yield Building(site.place.name, roof, upper)
+
+
+def _spread(land: _Land, site: _Site, drawing: Sequence[str], scale: int = 1) -> list[str]:
+    """Put a drawing of one building on an empty one of the whole map.
+
+    The `scale` is 2 for a drawing with edges, which has one more row and column.
+    """
+    edge = scale - 1
+    left, top = scale * site.box.left, scale * site.box.top
+    width = scale * land.width + edge
+    blank = NOTHING * width
+    middle = [(NOTHING * left + row).ljust(width) for row in drawing]
+    below = scale * land.height + edge - top - len(drawing)
+    return [*[blank] * top, *middle, *[blank] * below]
 
 
 def _doorsteps(land: _Land, site: _Site) -> list[Tile]:

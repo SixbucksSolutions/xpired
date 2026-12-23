@@ -29,7 +29,7 @@ CLASSROOM_BLOCK = draw(
     "Classroom block",
     """
 +-+w+w+-+-+w+w+-+ +
-|  d d  |  d d  |L
+|  d d  |  d d  |.
 +       +       + +
 w               w.
 +       +       + +
@@ -43,6 +43,7 @@ w               w.
 + + + + + + + + + +
 """,
     roof=True,
+    steep=True,
     yard=DIRT,
 )
 

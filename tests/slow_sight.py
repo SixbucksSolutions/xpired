@@ -46,6 +46,8 @@ def blocks(grid: Grid, edge: Edge, height: Fraction) -> bool:
             for at, point in sides
             if at._replace(level=level) in grid.tiles
         ]
+        if not surfaces:
+            surfaces = beside_a_hole(grid, edge._replace(level=level))
         if surfaces:
             bottom = max(surfaces)
             if level == 0 and height < bottom:
@@ -53,6 +55,16 @@ def blocks(grid: Grid, edge: Edge, height: Fraction) -> bool:
             if bottom <= height < bottom + top_of(grid, edge._replace(level=level), bottom):
                 return True
     return False
+
+
+def beside_a_hole(grid: Grid, edge: Edge) -> list[int]:
+    """Return how high a wall stands that has no tile on either side, if there is one."""
+    distances = {
+        ((at.x - edge.x) ** 2 + (at.y - edge.y) ** 2, at): tile.height
+        for at, tile in grid.tiles.items()
+        if at.level == edge.level and tile.rise == 0
+    }
+    return [distances[min(distances)]] if edge in grid.barriers and distances else []
 
 
 def top_of(grid: Grid, edge: Edge, bottom: int) -> int:

@@ -28,7 +28,7 @@ HAWKER_CENTER = draw(
     "Hawker center",
     """
   +-+w+-+ +w+-+-+w+
- L|?  |   |   |q  |
+ .|?  |   |   |q  |
   +w+ +w+ + +w+w+ +
  .
   + + + + + + + + +
@@ -44,6 +44,7 @@ HAWKER_CENTER = draw(
   + + + + +w+-+ +-+
 """,
     roof=True,
+    steep=True,
 )
 
 SHOPHOUSE_ROW = draw(
@@ -76,7 +77,7 @@ COVERED_WALKWAY = draw(
 + +i+i+ + .
  I j   I . Z .
 + + + + +
-        iL . .
+        i. . .
 + + + + + + + +
  . .
 .   + + + + + +
@@ -84,6 +85,7 @@ COVERED_WALKWAY = draw(
     + +i+i+ + +
 """,
     roof=True,
+    steep=True,
 )
 
 WET_MARKET = draw(
@@ -98,7 +100,7 @@ WET_MARKET = draw(
   + + + + + +
  .          s
   + + + + + +
- Ls  I   3  s
+ .s  I   3  s
   + + + + + +
  .s  o   n  s
   + + + + + +
@@ -110,6 +112,7 @@ WET_MARKET = draw(
   + +-+ +s+s+
 """,
     roof=True,
+    steep=True,
 )
 
 PARKING_DECK = draw(
@@ -142,7 +145,7 @@ COURTYARD_TEMPLE = draw(
   +             +
  .     I   I    |
   +   +     +   +
- L|   i. . .i   w
+ .|   i. . .i   w
   +   + .   +   +
  .w    . 0 .    |
   +   +     +   +
@@ -152,6 +155,7 @@ COURTYARD_TEMPLE = draw(
   + + + + + + + +
 """,
     roof=True,
+    steep=True,
 )
 
 DRAGON_PLAYGROUND = draw(

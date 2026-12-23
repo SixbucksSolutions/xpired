@@ -13,12 +13,13 @@ FARMHOUSE = draw(
   +     +       +
  .|     (       (
   +     +       +
- L|  d  |       w
+ .|  d  |       w
   +     +       +
  .|     |       |
   +-+w+-+(+-+-+w+
 """,
     roof=True,
+    steep=True,
 )
 
 COTTAGE = draw(
@@ -29,12 +30,13 @@ COTTAGE = draw(
   +         +
  .w      d  (
   +         +
- L|  d      |
+ .|  d      |
   +         +
  .|         w
   +-+(+-+w+-+
 """,
     roof=True,
+    steep=True,
 )
 
 BARN = draw(
@@ -47,12 +49,13 @@ BARN = draw(
   +           +
  .       T
   +           +
- L|h          |
+ .|h          |
   +           +
  .|h h       h|
   +-+-+w+-+-+-+
 """,
     roof=True,
+    steep=True,
 )
 
 STABLE = draw(
@@ -61,12 +64,13 @@ STABLE = draw(
   +-+w+-+w+-+w+-+
  .|h  f   f    h|
   +   +   +     +
- L|   f   f     |
+ .|   f   f     |
   +   +   +     +
  .)             )
   +-+(+-+-+(+-+-+
 """,
     roof=True,
+    steep=True,
 )
 
 CHAPEL = draw(
@@ -81,7 +85,7 @@ CHAPEL = draw(
   +       +
  .wp p   pw
   +       +
- L|       |
+ .|       |
   +       +
  .wp p   pw
   +       +
@@ -89,6 +93,7 @@ CHAPEL = draw(
   +-+-+(+-+
 """,
     roof=True,
+    steep=True,
 )
 
 RUIN = draw(
