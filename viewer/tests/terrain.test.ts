@@ -35,6 +35,7 @@ const MAP: MapData = {
 function stateWith(...obstacles: readonly ObstacleData[]): BattleState {
   const nothing = {
     explored: new Set<number>(),
+    lastSeen: new Map(),
     spotted: new Set<number>(),
     tiles: new Set<number>(),
   };

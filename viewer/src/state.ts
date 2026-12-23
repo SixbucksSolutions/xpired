@@ -1,5 +1,6 @@
 import { collapse } from "./collapse.ts";
 import type { Event, MapData, ObstacleData, Position, Rules, Side, UnitSetup } from "./events.ts";
+import { forgetEmptyTiles } from "./memory.ts";
 import type { Recording } from "./recording.ts";
 
 export interface Unit {
@@ -23,6 +24,8 @@ export interface Sight {
   /** In view now or earlier in the battle. */
   readonly explored: Set<number>;
   readonly spotted: Set<number>;
+  /** Where it lost sight of each enemy, until it can see that nobody is there. */
+  readonly lastSeen: Map<number, Position>;
 }
 
 export interface BattleState {
@@ -53,7 +56,7 @@ export function known<Value>(items: ReadonlyMap<number, Value>, id: number): Val
 }
 
 function newSight(): Sight {
-  return { explored: new Set(), spotted: new Set(), tiles: new Set() };
+  return { explored: new Set(), lastSeen: new Map(), spotted: new Set(), tiles: new Set() };
 }
 
 function startState({ setup }: Recording): BattleState {
@@ -93,8 +96,22 @@ function startTurn(state: BattleState, turn: number, side: Side): void {
 
 function killUnit(state: BattleState, id: number): void {
   known(state.units, id).overwatch = false;
-  state.sight.soldiers.spotted.delete(id);
-  state.sight.aliens.spotted.delete(id);
+  for (const { lastSeen, spotted } of Object.values(state.sight)) {
+    lastSeen.delete(id);
+    spotted.delete(id);
+  }
+}
+
+function spotUnit({ lastSeen, spotted }: Sight, id: number): void {
+  lastSeen.delete(id);
+  spotted.add(id);
+}
+
+function loseUnit(state: BattleState, side: Side, id: number): void {
+  const sight = state.sight[side];
+  sight.spotted.delete(id);
+  sight.lastSeen.set(id, known(state.units, id).position);
+  forgetEmptyTiles(sight, state.map);
 }
 
 function damageObstacle(state: BattleState, id: number, hp: number): void {
@@ -129,20 +146,21 @@ export function applyEvent(state: BattleState, event: Event): void {
       for (const tile of event.lost) {
         tiles.delete(tile);
       }
+      forgetEmptyTiles(state.sight[event.side], state.map);
       break;
     }
     case "unit_spotted": {
-      state.sight[event.side].spotted.add(event.unit);
+      spotUnit(state.sight[event.side], event.unit);
       break;
     }
     case "enemy_sighted": {
       const { hp, overwatch, unit: setup } = event;
       state.units.set(setup.id, { hp, overwatch, position: setup.position, setup });
-      state.sight[event.side].spotted.add(setup.id);
+      spotUnit(state.sight[event.side], setup.id);
       break;
     }
     case "unit_lost": {
-      state.sight[event.side].spotted.delete(event.unit);
+      loseUnit(state, event.side, event.unit);
       break;
     }
     case "shot_fired": {

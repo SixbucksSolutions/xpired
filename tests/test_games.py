@@ -2,7 +2,7 @@ from collections import Counter, defaultdict
 from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
-from itertools import count, product
+from itertools import count, pairwise, product
 from pathlib import Path
 from time import process_time
 
@@ -101,7 +101,7 @@ def test_player_learns_nothing_the_soldiers_cannot_see(tmp_path: Path, seed: int
     known = {soldier.id for soldier in setup.units}
     assert known == {1, 2, 3, 4}
     soldiers, visible = set(known), set[int]()
-    for event in learned[1:]:
+    for event, following in pairwise([*learned[1:], None]):
         match event:
             case SightChanged():
                 assert event.side == "soldiers"
@@ -115,7 +115,9 @@ def test_player_learns_nothing_the_soldiers_cannot_see(tmp_path: Path, seed: int
             case UnitMoved() if event.unit not in soldiers:
                 x, y, level = event.to
                 assert event.unit in known
-                assert x + setup.map.width * (y + setup.map.height * level) in visible
+                in_view = x + setup.map.width * (y + setup.map.height * level) in visible
+                # They also watch the step that takes somebody out of view, and none after it.
+                assert in_view or following == UnitLost("soldiers", event.unit)
             case UnitDamaged():
                 assert event.unit in known
             case ShotFired() | DoorUsed() | DoorBlocked():

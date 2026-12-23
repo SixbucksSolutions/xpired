@@ -2,6 +2,7 @@
 
 import type { Scene } from "./draw.ts";
 import type { BuildingCollapsed, MapData, Position } from "./events.ts";
+import { forgetEmptyTiles } from "./memory.ts";
 import { COLORS, TILE } from "./paint.ts";
 import type { BattleState } from "./state.ts";
 import { positionOf } from "./tiles.ts";
@@ -32,12 +33,18 @@ export function collapse(state: BattleState, { building, rubble }: BuildingColla
   for (const data of rubble) {
     state.obstacles.set(data.id, { data, hp: data.hp, isOpen: false });
   }
+  function below(position: Position): Position {
+    return gone.has(String(position)) ? [position[0], position[1], 0] : position;
+  }
   // Whoever was up there is on the ground now. The engine says where, if anybody saw it.
   for (const unit of state.units.values()) {
-    const [column, row] = unit.position;
-    if (gone.has(String(unit.position))) {
-      unit.position = [column, row, 0] satisfies Position;
+    unit.position = below(unit.position);
+  }
+  for (const sight of Object.values(state.sight)) {
+    for (const [id, position] of sight.lastSeen) {
+      sight.lastSeen.set(id, below(position));
     }
+    forgetEmptyTiles(sight, state.map);
   }
   state.map = withoutBuilding(state.map, building, gone);
   state.weakened.delete(building);

@@ -10,6 +10,7 @@ GET  /api/games                List the saved games, newest first
 POST /api/games {"seed": 7}    Start a game and return what the soldiers know and can do
 GET  /api/games/ID             Load a game and return the same for where it left off
 POST /api/games/ID/orders      Give an order and return what the soldiers learned from it
+POST /api/games/ID/preview     Return what a grenade would do. Send the order that would throw it
 GET  /api/games/ID/events      Return the full recording, once the battle is over
 
 The engine listens on this computer only.
@@ -29,7 +30,7 @@ from xpired import codec
 from xpired.battle import Battle, IllegalOrderError
 from xpired.bots import play
 from xpired.dice import MAX_SEED
-from xpired.events import Order
+from xpired.events import Order, ThrowGrenade
 from xpired.games import GameError, Games
 from xpired.scenario import new_battle
 
@@ -141,6 +142,9 @@ class Handler(BaseHTTPRequestHandler):
             case ["api", "games", number, "orders"] if number.isdecimal():
                 order = codec.decode(Order, self._read_json())
                 self._send_json(HTTPStatus.OK, codec.encode(games.give(int(number), order)))
+            case ["api", "games", number, "preview"] if number.isdecimal():
+                throw = codec.decode(ThrowGrenade, self._read_json())
+                self._send_json(HTTPStatus.OK, codec.encode(games.preview(int(number), throw)))
             case _:
                 self._send_error(HTTPStatus.NOT_FOUND, "There is nothing at this address.")
 

@@ -4,9 +4,10 @@ import type { GrenadeExploded, MapData, ShotFired, Side } from "./events.ts";
 import { drawStairs } from "./floors.ts";
 import type { Plan } from "./overlay.ts";
 import { drawAim, drawReach } from "./overlay.ts";
-import { COLORS, FULL_CIRCLE, TILE, center, tileNumber } from "./paint.ts";
+import { COLORS, FULL_CIRCLE, TILE, center } from "./paint.ts";
 import type { BattleState, Unit } from "./state.ts";
 import { otherSide } from "./state.ts";
+import type { Point } from "./terrain.ts";
 import { drawFog, drawLadders, drawObstacles, drawTiles } from "./terrain.ts";
 
 export type Perspective = Side | "everything";
@@ -37,6 +38,15 @@ export function prepareCanvas(canvas: HTMLCanvasElement, map: MapData): CanvasRe
   }
   context.setTransform(scale, 0, 0, scale, 0, 0);
   return context;
+}
+
+/** Return where on a map the pointer is, in tiles. */
+export function pointUnder(canvas: HTMLCanvasElement, map: MapData, event: MouseEvent): Point {
+  const box = canvas.getBoundingClientRect();
+  return [
+    ((event.clientX - box.left) / box.width) * map.width,
+    ((event.clientY - box.top) / box.height) * map.height,
+  ];
 }
 
 /** Say whether a side can see a unit. Its own units and the dead always count. */
@@ -130,22 +140,18 @@ function drawUnit(context: CanvasRenderingContext2D, scene: Scene, unit: Unit): 
 }
 
 /** Mark where each enemy was last seen, until somebody can see that the tile is empty. */
-function drawLastSeen(context: CanvasRenderingContext2D, { map, state, level }: Scene): void {
-  const { spotted, tiles } = state.sight.soldiers;
+function drawLastSeen(context: CanvasRenderingContext2D, { state, level }: Scene): void {
   context.strokeStyle = COLORS.aliens;
   context.fillStyle = COLORS.aliens;
   context.lineWidth = 1.5;
-  for (const { setup, position, hp } of state.units.values()) {
-    const lost = setup.side === "aliens" && hp > 0 && !spotted.has(setup.id);
-    if (lost && !tiles.has(tileNumber(map, position))) {
-      const [x, y] = center(position);
-      context.globalAlpha = position[2] === level ? 0.8 : 0.4;
-      context.setLineDash([3, 3]);
-      context.beginPath();
-      context.arc(x, y, TILE * 0.36, 0, FULL_CIRCLE);
-      context.stroke();
-      context.fillText("?", x, y);
-    }
+  for (const position of state.sight.soldiers.lastSeen.values()) {
+    const [x, y] = center(position);
+    context.globalAlpha = position[2] === level ? 0.8 : 0.4;
+    context.setLineDash([3, 3]);
+    context.beginPath();
+    context.arc(x, y, TILE * 0.36, 0, FULL_CIRCLE);
+    context.stroke();
+    context.fillText("?", x, y);
   }
   context.setLineDash([]);
   context.globalAlpha = 1;
@@ -186,7 +192,7 @@ export function draw(context: CanvasRenderingContext2D, scene: Scene): void {
     drawLastSeen(context, scene);
   }
   if (attack !== null) {
-    drawAttack(context, state, attack);
+    drawAttack(context, state, attack, level);
   }
   if (plan !== null) {
     drawAim(context, state, plan, level);
