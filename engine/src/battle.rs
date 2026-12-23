@@ -260,7 +260,7 @@ impl Battle {
     ///
     /// It is forgotten as soon as anything on the map changes. A test compares it with a fresh look.
     #[must_use]
-    pub fn remembered_view(&self, unit: u32) -> Option<(Position, &[Position])> {
+    pub fn remembered_view(&self, unit: u32) -> Option<(Position, Vec<Position>)> {
         self.field.remembered_view(unit)
     }
 

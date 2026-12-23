@@ -4,23 +4,20 @@ use crate::events::{Event, Side, UNKNOWN_UNIT};
 use crate::map_data::Position;
 
 use super::Battle;
+use super::field::Watcher;
 use super::unit::Unit;
 
 impl Battle {
     /// Work out what both sides see now, and tell them what changed. The soldiers come first.
     pub(super) fn refresh_sight(&mut self) {
         for side in Side::BOTH {
-            let mut now: Vec<Position> = Vec::new();
-            for unit in self.units.values() {
-                if unit.is_alive() && unit.side() == side {
-                    let view = self
-                        .field
-                        .view(unit.id(), unit.position(), unit.setup().sight);
-                    now.extend(view);
-                }
-            }
-            now.sort_unstable();
-            now.dedup();
+            let squad = self.units.values();
+            let watchers = squad.filter(|unit| unit.is_alive() && unit.side() == side);
+            let now = self.field.seen_by(watchers.map(|unit| Watcher {
+                unit: unit.id(),
+                from: unit.position(),
+                radius: unit.setup().sight,
+            }));
             self.change_sight(side, now);
             self.update_spotted(side);
         }

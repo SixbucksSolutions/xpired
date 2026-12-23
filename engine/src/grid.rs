@@ -74,6 +74,10 @@ impl Spot {
     /// Return how high the surface is at a side or a corner, named by the way to it.
     #[must_use]
     pub const fn toward(&self, (dx, dy): (i32, i32)) -> i32 {
+        // Most tiles are flat, and lines of sight ask this more often than anything else.
+        if self.tile.rise == 0 {
+            return self.tile.height;
+        }
         let (up_x, up_y) = DIRECTIONS[self.tile.up];
         self.middle() + self.tile.rise / 2 * (dx * up_x + dy * up_y)
     }

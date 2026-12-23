@@ -70,7 +70,8 @@ The bots came last, and the same program asks them for orders in every kind of b
 it. No difference came up there either.
 
 The comparison was tested too. It found all of 236 mistakes made on purpose in a copy of the Python
-engine. Of 42 in the Rust engine it found 41, and the last one cannot change a battle.
+engine, although some of those may only have stopped it instead of changing a rule. Of 42 in the
+Rust engine it found 41, and the last one cannot change a battle.
 
 Each engine also made and played 6,000 battles between bots on its own, starting from nothing
 but the seed. More than two million events, and what each side knew of them, were the same to the byte.
@@ -116,7 +117,8 @@ With all rules, reading the setup and every order of a battle over 20 turns, pla
 all events takes 49 to 67 milliseconds in Rust. The Python engine needs 116 to 376 to replay the
 same battles. They are the six of `test_loading_and_starting_stay_under_the_limit`. On a map with
 hills everywhere and two more floors on every roof, it is 108 against 332. All of these were measured
-on a cloud computer with 8 Arm Neoverse-V3 processors and nothing else to do.
+on a cloud computer with 8 Arm Neoverse-V3 processors and nothing else to do. The engine has become
+faster since then, as [speed.md](../speed.md) shows.
 
 Bots remember nothing in Rust, because they do not have to. On the same computer while it was busy, two of them play
 an average battle of 51 orders in 21 milliseconds, against 135 in Python. The six long battles take

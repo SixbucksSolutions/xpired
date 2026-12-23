@@ -82,12 +82,10 @@ pub fn shattered_by(grid: &Grid, start: Position, end: Position, flight: Flight)
             .iter()
             .filter(|way| {
                 let mut edges = way.iter();
-                edges.all(|&edge| !blocks(grid, edge, height, heights.length))
+                edges.all(|&edge| !blocks(grid, edge, height))
             })
             .map(|way| {
-                let panes = way
-                    .iter()
-                    .flat_map(|&edge| panes_on(grid, edge, height, heights.length));
+                let panes = way.iter().flat_map(|&edge| panes_on(grid, edge, height));
                 panes.collect()
             })
             .collect();
@@ -103,12 +101,11 @@ pub fn shattered_by(grid: &Grid, start: Position, end: Position, flight: Flight)
 }
 
 /// List the glass walls on all levels of an edge that something at this height goes through.
-fn panes_on(grid: &Grid, edge: Edge, height: i64, length: i64) -> Vec<u32> {
+fn panes_on(grid: &Grid, edge: Edge, height: Height) -> Vec<u32> {
     let glass_height = grid.rules().glass_height;
     let is_hit = |side: &&Side| {
-        let bottom = i64::from(side.surface) * length;
-        let top = i64::from(side.surface + glass_height) * length;
-        side.barrier.is_some() && (bottom..top).contains(&height)
+        let top = side.surface + glass_height;
+        side.barrier.is_some() && height.is_from(side.surface) && !height.is_from(top)
     };
     grid.sides(edge)
         .iter()
@@ -193,8 +190,7 @@ fn leans<'grid>(grid: &'grid Grid, spot: &Spot) -> Vec<&'grid Spot> {
 /// Say whether nothing is between the eyes of units in the middle of two tiles.
 fn is_clear(grid: &Grid, start: &Spot, end: &Spot, flight: Flight) -> bool {
     let route = Route::between(start.position(), end.position());
-    let length = route.length;
-    let heights = Heights::new(grid, start, end, flight, length);
+    let heights = Heights::new(grid, start, end, flight, route.length);
     let mut here = Point {
         side: (0, 0),
         height: heights.at(0),
@@ -209,7 +205,7 @@ fn is_clear(grid: &Grid, start: &Spot, end: &Spot, flight: Flight) -> bool {
             .filter(|&turn| before < turn && turn < step.time)
         {
             let top = heights.at(turn);
-            let Some(slips) = pass_floors(grid, &step, &here, ((0, 0), top), length) else {
+            let Some(slips) = pass_floors(grid, &step, &here, ((0, 0), top)) else {
                 return false;
             };
             here = Point {
@@ -219,12 +215,12 @@ fn is_clear(grid: &Grid, start: &Spot, end: &Spot, flight: Flight) -> bool {
             };
         }
         let height = heights.at(step.time);
-        let Some(slips) = pass_floors(grid, &step, &here, (step.out, height), length) else {
-            return false;
-        };
-        if step.out != (0, 0) && !gets_out(grid, &step, height, length) {
+        if step.out != (0, 0) && !gets_out(grid, &step, height) {
             return false;
         }
+        let Some(slips) = pass_floors(grid, &step, &here, (step.out, height)) else {
+            return false;
+        };
         here = Point {
             side: (-step.out.0, -step.out.1),
             height,
@@ -284,6 +280,11 @@ impl Route {
 impl Iterator for Route {
     type Item = Step;
 
+    #[expect(
+        clippy::inline_always,
+        reason = "Most of the time goes here, and overflow checks make it look too long to the compiler"
+    )]
+    #[inline(always)]
     fn next(&mut self) -> Option<Step> {
         if self.is_done {
             return None;
@@ -314,8 +315,29 @@ impl Iterator for Route {
     }
 }
 
-/// How high something is on its way. All heights are multiplied by `length`, so that they are whole
-/// numbers.
+/// How high something is: a whole number, and whether it is a little more than that.
+///
+/// All surfaces are at whole numbers, so nothing has to know how much more it is.
+#[derive(Clone, Copy)]
+struct Height {
+    whole: i64,
+    is_more: bool,
+}
+
+impl Height {
+    /// Say whether this is at a surface or above it.
+    fn is_from(self, surface: i32) -> bool {
+        self.whole >= i64::from(surface)
+    }
+
+    fn cmp(self, surface: i32) -> Ordering {
+        let more = self.is_more.cmp(&false);
+        self.whole.cmp(&i64::from(surface)).then(more)
+    }
+}
+
+/// How high something is on its way. Inside, all heights are multiplied by `length`, so that they
+/// are whole numbers.
 struct Heights {
     length: i64,
     start: i64,
@@ -344,12 +366,16 @@ impl Heights {
         }
     }
 
-    fn at(&self, time: i64) -> i64 {
-        match self.turn {
+    fn at(&self, time: i64) -> Height {
+        let height = match self.turn {
             Some(turn) if time > turn => {
                 self.start + self.climb * turn + self.descent * (time - turn)
             }
             _ => self.start + self.climb * time,
+        };
+        Height {
+            whole: height.div_euclid(self.length),
+            is_more: height.rem_euclid(self.length) > 0,
         }
     }
 }
@@ -357,7 +383,7 @@ impl Heights {
 /// Where a line enters a tile: a side or a corner, named by the way to it from the middle.
 struct Point {
     side: (i32, i32),
-    height: i64,
+    height: Height,
     slips: Slips,
 }
 
@@ -371,20 +397,22 @@ struct Slips {
 /// Follow a line through the surfaces of one tile, or return None if one of them blocks it.
 ///
 /// It goes from one point to another, which is given by the way to it and its height.
+#[expect(
+    clippy::inline_always,
+    reason = "Most of the time goes here, and overflow checks make it look too long to the compiler"
+)]
+#[inline(always)]
 fn pass_floors(
     grid: &Grid,
     step: &Step,
     from: &Point,
-    (out, height): ((i32, i32), i64),
-    length: i64,
+    (out, height): ((i32, i32), Height),
 ) -> Option<Slips> {
     let slips = from.slips;
     let mut leaving = Slips::default();
     for spot in grid.column(step.x, step.y) {
-        let before = from
-            .height
-            .cmp(&(i64::from(spot.toward(from.side)) * length));
-        let after = height.cmp(&(i64::from(spot.toward(out)) * length));
+        let before = from.height.cmp(spot.toward(from.side));
+        let after = height.cmp(spot.toward(out));
         match (before, after) {
             // The ground has no underside, so its edges are what blocks a line.
             (Ordering::Less, Ordering::Greater) | (Ordering::Greater, Ordering::Less)
@@ -404,8 +432,13 @@ fn pass_floors(
 }
 
 /// Say whether a line gets out of a tile. At a corner, one of the two ways around is enough.
-fn gets_out(grid: &Grid, step: &Step, height: i64, length: i64) -> bool {
-    let is_open = |edge| !blocks(grid, edge, height, length);
+#[expect(
+    clippy::inline_always,
+    reason = "Most of the time goes here, and overflow checks make it look too long to the compiler"
+)]
+#[inline(always)]
+fn gets_out(grid: &Grid, step: &Step, height: Height) -> bool {
+    let is_open = |edge| !blocks(grid, edge, height);
     let (dx, dy) = step.out;
     if dx == 0 || dy == 0 {
         return is_open(Edge::beside(ground_at(step.x, step.y), dx, dy));
@@ -440,10 +473,9 @@ const fn ground_at(x: i32, y: i32) -> Position {
 }
 
 /// Say whether the ground or an obstacle on any level of an edge blocks a line at a height.
-fn blocks(grid: &Grid, edge: Edge, height: i64, length: i64) -> bool {
+fn blocks(grid: &Grid, edge: Edge, height: Height) -> bool {
     grid.sides(edge).iter().any(|side| {
-        let bottom = i64::from(side.surface) * length;
-        let top = bottom + side.barrier.map_or(0, |barrier| i64::from(barrier.height)) * length;
-        (side.level == 0 || bottom <= height) && height < top
+        let top = side.surface + side.barrier.map_or(0, |barrier| barrier.height);
+        !height.is_from(top) && (side.level == 0 || height.is_from(side.surface))
     })
 }
