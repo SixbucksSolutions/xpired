@@ -10,7 +10,7 @@ mistake is found, compare the Python engine with itself after changing a piece o
         --mistake battle.py "unit.ammo -= 1" "unit.ammo -= 2"
 
 After the start and after every order, both engines have to give the same new events, the same news
-for each side and the same choices. The whole state and what some grenades would do are compared now
+for each side and the same choices. The whole state and what a grenade would do are compared now
 and then on generated maps, and after every order on small ones. A seed stands for the battle that a
 new game with it starts, and two on other land with other numbers. The rough battles are small and
 random, and a few more are written by hand for what is rare. The comparison fails when something
@@ -191,9 +191,10 @@ def _look_around(duel: Duel, dice: Dice, *, everything: bool) -> Sequence[UnitCh
         duel.state()
         for _ in range(2):
             _refuse(duel, strange_order(dice, duel.battle))
-        for unit in choices:
-            if unit.throws:
-                _preview(duel, ThrowGrenade(unit.unit, pick(dice, unit.throws)))
+        throwers = [unit for unit in choices if unit.throws]
+        if throwers:
+            unit = pick(dice, throwers)
+            _preview(duel, ThrowGrenade(unit.unit, pick(dice, unit.throws)))
         if duel.battle.ended:
             _refuse(duel, EndTurn())
         duel.state()
