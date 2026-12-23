@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use xpired_engine::battle::Battle;
 use xpired_engine::bots::play;
 use xpired_engine::errors::{BadSetupError, IllegalOrderError};
-use xpired_engine::events::{BattleStarted, Event};
+use xpired_engine::events::{BattleSetup, Event};
 use xpired_engine::scenario::new_battle;
 
 /// A recording has one event on each line. One with only a setup is a battle that has yet to start.
@@ -122,7 +122,7 @@ fn answer(line: &str) -> Result<Answer, Box<dyn Error>> {
     })
 }
 
-fn setup_of(events: &[Event]) -> Result<BattleStarted, BadSetupError> {
+fn setup_of(events: &[Event]) -> Result<BattleSetup, BadSetupError> {
     match events.first() {
         Some(Event::BattleStarted(setup)) => Ok(setup.as_ref().clone()),
         _ => Err("A battle starts with a setup.".to_owned().into()),

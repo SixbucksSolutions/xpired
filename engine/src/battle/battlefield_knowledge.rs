@@ -1,0 +1,126 @@
+//! What one team knows, and nothing else.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::events::Event;
+use crate::map_data::Position;
+
+/// What a team has learned so far.
+#[derive(Clone, Debug, Default)]
+pub struct BattlefieldKnowledge {
+    events: Vec<Event>,
+    /// In the order of the positions.
+    sight: Vec<Position>,
+    spotted: BTreeSet<u32>,
+    last_known: BTreeMap<u32, Position>,
+    last_seen: BTreeMap<Position, usize>,
+}
+
+impl BattlefieldKnowledge {
+    /// List what the team was told. This is all that a person who commands it may be sent.
+    #[must_use]
+    pub fn events(&self) -> &[Event] {
+        &self.events
+    }
+
+    /// List the tiles that somebody on this team sees now, in the order of their positions.
+    #[must_use]
+    pub fn sight(&self) -> &[Position] {
+        &self.sight
+    }
+
+    #[must_use]
+    pub fn sees(&self, tile: Position) -> bool {
+        self.sight.binary_search(&tile).is_ok()
+    }
+
+    /// Return the IDs of the living enemies that are in view now.
+    #[must_use]
+    pub const fn spotted(&self) -> &BTreeSet<u32> {
+        &self.spotted
+    }
+
+    /// Return where the team knows or believes each living enemy to be, by the ID of the enemy.
+    ///
+    /// Somebody out of view is where they were seen, heard or met last, until the team sees that
+    /// nobody is there any more.
+    #[must_use]
+    pub const fn last_known(&self) -> &BTreeMap<u32, Position> {
+        &self.last_known
+    }
+
+    /// Return when each tile went out of view: how many events the battle had by then.
+    ///
+    /// A tile that is in view again keeps its old number, and one that was never in view has none.
+    #[must_use]
+    pub const fn last_seen(&self) -> &BTreeMap<Position, usize> {
+        &self.last_seen
+    }
+
+    pub(super) fn learn(&mut self, event: Event) {
+        self.events.push(event);
+    }
+
+    /// Replace what the team sees, and return which tiles it gained and lost.
+    ///
+    /// - `now` has to be in the order of the positions, without repeating any.
+    /// - `time` is how many events the battle has.
+    pub(super) fn look(&mut self, now: Vec<Position>, time: usize) -> [Vec<Position>; 2] {
+        if now == self.sight {
+            return [Vec::new(), Vec::new()];
+        }
+        let gained = missing_from(&self.sight, &now);
+        let lost = missing_from(&now, &self.sight);
+        self.last_seen.extend(lost.iter().map(|&tile| (tile, time)));
+        self.sight = now;
+        [gained, lost]
+    }
+
+    /// Remember where an enemy is.
+    pub(super) fn locate(&mut self, enemy: u32, at: Position) {
+        self.last_known.insert(enemy, at);
+    }
+
+    /// Take note of an enemy in view, and say whether it was not in view before.
+    pub(super) fn spot(&mut self, enemy: u32) -> bool {
+        self.spotted.insert(enemy)
+    }
+
+    /// Take note that an enemy is out of view, and say whether it was in view before.
+    ///
+    /// Somebody who is not where the team last saw them could be anywhere, so that is forgotten as
+    /// soon as the team sees the tile.
+    pub(super) fn lose(&mut self, enemy: u32) -> bool {
+        let last = self.last_known.get(&enemy);
+        if last.is_some_and(|&last| self.sees(last)) {
+            self.last_known.remove(&enemy);
+        }
+        self.spotted.remove(&enemy)
+    }
+
+    /// Forget an enemy who is dead.
+    pub(super) fn forget(&mut self, enemy: u32) {
+        self.spotted.remove(&enemy);
+        self.last_known.remove(&enemy);
+    }
+
+    /// Correct where enemies are remembered to be, if there is another place for that.
+    pub(super) fn relocate<Place>(&mut self, place: Place)
+    where
+        Place: Fn(Position) -> Option<Position>,
+    {
+        for tile in self.last_known.values_mut() {
+            *tile = place(*tile).unwrap_or(*tile);
+        }
+    }
+}
+
+/// List what is in one sorted list and not in another one.
+fn missing_from(other: &[Position], tiles: &[Position]) -> Vec<Position> {
+    let mut others = other.iter().peekable();
+    let is_missing = |tile: &&Position| {
+        while others.next_if(|known| known < tile).is_some() {}
+        others.next_if_eq(tile).is_none()
+    };
+    tiles.iter().filter(is_missing).copied().collect()
+}

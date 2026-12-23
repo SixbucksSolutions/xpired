@@ -1,8 +1,8 @@
 //! Doors: who can use them, and what is in their way.
 
+use xpired_engine::battle::terrain_grid::Obstacle;
 use xpired_engine::battle::unit::Unit;
-use xpired_engine::events::{Event, Order, Side, UNKNOWN_UNIT};
-use xpired_engine::grid::Obstacle;
+use xpired_engine::events::{Event, Order, TeamId, UNKNOWN_UNIT};
 use xpired_engine::map_data::{HIGH, NORTH_EDGE, ObstacleData, WEST_EDGE};
 
 use crate::helpers::{Fight, a_crate, alien, at, door, edge, field, soldier, wall};
@@ -24,7 +24,7 @@ fn front(is_open: bool) -> Vec<ObstacleData> {
 fn walking_through_a_door_opens_it_before_the_step() {
     let units = vec![soldier(1, at(3, 1)), alien(2, at(7, 1))];
     let mut fight = Fight::new(field(8, 3, front(false)), units, &[]);
-    assert!(fight.0.known(Side::Soldiers).spotted().is_empty());
+    assert!(fight.0.known(TeamId::Soldiers).spotted().is_empty());
     let events = fight.walk(1, &[at(4, 1)]);
     let place = |wanted: &Event| events.iter().position(|event| event == wanted);
     let opened = place(&Event::DoorUsed {
@@ -33,7 +33,7 @@ fn walking_through_a_door_opens_it_before_the_step() {
         is_open: true,
     });
     let spotted = place(&Event::UnitSpotted {
-        side: Side::Soldiers,
+        team: TeamId::Soldiers,
         unit: 2,
     });
     let moved = place(&Event::UnitMoved {
@@ -92,25 +92,25 @@ fn an_unseen_unit_holds_a_door_and_both_learn_where_the_other_is() {
         let expected = [
             Event::DoorBlocked { unit: 1, door: 1 },
             Event::UnitRevealed {
-                side: Side::Aliens,
+                team: TeamId::Aliens,
                 unit: 1,
                 at: at(3, 1),
             },
             Event::UnitRevealed {
-                side: Side::Soldiers,
+                team: TeamId::Soldiers,
                 unit: 2,
                 at: at(4, 1),
             },
         ];
         assert_eq!(events.get(1..), Some(expected.as_slice()));
         // The aliens do not know who it is.
-        let told = fight.0.known(Side::Aliens).events();
+        let told = fight.0.known(TeamId::Aliens).events();
         let blocked = Event::DoorBlocked {
             unit: UNKNOWN_UNIT,
             door: 1,
         };
         assert!(told.contains(&blocked));
-        let known = fight.0.known(Side::Soldiers).last_known();
+        let known = fight.0.known(TeamId::Soldiers).last_known();
         assert_eq!(known.get(&2), Some(&at(4, 1)));
         assert_eq!(fight.position(1), Some(at(3, 1)));
         assert_eq!(fight.0.unit(1).map(Unit::actions), Some(1));

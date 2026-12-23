@@ -173,7 +173,7 @@ impl<T> Columns<T> {
 
 /// The current state of a map. Doors move, obstacles break and buildings can collapse.
 #[derive(Clone, Debug)]
-pub struct Grid {
+pub struct TerrainGrid {
     rules: Rules,
     width: i32,
     height: i32,
@@ -189,7 +189,7 @@ pub struct Grid {
     structures: BTreeMap<usize, Structure>,
 }
 
-impl Grid {
+impl TerrainGrid {
     /// Set up a map for a battle.
     ///
     /// # Errors

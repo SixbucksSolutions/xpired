@@ -3,11 +3,11 @@
 use std::thread;
 
 use xpired_engine::battle::Battle;
+use xpired_engine::battle::terrain_grid::{Obstacle, TerrainGrid};
 use xpired_engine::battle::unit::Unit;
 use xpired_engine::events::{
-    BattleStarted, Event, FORMAT, Grenade, Order, ShotResult, Side, UnitSetup, Weapon,
+    BattleSetup, Event, FORMAT, Grenade, Order, ShotResult, TeamId, UnitSetup, Weapon,
 };
-use xpired_engine::grid::{Grid, Obstacle};
 use xpired_engine::map_data::{
     ANYTHING, EXPLOSIONS, Edge, HIGH, HIGH_COVER, LOW, LOW_COVER, Link, MapData, ObstacleData,
     Position, STOREY, Structure, TerrainType, Tile,
@@ -144,8 +144,8 @@ pub(crate) fn raise(mut map: MapData, height: impl Fn(Position) -> i32) -> MapDa
 }
 
 #[expect(clippy::panic, reason = "A test has to stop when its own map is wrong")]
-pub(crate) fn grid(map: &MapData) -> Grid {
-    Grid::new(map, RULES).unwrap_or_else(|error| panic!("{error}"))
+pub(crate) fn grid(map: &MapData) -> TerrainGrid {
+    TerrainGrid::new(map, RULES).unwrap_or_else(|error| panic!("{error}"))
 }
 
 /// Put a door on an edge. It swings to the south or east.
@@ -233,18 +233,18 @@ pub(crate) fn frag() -> Grenade {
 }
 
 pub(crate) fn soldier(id: u32, position: Position) -> UnitSetup {
-    unit(id, Side::Soldiers, position)
+    unit(id, TeamId::Soldiers, position)
 }
 
 pub(crate) fn alien(id: u32, position: Position) -> UnitSetup {
-    unit(id, Side::Aliens, position)
+    unit(id, TeamId::Aliens, position)
 }
 
-fn unit(id: u32, side: Side, position: Position) -> UnitSetup {
+fn unit(id: u32, team: TeamId, position: Position) -> UnitSetup {
     UnitSetup {
         id,
         name: format!("Unit {id}"),
-        side,
+        team,
         position,
         hp: 5,
         aim: 70,
@@ -255,8 +255,8 @@ fn unit(id: u32, side: Side, position: Position) -> UnitSetup {
     }
 }
 
-pub(crate) const fn setup(map: MapData, units: Vec<UnitSetup>) -> BattleStarted {
-    BattleStarted {
+pub(crate) const fn setup(map: MapData, units: Vec<UnitSetup>) -> BattleSetup {
+    BattleSetup {
         format: FORMAT,
         seed: 1,
         max_turns: 10,
@@ -278,7 +278,7 @@ impl Fight {
         clippy::panic,
         reason = "A test has to stop when its own setup is wrong"
     )]
-    pub(crate) fn from_setup(setup: BattleStarted, rolls: &[i32]) -> Self {
+    pub(crate) fn from_setup(setup: BattleSetup, rolls: &[i32]) -> Self {
         let battle = Battle::with_rolls(setup, rolls.to_vec());
         Self(battle.unwrap_or_else(|error| panic!("{error}")))
     }

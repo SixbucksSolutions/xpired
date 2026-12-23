@@ -2,8 +2,8 @@
 
 use std::collections::BTreeSet;
 
+use crate::battle::terrain_grid::{Spot, TerrainGrid};
 use crate::events::Grenade;
-use crate::grid::{Grid, Spot};
 use crate::map_data::{DIRECTIONS, EXPLOSIONS, Edge, Position};
 use crate::sight::{self, Flight};
 
@@ -11,7 +11,7 @@ use crate::sight::{self, Flight};
 ///
 /// It goes along any line of sight, or in an arc over what is in the way.
 #[must_use]
-pub fn can_throw(grid: &Grid, start: Position, at: Position) -> bool {
+pub fn can_throw(grid: &TerrainGrid, start: Position, at: Position) -> bool {
     sight::can_see(grid, start, at) || sight::is_open(grid, start, at, Flight::Arc)
 }
 
@@ -20,7 +20,7 @@ pub fn can_throw(grid: &Grid, start: Position, at: Position) -> bool {
 /// It takes the first way without any glass, or the first one of all. The lines of sight come
 /// first, in their own order, and then the arc.
 #[must_use]
-pub fn glass_in_the_way(grid: &Grid, start: Position, at: Position) -> Vec<u32> {
+pub fn glass_in_the_way(grid: &TerrainGrid, start: Position, at: Position) -> Vec<u32> {
     let arc = sight::is_open(grid, start, at, Flight::Arc).then_some((start, at, Flight::Arc));
     sight::sight_lines(grid, start, at)
         .into_iter()
@@ -39,7 +39,7 @@ pub fn glass_in_the_way(grid: &Grid, start: Position, at: Position) -> Vec<u32> 
 /// Whatever would block a line of sight from the middle protects them, and nobody can lean away
 /// from it. The height of a tile decides whether it is in reach, and not its level.
 #[must_use]
-pub fn blast_tiles(grid: &Grid, center: Position, limit: u32) -> Vec<Position> {
+pub fn blast_tiles(grid: &TerrainGrid, center: Position, limit: u32) -> Vec<Position> {
     in_reach(grid, center, limit)
         .filter(|spot| spot.is_passable())
         .map(Spot::position)
@@ -52,7 +52,7 @@ pub fn blast_tiles(grid: &Grid, center: Position, limit: u32) -> Vec<Position> {
 /// They touch a tile in reach. One on another level counts only if somebody in the middle could see
 /// that tile. A wall in front of an obstacle does not protect it.
 #[must_use]
-pub fn obstacles_in_blast(grid: &Grid, center: Position, grenade: &Grenade) -> Vec<u32> {
+pub fn obstacles_in_blast(grid: &TerrainGrid, center: Position, grenade: &Grenade) -> Vec<u32> {
     let touched: BTreeSet<u32> = in_reach(grid, center, grenade.wall_blast)
         .map(Spot::position)
         .filter(|&tile| tile.level == center.level || sight::can_see(grid, center, tile))
@@ -67,7 +67,7 @@ pub fn obstacles_in_blast(grid: &Grid, center: Position, grenade: &Grenade) -> V
 /// List the tiles where a grenade would hurt people after it has broken what it can, in the order
 /// of their positions.
 #[must_use]
-pub fn danger_zone(grid: &Grid, center: Position, grenade: &Grenade) -> Vec<Position> {
+pub fn danger_zone(grid: &TerrainGrid, center: Position, grenade: &Grenade) -> Vec<Position> {
     let would_break = |id: &u32| {
         let obstacle = grid.obstacle(*id);
         obstacle.is_some_and(|obstacle| obstacle.hp() <= grenade.wall_damage)
@@ -82,7 +82,7 @@ pub fn danger_zone(grid: &Grid, center: Position, grenade: &Grenade) -> Vec<Posi
 }
 
 /// List the tiles close enough to an explosion and at about its height, on any level.
-fn in_reach(grid: &Grid, center: Position, limit: u32) -> impl Iterator<Item = &Spot> {
+fn in_reach(grid: &TerrainGrid, center: Position, limit: u32) -> impl Iterator<Item = &Spot> {
     let reach_up = grid.rules().blast_height;
     let height = grid.spot(center).map(Spot::middle);
     grid.spots_near(center, limit.into())

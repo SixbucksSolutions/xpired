@@ -79,7 +79,7 @@ fn a_bot_goes_to_where_an_enemy_was_last_known_to_be() {
     fight.end_turn();
     fight.walk(2, &[at(4, 3), at(4, 2), at(4, 1)]);
     fight.end_turn();
-    let known = fight.0.known(Side::Soldiers).last_known();
+    let known = fight.0.known(TeamId::Soldiers).last_known();
     assert_eq!(known.get(&2), Some(&at(4, 1)));
     let (order, why) = ask(&fight, HUNTER);
     assert_eq!(why, "Heading for an enemy's last known position");

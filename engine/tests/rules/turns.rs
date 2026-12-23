@@ -2,20 +2,20 @@
 
 use xpired_engine::battle::Battle;
 use xpired_engine::battle::unit::Unit;
-use xpired_engine::events::{EndReason, Event, Order, Side};
+use xpired_engine::events::{EndReason, Event, Order, TeamId};
 use xpired_engine::map_data::{LOW, WEST_EDGE};
 
 use crate::helpers::{Fight, alien, at, edge, field, setup, soldier, wall};
 
 #[test]
-fn both_sides_take_turns_until_time_runs_out() {
+fn both_teams_take_turns_until_time_runs_out() {
     let units = vec![soldier(1, at(0, 0)), alien(2, at(3, 0))];
     let mut short = setup(field(4, 1, vec![]), units);
     short.max_turns = 2;
     let mut fight = Fight::from_setup(short, &[]);
-    let started = |turn, side| Event::TurnStarted { turn, side };
-    assert_eq!(fight.end_turn().last(), Some(&started(1, Side::Aliens)));
-    assert_eq!(fight.end_turn().last(), Some(&started(2, Side::Soldiers)));
+    let started = |turn, team| Event::TurnStarted { turn, team };
+    assert_eq!(fight.end_turn().last(), Some(&started(1, TeamId::Aliens)));
+    assert_eq!(fight.end_turn().last(), Some(&started(2, TeamId::Soldiers)));
     fight.end_turn();
     let end = Event::BattleEnded {
         winner: None,
@@ -29,14 +29,14 @@ fn both_sides_take_turns_until_time_runs_out() {
 }
 
 #[test]
-fn the_side_with_somebody_left_wins() {
+fn the_team_with_somebody_left_wins() {
     let mut weak = alien(2, at(6, 0));
     weak.hp = 2;
     let units = vec![soldier(1, at(0, 0)), weak];
     let mut fight = Fight::new(field(8, 1, vec![]), units, &[1, 100, 2]);
     let events = fight.shoot(1, 2);
     let end = Event::BattleEnded {
-        winner: Some(Side::Soldiers),
+        winner: Some(TeamId::Soldiers),
         reason: EndReason::Eliminated,
         turn: 1,
     };
@@ -45,7 +45,7 @@ fn the_side_with_somebody_left_wins() {
 }
 
 #[test]
-fn nobody_wins_when_the_last_of_both_sides_die_together() {
+fn nobody_wins_when_the_last_of_both_teams_die_together() {
     let mut units = vec![soldier(1, at(0, 0)), alien(2, at(2, 0))];
     for unit in &mut units {
         unit.hp = 3;

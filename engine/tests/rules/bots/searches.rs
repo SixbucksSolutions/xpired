@@ -3,7 +3,7 @@
 use super::*;
 
 #[test]
-fn it_starts_straight_across_the_map_from_where_the_side_started() {
+fn it_starts_straight_across_the_map_from_where_the_team_started() {
     // The two started around (3, 2), so the enemy should be around (16, 17).
     let near = |id, tile| {
         let mut unit = soldier(id, tile);
@@ -12,7 +12,10 @@ fn it_starts_straight_across_the_map_from_where_the_side_started() {
     };
     let units = vec![near(1, at(2, 2)), near(2, at(5, 3)), alien(9, at(19, 0))];
     let fight = Fight::new(field(20, 20, vec![]), units, &[]);
-    assert_eq!(fight.0.view(Side::Soldiers).starts(), [at(2, 2), at(5, 3)]);
+    assert_eq!(
+        fight.0.view(TeamId::Soldiers).starts(),
+        [at(2, 2), at(5, 3)]
+    );
     let (order, why) = ask(&fight, HUNTER);
     assert_eq!(why, "Searching for the enemy");
     // 12 pays for four diagonal steps.
@@ -75,9 +78,9 @@ fn it_finds_somebody_who_hides_on_a_roof() {
             unreachable!("The setup is fine.");
         };
         while !battle.is_over() {
-            let side = battle.active();
-            let (order, why) = if side == Side::Soldiers {
-                next_order(&battle.view(side), &temper)
+            let team = battle.team_moving();
+            let (order, why) = if team == TeamId::Soldiers {
+                next_order(&battle.view(team), &temper)
             } else {
                 (Order::EndTurn {}, String::new())
             };

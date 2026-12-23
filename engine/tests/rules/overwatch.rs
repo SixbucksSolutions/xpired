@@ -1,7 +1,7 @@
 //! Who fires at somebody that moves, and when.
 
 use xpired_engine::battle::unit::Unit;
-use xpired_engine::events::{Event, Order, ShotResult, Side};
+use xpired_engine::events::{Event, Order, ShotResult, TeamId};
 use xpired_engine::map_data::{HIGH, WEST_EDGE};
 
 use crate::helpers::{Fight, alien, at, door, edge, field, shots, soldier, wall};
@@ -53,7 +53,7 @@ fn watchers_fire_in_the_order_of_their_ids_until_the_target_is_dead() {
 }
 
 #[test]
-fn overwatch_ends_when_the_next_turn_of_its_side_starts() {
+fn overwatch_ends_when_the_next_turn_of_its_team_starts() {
     let units = vec![soldier(1, at(1, 1)), alien(2, at(9, 1))];
     let mut fight = Fight::new(field(12, 3, vec![]), units, &[]);
     fight.give(overwatch(1));
@@ -72,12 +72,12 @@ fn nobody_fires_at_somebody_who_stays_out_of_view() {
     let screen = ids.map(|(id, y)| wall(id, edge(6, y, WEST_EDGE), HIGH));
     let units = vec![soldier(1, at(1, 1)), alien(2, at(6, 5))];
     let mut fight = Fight::new(field(12, 6, screen.collect()), units, &[]);
-    assert!(fight.0.known(Side::Soldiers).spotted().contains(&2));
+    assert!(fight.0.known(TeamId::Soldiers).spotted().contains(&2));
     fight.give(overwatch(1));
     fight.end_turn();
     let events = fight.walk(2, &[at(7, 4)]);
     assert!(events.contains(&Event::UnitLost {
-        side: Side::Soldiers,
+        team: TeamId::Soldiers,
         unit: 2
     }));
 }

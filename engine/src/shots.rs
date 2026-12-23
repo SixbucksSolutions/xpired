@@ -3,9 +3,9 @@
 //! The chance that a player is offered, the one a bot expects and the one a shot has all come from
 //! [`shot_odds`].
 
+use crate::battle::terrain_grid::{Spot, TerrainGrid};
 use crate::cover::{Cover, cover_against};
 use crate::events::Weapon;
-use crate::grid::{Grid, Spot};
 use crate::map_data::Position;
 use crate::rules::Rules;
 use crate::sight;
@@ -36,7 +36,12 @@ pub struct ShotOdds {
 ///
 /// It can when it sees the target itself, or when a teammate does and the weapon reaches that far.
 #[must_use]
-pub fn has_shot(grid: &Grid, shooter: Shooter<'_>, start: Position, target: Position) -> bool {
+pub fn has_shot(
+    grid: &TerrainGrid,
+    shooter: Shooter<'_>,
+    start: Position,
+    target: Position,
+) -> bool {
     let farthest = u64::from(shooter.sight.max(shooter.weapon.reach));
     start.distance_squared(target) <= farthest.pow(2) && sight::can_see(grid, start, target)
 }
@@ -48,7 +53,7 @@ pub fn has_shot(grid: &Grid, shooter: Shooter<'_>, start: Position, target: Posi
 /// height count from the tile where the shooter stands.
 #[must_use]
 pub fn shot_odds(
-    grid: &Grid,
+    grid: &TerrainGrid,
     shooter: Shooter<'_>,
     start: Position,
     target: Position,

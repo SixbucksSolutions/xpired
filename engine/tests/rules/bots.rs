@@ -1,4 +1,4 @@
-//! What a bot does with what its side knows, and which of several equal choices it takes.
+//! What a bot does with what its team knows, and which of several equal choices it takes.
 
 mod advances;
 mod collapses;
@@ -10,7 +10,7 @@ mod shots;
 
 use xpired_engine::battle::Battle;
 use xpired_engine::bots::{CAREFUL, HUNTER, Temper, next_order, play};
-use xpired_engine::events::{Event, Order, Side, UnitSetup};
+use xpired_engine::events::{Event, Order, TeamId, UnitSetup};
 use xpired_engine::map_data::{HIGH, LOW, MapData, ObstacleData, Position, WEST_EDGE};
 
 use crate::helpers::{
@@ -23,10 +23,10 @@ const STUBBORN: Temper = Temper {
     ..HUNTER
 };
 
-/// Ask a bot for the next order of the active side, and check that the rules allow it.
+/// Ask a bot for the next order of the active team, and check that the rules allow it.
 fn ask(fight: &Fight, temper: Temper) -> (Order, String) {
     let battle = &fight.0;
-    let (order, why) = next_order(&battle.view(battle.active()), &temper);
+    let (order, why) = next_order(&battle.view(battle.team_moving()), &temper);
     assert_eq!(battle.check(&order), Ok(()), "{order:?}");
     (order, why)
 }

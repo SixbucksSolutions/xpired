@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::grid::Grid;
+use super::terrain_grid::TerrainGrid;
 use crate::map_data::{ObstacleData, Position};
 use crate::sight;
 
@@ -14,8 +14,8 @@ const BITS: usize = 64;
 /// Any change to the map throws every view away, because a wall can matter to somebody far from it.
 /// Nothing can change the map without that, because the map can only be read from outside.
 #[derive(Clone, Debug)]
-pub(super) struct Field {
-    grid: Grid,
+pub(super) struct Battlefield {
+    grid: TerrainGrid,
     /// Where each unit stood when it looked around, and what it saw, by the ID of the unit.
     views: BTreeMap<u32, (Position, Tiles)>,
 }
@@ -38,7 +38,7 @@ struct Tiles {
 }
 
 impl Tiles {
-    fn none(grid: &Grid) -> Self {
+    fn none(grid: &TerrainGrid) -> Self {
         let count = grid.spots().len().div_ceil(BITS);
         Self {
             words: vec![0; count],
@@ -58,7 +58,7 @@ impl Tiles {
     }
 
     /// List the positions in their order.
-    fn positions(&self, grid: &Grid) -> Vec<Position> {
+    fn positions(&self, grid: &TerrainGrid) -> Vec<Position> {
         let mut positions = Vec::new();
         for (spots, &word) in grid.spots().chunks(BITS).zip(&self.words) {
             let seen = spots.iter().enumerate();
@@ -71,15 +71,15 @@ impl Tiles {
     }
 }
 
-impl Field {
-    pub(super) const fn new(grid: Grid) -> Self {
+impl Battlefield {
+    pub(super) const fn new(grid: TerrainGrid) -> Self {
         Self {
             grid,
             views: BTreeMap::new(),
         }
     }
 
-    pub(super) const fn grid(&self) -> &Grid {
+    pub(super) const fn grid(&self) -> &TerrainGrid {
         &self.grid
     }
 
@@ -103,7 +103,7 @@ impl Field {
         Some((*from, tiles.positions(&self.grid)))
     }
 
-    /// See `Grid::damage`.
+    /// See `TerrainGrid::damage`.
     pub(super) fn damage(&mut self, obstacle: u32, amount: i32) -> Option<i32> {
         let left = self.grid.damage(obstacle, amount);
         if left == Some(0) {
@@ -112,20 +112,20 @@ impl Field {
         left
     }
 
-    /// See `Grid::use_door`.
+    /// See `TerrainGrid::use_door`.
     pub(super) fn use_door(&mut self, door: u32) -> Option<bool> {
         self.views.clear();
         self.grid.use_door(door)
     }
 
-    /// See `Grid::collapse`.
+    /// See `TerrainGrid::collapse`.
     pub(super) fn collapse(&mut self, building: usize) -> Option<Vec<ObstacleData>> {
         self.views.clear();
         self.grid.collapse(building)
     }
 }
 
-fn look_around(grid: &Grid, watcher: &Watcher) -> Tiles {
+fn look_around(grid: &TerrainGrid, watcher: &Watcher) -> Tiles {
     let mut tiles = Tiles::none(grid);
     let visible = sight::visible_from(grid, watcher.from, watcher.radius);
     for index in visible.into_iter().filter_map(|tile| grid.index_of(tile)) {

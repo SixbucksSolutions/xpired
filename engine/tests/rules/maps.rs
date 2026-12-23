@@ -11,11 +11,11 @@ use std::iter::repeat_with;
 use proptest::collection::vec;
 use proptest::prelude::*;
 use serde_json::{Value, json};
-use xpired_engine::dice::Dice;
+use xpired_engine::battle::terrain_grid::{Spot, TerrainGrid};
 use xpired_engine::errors::BadMapError;
-use xpired_engine::grid::{Grid, Spot};
 use xpired_engine::map_data::{Edge, HIGH, LOW, MapData, NORTH_EDGE, Position, WEST_EDGE};
 use xpired_engine::paths::{Stop, neighbors, reach};
+use xpired_engine::seeded_random::SeededRandom;
 use xpired_engine::sight::{Flight, is_open, sight_lines, visible_from};
 
 use crate::helpers::RULES;
@@ -70,34 +70,34 @@ fn wall(id: u32, height: i32, x: i32, y: i32, axis: usize) -> Value {
     obstacle(id, height, ("edge", json!([x, y, 0, axis])))
 }
 
-fn load(map: Value) -> Result<Grid, String> {
+fn load(map: Value) -> Result<TerrainGrid, String> {
     let data: MapData = serde_json::from_value(map).map_err(|error| error.to_string())?;
-    Grid::new(&data, RULES).map_err(|error: BadMapError| error.to_string())
+    TerrainGrid::new(&data, RULES).map_err(|error: BadMapError| error.to_string())
 }
 
 /// Load a map that has nothing wrong with it.
 #[expect(clippy::panic, reason = "A test has to stop when its own map is wrong")]
-fn grid(map: Value) -> Grid {
+fn grid(map: Value) -> TerrainGrid {
     load(map).unwrap_or_else(|error| panic!("{error}"))
 }
 
-fn cost(grid: &Grid, start: Position, end: Position) -> Option<u32> {
+fn cost(grid: &TerrainGrid, start: Position, end: Position) -> Option<u32> {
     neighbors(grid, start)
         .into_iter()
         .find_map(|(tile, cost)| (tile == end).then_some(cost))
 }
 
-fn sees(grid: &Grid, a: Position, b: Position) -> bool {
+fn sees(grid: &TerrainGrid, a: Position, b: Position) -> bool {
     !sight_lines(grid, a, b).is_empty()
 }
 
 #[test]
 fn dice_roll_what_the_python_engine_rolls() {
-    let mut dice = Dice::new(7);
-    let rolls: Vec<i32> = repeat_with(|| dice.roll(1, 100)).take(8).collect();
+    let mut random = SeededRandom::new(7);
+    let rolls: Vec<i32> = repeat_with(|| random.roll(1, 100)).take(8).collect();
     assert_eq!(rolls, [39, 2, 91, 59, 46, 25, 47, 33]);
-    assert_eq!(dice.roll(3, 3), 3);
-    let mut whole = Dice::new(u32::MAX);
+    assert_eq!(random.roll(3, 3), 3);
+    let mut whole = SeededRandom::new(u32::MAX);
     let widest: Vec<i32> = repeat_with(|| whole.roll(i32::MIN, i32::MAX))
         .take(3)
         .collect();
@@ -252,7 +252,7 @@ fn a_wall_beside_a_hole_is_as_high_as_the_nearest_level_tile() {
         axis: WEST_EDGE,
     };
     let mut house = grid(map);
-    let surface = |built: &Grid| built.side(edge).map(|side| side.surface);
+    let surface = |built: &TerrainGrid| built.side(edge).map(|side| side.surface);
     assert_eq!(surface(&house), Some(12));
     let upstairs = |x| Position { x, y: 0, level: 1 };
     // The wall is in the way upstairs, and not for people below it.

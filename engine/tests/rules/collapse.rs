@@ -1,7 +1,7 @@
 //! Buildings that lose their supports, and what happens to the people in them.
 
 use xpired_engine::cover::cover_around;
-use xpired_engine::events::{Event, Order, Side, UnitSetup};
+use xpired_engine::events::{Event, Order, TeamId, UnitSetup};
 use xpired_engine::map_data::{MapData, Position};
 
 use crate::helpers::{Fight, alien, at, field, floor, grid, hut, soldier, upstairs};
@@ -26,15 +26,15 @@ fn fallen(units: Vec<UnitSetup>) -> (Fight, Vec<Event>) {
 }
 
 #[test]
-fn a_weakened_building_falls_at_the_end_of_the_other_sides_turn() {
+fn a_weakened_building_falls_at_the_end_of_the_other_teams_turn() {
     let mut fight = broken(vec![thrower(), alien(2, at(11, 11))]);
     let warning = Event::BuildingWeakened {
         building: 0,
-        side: Side::Aliens,
+        team: TeamId::Aliens,
     };
-    for side in Side::BOTH {
-        assert!(fight.0.known(side).events().contains(&warning));
-        assert_eq!(fight.0.view(side).unsafe_tiles().len(), 8);
+    for team in TeamId::BOTH {
+        assert!(fight.0.known(team).events().contains(&warning));
+        assert_eq!(fight.0.view(team).unsafe_tiles().len(), 8);
     }
     fight.end_turn();
     assert!(fight.0.grid().spot(upstairs(4, 4, 1)).is_some());
@@ -85,7 +85,7 @@ fn whoever_dies_in_a_collapse_was_killed_by_whoever_caused_it() {
 }
 
 #[test]
-fn both_sides_look_below_for_somebody_they_last_saw_on_the_roof() {
+fn both_teams_look_below_for_somebody_they_last_saw_on_the_roof() {
     let units = vec![thrower(), alien(3, upstairs(5, 4, 1)), alien(2, at(11, 11))];
     let mut map = hut(12);
     map.obstacles
@@ -97,7 +97,14 @@ fn both_sides_look_below_for_somebody_they_last_saw_on_the_roof() {
     }
     let mut fight = Fight::new(map, units, &[]);
     fight.throw(1, at(3, 4));
-    let known = |fight: &Fight| fight.0.known(Side::Soldiers).last_known().get(&3).copied();
+    let known = |fight: &Fight| {
+        fight
+            .0
+            .known(TeamId::Soldiers)
+            .last_known()
+            .get(&3)
+            .copied()
+    };
     assert_eq!(known(&fight), Some(upstairs(5, 4, 1)));
     fight.end_turn();
     fight.end_turn();

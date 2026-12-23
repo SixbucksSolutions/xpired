@@ -1,7 +1,7 @@
 //! Somebody who fights.
 
 use crate::errors::BadSetupError;
-use crate::events::{Grenade, Side, UnitSetup};
+use crate::events::{Grenade, TeamId, UnitSetup};
 use crate::map_data::Position;
 use crate::rules::{HIGHEST_CHANCE, HIGHEST_HP};
 use crate::shots::Shooter;
@@ -49,8 +49,8 @@ impl Unit {
     }
 
     #[must_use]
-    pub const fn side(&self) -> Side {
-        self.setup.side
+    pub const fn team(&self) -> TeamId {
+        self.setup.team
     }
 
     #[must_use]
@@ -104,7 +104,7 @@ impl Unit {
         }
     }
 
-    /// Get ready for a turn of its side. Overwatch ends here if nobody came along.
+    /// Get ready for a turn of its team. Overwatch ends here if nobody came along.
     pub(super) const fn start_turn(&mut self, actions: u32) {
         self.actions = actions;
         self.is_on_overwatch = false;

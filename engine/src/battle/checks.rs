@@ -1,6 +1,6 @@
 //! Which orders the rules allow.
 //!
-//! A refusal never tells a side anything that it does not know. Somebody unseen who is in the way
+//! A refusal never tells a team anything that it does not know. Somebody unseen who is in the way
 //! stops a move or a door only when it is tried.
 
 use crate::errors::IllegalOrderError;
@@ -51,7 +51,7 @@ impl Battle {
     fn ready_unit(&self, id: u32) -> Result<&Unit, IllegalOrderError> {
         let unit = self
             .unit(id)
-            .filter(|unit| unit.is_alive() && unit.side() == self.active)
+            .filter(|unit| unit.is_alive() && unit.team() == self.team_moving)
             .ok_or_else(|| format!("Unit {id} cannot take orders now."))?;
         demand(unit.actions() > 0, || {
             format!("{} has no actions left.", unit.setup().name)
@@ -63,7 +63,7 @@ impl Battle {
         demand(!path.is_empty(), || {
             "A move needs at least one step.".to_owned()
         })?;
-        let occupied = self.view(unit.side()).occupied();
+        let occupied = self.view(unit.team()).occupied();
         let mut total = 0_u64;
         let mut tile = unit.position();
         for &step in path {
@@ -86,7 +86,7 @@ impl Battle {
     fn check_shot(&self, unit: &Unit, target: u32) -> Answer {
         let enemy = self
             .unit(target)
-            .filter(|enemy| enemy.is_alive() && enemy.side() != unit.side())
+            .filter(|enemy| enemy.is_alive() && enemy.team() != unit.team())
             .ok_or_else(|| format!("Unit {target} is not a living enemy."))?;
         check_weapon(unit)?;
         demand(self.can_target(unit, enemy), || {
@@ -104,10 +104,10 @@ impl Battle {
         demand(unit.position().distance_squared(at) <= reach, || {
             "That tile is too far to throw to.".to_owned()
         })?;
-        demand(self.known(unit.side()).sees(at), || {
+        demand(self.known(unit.team()).sees(at), || {
             "Nobody on this side can see that tile.".to_owned()
         })?;
-        // Both sides know the map, so this tells nobody anything new.
+        // Both teams know the map, so this tells nobody anything new.
         demand(can_throw(self.grid(), unit.position(), at), || {
             "Something solid is in the way of a throw to that tile.".to_owned()
         })
@@ -121,7 +121,7 @@ impl Battle {
             .obstacle(door)
             .filter(|_| beside.contains(&door))
             .ok_or_else(|| format!("{name} is not beside a door with the ID {door}."))?;
-        demand(self.view(unit.side()).can_use_door(unit, door), || {
+        demand(self.view(unit.team()).can_use_door(unit, door), || {
             let kind = &obstacle.data().kind;
             format!("The {kind} cannot move, because something is in its way.")
         })

@@ -7,68 +7,72 @@
 //! - `actions` carries them out: moves, doors, shots and grenades.
 //! - `losses` breaks obstacles and buildings, and hurts people.
 //! - `senses` says who sees what, and who learns of what happened.
-//! - `knowledge` holds what one side knows.
-//! - `field` is the map with what each unit sees on it, and `unit` is somebody who fights.
+//! - `battlefield_knowledge` holds what one team knows, and `team_view` is what it can decide from.
+//! - `battlefield` is the `terrain_grid` with what each unit sees on it.
+//! - `unit` is somebody who fights.
 //!
 //! Wherever something happens to several units, obstacles or buildings, it happens in the order of
 //! their numbers, from the lowest to the highest.
 
 mod actions;
+mod battlefield;
+pub mod battlefield_knowledge;
 mod checks;
-mod field;
-pub mod knowledge;
 mod losses;
 mod senses;
+pub mod team_view;
+pub mod terrain_grid;
 pub mod unit;
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::choices::{Blast, UnitChoices, blast_of, choices_for};
-use crate::dice::Dice;
 use crate::errors::{BadSetupError, IllegalOrderError};
-use crate::events::{BattleStarted, EndReason, Event, FORMAT, Order, Side, UNKNOWN_UNIT};
-use crate::grid::Grid;
+use crate::events::{BattleSetup, EndReason, Event, FORMAT, Order, TeamId, UNKNOWN_UNIT};
 use crate::map_data::Position;
+use crate::seeded_random::SeededRandom;
 
-use self::field::Field;
-use self::knowledge::{Knowledge, View};
+use self::battlefield::Battlefield;
+use self::battlefield_knowledge::BattlefieldKnowledge;
+use self::team_view::TeamView;
+use self::terrain_grid::TerrainGrid;
 use self::unit::Unit;
 
 /// One battle, from its setup to its end. Only orders can change it.
 #[derive(Clone, Debug)]
 pub struct Battle {
-    field: Field,
+    field: Battlefield,
     units: BTreeMap<u32, Unit>,
     turn: u32,
     max_turns: u32,
-    active: Side,
+    team_moving: TeamId,
     is_over: bool,
     events: Vec<Event>,
-    known: Sides<Knowledge>,
+    known: PerTeam<BattlefieldKnowledge>,
     /// The buildings that are about to collapse, each with the unit that caused it.
     collapsing: BTreeMap<usize, u32>,
-    dice: Dice,
+    random: SeededRandom,
 }
 
-/// One of something for each side.
+/// One of something for each team.
 #[derive(Clone, Debug, Default)]
-struct Sides<T> {
+struct PerTeam<T> {
     soldiers: T,
     aliens: T,
 }
 
-impl<T> Sides<T> {
-    const fn of(&self, side: Side) -> &T {
-        match side {
-            Side::Soldiers => &self.soldiers,
-            Side::Aliens => &self.aliens,
+impl<T> PerTeam<T> {
+    const fn of(&self, team: TeamId) -> &T {
+        match team {
+            TeamId::Soldiers => &self.soldiers,
+            TeamId::Aliens => &self.aliens,
         }
     }
 
-    const fn of_mut(&mut self, side: Side) -> &mut T {
-        match side {
-            Side::Soldiers => &mut self.soldiers,
-            Side::Aliens => &mut self.aliens,
+    const fn of_mut(&mut self, team: TeamId) -> &mut T {
+        match team {
+            TeamId::Soldiers => &mut self.soldiers,
+            TeamId::Aliens => &mut self.aliens,
         }
     }
 }
@@ -79,9 +83,9 @@ impl Battle {
     /// # Errors
     ///
     /// Returns what is wrong when the setup makes no sense.
-    pub fn new(setup: BattleStarted) -> Result<Self, BadSetupError> {
-        let dice = Dice::new(setup.seed);
-        Self::with_dice(setup, dice)
+    pub fn new(setup: BattleSetup) -> Result<Self, BadSetupError> {
+        let random = SeededRandom::new(setup.seed);
+        Self::with_random(setup, random)
     }
 
     /// Start a battle in which the dice roll these numbers, one after the other. This is for tests.
@@ -93,31 +97,31 @@ impl Battle {
     ///
     /// Returns what is wrong when the setup makes no sense.
     #[cfg(feature = "loaded-dice")]
-    pub fn with_rolls(setup: BattleStarted, rolls: Vec<i32>) -> Result<Self, BadSetupError> {
-        Self::with_dice(setup, Dice::loaded(rolls))
+    pub fn with_rolls(setup: BattleSetup, rolls: Vec<i32>) -> Result<Self, BadSetupError> {
+        Self::with_random(setup, SeededRandom::loaded(rolls))
     }
 
     /// Return how many of the rolls that a test asked for did not come up yet.
     #[cfg(feature = "loaded-dice")]
     #[must_use]
     pub fn rolls_left(&self) -> usize {
-        self.dice.rolls_left()
+        self.random.rolls_left()
     }
 
-    fn with_dice(setup: BattleStarted, dice: Dice) -> Result<Self, BadSetupError> {
-        let grid = Grid::new(&setup.map, setup.rules)?;
+    fn with_random(setup: BattleSetup, random: SeededRandom) -> Result<Self, BadSetupError> {
+        let grid = TerrainGrid::new(&setup.map, setup.rules)?;
         let units = place_units(&setup, &grid)?;
         let mut battle = Self {
-            field: Field::new(grid),
+            field: Battlefield::new(grid),
             units,
             turn: 1,
             max_turns: setup.max_turns,
-            active: Side::Soldiers,
+            team_moving: TeamId::Soldiers,
             is_over: false,
             events: Vec::new(),
-            known: Sides::default(),
+            known: PerTeam::default(),
             collapsing: BTreeMap::new(),
-            dice,
+            random,
         };
         battle.record(setup.into());
         battle.start_turn();
@@ -157,7 +161,7 @@ impl Battle {
         self.check(&order)?;
         let before = self.events.len();
         self.record(Event::OrderGiven {
-            side: self.active,
+            team: self.team_moving,
             order: order.clone(),
             why: why.to_owned(),
         });
@@ -166,7 +170,7 @@ impl Battle {
     }
 
     #[must_use]
-    pub const fn grid(&self) -> &Grid {
+    pub const fn grid(&self) -> &TerrainGrid {
         self.field.grid()
     }
 
@@ -185,10 +189,10 @@ impl Battle {
         self.turn
     }
 
-    /// Return the side that gives orders now.
+    /// Return the team that gives orders now.
     #[must_use]
-    pub const fn active(&self) -> Side {
-        self.active
+    pub const fn team_moving(&self) -> TeamId {
+        self.team_moving
     }
 
     #[must_use]
@@ -196,32 +200,32 @@ impl Battle {
         self.is_over
     }
 
-    /// List everything that happened. This gives away what the other side does.
+    /// List everything that happened. This gives away what the other team does.
     #[must_use]
     pub fn events(&self) -> &[Event] {
         &self.events
     }
 
-    /// Return what a side has learned so far.
+    /// Return what a team has learned so far.
     #[must_use]
-    pub const fn known(&self, side: Side) -> &Knowledge {
-        self.known.of(side)
+    pub const fn known(&self, team: TeamId) -> &BattlefieldKnowledge {
+        self.known.of(team)
     }
 
-    /// Return everything that a side can base a decision on.
+    /// Return everything that a team can base a decision on.
     #[must_use]
-    pub fn view(&self, side: Side) -> View<'_> {
-        View::new(
-            side,
+    pub fn view(&self, team: TeamId) -> TeamView<'_> {
+        TeamView::new(
+            team,
             self.turn,
             self.grid(),
-            self.known(side),
+            self.known(team),
             self.units(),
             self.unsafe_tiles(),
         )
     }
 
-    /// Return the tiles of every building that is about to collapse. Both sides know them.
+    /// Return the tiles of every building that is about to collapse. Both teams know them.
     #[must_use]
     pub fn unsafe_tiles(&self) -> BTreeSet<Position> {
         let structures = self.grid().structures();
@@ -232,19 +236,19 @@ impl Battle {
             .collect()
     }
 
-    /// List what each living unit of the active side can do now. Once the battle is over, that is
+    /// List what each living unit of the active team can do now. Once the battle is over, that is
     /// nobody.
     #[must_use]
     pub fn choices(&self) -> Vec<UnitChoices> {
         if self.is_over {
             return Vec::new();
         }
-        let view = self.view(self.active);
+        let view = self.view(self.team_moving);
         let squad = view.squad().iter();
         squad.map(|unit| choices_for(&view, unit)).collect()
     }
 
-    /// Work out what a grenade would do, as far as the side that throws it knows.
+    /// Work out what a grenade would do, as far as the team that throws it knows.
     ///
     /// # Errors
     ///
@@ -252,7 +256,7 @@ impl Battle {
     pub fn preview(&self, unit: u32, at: Position) -> Result<Blast, IllegalOrderError> {
         self.check(&Order::ThrowGrenade { unit, at })?;
         let grenade = self.unit(unit).and_then(|unit| unit.grenades().first());
-        let view = self.view(self.active);
+        let view = self.view(self.team_moving);
         Ok(grenade.map_or_else(Blast::default, |grenade| blast_of(&view, grenade, at)))
     }
 
@@ -273,9 +277,9 @@ impl Battle {
         &self.units[&id]
     }
 
-    fn living(&self, side: Side) -> impl Iterator<Item = &Unit> {
+    fn living(&self, team: TeamId) -> impl Iterator<Item = &Unit> {
         self.units()
-            .filter(move |unit| unit.is_alive() && unit.side() == side)
+            .filter(move |unit| unit.is_alive() && unit.team() == team)
     }
 
     /// Change something about a unit.
@@ -291,11 +295,11 @@ impl Battle {
     fn start_turn(&mut self) {
         self.record(Event::TurnStarted {
             turn: self.turn,
-            side: self.active,
+            team: self.team_moving,
         });
         let actions = self.grid().rules().actions_per_turn;
         for unit in self.units.values_mut() {
-            if unit.is_alive() && unit.side() == self.active {
+            if unit.is_alive() && unit.team() == self.team_moving {
                 unit.start_turn(actions);
             }
         }
@@ -303,7 +307,7 @@ impl Battle {
 
     fn end_turn(&mut self) {
         for unit in self.units.values_mut() {
-            if unit.side() == self.active {
+            if unit.team() == self.team_moving {
                 unit.use_all_actions();
             }
         }
@@ -311,18 +315,18 @@ impl Battle {
         if self.is_over {
             return;
         }
-        if self.active == Side::Aliens {
+        if self.team_moving == TeamId::Aliens {
             if self.turn >= self.max_turns {
                 self.end(None, EndReason::TurnLimit);
                 return;
             }
             self.turn += 1;
         }
-        self.active = self.active.other();
+        self.team_moving = self.team_moving.other();
         self.start_turn();
     }
 
-    fn end(&mut self, winner: Option<Side>, reason: EndReason) {
+    fn end(&mut self, winner: Option<TeamId>, reason: EndReason) {
         self.is_over = true;
         self.record(Event::BattleEnded {
             winner,
@@ -333,7 +337,10 @@ impl Battle {
 }
 
 /// Check the units of a setup, and put them where they start.
-fn place_units(setup: &BattleStarted, grid: &Grid) -> Result<BTreeMap<u32, Unit>, BadSetupError> {
+fn place_units(
+    setup: &BattleSetup,
+    grid: &TerrainGrid,
+) -> Result<BTreeMap<u32, Unit>, BadSetupError> {
     let refuse = |message: String| Err(message.into());
     if setup.format != FORMAT {
         return refuse(format!(
@@ -359,9 +366,9 @@ fn place_units(setup: &BattleStarted, grid: &Grid) -> Result<BTreeMap<u32, Unit>
             return refuse("Every unit needs its own ID and its own tile.".to_owned());
         }
     }
-    for side in Side::BOTH {
-        if units.values().all(|unit| unit.side() != side) {
-            return refuse("Both sides need at least one unit.".to_owned());
+    for team in TeamId::BOTH {
+        if units.values().all(|unit| unit.team() != team) {
+            return refuse("Both teams need at least one unit.".to_owned());
         }
     }
     // The ground never loses any room, so there will always be a tile left to land on.

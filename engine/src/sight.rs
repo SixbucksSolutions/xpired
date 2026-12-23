@@ -7,7 +7,7 @@ use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::iter::once_with;
 
-use crate::grid::{Grid, Side, Spot};
+use crate::battle::terrain_grid::{Side, Spot, TerrainGrid};
 use crate::map_data::{DIRECTIONS, Edge, Position};
 
 /// Return the ends of every clear line between units on two tiles, in a fixed order.
@@ -21,7 +21,7 @@ use crate::map_data::{DIRECTIONS, Edge, Position};
     clippy::module_name_repetitions,
     reason = "The Python engine calls it that too"
 )]
-pub fn sight_lines(grid: &Grid, a: Position, b: Position) -> Vec<(Position, Position)> {
+pub fn sight_lines(grid: &TerrainGrid, a: Position, b: Position) -> Vec<(Position, Position)> {
     if b < a {
         let lines = sight_lines(grid, b, a);
         return lines.into_iter().map(|(from, to)| (to, from)).collect();
@@ -34,7 +34,7 @@ pub fn sight_lines(grid: &Grid, a: Position, b: Position) -> Vec<(Position, Posi
 
 /// Say whether units on two tiles could see each other in good light.
 #[must_use]
-pub fn can_see(grid: &Grid, a: Position, b: Position) -> bool {
+pub fn can_see(grid: &TerrainGrid, a: Position, b: Position) -> bool {
     if let (Some(start), Some(end)) = (grid.spot(a), grid.spot(b)) {
         let leaning = leans(grid, start);
         find_lines(grid, start, &leaning, end).next().is_some()
@@ -55,7 +55,7 @@ pub enum Flight {
 
 /// Say whether nothing is in the way between the eyes above two tiles. Nobody leans here.
 #[must_use]
-pub fn is_open(grid: &Grid, a: Position, b: Position, flight: Flight) -> bool {
+pub fn is_open(grid: &TerrainGrid, a: Position, b: Position, flight: Flight) -> bool {
     match (grid.spot(a), grid.spot(b)) {
         (Some(start), Some(end)) => is_clear(grid, start, end, flight),
         _ => false,
@@ -68,7 +68,12 @@ pub fn is_open(grid: &Grid, a: Position, b: Position, flight: Flight) -> bool {
 /// every glass wall on the open ways breaks. Those it gets to at the same time are in the order of
 /// their IDs.
 #[must_use]
-pub fn shattered_by(grid: &Grid, start: Position, end: Position, flight: Flight) -> Vec<u32> {
+pub fn shattered_by(
+    grid: &TerrainGrid,
+    start: Position,
+    end: Position,
+    flight: Flight,
+) -> Vec<u32> {
     let (Some(from), Some(to)) = (grid.spot(start), grid.spot(end)) else {
         return Vec::new();
     };
@@ -101,7 +106,7 @@ pub fn shattered_by(grid: &Grid, start: Position, end: Position, flight: Flight)
 }
 
 /// List the glass walls on all levels of an edge that something at this height goes through.
-fn panes_on(grid: &Grid, edge: Edge, height: Height) -> Vec<u32> {
+fn panes_on(grid: &TerrainGrid, edge: Edge, height: Height) -> Vec<u32> {
     let glass_height = grid.rules().glass_height;
     let is_hit = |side: &&Side| {
         let top = side.surface + glass_height;
@@ -123,7 +128,7 @@ fn panes_on(grid: &Grid, edge: Edge, height: Height) -> Vec<u32> {
 
 /// List every tile a unit can see within a distance, in the order of their positions.
 #[must_use]
-pub fn visible_from(grid: &Grid, tile: Position, radius: u32) -> Vec<Position> {
+pub fn visible_from(grid: &TerrainGrid, tile: Position, radius: u32) -> Vec<Position> {
     let Some(here) = grid.spot(tile) else {
         return Vec::new();
     };
@@ -136,7 +141,7 @@ pub fn visible_from(grid: &Grid, tile: Position, radius: u32) -> Vec<Position> {
 
 /// Find the clear lines between two units one by one, when it is known where the first can lean.
 fn find_lines(
-    grid: &Grid,
+    grid: &TerrainGrid,
     start: &Spot,
     leaning: &[&Spot],
     end: &Spot,
@@ -160,7 +165,7 @@ fn find_lines(
 }
 
 /// List the tiles that a unit can lean into around high cover.
-fn leans<'grid>(grid: &'grid Grid, spot: &Spot) -> Vec<&'grid Spot> {
+fn leans<'grid>(grid: &'grid TerrainGrid, spot: &Spot) -> Vec<&'grid Spot> {
     let (at, rules) = (spot.position(), grid.rules());
     let mut points: Vec<&Spot> = Vec::new();
     for (dx, dy) in DIRECTIONS {
@@ -188,7 +193,7 @@ fn leans<'grid>(grid: &'grid Grid, spot: &Spot) -> Vec<&'grid Spot> {
 }
 
 /// Say whether nothing is between the eyes of units in the middle of two tiles.
-fn is_clear(grid: &Grid, start: &Spot, end: &Spot, flight: Flight) -> bool {
+fn is_clear(grid: &TerrainGrid, start: &Spot, end: &Spot, flight: Flight) -> bool {
     let route = Route::between(start.position(), end.position());
     let heights = Heights::new(grid, start, end, flight, route.length);
     let mut here = Point {
@@ -349,7 +354,7 @@ struct Heights {
 }
 
 impl Heights {
-    fn new(grid: &Grid, start: &Spot, end: &Spot, flight: Flight, length: i64) -> Self {
+    fn new(grid: &TerrainGrid, start: &Spot, end: &Spot, flight: Flight, length: i64) -> Self {
         let rules = grid.rules();
         let [from, to] = [start, end].map(|spot| i64::from(spot.middle() + rules.eye_height));
         let top = i64::from(start.middle().max(end.middle()) + rules.throw_height);
@@ -403,7 +408,7 @@ struct Slips {
 )]
 #[inline(always)]
 fn pass_floors(
-    grid: &Grid,
+    grid: &TerrainGrid,
     step: &Step,
     from: &Point,
     (out, height): ((i32, i32), Height),
@@ -437,7 +442,7 @@ fn pass_floors(
     reason = "Most of the time goes here, and overflow checks make it look too long to the compiler"
 )]
 #[inline(always)]
-fn gets_out(grid: &Grid, step: &Step, height: Height) -> bool {
+fn gets_out(grid: &TerrainGrid, step: &Step, height: Height) -> bool {
     let is_open = |edge| !blocks(grid, edge, height);
     let (dx, dy) = step.out;
     if dx == 0 || dy == 0 {
@@ -473,7 +478,7 @@ const fn ground_at(x: i32, y: i32) -> Position {
 }
 
 /// Say whether the ground or an obstacle on any level of an edge blocks a line at a height.
-fn blocks(grid: &Grid, edge: Edge, height: Height) -> bool {
+fn blocks(grid: &TerrainGrid, edge: Edge, height: Height) -> bool {
     grid.sides(edge).iter().any(|side| {
         let top = side.surface + side.barrier.map_or(0, |barrier| barrier.height);
         !height.is_from(top) && (side.level == 0 || height.is_from(side.surface))

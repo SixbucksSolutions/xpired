@@ -2,8 +2,8 @@
 
 use std::collections::BTreeSet;
 
-use crate::events::{EndReason, Event, Side};
-use crate::grid::{Obstacle, Spot};
+use super::terrain_grid::{Obstacle, Spot};
+use crate::events::{EndReason, Event, TeamId};
 use crate::map_data::{Position, UNBREAKABLE};
 
 use super::Battle;
@@ -64,22 +64,22 @@ impl Battle {
     }
 
     fn warn_of_collapse(&mut self, by: u32) {
-        let side = self.who(by).side().other();
+        let team = self.who(by).team().other();
         let mut weakened = self.grid().weakened();
         weakened.retain(|building| !self.collapsing.contains_key(building));
         for building in weakened {
             self.collapsing.insert(building, by);
-            self.record(Event::BuildingWeakened { building, side });
+            self.record(Event::BuildingWeakened { building, team });
         }
     }
 
-    /// Bring down what the other side broke, now that the active side had a turn to get out.
+    /// Bring down what the other team broke, now that the active team had a turn to get out.
     pub(super) fn collapse_buildings(&mut self) {
         let falling: Vec<(usize, u32)> = self
             .collapsing
             .iter()
             .map(|(&building, &by)| (building, by))
-            .filter(|(_, by)| self.who(*by).side() != self.active)
+            .filter(|(_, by)| self.who(*by).team() != self.team_moving)
             .collect();
         for &(building, by) in &falling {
             self.collapsing.remove(&building);
@@ -126,14 +126,14 @@ impl Battle {
         }
     }
 
-    /// Move what both sides remember of people on tiles that are gone.
+    /// Move what both teams remember of people on tiles that are gone.
     ///
     /// Both know that whoever they last saw up there is not up there any more. They look where
     /// somebody would land if nobody else were around.
     fn look_for_the_fallen(&mut self) {
         let grid = self.field.grid();
-        for side in Side::BOTH {
-            self.known.of_mut(side).relocate(|tile| {
+        for team in TeamId::BOTH {
+            self.known.of_mut(team).relocate(|tile| {
                 let is_gone = grid.spot(tile).is_none();
                 is_gone.then(|| grid.landing(tile, |_| false)).flatten()
             });
@@ -171,29 +171,29 @@ impl Battle {
         self.grid().spot(tile).map_or(0, Spot::middle)
     }
 
-    /// Take health from a unit. Once it is dead, both sides forget where it was.
+    /// Take health from a unit. Once it is dead, both teams forget where it was.
     pub(super) fn hurt(&mut self, unit: u32, amount: i32, by: u32) {
         self.change(unit, |unit| unit.lose_hp(amount));
         let hp = self.who(unit).hp();
         self.record(Event::UnitDamaged { unit, amount, hp });
         if hp == 0 {
             self.record(Event::UnitKilled { unit, by });
-            for side in Side::BOTH {
-                self.known.of_mut(side).forget(unit);
+            for team in TeamId::BOTH {
+                self.known.of_mut(team).forget(unit);
             }
         }
     }
 
-    /// End the battle if a side has nobody left. Otherwise, see what the dead no longer see.
+    /// End the battle if a team has nobody left. Otherwise, see what the dead no longer see.
     pub(super) fn after_losses(&mut self) {
-        let [soldiers, aliens] = Side::BOTH.map(|side| self.living(side).next().is_some());
+        let [soldiers, aliens] = TeamId::BOTH.map(|team| self.living(team).next().is_some());
         let winner = match (soldiers, aliens) {
             (true, true) => {
                 self.refresh_sight();
                 return;
             }
-            (true, false) => Some(Side::Soldiers),
-            (false, true) => Some(Side::Aliens),
+            (true, false) => Some(TeamId::Soldiers),
+            (false, true) => Some(TeamId::Aliens),
             (false, false) => None,
         };
         self.end(winner, EndReason::Eliminated);

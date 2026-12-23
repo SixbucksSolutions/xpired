@@ -44,9 +44,9 @@ impl Battle {
         }
     }
 
-    /// Say whether a unit has a line of fire to an enemy its side can see.
+    /// Say whether a unit has a line of fire to an enemy its team can see.
     pub(super) fn can_target(&self, unit: &Unit, target: &Unit) -> bool {
-        self.known(unit.side()).spotted().contains(&target.id())
+        self.known(unit.team()).spotted().contains(&target.id())
             && has_shot(
                 self.grid(),
                 unit.shooter(),
@@ -75,8 +75,8 @@ impl Battle {
                 return;
             }
             self.change(unit, |unit| unit.move_to(step));
-            let side = self.who(unit).side().other();
-            let enemies = self.known.of_mut(side);
+            let team = self.who(unit).team().other();
+            let enemies = self.known.of_mut(team);
             if enemies.spotted().contains(&unit) {
                 // Whoever watches this step knows where it leads, even if that is out of sight.
                 enemies.locate(unit, step);
@@ -91,7 +91,7 @@ impl Battle {
 
     /// Let every enemy on overwatch that sees a moving unit fire, and say whether it lives.
     fn survives_overwatch(&mut self, unit: u32) -> bool {
-        let enemies = self.living(self.who(unit).side().other());
+        let enemies = self.living(self.who(unit).team().other());
         let watchers: Vec<u32> = enemies
             .filter(|enemy| enemy.is_on_overwatch())
             .map(Unit::id)
@@ -158,9 +158,9 @@ impl Battle {
         let (cover_damage, tears) = (weapon.cover_damage, weapon.tears);
         let (damage_low, damage_high) = (weapon.damage_low, weapon.damage_high);
 
-        let roll = self.dice.roll(1, 100);
+        let roll = self.random.roll(1, 100);
         let result = if roll <= odds.chance {
-            if !is_reaction && self.dice.roll(1, 100) <= critical {
+            if !is_reaction && self.random.roll(1, 100) <= critical {
                 ShotResult::Critical
             } else {
                 ShotResult::Hit
@@ -196,7 +196,7 @@ impl Battle {
             ShotResult::Hit => 0,
             ShotResult::Critical => self.grid().rules().critical_damage,
         };
-        let damage = self.dice.roll(damage_low, damage_high) + extra;
+        let damage = self.random.roll(damage_low, damage_high) + extra;
         self.hurt(target, damage, unit);
         self.after_losses();
     }

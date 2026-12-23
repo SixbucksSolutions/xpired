@@ -3,7 +3,7 @@
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
-use crate::grid::{Grid, Spot};
+use crate::battle::terrain_grid::{Spot, TerrainGrid};
 use crate::map_data::{DIAGONALS, DIRECTIONS, Edge, Position};
 
 /// A tile somebody can get to.
@@ -21,7 +21,7 @@ pub struct Stop {
 /// and then ladders and stairs in the order of the map's list. A ladder can lead to a tile that
 /// is also a plain step away, and then that tile is listed twice.
 #[must_use]
-pub fn neighbors(grid: &Grid, tile: Position) -> Vec<(Position, u32)> {
+pub fn neighbors(grid: &TerrainGrid, tile: Position) -> Vec<(Position, u32)> {
     grid.index_of(tile).map_or_else(Vec::new, |start| {
         steps_from(grid, start)
             .map(|(target, cost)| (grid.numbered(target).position(), cost))
@@ -41,7 +41,12 @@ pub fn neighbors(grid: &Grid, tile: Position) -> Vec<(Position, u32)> {
     clippy::indexing_slicing,
     reason = "Both lists have a place for every number that a tile can have"
 )]
-pub fn reach(grid: &Grid, start: Position, budget: Option<u32>, avoid: &[Position]) -> Vec<Stop> {
+pub fn reach(
+    grid: &TerrainGrid,
+    start: Position,
+    budget: Option<u32>,
+    avoid: &[Position],
+) -> Vec<Stop> {
     let Some(start) = grid.index_of(start) else {
         return Vec::new();
     };
@@ -85,7 +90,7 @@ pub fn reach(grid: &Grid, start: Position, budget: Option<u32>, avoid: &[Positio
 }
 
 /// List the numbers of the spots one step away from a spot, each with its cost.
-fn steps_from(grid: &Grid, start: usize) -> impl Iterator<Item = (usize, u32)> {
+fn steps_from(grid: &TerrainGrid, start: usize) -> impl Iterator<Item = (usize, u32)> {
     let here = grid.numbered(start);
     let at = here.position();
     let straight = DIRECTIONS.into_iter().filter_map(move |(dx, dy)| {
@@ -112,7 +117,7 @@ fn extra(a: &Spot, b: &Spot) -> u32 {
     a.cost().max(b.cost())
 }
 
-fn standable(grid: &Grid, tile: Position) -> Option<usize> {
+fn standable(grid: &TerrainGrid, tile: Position) -> Option<usize> {
     grid.index_of(tile)
         .filter(|&index| grid.numbered(index).is_standable())
 }
@@ -120,7 +125,7 @@ fn standable(grid: &Grid, tile: Position) -> Option<usize> {
 /// Return the cost of a step across an edge between two tiles, or None if nobody gets across.
 ///
 /// A low wall and a step in the ground on the same edge are too high together.
-fn cost_over(grid: &Grid, edge: Edge) -> Option<u32> {
+fn cost_over(grid: &TerrainGrid, edge: Edge) -> Option<u32> {
     let (rules, side) = (grid.rules(), grid.side(edge)?);
     let is_easy = side.step <= rules.easy_step;
     match side.barrier {
@@ -130,7 +135,7 @@ fn cost_over(grid: &Grid, edge: Edge) -> Option<u32> {
     }
 }
 
-fn is_open_corner(grid: &Grid, tile: Position, dx: i32, dy: i32) -> bool {
+fn is_open_corner(grid: &TerrainGrid, tile: Position, dx: i32, dy: i32) -> bool {
     let (beside, ahead) = (tile.beside(dx, 0), tile.beside(0, dy));
     standable(grid, beside).is_some()
         && standable(grid, ahead).is_some()
@@ -140,7 +145,7 @@ fn is_open_corner(grid: &Grid, tile: Position, dx: i32, dy: i32) -> bool {
         && is_open(grid, Edge::beside(ahead, dx, 0))
 }
 
-fn is_open(grid: &Grid, edge: Edge) -> bool {
+fn is_open(grid: &TerrainGrid, edge: Edge) -> bool {
     grid.side(edge)
         .is_some_and(|side| side.barrier.is_none() && side.step <= grid.rules().easy_step)
 }

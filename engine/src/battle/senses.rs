@@ -1,54 +1,54 @@
 //! Who sees what, and who learns of what happened.
 
-use crate::events::{Event, Side, UNKNOWN_UNIT};
+use crate::events::{Event, TeamId, UNKNOWN_UNIT};
 use crate::map_data::Position;
 
 use super::Battle;
-use super::field::Watcher;
+use super::battlefield::Watcher;
 use super::unit::Unit;
 
 impl Battle {
-    /// Work out what both sides see now, and tell them what changed. The soldiers come first.
+    /// Work out what both teams see now, and tell them what changed. The soldiers come first.
     pub(super) fn refresh_sight(&mut self) {
-        for side in Side::BOTH {
+        for team in TeamId::BOTH {
             let squad = self.units.values();
-            let watchers = squad.filter(|unit| unit.is_alive() && unit.side() == side);
+            let watchers = squad.filter(|unit| unit.is_alive() && unit.team() == team);
             let now = self.field.seen_by(watchers.map(|unit| Watcher {
                 unit: unit.id(),
                 from: unit.position(),
                 radius: unit.setup().sight,
             }));
-            self.change_sight(side, now);
-            self.update_spotted(side);
+            self.change_sight(team, now);
+            self.update_spotted(team);
         }
     }
 
-    fn change_sight(&mut self, side: Side, now: Vec<Position>) {
+    fn change_sight(&mut self, team: TeamId, now: Vec<Position>) {
         let time = self.events.len();
-        let [gained, lost] = self.known.of_mut(side).look(now, time);
+        let [gained, lost] = self.known.of_mut(team).look(now, time);
         if !gained.is_empty() || !lost.is_empty() {
             self.record(Event::SightChanged {
-                side,
+                team,
                 gained: self.numbers(&gained),
                 lost: self.numbers(&lost),
             });
         }
     }
 
-    fn update_spotted(&mut self, side: Side) {
+    fn update_spotted(&mut self, team: TeamId) {
         let enemies: Vec<(u32, Position)> = self
-            .living(side.other())
+            .living(team.other())
             .map(|enemy| (enemy.id(), enemy.position()))
             .collect();
         for (unit, position) in enemies {
-            let known = self.known.of_mut(side);
+            let known = self.known.of_mut(team);
             let news = if known.sees(position) {
                 known.locate(unit, position);
                 let is_new = known.spot(unit);
-                is_new.then_some(Event::UnitSpotted { side, unit })
+                is_new.then_some(Event::UnitSpotted { team, unit })
             } else {
                 let is_lost = known.lose(unit);
-                is_lost.then_some(Event::UnitLost { side, unit })
+                is_lost.then_some(Event::UnitLost { team, unit })
             };
             if let Some(event) = news {
                 self.record(event);
@@ -58,33 +58,33 @@ impl Battle {
 
     /// Tell the enemy where a unit is that it does not see.
     pub(super) fn reveal(&mut self, unit: u32) {
-        let (side, at) = (self.who(unit).side().other(), self.who(unit).position());
-        let known = self.known.of_mut(side);
+        let (team, at) = (self.who(unit).team().other(), self.who(unit).position());
+        let known = self.known.of_mut(team);
         if !known.spotted().contains(&unit) {
             known.locate(unit, at);
-            self.record(Event::UnitRevealed { side, unit, at });
+            self.record(Event::UnitRevealed { team, unit, at });
         }
     }
 
-    /// Add an event to everything that happened, and to what each side knows if it learns of it.
+    /// Add an event to everything that happened, and to what each team knows if it learns of it.
     pub(super) fn record(&mut self, event: Event) {
-        for side in Side::BOTH {
-            if let Some(known) = self.as_known_to(side, &event) {
-                self.known.of_mut(side).learn(known);
+        for team in TeamId::BOTH {
+            if let Some(known) = self.as_known_to(team, &event) {
+                self.known.of_mut(team).learn(known);
             }
         }
         self.events.push(event);
     }
 
-    /// Return what a side learns from an event, or None if it learns nothing.
-    fn as_known_to(&self, me: Side, event: &Event) -> Option<Event> {
-        // Orders and what a side sees are its own business.
-        if let Event::OrderGiven { side, .. }
-        | Event::SightChanged { side, .. }
-        | Event::UnitSpotted { side, .. }
-        | Event::UnitLost { side, .. }
-        | Event::UnitRevealed { side, .. } = event
-            && *side != me
+    /// Return what a team learns from an event, or None if it learns nothing.
+    fn as_known_to(&self, me: TeamId, event: &Event) -> Option<Event> {
+        // Orders and what a team sees are its own business.
+        if let Event::OrderGiven { team, .. }
+        | Event::SightChanged { team, .. }
+        | Event::UnitSpotted { team, .. }
+        | Event::UnitLost { team, .. }
+        | Event::UnitRevealed { team, .. } = event
+            && *team != me
         {
             return None;
         }
@@ -98,12 +98,12 @@ impl Battle {
         {
             return None;
         }
-        if let Event::UnitSpotted { side, unit } = event {
-            return Some(sighting(*side, self.who(*unit)));
+        if let Event::UnitSpotted { team, unit } = event {
+            return Some(sighting(*team, self.who(*unit)));
         }
         let mut learned = event.clone();
         if let Event::BattleStarted(setup) = &mut learned {
-            setup.units.retain(|unit| unit.side == me);
+            setup.units.retain(|unit| unit.team == me);
         }
         // Everybody notices these, but not always who did it.
         if let Event::UnitRevealed { unit, .. }
@@ -119,9 +119,9 @@ impl Battle {
         Some(learned)
     }
 
-    /// Say whether a side can tell who a unit is.
-    fn knows(&self, side: Side, unit: u32) -> bool {
-        self.who(unit).side() == side || self.known(side).spotted().contains(&unit)
+    /// Say whether a team can tell who a unit is.
+    fn knows(&self, team: TeamId, unit: u32) -> bool {
+        self.who(unit).team() == team || self.known(team).spotted().contains(&unit)
     }
 
     /// Return the numbers that events have for these tiles, from the lowest to the highest.
@@ -137,12 +137,12 @@ impl Battle {
     }
 }
 
-/// Describe an enemy as it is when a side spots it.
-fn sighting(side: Side, enemy: &Unit) -> Event {
+/// Describe an enemy as it is when a team spots it.
+fn sighting(team: TeamId, enemy: &Unit) -> Event {
     let mut setup = enemy.setup().clone();
     setup.position = enemy.position();
     Event::EnemySighted {
-        side,
+        team,
         unit: Box::new(setup),
         hp: enemy.hp(),
         overwatch: enemy.is_on_overwatch(),

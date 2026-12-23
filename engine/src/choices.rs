@@ -1,10 +1,10 @@
-//! What the units of a side can do next, and what a grenade would do.
+//! What the units of a team can do next, and what a grenade would do.
 //!
-//! All of this comes from what the side knows, so it can be shown to whoever commands it.
+//! All of this comes from what the team knows, so it can be shown to whoever commands it.
 
 use serde::Serialize;
 
-use crate::battle::knowledge::{Enemy, View};
+use crate::battle::team_view::{Enemy, TeamView};
 use crate::battle::unit::Unit;
 use crate::cover::cover_around;
 use crate::events::Grenade;
@@ -50,11 +50,11 @@ pub struct UnitChoices {
     pub throws: Vec<Position>,
     pub overwatch: bool,
     pub reload: bool,
-    /// The doors beside it that it can open or close. Nothing its side knows of is in their way.
+    /// The doors beside it that it can open or close. Nothing its team knows of is in their way.
     pub doors: Vec<u32>,
 }
 
-/// What a grenade would do, as far as the side that throws it knows.
+/// What a grenade would do, as far as the team that throws it knows.
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize)]
 pub struct Blast {
     /// Everywhere people would be hurt, on any level, after the walls have broken.
@@ -63,13 +63,13 @@ pub struct Blast {
     pub units: Vec<u32>,
 }
 
-/// List what a unit of a side can do now.
+/// List what a unit of a team can do now.
 #[must_use]
 #[expect(
     clippy::module_name_repetitions,
     reason = "The Python engine calls it that too"
 )]
-pub fn choices_for(view: &View<'_>, unit: &Unit) -> UnitChoices {
+pub fn choices_for(view: &TeamView<'_>, unit: &Unit) -> UnitChoices {
     let mut choices = UnitChoices {
         unit: unit.id(),
         actions: unit.actions(),
@@ -99,8 +99,8 @@ pub fn choices_for(view: &View<'_>, unit: &Unit) -> UnitChoices {
     choices
 }
 
-/// Work out what a grenade would do to the map and to everybody the side knows of.
-pub(crate) fn blast_of(view: &View<'_>, grenade: &Grenade, at: Position) -> Blast {
+/// Work out what a grenade would do to the map and to everybody the team knows of.
+pub(crate) fn blast_of(view: &TeamView<'_>, grenade: &Grenade, at: Position) -> Blast {
     let tiles = danger_zone(view.grid(), at, grenade);
     let friends = view.squad().iter().map(|unit| (unit.id(), unit.position()));
     let enemies = view.enemies().iter();
@@ -113,7 +113,7 @@ pub(crate) fn blast_of(view: &View<'_>, grenade: &Grenade, at: Position) -> Blas
     Blast { tiles, units }
 }
 
-fn steps_of(view: &View<'_>, unit: &Unit) -> Vec<Step> {
+fn steps_of(view: &TeamView<'_>, unit: &Unit) -> Vec<Step> {
     let occupied: Vec<Position> = view.occupied().into_iter().collect();
     let budget = Some(unit.setup().speed);
     paths::reach(view.grid(), unit.position(), budget, &occupied)
@@ -133,7 +133,7 @@ fn steps_of(view: &View<'_>, unit: &Unit) -> Vec<Step> {
 /// Return the cover around a tile for a unit that comes from the one before it.
 ///
 /// A door it came through stays open, so that one protects nobody.
-fn cover_after(view: &View<'_>, before: Position, tile: Position) -> [i32; 4] {
+fn cover_after(view: &TeamView<'_>, before: Position, tile: Position) -> [i32; 4] {
     let mut cover = cover_around(view.grid(), tile);
     if !view.grid().closed_doors_between(before, tile).is_empty() {
         for (amount, (dx, dy)) in cover.iter_mut().zip(DIRECTIONS) {
@@ -145,7 +145,7 @@ fn cover_after(view: &View<'_>, before: Position, tile: Position) -> [i32; 4] {
     cover
 }
 
-fn shot_at(view: &View<'_>, unit: &Unit, enemy: Enemy<'_>) -> Option<ShotChoice> {
+fn shot_at(view: &TeamView<'_>, unit: &Unit, enemy: Enemy<'_>) -> Option<ShotChoice> {
     let (grid, shooter) = (view.grid(), unit.shooter());
     let (start, target) = (unit.position(), enemy.position());
     has_shot(grid, shooter, start, target).then(|| {
@@ -160,7 +160,7 @@ fn shot_at(view: &View<'_>, unit: &Unit, enemy: Enemy<'_>) -> Option<ShotChoice>
     })
 }
 
-fn throws_of(view: &View<'_>, unit: &Unit) -> Vec<Position> {
+fn throws_of(view: &TeamView<'_>, unit: &Unit) -> Vec<Position> {
     let Some(grenade) = unit.grenades().first() else {
         return Vec::new();
     };

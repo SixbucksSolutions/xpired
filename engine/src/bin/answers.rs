@@ -10,14 +10,14 @@ use std::io::{self, BufRead as _, Write as _};
 
 use serde::{Deserialize, Serialize};
 use xpired_engine::battle::Battle;
+use xpired_engine::battle::terrain_grid::TerrainGrid;
 use xpired_engine::bots::{CAREFUL, HUNTER, next_order, play};
 use xpired_engine::choices::{Blast, UnitChoices};
-use xpired_engine::dice::Dice;
-use xpired_engine::events::{Event, Order, Side};
-use xpired_engine::grid::Grid;
+use xpired_engine::events::{Event, Order, TeamId};
 use xpired_engine::map_data::{MapData, Position};
 use xpired_engine::rules::Rules;
 use xpired_engine::scenario::new_battle;
+use xpired_engine::seeded_random::SeededRandom;
 use xpired_engine::{paths, sight};
 
 #[derive(Deserialize)]
@@ -68,7 +68,7 @@ enum Question {
         order: Order,
         why: String,
     },
-    /// What can the units of the active side do now?
+    /// What can the units of the active team do now?
     Choices,
     /// What would this throw do?
     Blast {
@@ -76,7 +76,7 @@ enum Question {
     },
     /// What is everything like now?
     State,
-    /// What would a bot order the active side to do now?
+    /// What would a bot order the active team to do now?
     BotOrder {
         temper: TemperName,
     },
@@ -114,7 +114,7 @@ enum Answer {
     Error { error: String },
 }
 
-/// What was added to all events, and to those that each side knows of.
+/// What was added to all events, and to those that each team knows of.
 #[derive(Serialize)]
 struct Learned {
     events: Vec<Event>,
@@ -126,14 +126,14 @@ struct Learned {
 #[derive(Serialize)]
 struct State {
     turn: u32,
-    active: Side,
+    active: TeamId,
     units: Vec<UnitState>,
     obstacles: Vec<(u32, i32)>,
     open_doors: Vec<u32>,
     #[serde(rename = "unsafe")]
     unsafe_tiles: BTreeSet<Position>,
-    soldiers: SideState,
-    aliens: SideState,
+    soldiers: TeamState,
+    aliens: TeamState,
 }
 
 /// The ID, position, hp, ammunition, grenades left and actions of a unit, and whether it is on
@@ -141,7 +141,7 @@ struct State {
 type UnitState = (u32, Position, i32, u32, usize, u32, bool);
 
 #[derive(Serialize)]
-struct SideState {
+struct TeamState {
     sight: Vec<Position>,
     spotted: BTreeSet<u32>,
     last_known: Vec<(u32, Position)>,
@@ -152,12 +152,12 @@ struct SideState {
 /// The map and the battle that questions are about.
 #[derive(Default)]
 struct Loaded {
-    grid: Option<Grid>,
+    grid: Option<TerrainGrid>,
     battle: Option<Battle>,
 }
 
 impl Loaded {
-    fn grid(&mut self) -> Result<&mut Grid, &'static str> {
+    fn grid(&mut self) -> Result<&mut TerrainGrid, &'static str> {
         self.grid.as_mut().ok_or("There is no map yet.")
     }
 
@@ -184,12 +184,12 @@ fn answer(loaded: &mut Loaded, line: &str) -> Result<Answer, Box<dyn Error>> {
     let question = serde_json::from_str(line)?;
     Ok(match question {
         Question::Rolls { seed, limits } => {
-            let mut dice = Dice::new(seed);
-            let rolls = limits.iter().map(|&(low, high)| dice.roll(low, high));
+            let mut random = SeededRandom::new(seed);
+            let rolls = limits.iter().map(|&(low, high)| random.roll(low, high));
             Answer::Rolls(rolls.collect())
         }
         Question::Load { map, rules } => {
-            loaded.grid = Some(Grid::new(&map, rules)?);
+            loaded.grid = Some(TerrainGrid::new(&map, rules)?);
             Answer::Done(true)
         }
         Question::Destroy { obstacle } => Answer::Done(loaded.grid()?.destroy(obstacle)),
@@ -258,7 +258,7 @@ fn answer(loaded: &mut Loaded, line: &str) -> Result<Answer, Box<dyn Error>> {
                 TemperName::Careful => CAREFUL,
                 TemperName::Hunter => HUNTER,
             };
-            let (order, why) = next_order(&battle.view(battle.active()), &temper);
+            let (order, why) = next_order(&battle.view(battle.team_moving()), &temper);
             Answer::BotOrder { order, why }
         }
         Question::Play => {
@@ -270,23 +270,23 @@ fn answer(loaded: &mut Loaded, line: &str) -> Result<Answer, Box<dyn Error>> {
     })
 }
 
-/// Return how many events there are, and how many each side knows of.
+/// Return how many events there are, and how many each team knows of.
 fn lengths(battle: &Battle) -> [usize; 3] {
-    let known = |side| battle.known(side).events().len();
+    let known = |team| battle.known(team).events().len();
     [
         battle.events().len(),
-        known(Side::Soldiers),
-        known(Side::Aliens),
+        known(TeamId::Soldiers),
+        known(TeamId::Aliens),
     ]
 }
 
 fn learned_since(battle: &Battle, [all, soldiers, aliens]: [usize; 3]) -> Learned {
     let since = |events: &[Event], start| events.get(start..).unwrap_or_default().to_vec();
-    let known = |side, start| since(battle.known(side).events(), start);
+    let known = |team, start| since(battle.known(team).events(), start);
     Learned {
         events: since(battle.events(), all),
-        soldiers: known(Side::Soldiers, soldiers),
-        aliens: known(Side::Aliens, aliens),
+        soldiers: known(TeamId::Soldiers, soldiers),
+        aliens: known(TeamId::Aliens, aliens),
     }
 }
 
@@ -304,9 +304,9 @@ fn state_of(battle: &Battle) -> State {
     });
     let obstacles = || battle.grid().obstacles();
     let open_doors = obstacles().filter(|obstacle| obstacle.is_open() == Some(true));
-    let side = |side| {
-        let known = battle.known(side);
-        SideState {
+    let team = |team| {
+        let known = battle.known(team);
+        TeamState {
             sight: known.sight().to_vec(),
             spotted: known.spotted().clone(),
             last_known: known
@@ -319,19 +319,19 @@ fn state_of(battle: &Battle) -> State {
                 .iter()
                 .map(|(&at, &time)| (at, time))
                 .collect(),
-            occupied: battle.view(side).occupied(),
+            occupied: battle.view(team).occupied(),
         }
     };
     State {
         turn: battle.turn(),
-        active: battle.active(),
+        active: battle.team_moving(),
         units: units.collect(),
         obstacles: obstacles()
             .map(|each| (each.data().id, each.hp()))
             .collect(),
         open_doors: open_doors.map(|door| door.data().id).collect(),
         unsafe_tiles: battle.unsafe_tiles(),
-        soldiers: side(Side::Soldiers),
-        aliens: side(Side::Aliens),
+        soldiers: team(TeamId::Soldiers),
+        aliens: team(TeamId::Aliens),
     }
 }

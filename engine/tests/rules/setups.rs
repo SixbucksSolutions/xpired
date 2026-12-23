@@ -2,18 +2,18 @@
 
 use proptest::prelude::*;
 use xpired_engine::battle::Battle;
-use xpired_engine::events::{BattleStarted, Event, Order};
+use xpired_engine::events::{BattleSetup, Event, Order};
 use xpired_engine::rules::Rules;
 
 use crate::helpers::{Fight, alien, at, field, floor, frag, hut, setup, soldier, upstairs};
 
-fn plain() -> BattleStarted {
+fn plain() -> BattleSetup {
     let mut plain = setup(hut(8), vec![soldier(1, at(0, 0)), alien(2, at(7, 7))]);
     plain.rules.version = 1;
     plain
 }
 
-fn error(change: impl Fn(&mut BattleStarted)) -> String {
+fn error(change: impl Fn(&mut BattleSetup)) -> String {
     let mut changed = plain();
     change(&mut changed);
     let battle = Battle::new(changed);
@@ -22,12 +22,12 @@ fn error(change: impl Fn(&mut BattleStarted)) -> String {
 
 #[test]
 fn a_bad_setup_is_an_error_that_says_what_is_wrong() {
-    type Change = fn(&mut BattleStarted);
+    type Change = fn(&mut BattleSetup);
     let changes: [(Change, &str); 14] = [
         (|_| (), "It is fine."),
         (|setup| setup.format = 13, "reads format 14, not 13"),
         (|setup| setup.max_turns = 0, "at least one turn"),
-        (|setup| setup.units.truncate(1), "Both sides need"),
+        (|setup| setup.units.truncate(1), "Both teams need"),
         (|setup| setup.units[1].id = 1, "its own ID"),
         (|setup| setup.units[1].id = 0, "cannot have the ID 0"),
         (|setup| setup.units[1].position = at(0, 0), "its own tile"),
