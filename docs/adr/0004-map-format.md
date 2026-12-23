@@ -48,7 +48,7 @@ or anything that keeps people off the tile, is there. In drawings, a door swings
 of the two rooms it is between, counting the tiles under a roof that people can reach without going
 through a wall or a door. Outdoors counts as larger than any room, so a door in an outer wall swings
 into the building. When both sides are equally large, or belong to the same room, it swings to the
-south or east.
+south or east. A door MUST NOT be a support of its building.
 
 `grid.py` puts the separate lists together into one answer for each tile and each edge.
 `paths.py` answers questions about movement and `sight.py` about sight.
