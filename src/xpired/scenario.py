@@ -1,5 +1,7 @@
 """Who fights: four soldiers against five aliens, on a different map for every seed."""
 
+from collections.abc import Iterable
+
 from xpired.events import FORMAT, BattleStarted, UnitSetup, Weapon
 from xpired.map_data import Position
 from xpired.rules import RULES
@@ -48,26 +50,32 @@ def _alien(unit_id: int, name: str, position: Position) -> UnitSetup:
     )
 
 
+def squads(soldiers: Iterable[Position], aliens: Iterable[Position]) -> tuple[UnitSetup, ...]:
+    """Return everybody who fights, given where each squad starts."""
+    return (
+        *(
+            _soldier(number, name, position, weapon)
+            for number, ((name, weapon), position) in enumerate(
+                zip(SOLDIERS, soldiers, strict=True), start=1
+            )
+        ),
+        *(
+            _alien(number, name, position)
+            for number, (name, position) in enumerate(
+                zip(ALIENS, aliens, strict=True), start=len(SOLDIERS) + 1
+            )
+        ),
+    )
+
+
 def new_battle(seed: int) -> BattleStarted:
     """Set up the battle for a seed. The same seed always gives the same one."""
     terrain = generate(seed)
-    soldiers = [
-        _soldier(number, name, position, weapon)
-        for number, ((name, weapon), position) in enumerate(
-            zip(SOLDIERS, terrain.soldiers, strict=True), start=1
-        )
-    ]
-    aliens = [
-        _alien(number, name, position)
-        for number, (name, position) in enumerate(
-            zip(ALIENS, terrain.aliens, strict=True), start=len(soldiers) + 1
-        )
-    ]
     return BattleStarted(
         format=FORMAT,
         seed=seed,
         max_turns=MAX_TURNS,
         rules=RULES,
         map=terrain.map,
-        units=(*soldiers, *aliens),
+        units=squads(terrain.soldiers, terrain.aliens),
     )

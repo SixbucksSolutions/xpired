@@ -65,7 +65,7 @@ impl From<Position> for (i32, i32, i32) {
 }
 
 /// The west (axis 0) or north (axis 1) side of a tile, so that every edge has one name.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(from = "(i32, i32, i32, usize)", into = "(i32, i32, i32, usize)")]
 pub struct Edge {
     pub x: i32,

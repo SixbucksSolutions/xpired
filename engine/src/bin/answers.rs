@@ -16,6 +16,7 @@ use xpired_engine::events::{Event, Order, Side};
 use xpired_engine::grid::Grid;
 use xpired_engine::map_data::{MapData, Position};
 use xpired_engine::rules::Rules;
+use xpired_engine::scenario::new_battle;
 use xpired_engine::{paths, sight};
 
 #[derive(Deserialize)]
@@ -74,6 +75,10 @@ enum Question {
     },
     /// What is everything like now?
     State,
+    /// How does the battle for this seed start?
+    NewBattle {
+        seed: u32,
+    },
 }
 
 #[derive(Serialize)]
@@ -90,6 +95,7 @@ enum Answer {
     Choices(Vec<UnitChoices>),
     Blast(Blast),
     State(Box<State>),
+    Setup(Event),
     Error { error: String },
 }
 
@@ -231,6 +237,7 @@ fn answer(loaded: &mut Loaded, line: &str) -> Result<Answer, Box<dyn Error>> {
             }
         }
         Question::State => Answer::State(Box::new(state_of(loaded.battle()?))),
+        Question::NewBattle { seed } => Answer::Setup(new_battle(seed)?.into()),
     })
 }
 

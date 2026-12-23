@@ -1,0 +1,253 @@
+//! What the map generator puts together: places, themes, what each letter means, and the squads.
+//!
+//! All of this is drawn and written in Python. `uv run xpired data` writes the file, which becomes
+//! a part of this library, and a Python test keeps it up to date.
+
+use std::collections::BTreeMap;
+use std::error::Error;
+use std::fmt;
+use std::sync::LazyLock;
+
+use serde::Deserialize;
+
+use crate::drawing::{Drawing, Way};
+use crate::errors::BadMapError;
+use crate::events::UnitSetup;
+use crate::map_data::TerrainType;
+use crate::rules::Rules;
+
+/// Why there is no map: a mistake in a drawing or in a theme.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct GeneratorError(String);
+
+impl GeneratorError {
+    #[must_use]
+    pub const fn new(message: String) -> Self {
+        Self(message)
+    }
+}
+
+impl fmt::Display for GeneratorError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl Error for GeneratorError {}
+
+impl From<BadMapError> for GeneratorError {
+    fn from(error: BadMapError) -> Self {
+        Self(error.to_string())
+    }
+}
+
+/// What a letter on a tile or on an edge stands for. `ObstacleData` explains the fields.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Kind {
+    pub name: String,
+    pub height: i32,
+    pub hp: i32,
+    pub toughness: i32,
+    pub glass: bool,
+    pub starts_open: Option<bool>,
+    pub crossable: bool,
+    pub cover: i32,
+}
+
+/// One floor of a building above the ground floor.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(from = "(Drawing, Drawing, Drawing)")]
+pub struct Storey {
+    /// What stands on it, with edges.
+    pub marks: Drawing,
+    /// The arrows of its stairs.
+    pub relief: Drawing,
+    /// What is above it.
+    pub roof: Drawing,
+}
+
+impl From<(Drawing, Drawing, Drawing)> for Storey {
+    fn from((marks, relief, roof): (Drawing, Drawing, Drawing)) -> Self {
+        Self {
+            marks,
+            relief,
+            roof,
+        }
+    }
+}
+
+impl Storey {
+    #[must_use]
+    pub fn turned(&self, way: Way) -> Self {
+        Self {
+            marks: self.marks.turned(way),
+            relief: self.relief.turned_relief(way),
+            roof: self.roof.turned(way),
+        }
+    }
+}
+
+/// A finished drawing of a building or a yard. `src/xpired/places/place.py` explains it.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Place {
+    pub name: String,
+    /// What is above each tile of the ground floor.
+    pub roof: Drawing,
+    /// What stands on the ground, with edges.
+    pub rows: Drawing,
+    pub ground: Drawing,
+    pub relief: Drawing,
+    pub upper: Vec<Storey>,
+}
+
+impl Place {
+    #[must_use]
+    pub fn turned(&self, way: Way) -> Self {
+        Self {
+            name: self.name.clone(),
+            roof: self.roof.turned(way),
+            rows: self.rows.turned(way),
+            ground: self.ground.turned(way),
+            relief: self.relief.turned_relief(way),
+            upper: self.upper.iter().map(|storey| storey.turned(way)).collect(),
+        }
+    }
+
+    /// Return an error unless all drawings are of the same tiles.
+    fn check(&self) -> Result<(), GeneratorError> {
+        let size = (self.ground.width(), self.ground.height());
+        let tiles = [&self.roof, &self.relief]
+            .into_iter()
+            .chain(self.upper.iter().flat_map(|one| [&one.relief, &one.roof]));
+        let edges = [&self.rows]
+            .into_iter()
+            .chain(self.upper.iter().map(|one| &one.marks));
+        let fits = tiles
+            .map(|drawing| (drawing.width(), drawing.height()))
+            .all(|other| other == size)
+            && edges
+                .map(|drawing| (drawing.width(), drawing.height()))
+                .all(|other| other == (2 * size.0 + 1, 2 * size.1 + 1));
+        if fits {
+            Ok(())
+        } else {
+            let name = &self.name;
+            Err(GeneratorError(format!(
+                "The drawings of {name:?} do not have the same size."
+            )))
+        }
+    }
+}
+
+/// Letters to pick from. One that is there twice is twice as likely.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(from = "String")]
+pub struct Letters(pub Vec<char>);
+
+impl From<String> for Letters {
+    fn from(text: String) -> Self {
+        Self(text.chars().collect())
+    }
+}
+
+/// The options for one kind of map. `src/xpired/places/theme.py` explains the fields.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Theme {
+    /// The keys of its places.
+    pub main: Vec<String>,
+    pub others: Vec<String>,
+    #[serde(rename = "where")]
+    pub location: String,
+    pub ground: char,
+    pub road: char,
+    pub path: char,
+    pub clutter: Letters,
+    pub streets: bool,
+    pub parked: Letters,
+    pub more_places: (i32, i32),
+    pub fields: (i32, i32),
+    pub woods: (i32, i32),
+    pub water: i32,
+    pub spacing: (i32, i32),
+    pub trees: Letters,
+    pub crops: Letters,
+    pub borders: Letters,
+    pub by_stream: String,
+    pub by_creek: String,
+    pub in_woods: String,
+}
+
+/// The whole file: everything that a new battle can be made of.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Game {
+    pub max_turns: u32,
+    /// The set of rules that a new battle starts with.
+    pub rules: Rules,
+    /// Both squads. Where they start depends on the map.
+    pub units: Vec<UnitSetup>,
+    /// Every kind of ground, in the order in which a map lists them.
+    pub terrain: Vec<TerrainType>,
+    /// What stands on the edges between tiles.
+    pub walls: BTreeMap<char, Kind>,
+    /// What stands on tiles.
+    pub blocks: BTreeMap<char, Kind>,
+    /// The low wall around a flat roof.
+    pub parapet: Kind,
+    pub themes: Vec<Theme>,
+    pub places: BTreeMap<String, Place>,
+}
+
+impl Game {
+    /// Read the file, and check that everything it mentions is there.
+    ///
+    /// # Errors
+    ///
+    /// Returns what is wrong with it.
+    pub fn read(text: &str) -> Result<Self, GeneratorError> {
+        let data: Self =
+            serde_json::from_str(text).map_err(|error| GeneratorError(error.to_string()))?;
+        for place in data.places.values() {
+            place.check()?;
+        }
+        for theme in &data.themes {
+            for key in theme.main.iter().chain(&theme.others) {
+                data.place(key)?;
+            }
+        }
+        Ok(data)
+    }
+
+    /// Find a place by its file and name.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when there is no such place.
+    pub fn place(&self, key: &str) -> Result<&Place, GeneratorError> {
+        self.places
+            .get(key)
+            .ok_or_else(|| GeneratorError(format!("There is no drawing of {key:?}.")))
+    }
+
+    /// Say whether a letter stands for something that stands on tiles or edges.
+    #[must_use]
+    pub fn is_solid(&self, letter: char) -> bool {
+        self.walls.contains_key(&letter) || self.blocks.contains_key(&letter)
+    }
+}
+
+/// The data that is part of this library. It is read once, when somebody first asks for it.
+static GAME: LazyLock<Result<Game, GeneratorError>> =
+    LazyLock::new(|| Game::read(include_str!("../data/game.json")));
+
+/// Return the places, themes and squads of the game.
+///
+/// # Errors
+///
+/// Returns what is wrong with the file they come from.
+pub fn game() -> Result<&'static Game, GeneratorError> {
+    GAME.as_ref().map_err(Clone::clone)
+}

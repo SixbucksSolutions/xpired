@@ -67,6 +67,8 @@ folder keeps its older name, `XSpired`.
   The limit also applies to the wave 2 engine and the wave 3 graphics.
 - After changing `map_data.py`, `rules.py`, `events.py` or `games.py` in `src/xpired`, run
   `uv run xpired types`.
+- After changing a place, a theme, a squad, a weapon, `RULES` or what a letter means, run
+  `uv run xpired data`. The Rust engine reads all of these from the file that it writes.
 - When a change means that old recordings can no longer be read, or no longer
   replay the same, `FORMAT` MUST be raised in `events.py` and in
   `viewer/src/recording.ts`. Then save `viewer/tests/battle.jsonl` again.
