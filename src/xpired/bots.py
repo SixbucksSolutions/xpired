@@ -74,6 +74,22 @@ class View:
     last_known: tuple[Position, ...]
     last_seen: Mapping[Position, int]
     occupied: frozenset[Position]
+    # Inside or on top of a building that is about to collapse.
+    unsafe: frozenset[Position]
+
+    @property
+    def avoid(self) -> frozenset[Position]:
+        return self.occupied | self.unsafe
+
+    @property
+    def held(self) -> frozenset[Position]:
+        """Return where somebody was last known to stand in the way of a closed door."""
+        return frozenset(
+            tile
+            for tile in self.last_known
+            for door in self.map.obstacles.values()
+            if door.swings_into == tile and door.id not in self.map.open_doors
+        )
 
 
 def view_for(battle: Battle, side: Side) -> View:
@@ -86,6 +102,7 @@ def view_for(battle: Battle, side: Side) -> View:
         last_known=tuple(tile for _, tile in sorted(battle.last_known[side].items())),
         last_seen=battle.last_seen[side],
         occupied=battle.occupied(side),
+        unsafe=battle.unsafe(),
     )
 
 
@@ -124,6 +141,8 @@ class Bot:
 
     def _order_for(self, unit: Unit, view: View) -> tuple[Order, str] | None:
         """Choose an order, or None when the unit has nothing useful left to do."""
+        if unit.position in view.unsafe and (way_out := self._leave(unit, view)):
+            return way_out
         if unit.ammo == 0:
             return Reload(unit.id), "Out of ammunition"
         if not view.enemies:
@@ -156,6 +175,19 @@ class Bot:
             return Shoot(unit.id, target.id), f"Best shot available, {chance}%"
         return self._wait(unit, "No good shot, waiting for one")
 
+    def _leave(self, unit: Unit, view: View) -> tuple[Order, str] | None:
+        """Take the shortest way out of a building, or return None if there is no time for it."""
+        speed = unit.setup.speed
+        taken = view.occupied | view.held
+        reach = view.map.paths.reach(unit.position, unit.actions * speed, taken)
+        outside = [(cost, tile) for tile, (cost, _) in reach.items() if tile not in view.unsafe]
+        if not outside:
+            return None
+        path = _path(reach, min(outside)[1])
+        now = tuple(tile for tile in path if reach[tile][0] <= speed)
+        # Climbing something can take more than one action has.
+        return (Move(unit.id, now), "Getting out before the building collapses") if now else None
+
     def _wait(self, unit: Unit, why: str) -> tuple[Order, str] | None:
         return (Overwatch(unit.id), why) if unit.can_fire else None
 
@@ -184,7 +216,7 @@ class Bot:
         return ThrowGrenade(unit.id, best[1]), "A grenade beats any shot from here"
 
     def _better_tile(self, unit: Unit, view: View) -> tuple[Order, str] | None:
-        reach = view.map.paths.reach(unit.position, unit.setup.speed, view.occupied)
+        reach = view.map.paths.reach(unit.position, unit.setup.speed, view.avoid)
         stay = self._value(unit, unit.position, view)
         best_value, best_tile = stay[0], unit.position
         best_chance = stay[1]
@@ -223,7 +255,7 @@ class Bot:
             return self._wait(unit, "Covering the others")
         goal, why = self._goal(unit, view)
         to_goal = view.map.paths.reach(goal)
-        reach = view.map.paths.reach(unit.position, unit.setup.speed, view.occupied)
+        reach = view.map.paths.reach(unit.position, unit.setup.speed, view.avoid)
 
         def score(tile: Position) -> tuple[int, Position]:
             cover, owner = view.map.cover(tile, goal)

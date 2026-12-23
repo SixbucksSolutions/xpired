@@ -19,7 +19,8 @@ ground fit into it without a new trick for each?
 - **Obstacles** stand on one or more tiles, or on the edge between two. The engine works out
   which edges they block.
 - **Links** are ladders and stairs, each with its own cost.
-- **Structures** list the tiles, obstacles and links that belong to a building.
+- **Structures** list the tiles, obstacles and links that belong to a building, and say which
+  obstacles carry it and how many of those have to be left.
 
 These rules go with it:
 
@@ -27,7 +28,8 @@ These rules go with it:
   tiles, so any of them can disappear without a change to the tiles.
 - Rules MUST read the answers a terrain type or an obstacle gives, and MUST NOT check its
   name or letter.
-- Movement, sight and cover MUST NOT read structures.
+- Movement, sight and cover MUST NOT read structures. A building that collapses changes the tiles,
+  obstacles and links, and they read those.
 - A level MUST NOT be used to work out how high a tile is.
 - `glass` says that an obstacle has glass in it, as a window has above its low wall. With a height
   of 0, there is nothing but glass. Then the cover MUST be 0, and every shot that goes through it

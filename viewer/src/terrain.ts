@@ -9,7 +9,7 @@ import { COLORS, FULL_CIRCLE, TILE, center, fillTile, tileNumber } from "./paint
 import { describeHeight, drawRelief } from "./relief.ts";
 import type { BattleState, Obstacle } from "./state.ts";
 import { WEST_EDGE, drawWall, swingOf } from "./walls.ts";
-import { describeCover, describeToughness } from "./words.ts";
+import { buildingAt, describeCover, describeToughness } from "./words.ts";
 
 /** How close to a wall somebody has to point to mean the wall, in tiles. */
 const NEAR_WALL = 0.2;
@@ -249,12 +249,6 @@ export function nameOf(state: BattleState, point: Point, level: number): string 
   return parts.join(", ");
 }
 
-/** Name the building a tile belongs to, or return nothing. */
-function buildingAt(map: MapData, tile: Position): string {
-  const building = map.structures.find(({ tiles }) => tiles.some((own) => sameTile(own, tile)));
-  return building?.name ?? "";
-}
-
 /** Say what is at a point, what the ground is made of, how high it is and what building it is. */
 export function describePlace(
   map: MapData,
@@ -267,7 +261,7 @@ export function describePlace(
     nameOf(state, point, level),
     terrainOf(map, tile),
     describeHeight(map, tile),
-    buildingAt(map, tile),
+    buildingAt(state, tile),
   ];
   return parts.filter((part) => part !== "").join(" · ");
 }

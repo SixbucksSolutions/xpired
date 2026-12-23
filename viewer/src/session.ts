@@ -64,7 +64,7 @@ function paint(): void {
   }
   const picked = selection();
   draw(shown.context, {
-    map: shown.recording.setup.map,
+    map: state.map,
     state,
     attack: picked === null ? currentAttack(shown.recording, playback.count) : null,
     perspective: perspective(),
@@ -266,9 +266,8 @@ export function clickMap(event: MouseEvent): void {
 
 export function hoverOver(event: MouseEvent | null): void {
   const point = event === null ? null : pointUnder(event);
-  const map = shown?.recording.setup.map;
   page.canvas.title =
-    point && state && map ? describePlace(map, state, point, Number(page.level.value)) : "";
+    point && state ? describePlace(state.map, state, point, Number(page.level.value)) : "";
   const tile = event === null ? null : tileUnder(event);
   const same = tile !== null && hover !== null && sameTile(tile, hover);
   if (!same && tile !== hover) {

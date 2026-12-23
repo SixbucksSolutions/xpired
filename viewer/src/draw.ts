@@ -1,4 +1,5 @@
 import { drawAttack } from "./attacks.ts";
+import { drawWarnings } from "./collapse.ts";
 import type { GrenadeExploded, MapData, ShotFired, Side } from "./events.ts";
 import type { Plan } from "./overlay.ts";
 import { drawAim, drawReach } from "./overlay.ts";
@@ -145,6 +146,7 @@ export function draw(context: CanvasRenderingContext2D, scene: Scene): void {
     }
     drawObstacles(context, scene, floor);
     drawFog(context, scene, floor);
+    drawWarnings(context, scene, floor);
   }
   drawLadders(context, scene);
   const shown = [...state.units.values()].filter((unit) => canSee(state, perspective, unit));

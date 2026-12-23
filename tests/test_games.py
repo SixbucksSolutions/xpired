@@ -15,6 +15,7 @@ from xpired.events import (
     SIDES,
     UNKNOWN_UNIT,
     BattleStarted,
+    BuildingCollapsed,
     DoorBlocked,
     DoorUsed,
     EndTurn,
@@ -221,8 +222,17 @@ def with_hills_and_floors(data: MapData) -> MapData:
     return with_hills(with_floors(data))
 
 
+def with_ruins(data: MapData) -> MapData:
+    """Make every building collapse as soon as anything breaks one of its supports."""
+    tall = with_hills_and_floors(data)
+    fragile = (replace(each, needs=len(each.supports)) for each in tall.structures)
+    return replace(tall, structures=tuple(fragile))
+
+
 @pytest.mark.timing
-@pytest.mark.parametrize("change", [unchanged, with_hills, with_floors, with_hills_and_floors])
+@pytest.mark.parametrize(
+    "change", [unchanged, with_hills, with_floors, with_hills_and_floors, with_ruins]
+)
 def test_loading_and_starting_stay_under_the_limit(
     tmp_path: Path, change: Callable[[MapData], MapData]
 ) -> None:
@@ -232,6 +242,8 @@ def test_loading_and_starting_stay_under_the_limit(
     tough = replace(setup, units=tuple(replace(soldier, hp=500) for soldier in setup.units))
     longest = play(tough)
     assert longest.turn == setup.max_turns
+    collapsed = any(isinstance(event, BuildingCollapsed) for event in longest.events)
+    assert collapsed == (change == with_ruins)
     codec.save(tmp_path / "1.jsonl", longest.events)
     assert fastest(lambda: Games(tmp_path).load(1)) < LOAD_LIMIT_SECONDS
     assert fastest(lambda: Games(tmp_path).start(1)) < LOAD_LIMIT_SECONDS

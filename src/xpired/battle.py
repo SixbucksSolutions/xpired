@@ -16,6 +16,8 @@ from xpired.events import (
     UNKNOWN_UNIT,
     BattleEnded,
     BattleStarted,
+    BuildingCollapsed,
+    BuildingWeakened,
     DoorBlocked,
     DoorUsed,
     EndReason,
@@ -67,6 +69,10 @@ LOWEST_CHANCE = 5
 HIGHEST_CHANCE = 95
 FLANK_CRITICAL_BONUS = 50
 CRITICAL_DAMAGE = 2
+# What it does to somebody when the floor above comes down on them.
+COLLAPSE_DAMAGE = 3
+# For each storey that somebody falls.
+FALL_DAMAGE = 2
 
 
 class IllegalOrderError(ValueError):
@@ -161,6 +167,18 @@ def blast_tiles(battle_map: BattleMap, center: Position, limit: int) -> set[Posi
     }
 
 
+def landing(battle_map: BattleMap, start: Position, taken: frozenset[Position]) -> Position:
+    """Return where somebody lands who falls: the nearest free tile on the surface below."""
+    levels = range(start.level)
+    below = [level for level in levels if start._replace(level=level) in battle_map.tiles]
+    free = (
+        tile
+        for tile in battle_map.floors
+        if tile.level <= max(below, default=0) and battle_map.standable(tile) and tile not in taken
+    )
+    return min(free, key=lambda tile: (-tile.level, distance_squared(start, tile), tile))
+
+
 class Battle:
     def __init__(self, setup: BattleStarted) -> None:
         if setup.format != FORMAT:
@@ -181,6 +199,8 @@ class Battle:
         self.spotted: dict[Side, set[int]] = {side: set() for side in SIDES}
         self.last_known: dict[Side, dict[int, Position]] = {side: {} for side in SIDES}
         self.last_seen: dict[Side, dict[Position, int]] = {side: {} for side in SIDES}
+        # The buildings that are about to collapse, each with the unit that caused it.
+        self.collapsing: dict[int, Unit] = {}
         self._dice = Dice(setup.seed)
         self._record(setup)
         self._start_turn()
@@ -220,6 +240,11 @@ class Battle:
     def can_use_door(self, unit: Unit, door: int) -> bool:
         """Say whether a unit's side knows of nothing in the way of a door beside the unit."""
         return self.map.can_swing(door, self.occupied(unit.side) - {unit.position})
+
+    def unsafe(self) -> frozenset[Position]:
+        """Return the tiles of every building that is about to collapse. Both sides know them."""
+        buildings = (self.map.structures[number] for number in self.collapsing)
+        return frozenset(tile for building in buildings for tile in building.tiles)
 
     # Orders
 
@@ -406,19 +431,19 @@ class Battle:
             )
         )
         self._reveal(unit)
-        self._shatter(self.map.sight.shattered_by(start, end))
+        self._shatter(self.map.sight.shattered_by(start, end), unit)
         if odds.cover_owner is not None and (result == "cover" or weapon.tears):
-            self._damage_obstacles([odds.cover_owner], weapon.cover_damage, ANYTHING)
+            self._damage_obstacles([odds.cover_owner], weapon.cover_damage, ANYTHING, unit)
         if result in ("cover", "miss"):
             return
         damage = self._dice.roll(weapon.damage_low, weapon.damage_high)
         self._hurt(target, damage + (CRITICAL_DAMAGE if result == "critical" else 0), unit)
         self._after_losses()
 
-    def _shatter(self, obstacles: tuple[int, ...]) -> None:
+    def _shatter(self, obstacles: tuple[int, ...], by: Unit) -> None:
         """Break everything that a shot went through, however much it could still take."""
         enough = max((self.map.obstacle_hp[obstacle] for obstacle in obstacles), default=0)
-        self._damage_obstacles(obstacles, enough, UNBREAKABLE)
+        self._damage_obstacles(obstacles, enough, UNBREAKABLE, by)
 
     def _reveal(self, unit: Unit) -> None:
         """Tell the enemy where a unit is that it does not see."""
@@ -434,7 +459,7 @@ class Battle:
         blast = blast_tiles(self.map, at, grenade.blast)
         victims = [u for u in self.units.values() if u.alive and u.position in blast]
         inner = blast_tiles(self.map, at, grenade.wall_blast)
-        self._damage_obstacles(self._obstacles_beside(inner), grenade.wall_damage, EXPLOSIONS)
+        self._damage_obstacles(self._obstacles_beside(inner), grenade.wall_damage, EXPLOSIONS, unit)
         for victim in victims:
             self._hurt(victim, grenade.damage, unit)
         self._after_losses()
@@ -453,7 +478,9 @@ class Battle:
             )
         ]
 
-    def _damage_obstacles(self, obstacles: Iterable[int], amount: int, breaks: int) -> None:
+    def _damage_obstacles(
+        self, obstacles: Iterable[int], amount: int, breaks: int, by: Unit
+    ) -> None:
         """Damage every obstacle that is no tougher than what `breaks` can break."""
         destroyed = False
         for obstacle in obstacles:
@@ -464,6 +491,62 @@ class Battle:
             self._record(ObstacleDamaged(obstacle, amount, left))
         if destroyed:
             self._refresh_sight()
+            self._warn_of_collapse(by)
+
+    def _warn_of_collapse(self, by: Unit) -> None:
+        for number in self.map.weakened():
+            if number not in self.collapsing:
+                self.collapsing[number] = by
+                self._record(BuildingWeakened(number, other_side(by.side)))
+
+    def _collapse_buildings(self) -> None:
+        """Bring down what the other side broke, now that the active side had a turn to get out."""
+        falling = [n for n, by in sorted(self.collapsing.items()) if by.side != self.active]
+        for number in falling:
+            self._collapse(number, self.collapsing.pop(number))
+        if falling:
+            self._after_losses()
+
+    def _collapse(self, number: int, by: Unit) -> None:
+        tiles = self.map.structures[number].tiles
+        inside = [unit for unit in self.units.values() if unit.alive and unit.position in tiles]
+        buried = [
+            unit
+            for unit in inside
+            if any(
+                tile[:2] == unit.position[:2] and tile.level > unit.position.level for tile in tiles
+            )
+        ]
+        falling = [
+            (unit, self.map.tiles[unit.position].middle) for unit in inside if unit.position.level
+        ]
+        self._record(BuildingCollapsed(number, self.map.collapse(number)))
+        # Both sides know that whoever they last saw up there is not up there any more.
+        for known in self.last_known.values():
+            for enemy, tile in known.items():
+                if tile not in self.map.tiles:
+                    known[enemy] = landing(self.map, tile, frozenset())
+        self._fall(falling, by)
+        for unit in buried:
+            if unit.alive:
+                self._hurt(unit, COLLAPSE_DAMAGE, by)
+
+    def _fall(self, falling: list[tuple[Unit, int]], by: Unit) -> None:
+        """Drop units whose tiles are gone, each from a height, to the surface below.
+
+        They all land before anybody looks around, because nobody can see from a tile that is gone.
+        """
+        taken = {unit.position for unit in self.units.values() if unit.alive}
+        for unit, _ in falling:
+            unit.position = landing(self.map, unit.position, frozenset(taken))
+            taken.add(unit.position)
+        self._refresh_sight()
+        for unit, height in falling:
+            self._record(UnitMoved(unit.id, unit.position))
+            drop = height - self.map.tiles[unit.position].middle
+            damage = FALL_DAMAGE * drop // STOREY
+            if damage > 0:
+                self._hurt(unit, damage, by)
 
     def _hurt(self, unit: Unit, amount: int, by: Unit) -> None:
         unit.hp = max(0, unit.hp - amount)
@@ -494,6 +577,9 @@ class Battle:
     def _end_turn(self) -> None:
         for unit in self.living(self.active):
             unit.actions = 0
+        self._collapse_buildings()
+        if self.ended:
+            return
         if self.active == SIDES[-1]:
             if self.turn == self.setup.max_turns:
                 self._end(None, "turn_limit")

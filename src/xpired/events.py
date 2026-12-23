@@ -8,9 +8,9 @@ The viewer's TypeScript types are generated from this file.
 from dataclasses import dataclass
 from typing import ClassVar, Literal
 
-from xpired.map_data import MapData, Position
+from xpired.map_data import MapData, ObstacleData, Position
 
-FORMAT = 7
+FORMAT = 9
 
 # Stands for a unit in what a side knows, when the side has not seen which one it was.
 UNKNOWN_UNIT = 0
@@ -264,6 +264,31 @@ class ObstacleDamaged:
 
 
 @dataclass(frozen=True, slots=True)
+class BuildingWeakened:
+    """A building lost too many of its supports, so it is about to collapse.
+
+    `building` is its number, counted from 0 in the map's list. It comes down at the end of the
+    next turn of `side`, which is the side that did not cause it.
+    """
+
+    tag: ClassVar[str] = "building_weakened"
+    building: int
+    side: Side
+
+
+@dataclass(frozen=True, slots=True)
+class BuildingCollapsed:
+    """A building came down. Its tiles above the ground, its links and its obstacles are gone.
+
+    `rubble` takes the place of the supports that were still standing, with the same IDs.
+    """
+
+    tag: ClassVar[str] = "building_collapsed"
+    building: int
+    rubble: tuple[ObstacleData, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class DoorUsed:
     """Somebody opened or closed a door, on the way through it or from beside it."""
 
@@ -330,6 +355,8 @@ type Event = (
     | ShotFired
     | GrenadeExploded
     | ObstacleDamaged
+    | BuildingWeakened
+    | BuildingCollapsed
     | DoorUsed
     | DoorBlocked
     | UnitDamaged

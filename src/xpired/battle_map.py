@@ -3,7 +3,7 @@
 from typing import override
 
 from xpired.grid import Grid
-from xpired.map_data import MapData
+from xpired.map_data import MapData, ObstacleData
 from xpired.paths import Paths
 from xpired.sight import Sight
 
@@ -28,6 +28,14 @@ class BattleMap(Grid):
         is_open = super().use_door(door)
         self._forget_around(door)
         return is_open
+
+    @override
+    def collapse(self, number: int) -> tuple[ObstacleData, ...]:
+        rubble = super().collapse(number)
+        # A collapse is rare, so start over instead of working out what stays the same.
+        self.paths = Paths(self)
+        self.sight = Sight(self)
+        return rubble
 
     def _forget_around(self, obstacle_id: int) -> None:
         self.paths.forget()

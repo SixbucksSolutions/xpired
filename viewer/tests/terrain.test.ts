@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { ObstacleData } from "../src/events.ts";
+import type { MapData, ObstacleData } from "../src/events.ts";
 import type { BattleState } from "../src/state.ts";
 import { gapsBetween, nameOf } from "../src/terrain.ts";
 
@@ -20,6 +20,18 @@ const CRATE: ObstacleData = {
   edge: null,
 };
 
+const MAP: MapData = {
+  name: "Test",
+  width: 0,
+  height: 0,
+  terrain: [],
+  levels: [],
+  slopes: [],
+  obstacles: [],
+  links: [],
+  structures: [],
+};
+
 function stateWith(...obstacles: readonly ObstacleData[]): BattleState {
   const nothing = {
     explored: new Set<number>(),
@@ -28,11 +40,13 @@ function stateWith(...obstacles: readonly ObstacleData[]): BattleState {
   };
   return {
     acting: null,
+    map: MAP,
     obstacles: new Map(obstacles.map((data) => [data.id, { data, hp: data.hp, isOpen: false }])),
     side: "soldiers",
     sight: { aliens: nothing, soldiers: nothing },
     turn: 1,
     units: new Map(),
+    weakened: new Map(),
   };
 }
 
