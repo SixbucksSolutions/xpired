@@ -1,0 +1,139 @@
+# Handoff
+
+**December 22, 2026**
+
+> The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in [BCP 14](https://www.rfc-editor.org/bcp/bcp14) [[RFC2119](https://www.rfc-editor.org/info/rfc2119/)] [[RFC8174](https://www.rfc-editor.org/info/rfc8174/)] when, and only when, they appear in all capitals, as shown here.
+
+This is for the session that takes over as architect. It holds only what is not written down
+elsewhere. Read these first: [AGENTS.md](../AGENTS.md), the [README](../README.md), and the
+[decisions](adr), above all 0003 to 0007.
+
+Delete this file when what it says is done or has moved to a better place.
+
+## Where things stand
+
+Terry has approved stairs (#53) and the five fixes to shots, grenades and memory (#67). The test of
+Rust, and the decision that came out of it, are in Ready For Review (#22). No work is in progress.
+All of it is on `main`, which passes every check. The only other branch is `p2/shards`, described
+under Paused.
+
+Recordings are in format 14, and new battles start with version 3 of the rules.
+
+## What comes next
+
+Nothing starts until Terry says so. He asked for a pause after the P2 cards.
+
+- The cards in Ready For Work are his preparation. An architect MUST NOT start one because it is
+  there, not even a P2.
+- "Rust Engine Feature-Complete" (#71) is the likely next step. Terry's rule for it: when the two
+  engines differ by a single byte, stop, find out which one is right, and make both agree. What
+  that comparison has to cover is in [ADR0007](adr/0007-rust-for-the-wave-2-engine.md).
+- Rust comes before Unreal. A fast and correct engine matters more to Terry than graphics.
+
+## First steps in a new place
+
+1. Run `uv run check.py`.
+2. Run `uv run python tests/compare_battles.py save before.txt`. The fingerprint of these 600
+   battles is `7bfa33d6473ce266` at commit `d536c3d`. Windows with an x64 processor and Linux with
+   an arm64 one gave the same, and every other computer MUST as well. If one does not, stop and find
+   out why, because replays, saves and the second engine all depend on it.
+
+`play.ps1` is for Windows. The README says how to play on other systems. The limit of half a second
+for loading is meant for a player's computer, so a result from a busy or a much faster one says
+little. The slowest test battle takes about 0.41 seconds to load on Terry's laptop.
+
+## How work gets done
+
+The architect plans, reviews and merges, and other agents build. Terry asked for it this way.
+
+1. Give each card its own worktree and branch, and an agent at Opus/medium. AGENTS.md has the
+   limits. Two agents SHOULD NOT change the same part of the engine at the same time.
+2. Give the agent the card, what the card leaves open, the files that matter, and the rules below.
+3. When it reports, read every changed line yourself. A report says what an agent believes, and
+   the code says what is true.
+4. Merge `main` into the branch, run `uv run check.py` there, and look at the change in a browser
+   when it can be seen. Try something the agent did not try.
+5. Merge into `main` with `--no-ff`, check the language of the changes, and push.
+6. Move the card to Ready For Review, and write on it what the next reader needs to know. Only
+   Terry moves a card to Completed.
+
+A change to the rules or to bots also needs `tests/compare_battles.py`, before and after. No battle
+may end without a winner, and soldiers should win between half and two thirds of them. A change
+that is only about speed or structure MUST NOT change a single battle.
+
+### What every agent is told
+
+- Stay in your worktree. Commit in small steps to your own branch, and do not push, merge or
+  rebase unless you are asked to.
+- Write a test for every rule, and see it fail before the rule exists. Do not weaken a test to make
+  it pass. If a rule changed on purpose, say which tests had to change and why.
+- Prefer the simplest code that does the job, and delete what your change makes unnecessary.
+- A change to the map format or to the events is as small as it can be, and the report explains it.
+- Do not start other agents, touch the board, or stop programs that you did not start.
+- Report what you built, what you decided where the card was silent, what could clash with other
+  work, what you measured, and what does not work. Say it plainly.
+
+### Clean room
+
+The code, the maps and the words are our own. Terry cares about this a great deal.
+
+- An agent that reads the code or the tests of another game MUST NOT write ours. It describes a
+  situation in plain words, and an agent that has seen only that description writes the test.
+- Maps come from photos and descriptions of real places, and real bases are never copied. Images
+  from map services MUST NOT be traced.
+
+## Who decided what
+
+What the cards and decisions already say is not repeated here.
+
+**Terry decided:**
+
+- Shots and beams never destroy walls. Grenades and rockets do.
+- Vehicles can be destroyed, and that is part of the fun.
+- The walls below windows are bulletproof.
+- Tiles do not know about structures. Structures know their tiles.
+- Natural bridges and arches wait for version 2.
+- Whether to build something or use what exists gets asked again for every part in Rust.
+- Say "versioned set of rules", and not "rule numbers".
+- A grenade explodes on the tile where it is aimed, and its damage is certain. It does not bounce,
+  roll or wait.
+- Nobody aims a grenade at a tile that no one on their side sees right now.
+- Doors swing through real space, in the engine and later in the graphics too.
+
+**The architect decided, and Terry may change it:**
+
+- A doomed building warns both sides, and falls at the end of the other side's next turn.
+- Outer doors open into the building. A door that is known to be blocked is not offered, and one
+  that turns out to be blocked costs the action.
+- A key drops when whoever carries it dies.
+- The cone of flying glass reaches one tile farther than the explosion.
+- A soldier who dies in the blast that opens a wall still tells the squad what is behind it.
+- Somebody who spots an enemy on the way keeps walking.
+- An explosion breaks what it can before it hurts anybody, so a wall that it destroys protects
+  nobody. A high wall or a floor that still stands protects people, but not the things behind it.
+- A grenade flies up to 24 high, which is `throw_height` in the rules and about as high as a real
+  one. It gets over most houses with one floor, and only over narrow ones with two.
+
+## Known gaps
+
+- When an enemy fires from out of sight, bots remember the tile. A person is told the tile too, but
+  the viewer shows no marker there. How much a person should learn from a shot is for Terry to say.
+- An explosion protects people behind a wall, but it still damages the obstacles there.
+- Load times are within the limit on every generated map we measured, but not by much: at most about
+  0.37 seconds for the longest battle on 30 of them. A map made only for testing, seed 150 with
+  hills everywhere and two more floors on every roof, takes about 0.7 seconds. The limit covers
+  every battle that the rules allow, so the Python engine breaks it there. The tests use seed 1.
+- `viewer/src/session.ts` is two lines short of the most that the linter allows. The next change
+  there has to move something out first.
+- Both engines share a small mistake. When a wall that has no ground on either side is destroyed,
+  its edge still blocks sight as if ground were there. `tests/slow_sight.py` has it right. Nobody
+  has checked whether a generated map can have such a wall.
+- Bots know how to use stairs but seldom do. In 600 battles they climbed or went down 7 times.
+
+## Paused
+
+- **Flying glass (#61)** is built, on branch `p2/shards`. It was not reviewed, and `main` has moved
+  a lot since: tiles are in one table, rules are in a set, and explosions have changed. Take over
+  its tests and its idea for the cone, and expect to write the rest again on top of `main`. Its
+  recording format is number 10, which is taken, so it needs a new one.
+- **Locks and keys (#59)** have a complete design on the card and no code.

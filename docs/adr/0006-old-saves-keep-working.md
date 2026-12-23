@@ -23,7 +23,7 @@ They keep working, from version 1.0 on.
   battle MUST NOT use it to look anything up.
 - When the logic of a rule changes, the engine of the last release MUST be kept, and the game
   MUST use it for the battles that started with it.
-- `./check.ps1` MUST replay a saved battle from every version since 1.0.
+- `check.py` MUST replay a saved battle from every version since 1.0.
 
 Before version 1.0 nothing is promised, even for versions that other people can already play.
 Any change MAY make old saves unreadable, as long as `FORMAT` goes up.

@@ -1,0 +1,122 @@
+# /// script
+# requires-python = ">=3.12"
+# ///
+"""Run every linter, type checker and test. All of them have to pass before a push (ADR0001).
+
+    uv run check.py
+
+It works on every system. It needs no packages, because it sets up the project itself.
+"""
+
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+from typing import NamedTuple
+
+ROOT = Path(__file__).resolve().parent
+ENGINE = ROOT / "engine"
+VIEWER = ROOT / "viewer"
+
+# How many checks run at the same time.
+AT_ONCE = 8
+
+
+class Check(NamedTuple):
+    name: str
+    folder: Path
+    command: str
+
+
+CHECKS = (
+    Check("Python lint", ROOT, "uv run ruff check ."),
+    Check("Python format", ROOT, "uv run ruff format --check ."),
+    Check("Python types", ROOT, "uv run pyright --warnings"),
+    Check("Python tests", ROOT, "uv run pytest -q -n 6 -m 'not timing'"),
+    Check("Rust format", ENGINE, "cargo fmt --check"),
+    Check("Rust lint", ENGINE, "cargo clippy --quiet --locked --all-targets -- -D warnings"),
+    Check("Rust tests", ENGINE, "cargo test --quiet --locked"),
+    Check(
+        "Same answers in Python and Rust",
+        ROOT,
+        "uv run python tests/compare_engines.py --seeds 3 --every 9 --rough 20",
+    ),
+    Check("Viewer lint", VIEWER, "npm run --silent lint"),
+    Check("Viewer format", VIEWER, "npm run --silent format:check"),
+    Check("Viewer types", VIEWER, "npm run --silent typecheck"),
+    Check("Viewer tests", VIEWER, "npm run --silent test"),
+)
+# How long loading takes can only be measured when nothing else is running.
+TIMING = Check("Python timing", ROOT, "uv run pytest -q -m timing")
+
+
+def environment() -> dict[str, str]:
+    """Return the environment for every command, without what was meant for this script only."""
+    values = {name: value for name, value in os.environ.items() if name != "VIRTUAL_ENV"}
+    # A UV_PYTHON setting elsewhere would override this project's .python-version.
+    values["UV_PYTHON"] = (ROOT / ".python-version").read_text(encoding="utf-8").strip()
+    return values
+
+
+def run(folder: Path, command: str) -> tuple[bool, str]:
+    """Run a command, and return whether it worked and everything it printed."""
+    program, *arguments = shlex.split(command)
+    # Windows starts npm, which is a script there, only by its full name.
+    found = shutil.which(program)
+    if found is None:
+        return False, f"{program} is not installed.\n"
+    done = subprocess.run(  # noqa: S603  Only the commands in this file get here
+        [found, *arguments],
+        cwd=folder,
+        env=environment(),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    return done.returncode == 0, done.stdout
+
+
+def set_up() -> None:
+    """Install what the checks need."""
+    steps = [(ROOT, "uv sync --quiet")]
+    if not (VIEWER / "node_modules").exists():
+        steps.append((VIEWER, "npm ci"))
+    for folder, command in steps:
+        worked, output = run(folder, command)
+        if not worked:
+            sys.exit(f"{output}Could not set up the project: {command}")
+
+
+def say(text: str) -> None:
+    """Print a line in UTF-8, because tools print marks that Windows has no room for otherwise."""
+    sys.stdout.buffer.write(f"{text}\n".encode())
+    sys.stdout.buffer.flush()
+
+
+def passes(check: Check) -> bool:
+    """Run a check and print its result, with everything it had to say if it failed."""
+    passed, output = run(check.folder, check.command)
+    # One call, so that two checks that end together do not mix their lines.
+    say(f"{check.name}: {'Passed' if passed else f'Failed\n{output}'}")
+    return passed
+
+
+def main() -> None:
+    set_up()
+    with ThreadPoolExecutor(AT_ONCE) as pool:
+        running = [pool.submit(passes, check) for check in CHECKS]
+        results = [each.result() for each in as_completed(running)]
+    results.append(passes(TIMING))
+    failed = results.count(False)
+    say(f"{failed} of {len(results)} checks failed." if failed else "Every check passed.")
+    sys.exit(failed > 0)
+
+
+if __name__ == "__main__":
+    main()
