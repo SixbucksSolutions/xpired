@@ -160,9 +160,9 @@ Wave 1 favors speed of change over speed of execution. Its code is meant to be
 replaced. What carries forward is what it teaches us, along with the recorded
 battles that the next engine is tested against.
 
-The proposal for wave 2 is a rules engine in Rust
-([ADR0007](docs/adr/0007-rust-for-the-wave-2-engine.md)), with Unreal Engine 5
-drawing the battle in wave 3. Unreal would only send orders and show events, as
+Wave 2 is a rules engine in Rust
+([ADR0007](docs/adr/0007-rust-for-the-wave-2-engine.md)). The proposal for wave 3
+is to draw the battle with Unreal Engine 5. Unreal would only send orders and show events, as
 the browser viewer does now, and the browser viewer stays. Dice, movement and
 sight exist in Rust already, in `engine`, and give the same answers as the Python
 engine. The rest of the rules come next.

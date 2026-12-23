@@ -12,22 +12,22 @@ Delete this file when what it says is done or has moved to a better place.
 
 ## Where things stand
 
-Terry has approved stairs (#53) and the five fixes to shots, grenades and memory (#67). The test of
-Rust, and the decision that came out of it, are in Ready For Review (#22). No work is in progress.
-All of it is on `main`, which passes every check. The only other branch is `p2/shards`, described
-under Paused.
+Terry has approved stairs (#53), the five fixes to shots, grenades and memory (#67), and Rust for the
+next engine (#22). "Rust Engine Feature-Complete" (#71) is in progress. The only other branch from
+before that is `p2/shards`, described under Paused.
 
 Recordings are in format 14, and new battles start with version 3 of the rules.
 
 ## What comes next
 
-Nothing starts until Terry says so. He asked for a pause after the P2 cards.
+Terry approved the start of #71 on December 22, 2026. Nothing else starts until he says so.
 
 - The cards in Ready For Work are his preparation. An architect MUST NOT start one because it is
   there, not even a P2.
-- "Rust Engine Feature-Complete" (#71) is the likely next step. Terry's rule for it: when the two
-  engines differ by a single byte, stop, find out which one is right, and make both agree. What
-  that comparison has to cover is in [ADR0007](adr/0007-rust-for-the-wave-2-engine.md).
+- The order for #71 is a comparison of whole battles together with the battle rules, then the bots,
+  then the map generator. Terry's rule for it: when the two engines differ by a single byte, stop,
+  find out which one is right, and make both agree. What that comparison has to cover is in
+  [ADR0007](adr/0007-rust-for-the-wave-2-engine.md).
 - Rust comes before Unreal. A fast and correct engine matters more to Terry than graphics.
 
 ## First steps in a new place
