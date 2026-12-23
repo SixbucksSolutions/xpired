@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator, Sequence
 from dataclasses import replace
+from typing import NamedTuple
 
 from helpers import crate, door, field, ground, pane, unit, wall, with_tiles
 from landscapes import with_floors
@@ -45,7 +46,14 @@ from xpired.map_data import (
 from xpired.rules import RULES, Rules
 from xpired.weapons import AUTOCANNON, FRAG, SNIPER_RIFLE
 
-type RareFight = tuple[str, BattleStarted, Sequence[Order]]
+
+class Refused(NamedTuple):
+    """An order in a script that is not allowed."""
+
+    order: Order
+
+
+type RareFight = tuple[str, BattleStarted, Sequence[Order | Refused]]
 
 SEED = 1
 
@@ -65,12 +73,13 @@ def _setup(
 
 
 def rare_fights() -> Iterator[RareFight]:
-    """List battles, each with a name and the orders it starts with. All of them are allowed."""
+    """List battles, each with a name and the orders it starts with."""
     yield from _doors()
     yield from _collapses()
     yield from _landings()
     yield from _cover()
     yield from _glass()
+    yield from _glass_heights()
     yield from _explosions()
     yield from _land()
     yield from _turns()
@@ -333,6 +342,21 @@ def _glass() -> Iterator[RareFight]:
     )
 
 
+def _glass_heights() -> Iterator[RareFight]:
+    """Let a shot pass exactly at the lower and the upper end of a glass wall."""
+    glass = pane(1, Edge(5, 5, 0, WEST_EDGE))
+    units = soldier(ground(2, 5)), alien(ground(8, 5), hp=30)
+    eyes = RULES.eye_height
+    for height in (eyes - 2, eyes, eyes + 1):
+        rules = replace(RULES, glass_height=height)
+        yield f"glass {height} high", _setup(field(glass), *units, rules=rules), [Shoot(1, 9)]
+    for height in (eyes - 1, eyes):
+        ridge = with_tiles(
+            field(glass), lambda tile, top=height: tile._replace(height=top if tile.x == 5 else 0)
+        )
+        yield f"glass on a ridge {height} high", _setup(ridge, *units), [Shoot(1, 9)]
+
+
 def _explosions() -> Iterator[RareFight]:
     here = ground(5, 5)
     yield (
@@ -404,6 +428,22 @@ def _land() -> Iterator[RareFight]:
 
 
 def _turns() -> Iterator[RareFight]:
+    # Without ammunition and with too few actions, the engine names the actions.
+    single = replace(soldier(ground(2, 5), hp=30), weapon=replace(SNIPER_RIFLE, clip=1))
+    yield (
+        "several reasons to refuse",
+        _setup(field(), single, alien(ground(8, 5), hp=30)),
+        [
+            Shoot(1, 9),
+            EndTurn(),
+            EndTurn(),
+            Refused(Overwatch(1)),
+            Move(1, (ground(2, 6),)),
+            Refused(Overwatch(1)),
+            Refused(Shoot(1, 9)),
+            Refused(Shoot(1, 1)),
+        ],
+    )
     yield (
         "nothing happens until time runs out",
         _setup(field(), soldier(ground(0, 0)), alien(ground(11, 11)), max_turns=2),

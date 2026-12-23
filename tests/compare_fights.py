@@ -42,7 +42,7 @@ from fight_counts import (
 )
 from fight_orders import chance, pick, random_order, random_reason, strange_order
 from fight_setups import bad_setups, generated_setups, rough_setup
-from rare_fights import rare_fights
+from rare_fights import Refused, rare_fights
 from rust_engine import Program, RustEngine, save, text
 from xpired.battle import Battle, IllegalOrderError
 from xpired.bots import CAREFUL, HUNTER, Bot, view_for
@@ -63,6 +63,7 @@ TEMPERS = (CAREFUL, HUNTER)
 SHORTEN_SECONDS = 20.0
 
 type Question = dict[str, Any]
+type Script = Sequence[Order | Refused]
 type Given = tuple[Order, str]
 
 
@@ -161,13 +162,15 @@ def _bots(setup: BattleStarted, random_percent: int) -> Player:
     return play
 
 
-def _script(orders: Sequence[Order]) -> Player:
-    left = iter(orders)
-
-    def play(_dice: Dice, _battle: Battle, _choices: Sequence[UnitChoices]) -> Given:
-        return next(left), "As written"
-
-    return play
+def _follow(duel: Duel, dice: Dice, orders: Script) -> None:
+    """Give the orders of a script, some of which are not allowed."""
+    for order in orders:
+        _look_around(duel, dice, everything=True)
+        if isinstance(order, Refused):
+            if not _refuse(duel, order.order):
+                raise ValueError(f"A script expects that this is not allowed: {order}")
+        elif not duel.submit(order, "As written"):
+            raise ValueError(f"A script has an order that is not allowed: {order}")
 
 
 def _play(duel: Duel, dice: Dice, player: Player, most: int, *, every: int = 1) -> None:
@@ -207,8 +210,8 @@ def _preview(duel: Duel, throw: ThrowGrenade) -> None:
         count_blast(duel.battle, throw, blast)
 
 
-def _refuse(duel: Duel, order: Order) -> None:
-    """Give an order if it is not allowed. One that is allowed would change the battle."""
+def _refuse(duel: Duel, order: Order) -> bool:
+    """Give an order if it is not allowed, and say so. Any other would change the battle."""
     battle = duel.battle
     try:
         battle.check(order)
@@ -218,6 +221,8 @@ def _refuse(duel: Duel, order: Order) -> None:
         if isinstance(order, ThrowGrenade):
             duel.blast(order)
             count("Refused to say what a throw would do")
+        return True
+    return False
 
 
 # Disagreements
@@ -371,9 +376,9 @@ def rough_fights(numbers: Iterable[int]) -> Iterator[Fight]:
 def scripted_fights() -> Iterator[Fight]:
     for number, (name, setup, orders) in enumerate(rare_fights()):
 
-        def play(duel: Duel, seed: int = number, orders: Sequence[Order] = orders) -> None:
+        def play(duel: Duel, seed: int = number, orders: Script = orders) -> None:
             dice = Dice(seed)
-            _play(duel, dice, _script(orders), len(orders))
+            _follow(duel, dice, orders)
             _play(duel, dice, _at_random, ORDERS_AFTER_A_SCRIPT)
 
         yield f"Rare {name}", setup, play
