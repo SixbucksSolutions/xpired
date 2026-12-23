@@ -71,6 +71,8 @@ folder keeps its older name, `XSpired`.
 - Loading, starting or restarting a battle MUST take less than half a second,
   even for the longest battle the rules allow. `tests/test_games.py` enforces it.
   The limit also applies to the wave 2 engine and the wave 3 graphics.
+- Before trying to make an engine faster, an agent MUST read [docs/speed.md](docs/speed.md). It lists
+  what is worth another look, and what was tried and led nowhere.
 - After changing `map_data.py`, `rules.py`, `events.py` or `games.py` in `src/xpired`, run
   `uv run xpired types`.
 - After changing a place, a theme, a squad, a weapon, `RULES` or what a letter means, run
