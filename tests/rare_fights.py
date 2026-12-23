@@ -11,6 +11,8 @@ from test_doors import DOOR, EAST, FAR_EAST, WEST, divided
 from test_floors import FLAT_HOUSE, FOOT, LOWER, STAIRS_UP_AND_UP, TOP, UPPER, around
 from test_heights import land_data
 from test_memory import WALL
+from xpired.battle import shot_odds
+from xpired.battle_map import BattleMap
 from xpired.dice import Dice
 from xpired.drawing import ROOF, TERRAIN, WATER
 from xpired.events import (
@@ -504,8 +506,9 @@ def _bots_at_doors() -> Iterator[RareFight]:
     prey = replace(alien(ground(11, 1), 8, hp=9), aim=10)
     yield (
         "a better tile behind a held door",
-        _setup(divided(), near, scout, alien(EAST, hp=9), prey),
-        find_out,
+        _setup(divided(), near, scout, alien(EAST, hp=9), prey, max_turns=20),
+        # In the end, the bots have waited so long that they try the door.
+        [*find_out, *[EndTurn()] * 30],
     )
     # From this side of the wall, a shot over its low end is the second best choice.
     low_end = replace(wall(1, Edge(5, 0, 0, WEST_EDGE), LOW), crossable=False)
@@ -518,6 +521,10 @@ def _bots_at_doors() -> Iterator[RareFight]:
         _setup(with_low_end, near, scout, alien(EAST, hp=9), prey),
         find_out,
     )
+    yield from _bots_in_a_falling_building()
+
+
+def _bots_in_a_falling_building() -> Iterator[RareFight]:
     outside = ground(10, 6)
     hut = village(4, door="(")
     obstacles = tuple(
@@ -541,6 +548,35 @@ def _bots_at_doors() -> Iterator[RareFight]:
             EndTurn(),
         ],
     )
+    # The door is open, so it does not matter that somebody stood in its way.
+    open_hut = replace(
+        hut,
+        obstacles=tuple(
+            each if each.id != exit_door else replace(each, starts_open=True) for each in obstacles
+        ),
+    )
+    yield (
+        "somebody was seen in an open door of a building that will collapse",
+        _setup(
+            open_hut,
+            THROWER,
+            soldier(outside, 2, hp=9),
+            replace(alien(ground(10, 5), hp=30), sight=1),
+        ),
+        [
+            EndTurn(),
+            Move(9, (ground(9, 5), ground(8, 5))),
+            EndTurn(),
+            ThrowGrenade(1, TARGET),
+            EndTurn(),
+        ],
+    )
+    # The first place where this alien looks for the enemy is in the building.
+    yield (
+        "a search in a building that will collapse",
+        _setup(village(4), THROWER, replace(alien(ground(8, 9), hp=9), sight=2)),
+        [ThrowGrenade(1, TARGET), EndTurn()],
+    )
     for speed in (2, 3, 4, 5):
         yield (
             f"a ladder out of a building that will collapse, at speed {speed}",
@@ -550,9 +586,11 @@ def _bots_at_doors() -> Iterator[RareFight]:
 
 
 def _bots_in_the_open() -> Iterator[RareFight]:
+    yield from _bots_at_a_limit()
+    yield from _bots_that_search()
     # Nobody has a good shot for so long that the bots move closer. Two enemies are equally near.
     crowd = (
-        replace(each, aim=1, grenades=(), speed=4)
+        replace(each, aim=1, grenades=())
         for each in (soldier(ground(5, 0)), alien(ground(8, 8), 8), alien(ground(2, 8)))
     )
     yield (
@@ -560,17 +598,6 @@ def _bots_in_the_open() -> Iterator[RareFight]:
         _setup(field(), *crowd, max_turns=20),
         [EndTurn()] * 32,
     )
-    # Nobody can stand on the ground, so there is no place to search.
-    roofs = tuple(Position(x, y, 1) for x in (2, 3, 4, 8, 9) for y in (4, 5))
-    flood = with_tiles(
-        field(roof=roofs), lambda tile: tile if tile.level else tile._replace(terrain=WATER)
-    )
-    flood = replace(flood, terrain=(*flood.terrain, TERRAIN[WATER]))
-    blind = (
-        replace(each, sight=1)
-        for each in (soldier(Position(2, 4, 1)), alien(Position(9, 5, 1), hp=9))
-    )
-    yield "nothing but roofs above water", _setup(flood, *blind), []
     empty = replace(soldier(ground(2, 5), hp=9), weapon=replace(SNIPER_RIFLE, clip=0))
     yield (
         "a weapon that never holds anything",
@@ -584,3 +611,68 @@ def _bots_in_the_open() -> Iterator[RareFight]:
             _setup(field(), sniper, replace(soldier(ground(x, 0), 2), sight=3), alien(TARGET)),
             [],
         )
+
+
+def _bots_at_a_limit() -> Iterator[RareFight]:
+    """Give somebody a chance to hit that is right at a limit of the bots, and one beside it."""
+    here, there = ground(2, 5), ground(8, 5)
+    usual = shot_odds(BattleMap(field()), soldier(here), here, there).chance
+    for chance in (44, 45, 46):
+        gunner = soldier(here)
+        yield (
+            f"a grenade or a shot with a chance of {chance}",
+            _setup(field(), replace(gunner, aim=gunner.aim + chance - usual), alien(there, hp=30)),
+            [],
+        )
+    # The sniper could hide behind a wall instead of firing.
+    shelter = field(*(wall(y, Edge(3, y, 0, WEST_EDGE), HIGH) for y in (6, 7, 8)))
+    sniper = replace(soldier(here), weapon=SNIPER_RIFLE, grenades=())
+    usual = shot_odds(BattleMap(shelter), sniper, here, there).chance
+    for chance in (24, 25, 26):
+        yield (
+            f"a sniper with a chance of {chance}",
+            _setup(
+                shelter,
+                replace(sniper, aim=sniper.aim + chance - usual),
+                replace(alien(there, hp=30), aim=150, grenades=(), weapon=AUTOCANNON),
+            ),
+            [],
+        )
+
+
+def _bots_that_search() -> Iterator[RareFight]:
+    # Two enemies that are out of view now are equally far away.
+    blind = (replace(alien(ground(x, 6), number), sight=1) for x, number in ((8, 8), (2, 9)))
+    yield (
+        "two last known positions at the same distance",
+        _setup(field(), replace(soldier(ground(5, 4), hp=9), sight=4), *blind),
+        [Move(1, tuple(ground(5, y) for y in (3, 2, 1, 0))), EndTurn(), EndTurn()],
+    )
+    # Nobody ever finds the alien on the roof, so the bot looks everywhere.
+    hidden = Position(1, 9, 1)
+    in_the_way = [
+        crate(number, x, y, LOW)
+        for number, (x, y) in enumerate(((3, 3), (8, 3), (8, 8), (3, 8), (6, 6)), start=1)
+    ]
+    for name, obstacles in (("", ()), (" with something in the way", in_the_way)):
+        yield (
+            f"a search all over the map{name}",
+            _setup(
+                field(*obstacles, roof=(hidden,)),
+                replace(soldier(ground(1, 1)), sight=1),
+                replace(alien(hidden), sight=1),
+                max_turns=20,
+            ),
+            [],
+        )
+    # Nobody can stand on the ground, so there is no place to search.
+    roofs = tuple(Position(x, y, 1) for x in (2, 3, 4, 8, 9) for y in (4, 5))
+    flood = with_tiles(
+        field(roof=roofs), lambda tile: tile if tile.level else tile._replace(terrain=WATER)
+    )
+    flood = replace(flood, terrain=(*flood.terrain, TERRAIN[WATER]))
+    near = (
+        replace(each, sight=1)
+        for each in (soldier(Position(2, 4, 1)), alien(Position(9, 5, 1), hp=9))
+    )
+    yield "nothing but roofs above water", _setup(flood, *near), []

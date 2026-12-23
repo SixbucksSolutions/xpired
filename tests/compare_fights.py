@@ -137,8 +137,7 @@ class Duel:
     def bot_order(self, temper: str) -> Given:
         """Ask what a bot would do now. Bots have to follow the rules like everybody else."""
         answer = self._python.bot_order(temper)
-        if self._rust is None or self._rust.knows_bots:
-            self._compare({"ask": "bot_order", "temper": temper}, answer)
+        self._compare({"ask": "bot_order", "temper": temper}, answer)
         order, why = cast("Given", tuple(answer.values()))
         try:
             self.battle.check(order)
@@ -152,8 +151,7 @@ class Duel:
         answer = self._python.play()
         events = self.battle.events[first:]
         self.played = [(each.order, each.why) for each in events if isinstance(each, OrderGiven)]
-        if self._rust is None or self._rust.knows_bots:
-            self._compare({"ask": "play"}, answer)
+        self._compare({"ask": "play"}, answer)
 
     def ask_again(self, question: Question) -> None:
         """Ask one of the questions above, unless it would be an order that is allowed."""

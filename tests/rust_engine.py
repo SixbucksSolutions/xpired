@@ -20,8 +20,6 @@ class DisagreementError(AssertionError):
 class Program:
     """A program that answers each line of JSON with another."""
 
-    knows_bots = True
-
     def __init__(
         self,
         command: Sequence[str | Path],
@@ -70,9 +68,6 @@ class Program:
 
 class RustEngine(Program):
     """The Rust program, built from the code as it is now."""
-
-    # Until the bots are there in Rust, nobody asks it about them.
-    knows_bots = False
 
     def __init__(self) -> None:
         build = ["cargo", "build", "--quiet", "--release", "--locked"]
