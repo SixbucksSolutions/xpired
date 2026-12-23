@@ -4,6 +4,7 @@ import type { Scene } from "./draw.ts";
 import type { BuildingCollapsed, MapData, Position } from "./events.ts";
 import { COLORS, TILE } from "./paint.ts";
 import type { BattleState } from "./state.ts";
+import { positionOf } from "./tiles.ts";
 
 /** Return the tiles of a building that go when it collapses, as text to compare them by. */
 function tilesAbove(map: MapData, building: number): ReadonlySet<string> {
@@ -15,12 +16,7 @@ function tilesAbove(map: MapData, building: number): ReadonlySet<string> {
 function withoutBuilding(map: MapData, building: number, gone: ReadonlySet<string>): MapData {
   return {
     ...map,
-    levels: map.levels.map(({ ground, heights }, level) => ({
-      ground: ground.map((row, y) =>
-        Array.from(row, (letter, x) => (gone.has(String([x, y, level])) ? " " : letter)).join(""),
-      ),
-      heights,
-    })),
+    tiles: map.tiles.filter((tile) => !gone.has(String(positionOf(tile)))),
     links: map.links.filter((link) => !gone.has(String(link.a)) && !gone.has(String(link.b))),
     structures: map.structures.map((structure, index) =>
       index === building ? { ...structure, tiles: [] } : structure,

@@ -1,10 +1,13 @@
+from dataclasses import replace
+
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
 from helpers import crate, field, ground, ladder, wall
 from xpired.battle_map import BattleMap
-from xpired.drawing import DEEP_SNOW, LADDER_COST, MUD, Building, to_map
+from xpired.bots import play
+from xpired.drawing import DEEP_SNOW, GRASS, LADDER_COST, MUD, Building, to_map
 from xpired.map_data import (
     HIGH,
     HIGH_COVER,
@@ -13,9 +16,35 @@ from xpired.map_data import (
     WEST_EDGE,
     Edge,
     Position,
+    Tile,
 )
 from xpired.paths import DIAGONAL_COST, STEP_COST, VAULT_COST
+from xpired.scenario import new_battle
 from xpired.terrain import generate
+
+
+@pytest.mark.parametrize(
+    ("extra", "problem"),
+    [
+        (Tile(3, 2, 0, GRASS, 4), r"two tiles at \(3, 2, 0\)"),
+        (Tile(12, 2, 0, GRASS, 0), r"\(12, 2, 0\) is outside the map"),
+        (Tile(3, -1, 0, GRASS, 0), r"\(3, -1, 0\) is outside the map"),
+        (Tile(3, 2, -1, GRASS, 0), r"\(3, 2, -1\) is outside the map"),
+        (Tile(3, 2, 1, "?", 8), r"\(3, 2, 1\) has the unknown terrain '\?'"),
+    ],
+)
+def test_a_tile_that_cannot_be_there_is_an_error(extra: Tile, problem: str) -> None:
+    data = field()
+    with pytest.raises(ValueError, match=problem):
+        BattleMap(replace(data, tiles=(*data.tiles, extra)))
+
+
+def test_the_order_of_the_tiles_changes_nothing_about_a_battle() -> None:
+    for seed in range(3):
+        setup = new_battle(seed)
+        tiles = setup.map.tiles
+        backward = replace(setup, map=replace(setup.map, tiles=tiles[::-1]))
+        assert play(backward).events[1:] == play(setup).events[1:]
 
 
 def test_steps_have_different_costs() -> None:

@@ -32,22 +32,19 @@ from xpired.map_data import (
     LOW,
     LOW_COVER,
     NORTH_EDGE,
-    NOTHING,
     POOR_COVER,
     STOREY,
     UNBREAKABLE,
     WEST_EDGE,
     Edge,
-    Level,
     Link,
     MapData,
     ObstacleData,
     Position,
-    Slope,
     Structure,
     TerrainType,
+    Tile,
     edge_beside,
-    positions,
 )
 
 GRASS = "."
@@ -67,6 +64,8 @@ SNOW = "*"
 MUD = "m"
 DEEP_SNOW = "%"
 ROOF = "^"
+# Where there is no tile at all.
+NOTHING = " "
 
 # What each letter means to the rules: whether anybody can stand there, and what a step costs.
 TERRAIN = {
@@ -284,21 +283,10 @@ def to_map(
 
     The ground is level without a relief.
     """
-    slopes = {(slope.x, slope.y): (height, slope) for height, slope in _slopes(relief)}
-    heights = tuple(
-        tuple(
-            slopes[x, y][0] if (x, y) in slopes else HEIGHTS[letter] for x, letter in enumerate(row)
-        )
-        for y, row in enumerate(relief)
-    )
-    bottom = _level(ground, 0)
-    letters = {tile: letter for building in buildings for tile, letter in _roof_of(building)}
-    roof = [
-        "".join(letters.get(Position(x, y, 1), NOTHING) for x in range(len(row)))
-        for y, row in enumerate(ground)
-    ]
-    on_roof = set(letters)
-    used = {letter for row in (*ground, *roof) for letter in row}
+    roof = [tile for building in buildings for tile in _roof_of(building)]
+    on_roof = {tile.position for tile in roof}
+    tiles = [*_ground(ground, relief), *roof]
+    used = {tile.terrain for tile in tiles}
     obstacles = tuple(
         _obstacle(number, found)
         for number, found in enumerate([*_obstacles(marks), *_parapets(on_roof)], start=1)
@@ -313,29 +301,35 @@ def to_map(
         width=len(ground[0]),
         height=len(ground),
         terrain=tuple(kind for letter, kind in TERRAIN.items() if letter in used),
-        levels=(replace(bottom, heights=heights or bottom.heights), _level(roof, STOREY)),
-        slopes=tuple(slope for _, slope in slopes.values()),
+        # The same map always lists its tiles in the same order.
+        tiles=tuple(sorted(tiles, key=lambda tile: (tile.level, tile.y, tile.x))),
         obstacles=obstacles,
         links=links,
         structures=tuple(_structures(buildings, ground, obstacles, links)),
     )
 
 
-def _slopes(relief: Sequence[str]) -> Iterator[tuple[int, Slope]]:
-    """List the slopes of a relief, each with the height of its low side."""
-    for y, row in enumerate(relief):
+def _ground(ground: Sequence[str], relief: Sequence[str]) -> Iterator[Tile]:
+    for y, row in enumerate(ground):
         for x, letter in enumerate(row):
-            if letter in ARROWS:
-                up = ARROWS.index(letter)
-                dx, dy = DIRECTIONS[up]
-                behind, low = _end_of_slope(relief, x, y, -dx, -dy)
-                ahead, high = _end_of_slope(relief, x, y, dx, dy)
-                rise, rest = divmod(high - low, behind + ahead - 1)
-                if rise <= 0 or rise % 2 or rest:
-                    raise ValueError(
-                        f"The slope at {x}, {y} cannot rise evenly from {low} to {high}."
-                    )
-                yield low + rise * (behind - 1), Slope(x, y, 0, up, rise)
+            if letter != NOTHING:
+                height, up, rise = _surface(relief, x, y) if relief else (0, 0, 0)
+                yield Tile(x, y, 0, letter, height, up, rise)
+
+
+def _surface(relief: Sequence[str], x: int, y: int) -> tuple[int, int, int]:
+    """Return how high the low side of a tile is, which way it rises and by how much."""
+    letter = relief[y][x]
+    if letter not in ARROWS:
+        return HEIGHTS[letter], 0, 0
+    up = ARROWS.index(letter)
+    dx, dy = DIRECTIONS[up]
+    behind, low = _end_of_slope(relief, x, y, -dx, -dy)
+    ahead, high = _end_of_slope(relief, x, y, dx, dy)
+    rise, rest = divmod(high - low, behind + ahead - 1)
+    if rise <= 0 or rise % 2 or rest:
+        raise ValueError(f"The slope at {x}, {y} cannot rise evenly from {low} to {high}.")
+    return low + rise * (behind - 1), up, rise
 
 
 def _end_of_slope(relief: Sequence[str], x: int, y: int, dx: int, dy: int) -> tuple[int, int]:
@@ -353,9 +347,11 @@ def _end_of_slope(relief: Sequence[str], x: int, y: int, dx: int, dy: int) -> tu
         steps += 1
 
 
-def _roof_of(building: Building) -> Iterator[tuple[Position, str]]:
-    """List the tiles of a roof, each with the letter of what it is made of."""
-    return positions(_level(building.roof, STOREY), 1)
+def _roof_of(building: Building) -> Iterator[Tile]:
+    for y, row in enumerate(building.roof):
+        for x, letter in enumerate(row):
+            if letter != NOTHING:
+                yield Tile(x, y, 1, letter, STOREY)
 
 
 def _structures(
@@ -367,7 +363,7 @@ def _structures(
     """Work out what belongs to each building. A wall that two of them share goes to the first."""
     taken: set[int] = set()
     for building in buildings:
-        roof = [tile for tile, _ in _roof_of(building)]
+        roof = [tile.position for tile in _roof_of(building)]
         floors = [Position(x, y, 0) for x, y, _ in roof if ground[y][x] != NOTHING]
         tiles = {*floors, *roof}
         parts = [
@@ -445,14 +441,6 @@ def _tiles_at(obstacle: ObstacleData) -> tuple[Position, ...]:
     x, y, level, axis = obstacle.edge
     across = Position(x - (axis == WEST_EDGE), y - (axis == NORTH_EDGE), level)
     return Position(x, y, level), across
-
-
-def _level(ground: Sequence[str], height: int) -> Level:
-    """Lay out a level that is equally high everywhere."""
-    return Level(
-        ground=tuple(ground),
-        heights=tuple(tuple(0 if at == NOTHING else height for at in row) for row in ground),
-    )
 
 
 type _Found = tuple[Kind, tuple[Position, ...] | Edge]

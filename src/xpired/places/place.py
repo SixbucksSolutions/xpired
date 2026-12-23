@@ -27,8 +27,7 @@ What the ground is made of does not matter to the roof. Indoor ground is a plain
 from collections.abc import Callable
 from typing import NamedTuple
 
-from xpired.drawing import ARROWS, GRASS, HEIGHTS, INDOORS, LADDER, LEVEL, ROOF, WATER
-from xpired.map_data import NOTHING
+from xpired.drawing import ARROWS, GRASS, HEIGHTS, INDOORS, LADDER, LEVEL, NOTHING, ROOF, WATER
 
 # A place has to fit between the two starting areas, whichever way it faces.
 LONGEST = 9

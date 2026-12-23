@@ -1,4 +1,4 @@
-# ADR0004 · Describe a map as surfaces, obstacles, links and structures
+# ADR0004 · Describe a map as tiles, obstacles, links and structures
 
 **Accepted · 2026-12-22**
 
@@ -13,17 +13,27 @@ ground fit into it without a new trick for each?
 
 [`map_data.py`](../../src/xpired/map_data.py) describes a map with four kinds of things:
 
-- **Levels** are surfaces, counted from the ground up. Each has rows of letters for what its
-  tiles are made of and rows of numbers for how high they are. Tiles that slope are listed
-  separately.
+- **Tiles** are places to stand on or look at. They are all in one table, and each has a position,
+  the letter of its terrain, a height and a slope.
 - **Obstacles** stand on one or more tiles, or on the edge between two. The engine works out
   which edges they block.
 - **Links** are ladders and stairs, each with its own cost.
 - **Structures** list the tiles, obstacles and links that belong to a building, and say which
   obstacles carry it and how many of those have to be left.
 
+A tile is saved as a short row: `[x, y, level, terrain, height, up, rise]`. The height is that of
+its low side, and it rises by `rise` toward the direction `up`. A tile that does not slope has a
+rise of 0. The table is sparse: where there is nothing, such as the air beside a roof or a hole in
+a floor, there is no tile. Several tiles can share X and Y, one on each level. The level says which
+surface a tile belongs to, counted from the ground up, and the height says how high it is. How many
+levels a map has follows from its tiles.
+
 These rules go with it:
 
+- Two tiles MUST NOT have the same position. A tile MUST be inside the map, and its letter MUST be
+  in the map's list of terrain types. The engine refuses a map that breaks this.
+- The map generator MUST list tiles by level, then Y, then X, so that the same map is always saved
+  as the same text. Rules MUST NOT depend on that order.
 - A tile MUST NOT know which obstacles, links or structures it belongs to. They know their
   tiles, so any of them can disappear without a change to the tiles.
 - Rules MUST read the answers a terrain type or an obstacle gives, and MUST NOT check its
@@ -50,7 +60,9 @@ through a wall or a door. Outdoors counts as larger than any room, so a door in 
 into the building. When both sides are equally large, or belong to the same room, it swings to the
 south or east. A door MUST NOT be a support of its building.
 
-`grid.py` puts the separate lists together into one answer for each tile and each edge.
+The engine and the viewer look tiles up by position in the same table. Drawings of places stay
+drawings, because people read and change them, and `drawing.py` turns them into tiles.
+`grid.py` keeps the current state of a map and works out what is on each edge.
 `paths.py` answers questions about movement and `sight.py` about sight.
 
 ## Why
@@ -61,11 +73,12 @@ indoor tile had a roof over it. That was enough to start with, but the wave 2 en
 not have to copy it.
 
 A new kind of ground or obstacle is now a new row in a table. The price is a longer
-recording, because every tile has a height.
+recording: the tiles of a map take about 11 KB of its 43 KB.
 
 | Option | Why not |
 | --- | --- |
-| A tile that holds everything about it | A building or a truck would be spread over many tiles, and removing it would mean changing all of them. |
+| A tile that also holds what stands on it | A building or a truck would be spread over many tiles, and removing it would mean changing all of them. |
+| Rows of letters and heights for each level, and a list of slopes | They take a third of the space, but everybody who reads a map has to put its tiles together first. |
 | Free shapes made of lines and corners | Movement, cover and sight all count in tiles, and whole numbers would be hard to keep. |
 | Blocks stacked in three directions | It would also allow caves and natural bridges, which no map needs yet, for many times the tiles. |
 

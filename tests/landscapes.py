@@ -4,19 +4,17 @@ from dataclasses import replace
 from itertools import product
 from math import isqrt
 
+from helpers import with_tiles
 from xpired.dice import Dice
 from xpired.map_data import (
     DIRECTIONS,
     HIGH,
-    NOTHING,
     STOREY,
-    Level,
     Link,
     MapData,
     Position,
-    Slope,
     Structure,
-    positions,
+    Tile,
 )
 
 
@@ -31,53 +29,30 @@ def with_hills(data: MapData, seed: int = 1) -> MapData:
     def hill(x: int, y: int) -> int:
         return max(0, *(top - 2 * isqrt((x - at) ** 2 + (y - to) ** 2) for at, to, top in peaks))
 
-    slopes = {
-        (x, y): Slope(x, y, 0, up, 2)
-        for y in range(data.height)
-        for x in range(data.width)
-        for up, (dx, dy) in enumerate(DIRECTIONS)
-        if hill(x + dx, y + dy) == hill(x, y) + 2
-    }
-    levels = tuple(
-        replace(
-            level,
-            heights=tuple(
-                tuple(
-                    height + hill(x, y) if letter != NOTHING else 0
-                    for x, (height, letter) in enumerate(zip(heights, letters, strict=True))
-                )
-                for y, (heights, letters) in enumerate(
-                    zip(level.heights, level.ground, strict=True)
-                )
-            ),
-        )
-        for level in data.levels
-    )
-    return replace(data, levels=levels, slopes=tuple(slopes.values()))
+    def raised(tile: Tile) -> Tile:
+        x, y = tile.x, tile.y
+        higher = [
+            up
+            for up, (dx, dy) in enumerate(DIRECTIONS)
+            if hill(x + dx, y + dy) == hill(x, y) + 2 and tile.level == 0
+        ]
+        up, rise = (higher[-1], 2) if higher else (0, 0)
+        return tile._replace(height=tile.height + hill(x, y), up=up, rise=rise)
+
+    return with_tiles(data, raised)
 
 
 def with_floors(data: MapData, extra: int = 2, seed: int = 1) -> MapData:
     """Build more floors on every roof, with the walls of the ground floor, holes and ladders."""
     dice = Dice(seed)
-    ground, roof = data.levels
-    inside = [at for at, _ in positions(roof, 1)]
+    roof = [tile for tile in data.tiles if tile.level == 1]
+    inside = [tile.position for tile in roof]
     holes = {(at.x, at.y) for at in inside if dice.roll(1, 25) == 1}
-    letters = tuple(
-        "".join(NOTHING if (x, y) in holes else letter for x, letter in enumerate(row))
-        for y, row in enumerate(roof.ground)
-    )
     floors = [
-        Level(
-            ground=letters,
-            heights=tuple(
-                tuple(
-                    height + STOREY * number if letter != NOTHING else 0
-                    for height, letter in zip(*row, strict=True)
-                )
-                for row in zip(roof.heights, letters, strict=True)
-            ),
-        )
+        tile._replace(level=1 + number, height=tile.height + STOREY * number)
         for number in range(1, extra + 1)
+        for tile in roof
+        if (tile.x, tile.y) not in holes
     ]
     walls = [
         (obstacle, obstacle.edge)
@@ -120,7 +95,7 @@ def with_floors(data: MapData, extra: int = 2, seed: int = 1) -> MapData:
 
     return replace(
         data,
-        levels=(ground, roof, *floors),
+        tiles=(*data.tiles, *floors),
         obstacles=(*data.obstacles, *(copy for _, copy in copies)),
         links=(*data.links, *ladders),
         structures=tuple(map(taller, data.structures)),

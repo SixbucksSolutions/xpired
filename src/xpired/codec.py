@@ -1,6 +1,6 @@
 """Turn events into JSON lines and back.
 
-Positions and edges become short lists. Orders and events carry a `type`.
+Positions, edges and tiles become short lists. Orders and events carry a `type`.
 """
 
 import dataclasses
@@ -61,8 +61,10 @@ def _reader(hint: Any) -> Reader:
         return _union_reader(typing.get_args(hint))
     if dataclasses.is_dataclass(hint):
         return _dataclass_reader(hint)
-    if origin is tuple or is_named_tuple(hint):
+    if origin is tuple:
         return _list_reader(hint)
+    if is_named_tuple(hint):
+        return _row_reader(hint)
     choices = typing.get_args(hint) if origin is typing.Literal else ()
 
     def read(value: Any) -> Any:
@@ -79,18 +81,25 @@ def _mismatch(hint: Any, value: Any) -> BadRecordingError:
 
 
 def _list_reader(hint: Any) -> Reader:
-    named = is_named_tuple(hint)
-    read_item = _reader(int if named else typing.get_args(hint)[0])
+    read_item = _reader(typing.get_args(hint)[0])
 
     def read(value: Any) -> tuple[Any, ...]:
         if not isinstance(value, list):
             raise _mismatch(hint, value)
-        items = cast("list[Any]", value)
-        if not named:
-            return tuple(map(read_item, items))
-        if len(items) != len(hint._fields):
+        return tuple(map(read_item, cast("list[Any]", value)))
+
+    return read
+
+
+def _row_reader(hint: Any) -> Reader:
+    """Read a named tuple, which is saved as a list of its fields in order."""
+    readers = [_reader(field) for field in field_hints(hint).values()]
+
+    def read(value: Any) -> tuple[Any, ...]:
+        if not isinstance(value, list) or len(cast("list[Any]", value)) != len(readers):
             raise _mismatch(hint, value)
-        return hint(*map(read_item, items))
+        items = zip(readers, cast("list[Any]", value), strict=True)
+        return hint(*(reader(item) for reader, item in items))
 
     return read
 
