@@ -12,31 +12,63 @@ Delete this file when what it says is done or has moved to a better place.
 
 ## Where things stand
 
-Terry has approved stairs (#53), the five fixes to shots, grenades and memory (#67), and Rust for the
-next engine (#22). He has also moved "Rust Engine Feature-Complete" (#71) to Completed. That engine makes
-every map, plays by every rule and has the bots, and `check.py` compares all of it with the Python
-engine. What it does not have is a server for the browser viewer, and saving and loading files. That
-is #74, in Backlog. The only other branch is `p2/shards`, described under Paused.
+The sim engine in Rust makes every map, plays by every rule and has the bots, and `check.py` compares
+all of it with the one in Python. What Rust does not have is a `SimMediator`, an Adapter for the browser,
+and saving and loading files. That is #74, in Backlog. The browser game still runs on Python.
 
-Recordings are in format 14, and new battles start with version 3 of the rules.
+Terry has finished the review of the Rust code (#75) together with Mara and the architect. Its result is
+a **target design** that nobody has built yet: seven pages in [posters](posters), and the same in words
+on #79, where the newest comment on each point counts. The code still has the old names, such as
+`Battle` with loose fields, `Field`, `Dice` and `Side`.
+
+Recordings are in format 14, and new battles start with version 3 of the rules. The only other branch is
+`p2/shards`, described under Paused.
 
 ## What comes next
 
-Nothing starts until Terry says so.
+**Pick up here: #83, building the target design in Rust. It is In Progress**, on the branch
+`p3/target-design`. The card says what belongs to it and what does not. Python stays as it is, and no
+event may change. After it come documents (#76), tests (#77), comments (#78), tech debt (#79) and
+planning (#80), in the triage order. Nothing else starts until Terry says so. Moving the browser game to
+Rust (#74) is Terry's favorite for the planning.
 
-- **Pick up here:** no work is in progress. Terry has approved the speed comparison (#64), the profile
-  (#65) and the compiler options (#66), and their results are in [speed.md](speed.md). Next in the
-  triage order is #75, in which Terry gets to know the Rust engine. After it come three cards
-  that clean up documents, tests and comments (#76 to #78), then tech debt (#79) and planning (#80).
-- The cards in Ready For Work are his preparation. An architect MUST NOT start one because it is
-  there. Moving the browser game to the Rust engine (#74) is his favorite for the planning in #80.
-- When the two engines differ by a single byte, stop, find out which one is right, and make both
-  agree. That is Terry's rule. A new rule also has to come up in `tests/compare_fights.py`, which
-  counts what it has seen and fails when something that matters is missing.
-- Places, themes, squads, weapons and the usual rules are written in Python only. `uv run xpired data`
-  puts them into the file that Rust reads. A mistake in there is in both engines, so no comparison
-  finds it.
-- Rust comes before Unreal. A fast and correct engine matters more to Terry than graphics.
+### What we know about #76
+
+Terry asks to purge aggressively, to update what we need, and to add only where a gap hurts. Show Terry
+what you would delete, keep and rewrite before you change anything. Comments in the code belong to #78,
+and names in the code to #83.
+
+- **Names.** The section "Names" in AGENTS.md is new, and most texts are older. "Engine" stands without
+  "sim" about 120 times in the documents. README.md has "game engine", "rules engine" and "graphics
+  engine" in one section.
+- **README.md** says "early in wave 1", although wave 2 plays whole battles. It says that the code of
+  wave 1 is meant to be replaced, while ADR0003 keeps it for good. It has no picture.
+- **The diagram.** `docs/posters/posters.py` has what it should show: who creates a battle, what is
+  inside it, and what happens on every order. It has to say that this is the target and not the code.
+- **ADR0002** is replaced by ADR0005 and describes nothing that still exists.
+- **ADR0005** has two halves. "The rules" goes for both sim engines, and comments in the code point to
+  it, so it has to survive somewhere. "Decision" describes only how Python does it, and so does the
+  title. Rust follows each line directly.
+- **ADR0007** is the longest one with about 2,700 words, and most of it is a report on a test. Its times
+  are older than [speed.md](speed.md). It says that each place on a map takes 24 bytes, but `Grid` has
+  five tables with 8 bytes for each place now, which makes 40. Its count of 236 mistakes may be wrong,
+  as a comment on #79 explains. What still matters are the rules under "Decision", the reasons for Rust
+  and perhaps the table of crates.
+- **AGENTS.md** names two places for `FORMAT`. There is a third one in `engine/src/events.rs`.
+- **This file** loses every part that is done or has moved.
+- Before an ADR goes or gets another number, search the code for it: ADR0001, 0004, 0005 and 0007 are
+  mentioned there.
+
+### Working with Terry and Mara
+
+- A question from Terry is a real question and not a hint. Terry wants opinions, and also what speaks
+  against them.
+- A name has to make sense to an intern on the first day. Terry checks every name that way.
+- Mara is a second opinion at Opus/xhigh, in a session of its own that Terry asks for. A new one starts
+  with [her notes](reviews/mara.md), which also have open questions about the design. Ask her without
+  giving your own answer first, and settle a disagreement with her before you write anything down.
+- For the review, Terry treated the Python sim engine as frozen: it changes only for a mistake that we
+  can reproduce. The first new rule breaks that, because ADR0003 wants it in both. That is for #80.
 
 ## First steps in a new place
 
