@@ -1,0 +1,440 @@
+r"""Play the same battles in the Python engine and the Rust engine, and print where they disagree.
+
+    uv run python tests/compare_fights.py --first 0 --seeds 100 --rough 1000
+
+A seed takes a few seconds, so run a few parts with different first seeds at the same time.
+`--python-only` plays everything without the Rust engine, to find out what comes up. To see that a
+mistake is found, compare the Python engine with itself after changing a piece of its code:
+
+    uv run python tests/compare_fights.py --rough 100 \
+        --mistake battle.py "unit.ammo -= 1" "unit.ammo -= 2"
+
+After the start and after every order, both engines have to give the same new events, the same news
+for each side and the same choices. The whole state and what some grenades would do are compared now
+and then on generated maps, and after every order on small ones. A seed stands for the battle that a
+new game with it starts, and two on other land with other numbers. The rough battles are small and
+random, and a few more are written by hand for what is rare. The comparison fails when something
+that matters never came up.
+
+The written rules decide which engine is wrong. Each disagreement is made as short as it easily gets
+and saved in engine/target/disagreements. Once "expected" has the right answer in it, the file can
+move to engine/tests/saved, where `cargo test` asks the same questions again.
+"""
+
+import argparse
+import json
+import sys
+import time
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from dataclasses import replace
+from functools import partial
+from typing import Any, NamedTuple, cast
+
+from battle_answers import BattleAnswers, python_program
+from fight_counts import (
+    COVERED,
+    CountingBattle,
+    count,
+    count_blast,
+    count_choices,
+    count_refusal,
+)
+from fight_orders import chance, pick, random_order, random_reason, strange_order
+from fight_setups import bad_setups, generated_setups, rough_setup
+from rare_fights import rare_fights
+from rust_engine import Program, RustEngine, save, text
+from xpired.battle import Battle, IllegalOrderError
+from xpired.bots import CAREFUL, HUNTER, Bot, view_for
+from xpired.dice import Dice
+from xpired.events import SIDES, BattleStarted, EndTurn, Order, ThrowGrenade
+from xpired.games import Blast, UnitChoices
+
+# A battle stops after this many orders, because random ones may never end it.
+MOST_ORDERS = 120
+MOST_ORDERS_ON_ROUGH_LAND = 40
+ORDERS_AFTER_A_SCRIPT = 8
+# On generated maps, the state and some grenades are compared after every so many orders.
+EVERY = 6
+TEMPERS = (CAREFUL, HUNTER)
+# How long to look for a shorter version of a battle in which the engines disagree.
+SHORTEN_SECONDS = 20.0
+
+type Question = dict[str, Any]
+type Given = tuple[Order, str]
+
+
+class Difference(NamedTuple):
+    """A question that the engines answered differently, and both answers as text."""
+
+    question: Question
+    python: str
+    rust: str
+
+
+class DifferenceError(Exception):
+    def __init__(self, difference: Difference) -> None:
+        super().__init__()
+        self.difference = difference
+
+
+class Duel:
+    """One battle in both engines. Without a program for the Rust engine, only Python plays."""
+
+    def __init__(
+        self, rust: Program | None, setup: BattleStarted, engine: type[Battle] = CountingBattle
+    ) -> None:
+        self._rust = rust
+        self._python = BattleAnswers(engine)
+        self.setup = setup
+        # The orders so far that were allowed. No other one changes a battle.
+        self.given: list[Given] = []
+        self._compare({"ask": "start_battle", "setup": setup}, self._python.start(setup))
+
+    @property
+    def battle(self) -> Battle:
+        return self._python.battle
+
+    def _compare(self, question: Question, expected: object) -> None:
+        if self._rust is None:
+            return
+        found, python = self._rust.ask(question), text(expected)
+        if found != python:
+            raise DifferenceError(Difference(question, python, found))
+
+    def submit(self, order: Order, why: str = "") -> bool:
+        """Give an order that may not be allowed, and say whether it was."""
+        answer = self._python.submit(order, why)
+        self._compare({"ask": "submit", "order": order, "why": why}, answer)
+        if "refused" in answer:
+            return False
+        self.given.append((order, why))
+        return True
+
+    def choices(self) -> list[UnitChoices]:
+        choices = self._python.choices()
+        self._compare({"ask": "choices"}, choices)
+        return choices
+
+    def blast(self, throw: ThrowGrenade) -> Blast | None:
+        answer = self._python.blast(throw)
+        self._compare({"ask": "blast", "order": throw}, answer)
+        return answer if isinstance(answer, Blast) else None
+
+    def state(self) -> None:
+        if self._rust:
+            self._compare({"ask": "state"}, self._python.state())
+
+    def ask_again(self, question: Question) -> None:
+        """Ask one of the questions above, unless it would be an order that is allowed."""
+        match question["ask"]:
+            case "submit":
+                self.submit(question["order"], question["why"])
+            case "blast":
+                self.blast(question["order"])
+            case _:
+                self.state()
+
+
+# How battles are played
+
+
+type Player = Callable[[Dice, Battle, Sequence[UnitChoices]], Given]
+
+
+def _at_random(dice: Dice, battle: Battle, choices: Sequence[UnitChoices]) -> Given:
+    return random_order(dice, battle, choices), random_reason(dice)
+
+
+def _bots(setup: BattleStarted, random_percent: int) -> Player:
+    """Let bots play both sides, with a random order now and then."""
+    bots = {side: Bot(setup, side, temper) for side, temper in zip(SIDES, TEMPERS, strict=True)}
+
+    def play(dice: Dice, battle: Battle, choices: Sequence[UnitChoices]) -> Given:
+        if chance(dice, random_percent):
+            return _at_random(dice, battle, choices)
+        side = battle.active
+        return bots[side].next_order(view_for(battle, side))
+
+    return play
+
+
+def _script(orders: Sequence[Order]) -> Player:
+    left = iter(orders)
+
+    def play(_dice: Dice, _battle: Battle, _choices: Sequence[UnitChoices]) -> Given:
+        return next(left), "As written"
+
+    return play
+
+
+def _play(duel: Duel, dice: Dice, player: Player, most: int, *, every: int = 1) -> None:
+    """Play on until the battle ends, and ask everything else after every so many orders."""
+    for number in range(most):
+        choices = _look_around(duel, dice, everything=number % every == 0)
+        if duel.battle.ended:
+            break
+        order, why = player(dice, duel.battle, choices)
+        if not duel.submit(order, why):
+            raise ValueError(f"A player gave an order that is not allowed: {order}")
+    _look_around(duel, dice, everything=True)
+
+
+def _look_around(duel: Duel, dice: Dice, *, everything: bool) -> Sequence[UnitChoices]:
+    """Ask what can be done now and about some grenades, and give orders that are refused."""
+    choices = duel.choices()
+    count_choices(duel.battle, choices)
+    _refuse(duel, strange_order(dice, duel.battle))
+    if everything:
+        duel.state()
+        for _ in range(2):
+            _refuse(duel, strange_order(dice, duel.battle))
+        for unit in choices:
+            if unit.throws:
+                _preview(duel, ThrowGrenade(unit.unit, pick(dice, unit.throws)))
+        if duel.battle.ended:
+            _refuse(duel, EndTurn())
+        duel.state()
+    return choices
+
+
+def _preview(duel: Duel, throw: ThrowGrenade) -> None:
+    blast = duel.blast(throw)
+    if blast:
+        count_blast(duel.battle, throw, blast)
+
+
+def _refuse(duel: Duel, order: Order) -> None:
+    """Give an order if it is not allowed. One that is allowed would change the battle."""
+    battle = duel.battle
+    try:
+        battle.check(order)
+    except IllegalOrderError as error:
+        duel.submit(order)
+        count_refusal(battle, order, str(error))
+        if isinstance(order, ThrowGrenade):
+            duel.blast(order)
+            count("Refused to say what a throw would do")
+
+
+# Disagreements
+
+
+class _Case(NamedTuple):
+    """A battle that leads to a difference, with the orders before the question that shows it."""
+
+    setup: BattleStarted
+    orders: list[Given]
+    found: Difference
+
+
+def _try(rust: Program, setup: BattleStarted, orders: list[Given], last: Question) -> _Case | None:
+    """Play a battle again up to the first difference, or return None if there is none.
+
+    Orders that are not allowed any more are left out.
+    """
+    duel: Duel | None = None
+    try:
+        duel = Duel(rust, setup, Battle)
+        for order, why in orders:
+            duel.choices()
+            duel.state()
+            duel.submit(order, why)
+        duel.choices()
+        duel.state()
+        duel.ask_again(last)
+    except DifferenceError as error:
+        return _Case(setup, duel.given if duel else [], error.difference)
+    except ValueError, LookupError:
+        # Too much was taken away for this to be a battle.
+        return None
+    return None
+
+
+def _shorten(rust: Program, case: _Case) -> _Case:
+    """Leave out orders, units, obstacles and tiles as long as the engines still disagree."""
+    until = time.monotonic() + SHORTEN_SECONDS
+
+    def leave_out[T](parts: list[T], change: Callable[[list[T]], _Case]) -> None:
+        """Try without one half of the parts, then without each quarter and so on."""
+        nonlocal case
+        size = len(parts)
+        while size:
+            size //= 2
+            start = 0
+            while size and start < len(parts) and time.monotonic() < until:
+                fewer = parts[:start] + parts[start + size :]
+                setup, orders, found = change(fewer)
+                shorter = _try(rust, setup, orders, found.question)
+                if shorter:
+                    case, parts = shorter, fewer
+                else:
+                    start += size
+
+    leave_out(case.orders, lambda orders: case._replace(orders=orders))
+    leave_out(
+        list(case.setup.units),
+        lambda units: case._replace(setup=replace(case.setup, units=tuple(units))),
+    )
+    for name in ("tiles", "obstacles", "structures"):
+
+        def change(parts: list[Any], name: str = name) -> _Case:
+            data = replace(case.setup.map, **{name: tuple(parts)})
+            return case._replace(setup=replace(case.setup, map=data))
+
+        leave_out(list(getattr(case.setup.map, name)), change)
+    leave_out(case.orders, lambda orders: case._replace(orders=orders))
+    return case
+
+
+def _first_difference(python: object, rust: object, at: str = "") -> str:
+    """Say where two answers differ first, and what is there in both."""
+    left, right = python, rust
+    if isinstance(python, dict) and isinstance(rust, dict):
+        ours, theirs = cast("dict[str, object]", python), cast("dict[str, object]", rust)
+        for key in ours:
+            if key in theirs and ours[key] != theirs[key]:
+                return _first_difference(ours[key], theirs[key], f"{at}.{key}")
+    if isinstance(python, list) and isinstance(rust, list):
+        ours, theirs = cast("list[object]", python), cast("list[object]", rust)
+        for index, (our, their) in enumerate(zip(ours, theirs, strict=False)):
+            if our != their:
+                return _first_difference(our, their, f"{at}[{index}]")
+        shorter = min(len(ours), len(theirs))
+        at, left, right = f"{at}[{shorter}:]", ours[shorter:], theirs[shorter:]
+    where = at.removeprefix(".") or "The whole answer"
+    return f"{where}\n    Python: {text(left):.600}\n    Rust:   {text(right):.600}"
+
+
+def _report(rust: Program, name: str, first: _Case) -> str:
+    """Save a disagreement as short as it easily gets, and say where it is."""
+    # Without the shorter version, the question that was asked first shows it for certain.
+    case = _shorten(rust, _try(rust, *first[:2], first.found.question) or first)
+    question = case.found.question
+    questions = [
+        {"ask": "start_battle", "setup": case.setup},
+        *({"ask": "submit", "order": order, "why": why} for order, why in case.orders),
+    ]
+    if question["ask"] != "start_battle":
+        questions.append(question)
+    python, rust_answer = json.loads(case.found.python), json.loads(case.found.rust)
+    file = save(name, questions, python, rust_answer)
+    data = case.setup.map
+    asked = {key: value for key, value in question.items() if key != "setup"}
+    return (
+        f"{name}: the engines disagree after {len(first.orders)} orders.\n"
+        f"  Shortened to {len(case.orders)} orders, {len(case.setup.units)} units, "
+        f"{len(data.tiles)} tiles and {len(data.obstacles)} obstacles\n"
+        f"  Question: {text(asked):.600}\n"
+        f"  First difference: {_first_difference(python, rust_answer)}\n  Saved in {file}"
+    )
+
+
+# Everything there is to compare
+
+
+type Fight = tuple[str, BattleStarted, Callable[[Duel], None]]
+
+
+def _generated(seeds: Iterable[int]) -> Iterator[Fight]:
+    for seed in seeds:
+        for number, (land, setup) in enumerate(generated_setups(seed)):
+            dice = Dice(seed)
+            # Random orders on two of the three lands, and bots with a few of them on the others.
+            player = _bots(setup, 0 if seed % 2 else 25) if number == seed % 3 else _at_random
+            yield (
+                f"Seed {seed} {land}",
+                setup,
+                partial(_play, dice=dice, player=player, most=MOST_ORDERS, every=EVERY),
+            )
+
+
+def _rough(numbers: Iterable[int]) -> Iterator[Fight]:
+    for number in numbers:
+        dice = Dice(number)
+        setup = rough_setup(dice)
+        player = _bots(setup, 30) if number % 4 == 0 else _at_random
+        most = MOST_ORDERS_ON_ROUGH_LAND
+        yield f"Rough {number}", setup, partial(_play, dice=dice, player=player, most=most)
+
+
+def _rare() -> Iterator[Fight]:
+    for number, (name, setup, orders) in enumerate(rare_fights()):
+
+        def play(duel: Duel, seed: int = number, orders: Sequence[Order] = orders) -> None:
+            dice = Dice(seed)
+            _play(duel, dice, _script(orders), len(orders))
+            _play(duel, dice, _at_random, ORDERS_AFTER_A_SCRIPT)
+
+        yield f"Rare {name}", setup, play
+
+
+def compare(rust: Program | None, fights: Iterable[Fight]) -> int:
+    """Play battles, print where the engines disagree and return how often they did."""
+    failed = 0
+    for name, setup, play in fights:
+        duel: Duel | None = None
+        try:
+            duel = Duel(rust, setup)
+            play(duel)
+        except DifferenceError as error:
+            if rust is None:
+                raise
+            case = _Case(setup, duel.given if duel else [], error.difference)
+            print(_report(rust, name, case), flush=True)
+            failed += 1
+    return failed
+
+
+def compare_bad_setups(rust: Program | None) -> int:
+    """Check that both engines refuse the same setups. Only Python's reasons are written down."""
+    failed = 0
+    for what, setup in bad_setups():
+        try:
+            Battle(setup)
+        except ValueError:
+            count("A setup was refused")
+        else:
+            raise ValueError(f"The Python engine accepts {what}.")
+        answer = rust.ask({"ask": "start_battle", "setup": setup}) if rust else '{"error":'
+        if not answer.startswith('{"error":'):
+            print(f"The Rust engine does not refuse {what}: {answer:.600}", flush=True)
+            failed += 1
+    return failed
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--first", type=int, default=0, help="the first seed, and rough battle")
+    parser.add_argument("--seeds", type=int, default=0, help="how many seeds to compare")
+    parser.add_argument("--rough", type=int, default=0, help="how many small random battles")
+    parser.add_argument("--python-only", action="store_true", help="play without the Rust engine")
+    parser.add_argument(
+        "--mistake",
+        nargs=3,
+        metavar=("FILE", "RIGHT", "WRONG"),
+        help="compare with a Python engine in which this code in src/xpired is wrong",
+    )
+    options = parser.parse_args()
+    if options.mistake is not None:
+        rust = python_program(*options.mistake)
+    else:
+        rust = None if options.python_only else RustEngine()
+    first: int = options.first
+    failed = compare_bad_setups(rust)
+    failed += compare(rust, _rare())
+    failed += compare(rust, _rough(range(first, first + options.rough)))
+    failed += compare(rust, _generated(range(first, first + options.seeds)))
+    if rust:
+        rust.stop()
+    for what, times in COVERED.items():
+        print(f"{what}: {times}")
+    missing = [what for what, times in COVERED.items() if not times]
+    if missing:
+        print("This compared too little, because these never came up:")
+        print("\n".join(f"  {what}" for what in missing))
+    print(f"The engines disagree in {failed} battles." if failed else "The engines agree.")
+    sys.exit(failed > 0 or bool(missing))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,156 @@
+"""The questions about a battle that `engine/src/bin/answers.rs` answers, for the Python engine.
+
+As a program, this takes the place of the Rust one. `python_program` starts it with a rule that is
+wrong on purpose, to show that a comparison finds the mistake.
+"""
+
+import json
+import os
+import shutil
+import sys
+from pathlib import Path
+from tempfile import mkdtemp
+from typing import Any, NamedTuple, cast
+
+from rust_engine import Program, text
+from xpired import codec
+from xpired.battle import Battle, IllegalOrderError
+from xpired.events import SIDES, BattleStarted, Event, Order, Side, ThrowGrenade
+from xpired.games import Blast, UnitChoices, blast_of, choices_for
+
+SOURCE = Path(__file__).parent.parent / "src" / "xpired"
+
+type Learned = dict[str, list[Event]]
+type Refused = dict[str, str]
+
+
+class _Marks(NamedTuple):
+    """How much had happened, and how much each side knew of it, before an order."""
+
+    events: int
+    known: tuple[int, ...]
+
+
+class BattleAnswers:
+    """One battle in the Python engine, and the answers to every question about it."""
+
+    def __init__(self, engine: type[Battle] = Battle) -> None:
+        self._engine = engine
+        self._battle: Battle | None = None
+
+    @property
+    def battle(self) -> Battle:
+        if self._battle is None:
+            raise ValueError("There is no battle yet.")
+        return self._battle
+
+    def answer(self, question: dict[str, Any]) -> object:
+        match question["ask"]:
+            case "start_battle":
+                return self.start(codec.decode(BattleStarted, question["setup"]))
+            case "submit":
+                return self.submit(codec.decode(Order, question["order"]), question["why"])
+            case "choices":
+                return self.choices()
+            case "blast":
+                return self.blast(codec.decode(ThrowGrenade, question["order"]))
+            case "state":
+                return self.state()
+            case unknown:
+                raise ValueError(f"There is no question {unknown!r}.")
+
+    def start(self, setup: BattleStarted) -> Learned:
+        self._battle = self._engine(setup)
+        return self._learned_since(_Marks(0, (0, 0)))
+
+    def submit(self, order: Order, why: str) -> Learned | Refused:
+        battle = self.battle
+        before = _Marks(len(battle.events), tuple(len(battle.known[side]) for side in SIDES))
+        try:
+            battle.submit(order, why)
+        except IllegalOrderError as error:
+            return {"refused": str(error)}
+        return self._learned_since(before)
+
+    def _learned_since(self, before: _Marks) -> Learned:
+        battle = self.battle
+        learned: Learned = {"events": battle.events[before.events :]}
+        for side, start in zip(SIDES, before.known, strict=True):
+            learned[side] = battle.known[side][start:]
+        return learned
+
+    def choices(self) -> list[UnitChoices]:
+        battle = self.battle
+        if battle.ended:
+            return []
+        return [choices_for(battle, unit) for unit in battle.living(battle.active)]
+
+    def blast(self, throw: ThrowGrenade) -> Blast | Refused:
+        try:
+            return blast_of(self.battle, throw)
+        except IllegalOrderError as error:
+            return {"refused": str(error)}
+
+    def state(self) -> dict[str, object]:
+        """Return everything that a battle remembers and that can be compared at any time."""
+        battle, grid = self.battle, self.battle.map
+        return {
+            "turn": battle.turn,
+            "active": battle.active,
+            "units": [
+                (
+                    unit.id,
+                    unit.position,
+                    unit.hp,
+                    unit.ammo,
+                    len(unit.grenades),
+                    unit.actions,
+                    unit.overwatch,
+                )
+                for _, unit in sorted(battle.units.items())
+            ],
+            "obstacles": [(each, grid.obstacle_hp[each]) for each in sorted(grid.obstacles)],
+            "open_doors": sorted(grid.open_doors),
+            "unsafe": sorted(battle.unsafe()),
+            **{side: self._knowledge_of(side) for side in SIDES},
+        }
+
+    def _knowledge_of(self, side: Side) -> dict[str, object]:
+        battle = self.battle
+        return {
+            "sight": sorted(battle.sight[side]),
+            "spotted": sorted(battle.spotted[side]),
+            "last_known": sorted(battle.last_known[side].items()),
+            "last_seen": sorted(battle.last_seen[side].items()),
+            "occupied": sorted(battle.occupied(side)),
+        }
+
+
+def answer_line(answers: BattleAnswers, question: dict[str, Any]) -> str:
+    """Answer a question like the Rust program does, which never stops because of a bad one."""
+    try:
+        return text(answers.answer(question))
+    except (ValueError, LookupError) as error:
+        return text(cast("object", {"error": str(error)}))
+
+
+def python_program(module: str, right: str, wrong: str) -> Program:
+    """Start a copy of the Python engine in which one piece of code is replaced by another."""
+    folder = Path(mkdtemp(prefix="xpired-mistake-"))
+    changed = shutil.copytree(SOURCE, folder / SOURCE.name) / module
+    code = changed.read_text(encoding="utf-8")
+    if code.count(right) != 1:
+        raise ValueError(f"{module} has this {code.count(right)} times and not once: {right}")
+    changed.write_text(code.replace(right, wrong), encoding="utf-8")
+    return Program([sys.executable, __file__], os.environ | {"PYTHONPATH": str(folder)}, folder)
+
+
+def main() -> None:
+    answers = BattleAnswers()
+    for line in sys.stdin.buffer:
+        sys.stdout.buffer.write(f"{answer_line(answers, json.loads(line))}\n".encode())
+        sys.stdout.buffer.flush()
+
+
+if __name__ == "__main__":
+    main()

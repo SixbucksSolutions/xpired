@@ -1,9 +1,10 @@
 """The Rust engine as a program that answers questions, and what to do when it disagrees."""
 
 import json
+import shutil
 import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import fields, is_dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -19,13 +20,25 @@ class DisagreementError(AssertionError):
 class Program:
     """A program that answers each line of JSON with another."""
 
-    def __init__(self, command: Sequence[str | Path]) -> None:
+    def __init__(
+        self,
+        command: Sequence[str | Path],
+        environment: Mapping[str, str] | None = None,
+        folder: Path | None = None,
+    ) -> None:
+        """Start a program, with a folder made for it that is deleted at the end if it has one."""
         self._command = command
+        self._environment = environment
+        self._folder = folder
         self._process = self._start()
 
     def _start(self) -> subprocess.Popen[str]:
         return subprocess.Popen(  # noqa: S603  Only programs of this repository get here
-            self._command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, encoding="utf-8"
+            self._command,
+            env=self._environment,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            encoding="utf-8",
         )
 
     def ask(self, question: dict[str, Any]) -> str:
@@ -42,13 +55,15 @@ class Program:
         answer = answers.readline().rstrip("\n")
         if answer:
             return answer
-        self.stop()
+        self._process.communicate()
         self._process = self._start()
         return text("The program stopped without an answer.")
 
     def stop(self) -> None:
-        """Let the program end, and wait for it."""
+        """Let the program end, wait for it and clean up."""
         self._process.communicate()
+        if self._folder:
+            shutil.rmtree(self._folder)
 
 
 class RustEngine(Program):
