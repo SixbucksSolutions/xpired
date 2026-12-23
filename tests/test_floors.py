@@ -11,9 +11,19 @@ import pytest
 from helpers import battle, unit
 from xpired.battle import blast_tiles, has_shot
 from xpired.battle_map import BattleMap
-from xpired.bots import CAREFUL, HUNTER, Bot, Temper, play
+from xpired.bots import CAREFUL, HUNTER, PATIENCE, Bot, Temper, play, view_for
 from xpired.drawing import GRASS, LADDER_COST, LEVEL, NOTHING, ROOF, Building, Storey, to_map
-from xpired.events import SIDES, EndTurn, Shoot, ShotFired, Side, ThrowGrenade, UnitSetup
+from xpired.events import (
+    SIDES,
+    EndTurn,
+    Move,
+    Overwatch,
+    Shoot,
+    ShotFired,
+    Side,
+    ThrowGrenade,
+    UnitSetup,
+)
 from xpired.map_data import EXPLOSIONS, LOW, NORTH_EDGE, WEST_EDGE, Edge, MapData, Position
 from xpired.places.place import Place, draw
 from xpired.rules import RULES
@@ -296,3 +306,16 @@ def test_one_soldier_on_each_floor_do_not_wait_for_each_other() -> None:
         fight = play(setup)
         assert fight.ended is not None
         assert fight.ended.winner is not None, seed
+
+
+def test_a_long_wait_for_a_good_shot_ends() -> None:
+    """Two units that see each other, and have no good shot, do not wait until time runs out."""
+    fight = battle(around(HOUSE), soldier(at(-5, -5)), alien(at(3, -5)))
+    bot = Bot(fight.setup, "soldiers", replace(CAREFUL, lowest_shot=101, move_gain=1000))
+    view = view_for(fight, "soldiers")
+    assert view.enemies
+    order, _ = bot.next_order(replace(view, turn=PATIENCE))
+    assert isinstance(order, Overwatch)
+    order, _ = bot.next_order(replace(view, turn=PATIENCE + 1))
+    assert isinstance(order, Move)
+    assert order.path[-1].x > at(-5, -5).x

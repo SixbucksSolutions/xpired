@@ -19,6 +19,7 @@ export const COLORS = {
   window: "#7fc7d9",
   low: "#a39a87",
   ladder: "#d9b36c",
+  stairs: "#cdb891",
   relief: "rgb(232 214 170 / 65%)",
 } as const;
 

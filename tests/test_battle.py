@@ -262,7 +262,11 @@ def test_a_grenade_has_its_own_range_blast_and_damage() -> None:
     with pytest.raises(IllegalOrderError, match="too far"):
         fight.submit(ThrowGrenade(1, ground(11, 5)))
     events = fight.submit(ThrowGrenade(1, ground(10, 5)))
-    assert GrenadeExploded(1, ground(10, 5), 9) in events
+    [explosion] = [e for e in events if isinstance(e, GrenadeExploded)]
+    assert explosion.at == ground(10, 5)
+    # Three tiles in a straight line, which is farther than an ordinary grenade reaches.
+    assert {ground(7, 5), ground(13, 5)} <= set(explosion.tiles)
+    assert ground(14, 5) not in explosion.tiles
     hurt = [(e.unit, e.amount) for e in events if isinstance(e, UnitDamaged)]
     assert hurt == [(2, 2), (3, 2)]
     assert ObstacleDamaged(1, 5, 1) in events
@@ -273,7 +277,9 @@ def test_the_first_grenade_is_thrown_first() -> None:
     fight = battle(field(), carrying(soldier(1, 5), small, FRAG), alien(6, 5, hp=99))
     for grenade in (small, FRAG):
         events = fight.submit(ThrowGrenade(1, ground(6, 5)))
-        assert GrenadeExploded(1, ground(6, 5), grenade.blast) in events
+        [explosion] = [e for e in events if isinstance(e, GrenadeExploded)]
+        assert explosion.at == ground(6, 5)
+        assert (ground(8, 5) in explosion.tiles) == (grenade == FRAG)
         assert [e.amount for e in events if isinstance(e, UnitDamaged)] == [grenade.damage]
         fight.submit(EndTurn())
         fight.submit(EndTurn())

@@ -1,16 +1,8 @@
 import type { GrenadeExploded, ShotFired } from "./events.ts";
-import { COLORS, FULL_CIRCLE, TILE, center, drawLabel } from "./paint.ts";
+import { COLORS, FULL_CIRCLE, TILE, center, drawLabel, fillTile } from "./paint.ts";
 import type { BattleState } from "./state.ts";
 import { known } from "./state.ts";
 import { traceOf } from "./weapons.ts";
-
-/**
- * How many tiles to draw an explosion out from its middle. `blast` is a squared
- * distance, and the extra reaches over the outermost tiles it hurts.
- */
-export function blastRadius(blast: number): number {
-  return Math.sqrt(blast) + 0.3;
-}
 
 const LABELS = { cover: "Cover", critical: "Critical", hit: "Hit", miss: "Miss" } as const;
 
@@ -57,12 +49,19 @@ function drawShot(context: CanvasRenderingContext2D, state: BattleState, shot: S
   drawLabel(context, text, target, isHit(shot) ? COLORS.danger : COLORS.text);
 }
 
-function drawExplosion(context: CanvasRenderingContext2D, { at, blast }: GrenadeExploded): void {
-  const [x, y] = center(at);
-  context.fillStyle = COLORS.danger;
-  context.globalAlpha = 0.45;
+/** Light up every tile of a floor where an explosion hurts people, and its middle even more. */
+function drawExplosion(
+  context: CanvasRenderingContext2D,
+  { at, tiles }: GrenadeExploded,
+  level: number,
+): void {
+  for (const tile of tiles.filter((each) => each[2] === level)) {
+    fillTile(context, tile, COLORS.danger, 0.55);
+  }
+  context.fillStyle = "#fff2c2";
+  context.globalAlpha = at[2] === level ? 0.9 : 0.4;
   context.beginPath();
-  context.arc(x, y, TILE * blastRadius(blast), 0, FULL_CIRCLE);
+  context.arc(...center(at), TILE * 0.4, 0, FULL_CIRCLE);
   context.fill();
   context.globalAlpha = 1;
 }
@@ -72,10 +71,11 @@ export function drawAttack(
   context: CanvasRenderingContext2D,
   state: BattleState,
   attack: GrenadeExploded | ShotFired,
+  level: number,
 ): void {
   if (attack.type === "shot_fired") {
     drawShot(context, state, attack);
   } else {
-    drawExplosion(context, attack);
+    drawExplosion(context, attack, level);
   }
 }

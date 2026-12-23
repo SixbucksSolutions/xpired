@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { blastRadius } from "../src/attacks.ts";
 import { sameTile } from "../src/command.ts";
 import type { Event, Position } from "../src/events.ts";
 import { parseRecording } from "../src/recording.ts";
@@ -197,11 +196,6 @@ void test("A door says which way it opens", () => {
     ],
     ["north", "south", "west", "east", null],
   );
-});
-
-void test("An explosion is drawn as wide as its blast", () => {
-  assert.equal(blastRadius(4), 2.3);
-  assert.equal(blastRadius(9), 3.3);
 });
 
 void test("Pointing at a tile names what stands on it and its building", () => {

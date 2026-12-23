@@ -136,7 +136,8 @@ def test_previews_hold_in_whole_battles() -> None:
                 inside = {each for each in inside if fight.units[each].position in blast.tiles}
                 known = {each.id for each in fight.living("soldiers")} | fight.spotted["soldiers"]
                 events = fight.submit(throw)
-                assert any(isinstance(event, GrenadeExploded) for event in events)
+                [explosion] = [each for each in events if isinstance(each, GrenadeExploded)]
+                assert explosion.tiles == blast.tiles
                 assert set(hurt_in(events)) == inside
                 assert set(blast.units) == inside & known
                 explosions += 1

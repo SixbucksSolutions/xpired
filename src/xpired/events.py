@@ -251,10 +251,12 @@ class ShotFired:
 
 @dataclass(frozen=True, slots=True)
 class GrenadeExploded:
+    """A grenade went off. It hurt whoever stood on one of the tiles."""
+
     tag: ClassVar[str] = "grenade_exploded"
     unit: int
     at: Position
-    blast: int
+    tiles: tuple[Position, ...]
 
 
 @dataclass(frozen=True, slots=True)

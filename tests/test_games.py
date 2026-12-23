@@ -1,7 +1,8 @@
 from collections import Counter, defaultdict
 from collections.abc import Callable
 from dataclasses import replace
-from itertools import pairwise, product
+from functools import partial
+from itertools import count, pairwise, product
 from pathlib import Path
 from time import process_time
 
@@ -237,14 +238,28 @@ def with_ruins(data: MapData) -> MapData:
     return replace(tall, structures=tuple(fragile))
 
 
+def with_three_floors() -> BattleStarted:
+    """Return the first battle on a map with one of the tallest buildings there are."""
+    setups = map(new_battle, count())
+    return next(each for each in setups if any(tile.level == 3 for tile in each.map.tiles))
+
+
 @pytest.mark.timing
 @pytest.mark.parametrize(
-    "change", [unchanged, with_hills, with_floors, with_hills_and_floors, with_ruins]
+    ("start", "change"),
+    [
+        (partial(new_battle, 1), unchanged),
+        (partial(new_battle, 1), with_hills),
+        (partial(new_battle, 1), with_floors),
+        (partial(new_battle, 1), with_hills_and_floors),
+        (partial(new_battle, 1), with_ruins),
+        (with_three_floors, unchanged),
+    ],
 )
 def test_loading_and_starting_stay_under_the_limit(
-    tmp_path: Path, change: Callable[[MapData], MapData]
+    tmp_path: Path, start: Callable[[], BattleStarted], change: Callable[[MapData], MapData]
 ) -> None:
-    setup = new_battle(1)
+    setup = start()
     setup = replace(setup, map=change(setup.map))
     # Nobody can die, so this battle uses every turn the rules allow.
     tough = replace(setup, units=tuple(replace(soldier, hp=500) for soldier in setup.units))

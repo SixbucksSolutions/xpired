@@ -1,6 +1,7 @@
 import { drawAttack } from "./attacks.ts";
 import { drawWarnings } from "./collapse.ts";
 import type { GrenadeExploded, MapData, ShotFired, Side } from "./events.ts";
+import { drawStairs } from "./floors.ts";
 import type { Plan } from "./overlay.ts";
 import { drawAim, drawReach } from "./overlay.ts";
 import { COLORS, FULL_CIRCLE, TILE, center } from "./paint.ts";
@@ -58,10 +59,10 @@ export function canSee(state: BattleState, perspective: Perspective, unit: Unit)
   );
 }
 
-function drawDead(context: CanvasRenderingContext2D, unit: Unit): void {
+function drawDead(context: CanvasRenderingContext2D, unit: Unit, level: number): void {
   const [x, y] = center(unit.position);
   context.strokeStyle = COLORS[unit.setup.side];
-  context.globalAlpha = 0.55;
+  context.globalAlpha = unit.position[2] === level ? 0.55 : 0.25;
   context.lineWidth = 3;
   context.lineCap = "round";
   context.beginPath();
@@ -73,11 +74,30 @@ function drawDead(context: CanvasRenderingContext2D, unit: Unit): void {
   context.globalAlpha = 1;
 }
 
+/** Mark a unit on another floor with an arrow for each floor that it is higher or lower. */
+function drawFloorsAway(context: CanvasRenderingContext2D, unit: Unit, level: number): void {
+  const away = unit.position[2] - level;
+  const [x, y] = center(unit.position);
+  const way = away > 0 ? -1 : 1;
+  context.strokeStyle = COLORS.text;
+  context.lineWidth = 2;
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  context.beginPath();
+  for (let floor = 0; floor < Math.abs(away); floor += 1) {
+    const tip = y + way * (4 + floor * 5);
+    context.moveTo(x + 11, tip - way * 4);
+    context.lineTo(x + 15, tip);
+    context.lineTo(x + 19, tip - way * 4);
+  }
+  context.stroke();
+}
+
 function drawUnit(context: CanvasRenderingContext2D, scene: Scene, unit: Unit): void {
   const { state, perspective, level, plan } = scene;
   const { side, name, hp } = unit.setup;
   const [x, y] = center(unit.position);
-  context.globalAlpha = unit.position[2] === level ? 1 : 0.65;
+  context.globalAlpha = unit.position[2] === level ? 1 : 0.5;
 
   if ((plan === null ? state.acting : plan.choices.unit) === unit.setup.id) {
     context.fillStyle = "rgb(255 255 255 / 22%)";
@@ -116,16 +136,17 @@ function drawUnit(context: CanvasRenderingContext2D, scene: Scene, unit: Unit): 
     context.stroke();
   }
   context.globalAlpha = 1;
+  drawFloorsAway(context, unit, level);
 }
 
 /** Mark where each enemy was last seen, until somebody can see that the tile is empty. */
-function drawLastSeen(context: CanvasRenderingContext2D, { state }: Scene): void {
+function drawLastSeen(context: CanvasRenderingContext2D, { state, level }: Scene): void {
   context.strokeStyle = COLORS.aliens;
   context.fillStyle = COLORS.aliens;
   context.lineWidth = 1.5;
-  context.globalAlpha = 0.6;
   for (const position of state.sight.soldiers.lastSeen.values()) {
     const [x, y] = center(position);
+    context.globalAlpha = position[2] === level ? 0.8 : 0.4;
     context.setLineDash([3, 3]);
     context.beginPath();
     context.arc(x, y, TILE * 0.36, 0, FULL_CIRCLE);
@@ -145,6 +166,8 @@ export function draw(context: CanvasRenderingContext2D, scene: Scene): void {
       // Dim the floors below, so that somebody on the roof can still see what to shoot at.
       context.fillStyle = "rgb(12 17 23 / 50%)";
       context.fillRect(0, 0, map.width * TILE, map.height * TILE);
+      // The floor has a hole above these, so they stay bright.
+      drawStairs(context, map, floor - 1);
     }
     drawTiles(context, scene, floor);
     if (plan !== null && floor === level) {
@@ -157,18 +180,21 @@ export function draw(context: CanvasRenderingContext2D, scene: Scene): void {
   drawLadders(context, scene);
   const shown = [...state.units.values()].filter((unit) => canSee(state, perspective, unit));
   for (const unit of shown.filter(({ hp }) => hp === 0)) {
-    drawDead(context, unit);
+    drawDead(context, unit, level);
   }
-  for (const unit of shown.filter(({ hp }) => hp > 0)) {
+  // Whoever is on the floor that is showing stands in front of people above and below.
+  const living = shown.filter(({ hp }) => hp > 0);
+  const elsewhere = living.filter(({ position }) => position[2] !== level);
+  for (const unit of [...elsewhere, ...living.filter((other) => !elsewhere.includes(other))]) {
     drawUnit(context, scene, unit);
   }
   if (scene.remember) {
     drawLastSeen(context, scene);
   }
   if (attack !== null) {
-    drawAttack(context, state, attack);
+    drawAttack(context, state, attack, level);
   }
   if (plan !== null) {
-    drawAim(context, state, plan);
+    drawAim(context, state, plan, level);
   }
 }

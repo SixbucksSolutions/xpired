@@ -48,6 +48,7 @@ FARM = Theme(
         countryside.TIMBER_CLEARING,
     ),
     others=(
+        farm.FARMHOUSE,
         farm.COTTAGE,
         farm.SHED,
         farm.GREENHOUSE,
@@ -100,6 +101,7 @@ TOWN = Theme(
         squares.FOUNTAIN_PARK,
     ),
     others=(
+        homes.APARTMENT_BLOCK,
         public.LIBRARY,
         public.CLINIC,
         public.POST_OFFICE,
@@ -141,6 +143,8 @@ INDUSTRY = Theme(
         yards.COAL_YARD,
     ),
     others=(
+        industry.WAREHOUSE,
+        industry.OFFICE_BLOCK,
         industry.LOADING_DOCK,
         industry.SAWMILL,
         industry.COLD_STORE,

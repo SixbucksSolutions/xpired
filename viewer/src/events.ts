@@ -251,7 +251,7 @@ export interface GrenadeExploded {
   readonly type: "grenade_exploded";
   readonly unit: number;
   readonly at: Position;
-  readonly blast: number;
+  readonly tiles: readonly Position[];
 }
 
 export interface ObstacleDamaged {

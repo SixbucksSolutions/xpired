@@ -244,8 +244,47 @@ CRASH_SCAR = draw(
     yard=DIRT,
 )
 
+CONTROL_TOWER = draw(
+    "Control tower",
+    """
+  +-+->->-+-+
+ .|x   U U  |
+  +         +
+ L}         w
+  +         +
+ .|G   n    |
+  +         +
+ .|q       B|
+  +-+w+-+(+-+
+""",
+    """
+  +-+w+-+-+-+
+ .|d   : :  |
+  +         +
+ .w    d    w
+  +         +
+ .|x        |
+  +   < <   +
+ .|    U U  |
+  +-+w+-+-+-+
+""",
+    """
+  +w+w+w+w+w+
+ .w  n n n  w
+  +         +
+ .w         w
+  +         +
+ .w         w
+  +         +
+ .w    : :  w
+  +w+w+w+w+w+
+""",
+    roof=True,
+)
+
 THEME = Theme(
     main=(
+        CONTROL_TOWER,
         COLD_LABORATORY,
         COVERED_HANGAR,
         WRECKAGE_HANGAR,
@@ -253,6 +292,7 @@ THEME = Theme(
         ENGINE_TEST_STAND,
     ),
     others=(
+        CONTROL_TOWER,
         CONTROL_BUNKER,
         RADAR_STATION,
         DECONTAMINATION_BLOCK,

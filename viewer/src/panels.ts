@@ -1,6 +1,7 @@
 import type { Perspective } from "./draw.ts";
 import { canSee } from "./draw.ts";
-import type { GameSummary, Side, UnitChoices } from "./events.ts";
+import type { GameSummary, MapData, Side, UnitChoices } from "./events.ts";
+import { floorNames } from "./floors.ts";
 import type { BattleState, Unit } from "./state.ts";
 import type { LogLine } from "./words.ts";
 
@@ -99,6 +100,23 @@ export function showSaves(
   });
   select.replaceChildren(new Option(label, ""), ...options);
   select.disabled = others.length === 0;
+}
+
+/** List the floors of a map from the top down, and stay on the same one if it is there. */
+export function listFloors(select: HTMLSelectElement, map: MapData): void {
+  const names = floorNames(map);
+  const level = Math.min(Number(select.value), names.length - 1);
+  const options = names.map((name, floor) => new Option(name, String(floor)));
+  select.replaceChildren(...options.toReversed());
+  select.value = String(level);
+}
+
+/** Go some floors up or down, as far as there are any. */
+export function changeFloor(select: HTMLSelectElement, change: number): void {
+  const level = Number(select.value) + change;
+  if (level >= 0 && level < select.options.length) {
+    select.value = String(level);
+  }
 }
 
 export function showLog(

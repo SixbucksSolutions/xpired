@@ -58,6 +58,8 @@ NEAR_COVER = 6
 NEIGHBORS = 4
 # How many places to try when there may be no room for one.
 TRIES = 5
+# How many maps make sure of a building with several floors, in percent. Others get one by chance.
+TALL = 35
 # At most one layout in ten is thrown away, so this many in a row means a drawing is broken.
 MOST_LAYOUTS = 50
 # How often something is parked on a tile of a street, in percent.
@@ -307,9 +309,13 @@ def _add_bridges(land: _Land, canal: _Box, others: list[_Box]) -> None:
 
 
 def _add_buildings(land: _Land) -> None:
-    for _ in range(land.dice.roll(*land.theme.more_places)):
+    tall = land.chance(TALL)
+    for number in range(land.dice.roll(*land.theme.more_places)):
         used = [site.place for site in land.sites]
         unused = [place for place in land.theme.others if place not in used]
+        if tall and number == 0:
+            # It comes first, while there is still room for it.
+            unused = [place for place in unused if place.upper] or unused
         # Big places often have no room left, so try a few before giving up.
         tries = (_spots(land, place) for place in land.shuffled(unused)[:TRIES])
         spots = next((found for found in tries if found), None)

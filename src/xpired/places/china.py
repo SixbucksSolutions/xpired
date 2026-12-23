@@ -260,8 +260,37 @@ BREAKFAST_MARKET = draw(
     roof=False,
 )
 
+TEA_TOWER = draw(
+    "Tea tower",
+    """
++/+w+-+w+/+
+w         w
++         +
+/  d   d  /
++         +
+|      n  |
++   > >   +
+|    U U  |
++-+<+-+-+-+
+""",
+    """
++w+w+w+w+w+
+w  d   d  w
++         +
+w         w
++-+/+-+(+-+
+|Q        |
++         +
+|x   : :  |
++-+w+-+-+w+
+""",
+    roof=True,
+    steep=True,
+)
+
 THEME = Theme(
     main=(
+        TEA_TOWER,
         COURTYARD_HOUSE,
         TWO_COURT_HOUSE,
         TEA_YARD,
@@ -269,6 +298,7 @@ THEME = Theme(
         ROCK_GARDEN,
     ),
     others=(
+        TEA_TOWER,
         COURTYARD_HOUSE,
         CROWDED_COURTYARD,
         ROCK_GARDEN,

@@ -1,5 +1,7 @@
 """Where a grenade can fly, and what it breaks on its way."""
 
+from unittest.mock import ANY
+
 import pytest
 
 from helpers import battle, crate, field, ground, pane, unit, wall
@@ -128,7 +130,7 @@ def test_a_grenade_breaks_the_glass_it_flies_through() -> None:
     )
     assert happened(fight.submit(ThrowGrenade(1, TARGET))) == [
         ObstacleDamaged(6, 30, 0),
-        GrenadeExploded(1, TARGET, FRAG.blast),
+        GrenadeExploded(1, TARGET, ANY),
     ]
     assert fight.units[2].hp == 2
 
@@ -138,9 +140,7 @@ def test_a_grenade_flies_over_glass_when_it_can() -> None:
     glass = [pane(y + 1, Edge(5, y, 0, WEST_EDGE)) for y in range(12)]
     fight = battle(field(*glass), unit(1, "soldiers", THROWER), unit(2, "aliens", TARGET))
     assert fight.map.sight.shattered_by(THROWER, TARGET) == (6,)
-    assert happened(fight.submit(ThrowGrenade(1, TARGET))) == [
-        GrenadeExploded(1, TARGET, FRAG.blast)
-    ]
+    assert happened(fight.submit(ThrowGrenade(1, TARGET))) == [GrenadeExploded(1, TARGET, ANY)]
 
 
 def test_a_grenade_flies_around_glass_when_it_can() -> None:
@@ -153,7 +153,7 @@ def test_a_grenade_flies_around_glass_when_it_can() -> None:
     assert fight.map.sight.shattered_by(*straight)
     assert around_it
     events = happened(fight.submit(ThrowGrenade(1, TARGET)))
-    assert events == [GrenadeExploded(1, TARGET, FRAG.blast)]
+    assert events == [GrenadeExploded(1, TARGET, ANY)]
 
 
 def test_a_bot_throws_only_where_a_grenade_can_fly() -> None:

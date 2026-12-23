@@ -540,11 +540,12 @@ class Battle:
         unit.actions = 0
         grenade, unit.grenades = unit.grenades[0], unit.grenades[1:]
         self._shatter(glass_in_the_way(self.map, unit.position, at), unit)
-        self._record(GrenadeExploded(unit.id, at, grenade.blast))
-        # Only what is still there after that protects anybody.
+        # Break things first, because only what is still there after that protects anybody.
         obstacles = obstacles_in_blast(self.map, at, grenade)
-        self._damage_obstacles(obstacles, grenade.wall_damage, EXPLOSIONS, unit)
-        blast = blast_tiles(self.map, at, grenade.blast)
+        damage = self._damage(obstacles, grenade.wall_damage, EXPLOSIONS)
+        blast = blast_tiles(self.map, at, grenade.blast) & self.map.floors
+        self._record(GrenadeExploded(unit.id, at, tuple(sorted(blast))))
+        self._report(damage, unit)
         for victim in [u for u in self.units.values() if u.alive and u.position in blast]:
             self._hurt(victim, grenade.damage, unit)
         self._after_losses()
@@ -552,14 +553,22 @@ class Battle:
     def _damage_obstacles(
         self, obstacles: Iterable[int], amount: int, breaks: int, by: Unit
     ) -> None:
+        self._report(self._damage(obstacles, amount, breaks), by)
+
+    def _damage(self, obstacles: Iterable[int], amount: int, breaks: int) -> list[ObstacleDamaged]:
         """Damage every obstacle that is no tougher than what `breaks` can break."""
+        return [
+            ObstacleDamaged(obstacle, amount, self.map.damage(obstacle, amount))
+            for obstacle in obstacles
+            if self.map.obstacles[obstacle].toughness <= breaks
+        ]
+
+    def _report(self, damage: Iterable[ObstacleDamaged], by: Unit) -> None:
+        """Record what was damaged, and what follows when something is gone."""
         destroyed = False
-        for obstacle in obstacles:
-            if self.map.obstacles[obstacle].toughness > breaks:
-                continue
-            left = self.map.damage(obstacle, amount)
-            destroyed = destroyed or left == 0
-            self._record(ObstacleDamaged(obstacle, amount, left))
+        for each in damage:
+            destroyed = destroyed or each.hp == 0
+            self._record(each)
         if destroyed:
             self._refresh_sight()
             self._warn_of_collapse(by)

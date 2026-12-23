@@ -5,11 +5,11 @@ import { BlastPreview } from "./blast.ts";
 import type { SimpleOrder } from "./command.ts";
 import { nextUnit, orderAt, sameTile, simpleOrder, throwAt } from "./command.ts";
 import type { Perspective } from "./draw.ts";
-import { draw, pointUnder, prepareCanvas } from "./draw.ts";
+import { canSee, draw, pointUnder, prepareCanvas } from "./draw.ts";
 import { gameRecording, giveOrder, listGames, previewThrow } from "./engine.ts";
 import type { Blast, Order, PlayerUpdate, Position, UnitChoices } from "./events.ts";
-import { attempt, page, say } from "./page.ts";
-import { showLog, showSaves, showSquad } from "./panels.ts";
+import { attempt, chosenPerspective, page, say } from "./page.ts";
+import { listFloors, showLog, showSaves, showSquad } from "./panels.ts";
 import { Playback } from "./playback.ts";
 import type { Recording } from "./recording.ts";
 import { parseRecording, recordingOf } from "./recording.ts";
@@ -50,13 +50,8 @@ const preview = new BlastPreview(async (order) => {
   return blast;
 }, paint);
 
-/** Return whose eyes to look through. A person who is playing always sees what the soldiers do. */
 function perspective(): Perspective {
-  if (shown?.update) {
-    return "soldiers";
-  }
-  const side = page.side.value === "aliens" ? "aliens" : "soldiers";
-  return page.fog.checked ? side : "everything";
+  return chosenPerspective(Boolean(shown?.update));
 }
 
 /** Return what the person can do right now, or nothing while events play out. */
@@ -122,11 +117,18 @@ export function show(): void {
   page.seeAs.hidden = shown.update !== null || !page.fog.checked;
 }
 
+/** Return whom to follow from floor to floor: who is selected, or who acts and can be seen. */
+function followed(): Position | undefined {
+  const unit = state?.units.get(selection()?.unit ?? state.acting ?? 0);
+  return state && unit && canSee(state, perspective(), unit) ? unit.position : undefined;
+}
+
 function changed(): void {
   show();
-  const position = state?.units.get(selection()?.unit ?? 0)?.position;
+  const position = followed();
   if (position !== undefined) {
-    showLevel(position[2]);
+    page.level.value = String(position[2]);
+    paint();
   }
   const update = shown?.update;
   if (update?.over === true && playback.atEnd && !playback.playing) {
@@ -134,11 +136,6 @@ function changed(): void {
       await review(update.game);
     });
   }
-}
-
-export function showLevel(level: number): void {
-  page.level.value = String(level);
-  paint();
 }
 
 export function skip(): void {
@@ -174,6 +171,7 @@ function open(recording: Recording, game: number | null, update: PlayerUpdate | 
     game,
     update,
   };
+  listFloors(page.level, map);
   page.heading.textContent = `${map.name}, seed ${seed}`;
   say("");
 }
