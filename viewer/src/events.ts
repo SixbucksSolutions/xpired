@@ -353,6 +353,11 @@ export interface ShotChoice {
   readonly flanked: boolean;
 }
 
+export interface Blast {
+  readonly tiles: readonly Position[];
+  readonly units: readonly number[];
+}
+
 export interface GameSummary {
   readonly game: number;
   readonly map: string;

@@ -112,6 +112,25 @@ def test_bad_orders_are_refused(port: int, body: str, expected: int) -> None:
     assert json.loads(reply)["error"]
 
 
+def test_preview_a_grenade_through_the_port(port: int) -> None:
+    update = json.loads(request(port, "POST", "/api/games", '{"seed": 1}', JSON)[1])
+    path = f"/api/games/{update['game']}/preview"
+    choices = update["choices"][0]
+    throw = {"type": "throw_grenade", "unit": choices["unit"], "at": choices["throws"][0]}
+    status, body = request(port, "POST", path, json.dumps(throw), JSON)
+    assert status == 200
+    assert throw["at"] in json.loads(body)["tiles"]
+    # A tile that is not offered, an order that is no throw, and a game that does not exist.
+    for address, order, expected in (
+        (path, throw | {"at": [-1, 0, 0]}, 409),
+        (path, {"type": "overwatch", "unit": choices["unit"]}, 400),
+        ("/api/games/999/preview", throw, 404),
+    ):
+        status, body = request(port, "POST", address, json.dumps(order), JSON)
+        assert status == expected
+        assert json.loads(body)["error"]
+
+
 @pytest.mark.parametrize("path", ["/api/games/999", "/api/games/999/events", "/api/games/../x"])
 def test_unknown_games_are_not_found(port: int, path: str) -> None:
     assert request(port, "GET", path)[0] == 404

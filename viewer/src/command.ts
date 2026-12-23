@@ -1,4 +1,4 @@
-import type { Edge, Order, Position, UnitChoices } from "./events.ts";
+import type { Edge, Order, Position, ThrowGrenade, UnitChoices } from "./events.ts";
 import type { BattleState, Obstacle } from "./state.ts";
 
 export function sameTile(one: Position, other: Position): boolean {
@@ -30,6 +30,12 @@ export function shotAt(
   return shot ?? null;
 }
 
+/** Return the order that throws a grenade at a tile, or null if it is not offered. */
+export function throwAt({ unit, throws }: UnitChoices, tile: Position): ThrowGrenade | null {
+  const offered = throws.some((at) => sameTile(at, tile));
+  return offered ? { type: "throw_grenade", unit, at: tile } : null;
+}
+
 /** Turn a click on a tile into an order, or null when it does not mean one. */
 export function orderAt(
   choices: UnitChoices,
@@ -37,11 +43,9 @@ export function orderAt(
   tile: Position,
   throwing: boolean,
 ): Order | null {
-  const { unit, throws } = choices;
+  const { unit } = choices;
   if (throwing) {
-    return throws.some((at) => sameTile(at, tile))
-      ? { type: "throw_grenade", unit, at: tile }
-      : null;
+    return throwAt(choices, tile);
   }
   const shot = shotAt(choices, state, tile);
   if (shot !== null) {

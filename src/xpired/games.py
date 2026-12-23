@@ -18,11 +18,12 @@ from xpired.battle import (
     can_throw,
     critical_chance,
     first_difference,
+    hurt_by,
     replay,
     shot_odds,
 )
 from xpired.bots import HUNTER, Bot
-from xpired.events import FORMAT, Event, Grenade, Order, Side, other_side
+from xpired.events import FORMAT, Event, Grenade, Order, Side, ThrowGrenade, other_side
 from xpired.map_data import DIRECTIONS, Position, distance_squared
 from xpired.scenario import new_battle
 
@@ -70,6 +71,16 @@ class UnitChoices:
     reload: bool
     # The doors beside it that it can open or close. Nothing its side knows of is in their way.
     doors: tuple[int, ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Blast:
+    """What a grenade would do, as far as the side that throws it knows."""
+
+    # Everywhere people would be hurt, on any level, after the walls have broken.
+    tiles: tuple[Position, ...]
+    # Who stands there, friends and enemies alike.
+    units: tuple[int, ...]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -123,6 +134,19 @@ def choices_for(battle: Battle, unit: Unit) -> UnitChoices:
             for door in battle.map.doors_beside(unit.position)
             if ready and battle.can_use_door(unit, door)
         ),
+    )
+
+
+def blast_of(battle: Battle, throw: ThrowGrenade) -> Blast:
+    """Work out what a grenade would do. Only a throw that is allowed now has an answer."""
+    battle.check(throw)
+    unit = battle.units[throw.unit]
+    tiles = hurt_by(battle.map, throw.at, unit.grenades[0], battle.map.floors)
+    enemies = [battle.units[enemy] for enemy in battle.spotted[unit.side]]
+    known = [*battle.living(unit.side), *(enemy for enemy in enemies if enemy.alive)]
+    return Blast(
+        tiles=tuple(sorted(tiles)),
+        units=tuple(sorted(each.id for each in known if each.position in tiles)),
     )
 
 
@@ -207,6 +231,11 @@ class Games:
             update = game.give(order)
             self._save(number, game)
             return update
+
+    def preview(self, number: int, throw: ThrowGrenade) -> Blast:
+        """Return what a grenade would do, without throwing it."""
+        with self._lock:
+            return blast_of(self._find(number).battle, throw)
 
     def recording(self, number: int) -> str:
         """Return the whole recording, which gives everything away, once the battle is over."""

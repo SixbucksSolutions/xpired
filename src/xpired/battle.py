@@ -323,9 +323,7 @@ class Battle:
 
     def submit(self, order: Order, why: str = "") -> list[Event]:
         """Carry out an order and return what happened. An illegal order changes nothing."""
-        if self.ended:
-            raise IllegalOrderError("The battle is over.")
-        self._check(order)
+        self.check(order)
         start = len(self.events)
         self._record(OrderGiven(self.active, order, why))
         match order:
@@ -354,6 +352,12 @@ class Battle:
             case EndTurn():
                 self._end_turn()
         return self.events[start:]
+
+    def check(self, order: Order) -> None:
+        """Raise an error that says why if an order is not allowed. It changes nothing."""
+        if self.ended:
+            raise IllegalOrderError("The battle is over.")
+        self._check(order)
 
     def _check(self, order: Order) -> None:
         if isinstance(order, EndTurn):

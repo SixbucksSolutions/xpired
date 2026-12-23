@@ -1,7 +1,7 @@
-import { blastRadius } from "./attacks.ts";
-import { pathTo, sameTile, shotAt } from "./command.ts";
-import type { Position, Rules, UnitChoices } from "./events.ts";
-import { COLORS, FULL_CIRCLE, TILE, center, drawLabel } from "./paint.ts";
+import { describeElsewhere, describeFriends, friendsHurt } from "./blast.ts";
+import { pathTo, sameTile, shotAt, throwAt } from "./command.ts";
+import type { Blast, Position, Rules, UnitChoices } from "./events.ts";
+import { COLORS, FULL_CIRCLE, TILE, center, drawLabel, drawWarning, fillTile } from "./paint.ts";
 import type { BattleState } from "./state.ts";
 import { known } from "./state.ts";
 
@@ -10,6 +10,8 @@ export interface Plan {
   readonly choices: UnitChoices;
   readonly throwing: boolean;
   readonly hover: Position | null;
+  /** What the grenade that is being aimed would do, once the engine has said so. */
+  readonly blast: Blast | null;
 }
 
 /** Return how wide the mark for some cover is, in tiles. */
@@ -43,15 +45,60 @@ export function drawReach(context: CanvasRenderingContext2D, plan: Plan, level: 
   context.globalAlpha = 1;
 }
 
-function drawBlast(context: CanvasRenderingContext2D, tile: Position, blast: number): void {
-  const [x, y] = center(tile);
+function outlineTile(context: CanvasRenderingContext2D, [x, y]: Position, width = 2): void {
   context.strokeStyle = COLORS.danger;
-  context.fillStyle = "rgb(255 111 77 / 22%)";
-  context.lineWidth = 2;
-  context.beginPath();
-  context.arc(x, y, TILE * blastRadius(blast), 0, FULL_CIRCLE);
-  context.fill();
-  context.stroke();
+  context.lineWidth = width;
+  context.strokeRect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2);
+}
+
+/**
+ * Return the rows of two tiles whose labels leave some marked tiles free. The labels are above
+ * those, or below them at the top of the map. A label is written a row above its tile.
+ */
+function rowsBeside(marked: readonly Position[]): readonly [first: number, second: number] {
+  const rows = marked.map((tile) => tile[1]);
+  const top = Math.min(...rows);
+  const bottom = Math.max(...rows);
+  return top >= 2 ? [top, top - 1] : [bottom + 2, bottom + 3];
+}
+
+/** Mark everywhere a grenade would hurt people, and whoever is known to stand there. */
+function drawBlast(
+  context: CanvasRenderingContext2D,
+  state: BattleState,
+  { blast, choices: { unit } }: Plan,
+  target: Position,
+): void {
+  const [column, , level] = target;
+  outlineTile(context, target);
+  if (blast === null) {
+    return;
+  }
+  const here = blast.tiles.filter((tile) => tile[2] === level);
+  for (const tile of here) {
+    fillTile(context, tile, COLORS.danger, 0.38);
+  }
+  const friends = friendsHurt(blast, state, unit);
+  for (const id of blast.units) {
+    const { position } = known(state.units, id);
+    if (friends.includes(id)) {
+      outlineTile(context, position, 5);
+    }
+    context.strokeStyle = COLORS.danger;
+    context.lineWidth = 3.5;
+    context.beginPath();
+    context.arc(...center(position), TILE * 0.6, 0, FULL_CIRCLE);
+    context.stroke();
+  }
+  const warning = describeFriends(blast, state, unit);
+  const elsewhere = describeElsewhere(blast, level);
+  const [first, second] = rowsBeside([target, ...here]);
+  if (warning !== null) {
+    drawWarning(context, warning, [column, first, level]);
+  }
+  if (elsewhere !== null) {
+    drawLabel(context, elsewhere, [column, warning === null ? first : second, level], COLORS.text);
+  }
 }
 
 /** Mark each side of a tile that has cover. The better the cover, the longer the mark. */
@@ -101,9 +148,8 @@ export function drawAim(context: CanvasRenderingContext2D, state: BattleState, p
   const { choices, throwing, hover } = plan;
   const { position } = known(state.units, choices.unit);
   if (throwing) {
-    const [grenade] = choices.grenades;
-    if (grenade && hover !== null && choices.throws.some((tile) => sameTile(tile, hover))) {
-      drawBlast(context, hover, grenade.blast);
+    if (hover !== null && throwAt(choices, hover) !== null) {
+      drawBlast(context, state, plan, hover);
     }
     return;
   }

@@ -6,6 +6,7 @@ import { drawAim, drawReach } from "./overlay.ts";
 import { COLORS, FULL_CIRCLE, TILE, center } from "./paint.ts";
 import type { BattleState, Unit } from "./state.ts";
 import { otherSide } from "./state.ts";
+import type { Point } from "./terrain.ts";
 import { drawFog, drawLadders, drawObstacles, drawTiles } from "./terrain.ts";
 
 export type Perspective = Side | "everything";
@@ -36,6 +37,15 @@ export function prepareCanvas(canvas: HTMLCanvasElement, map: MapData): CanvasRe
   }
   context.setTransform(scale, 0, 0, scale, 0, 0);
   return context;
+}
+
+/** Return where on a map the pointer is, in tiles. */
+export function pointUnder(canvas: HTMLCanvasElement, map: MapData, event: MouseEvent): Point {
+  const box = canvas.getBoundingClientRect();
+  return [
+    ((event.clientX - box.left) / box.width) * map.width,
+    ((event.clientY - box.top) / box.height) * map.height,
+  ];
 }
 
 /** Say whether a side can see a unit. Its own units and the dead always count. */
