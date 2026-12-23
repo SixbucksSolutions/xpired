@@ -22,15 +22,17 @@ folder keeps its older name, `XSpired`.
 - Cards MUST be worked in the board's triage order, which `localswim card
   triage-order` prints. A card moves to In Progress when someone starts it, and
   to Ready For Review when Terry can try it.
-- A card that needs a larger host than usual says so in its first line, with a tag. Before starting any
+- A card that needs another host than usual says so in its first line, with a tag. Before starting any
   card, an agent MUST compare that with the host (`nproc`). If the host is too small, it MUST ask
   Terry before it starts. Whoever writes a card SHOULD add the tag when the work needs it.
 
-  | Tag | Host | Processors |
-  | --- | --- | --- |
-  | None | Agentspace medium, m9g.xlarge | 4 |
-  | `#agentspacelarge` | Agentspace large, m9g.2xlarge | 8 |
-  | `#agentspacexlarge` | Agentspace XL, m9g.4xlarge | 16 |
+  | Tag | Agentspace host | Processors | Memory | For |
+  | --- | --- | --- | --- | --- |
+  | `#agentspacexs` | XS, c9g.large | 2 | 4 GB | Terry and the architect, to read and talk |
+  | `#agentspacesmall` | Small, m9g.large | 2 | 8 GB | Terry and the architect, without subagents |
+  | None | Medium, m9g.xlarge | 4 | 16 GB | Most development |
+  | `#agentspacelarge` | Large, m9g.2xlarge | 8 | 32 GB | Several agents who build and test |
+  | `#agentspacexlarge` | XL, m9g.4xlarge | 16 | 64 GB | Long runs of many battles |
 
 - `uv run check.py` runs every linter, type checker and test. It MUST pass before
   a push. [ADR0001](docs/adr/0001-strict-sane-linting.md) sets how strict the
