@@ -43,7 +43,6 @@ from xpired.events import (
 )
 from xpired.games import Game, GameError, Games, PlayerUpdate, Step, UnitChoices, choices_for
 from xpired.map_data import HIGH, WEST_EDGE, Edge, MapData, Position
-from xpired.paths import VAULT_COST
 from xpired.scenario import new_battle
 from xpired.weapons import FRAG
 
@@ -312,7 +311,7 @@ def last_part(battle_map: BattleMap, step: Step) -> str:
         return "door"
     straight = step.to.x == step.before.x or step.to.y == step.before.y
     cost = battle_map.paths.step_cost(step.before, step.to)
-    return "vault" if straight and cost == VAULT_COST else "walk"
+    return "vault" if straight and cost == battle_map.rules.vault_cost else "walk"
 
 
 def test_the_cover_shown_for_a_tile_is_the_cover_it_gives() -> None:
