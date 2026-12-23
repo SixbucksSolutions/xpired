@@ -8,7 +8,13 @@ import pytest
 
 import rust_engine
 from battle_answers import BattleAnswers, answer_line, python_program
-from compare_fights import compare, generated_fights, rough_fights, scripted_fights
+from compare_fights import (
+    compare,
+    generated_fights,
+    rough_fights,
+    scripted_fights,
+    whole_fights,
+)
 from fight_setups import generated_setups
 from rust_engine import text
 from xpired import codec
@@ -25,7 +31,8 @@ def test_long_answers_are_written_like_recordings() -> None:
 def test_an_engine_without_mistakes_agrees() -> None:
     program = python_program("battle.py", SHOT, SHOT)
     fights = chain(rough_fights(range(8)), islice(scripted_fights(), 8))
-    assert compare(program, chain(fights, islice(generated_fights([2]), 1))) == 0
+    seeds = chain(islice(generated_fights([2]), 1), whole_fights([5]))
+    assert compare(program, chain(fights, seeds)) == 0
     program.stop()
 
 
@@ -39,6 +46,13 @@ def test_an_engine_without_mistakes_agrees() -> None:
         ("paths.py", "rules.diagonal_cost", "3"),
         ("sight.py", "rules.throw_height", "24"),
         ("games.py", "reload=ready and", "reload="),
+        ("bots.py", "PATIENCE = 15", "PATIENCE = 16"),
+        (
+            "bots.py",
+            "kills = sum(other.hp <= grenade.damage",
+            "kills = sum(other.hp < grenade.damage",
+        ),
+        ("bots.py", "return self.occupied | self.unsafe", "return self.occupied"),
     ],
 )
 def test_a_wrong_rule_is_found_and_saved(

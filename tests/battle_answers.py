@@ -15,10 +15,16 @@ from typing import Any, NamedTuple, cast
 from rust_engine import Program, text
 from xpired import codec
 from xpired.battle import Battle, IllegalOrderError
+from xpired.bots import CAREFUL, HUNTER, Bot, view_for
 from xpired.events import SIDES, BattleStarted, Event, Order, Side, ThrowGrenade
 from xpired.games import Blast, UnitChoices, blast_of, choices_for
+from xpired.scenario import new_battle
 
 SOURCE = Path(__file__).parent.parent / "src" / "xpired"
+
+TEMPERS = {"careful": CAREFUL, "hunter": HUNTER}
+# Who plays each side when bots play a battle to its end.
+PLAYERS: dict[Side, str] = {"soldiers": "careful", "aliens": "hunter"}
 
 type Learned = dict[str, list[Event]]
 type Refused = dict[str, str]
@@ -34,8 +40,9 @@ class _Marks(NamedTuple):
 class BattleAnswers:
     """One battle in the Python engine, and the answers to every question about it."""
 
-    def __init__(self, engine: type[Battle] = Battle) -> None:
+    def __init__(self, engine: type[Battle] = Battle, bot: type[Bot] = Bot) -> None:
         self._engine = engine
+        self._bot = bot
         self._battle: Battle | None = None
 
     @property
@@ -56,6 +63,12 @@ class BattleAnswers:
                 return self.blast(codec.decode(ThrowGrenade, question["order"]))
             case "state":
                 return self.state()
+            case "bot_order":
+                return self.bot_order(question["temper"])
+            case "play":
+                return self.play()
+            case "new_battle":
+                return new_battle(question["seed"])
             case unknown:
                 raise ValueError(f"There is no question {unknown!r}.")
 
@@ -90,6 +103,23 @@ class BattleAnswers:
             return blast_of(self.battle, throw)
         except IllegalOrderError as error:
             return {"refused": str(error)}
+
+    def bot_order(self, temper: str) -> dict[str, object]:
+        """Return what a bot would order the active side to do now, and why."""
+        battle = self.battle
+        bot = self._bot(battle.setup, battle.active, TEMPERS[temper])
+        order, why = bot.next_order(view_for(battle, battle.active))
+        return {"order": order, "why": why}
+
+    def play(self) -> Learned:
+        """Let bots play the battle to its end, and return all of it."""
+        battle = self.battle
+        bots = {
+            side: self._bot(battle.setup, side, TEMPERS[temper]) for side, temper in PLAYERS.items()
+        }
+        while not battle.ended:
+            bots[battle.active].give_order(battle)
+        return self._learned_since(_Marks(0, (0, 0)))
 
     def state(self) -> dict[str, object]:
         """Return everything that a battle remembers and that can be compared at any time."""
