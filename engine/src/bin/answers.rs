@@ -8,9 +8,11 @@ use std::io::{self, BufRead as _, Write as _};
 
 use serde::{Deserialize, Serialize};
 use xpired_engine::dice::Dice;
+use xpired_engine::events::Event;
 use xpired_engine::grid::Grid;
 use xpired_engine::map_data::{MapData, Position};
 use xpired_engine::rules::Rules;
+use xpired_engine::scenario::new_battle;
 use xpired_engine::{paths, sight};
 
 #[derive(Deserialize)]
@@ -52,6 +54,10 @@ enum Question {
     SightLines {
         pairs: Vec<(Position, Position)>,
     },
+    /// How does the battle for this seed start?
+    NewBattle {
+        seed: u32,
+    },
 }
 
 #[derive(Serialize)]
@@ -63,6 +69,7 @@ enum Answer {
     Reach(Vec<(Position, u32, Option<Position>)>),
     Tiles(Vec<Position>),
     Lines(Vec<Vec<(Position, Position)>>),
+    Setup(Event),
     Error { error: String },
 }
 
@@ -121,6 +128,7 @@ fn answer(loaded: &mut Option<Grid>, line: &str) -> Result<Answer, Box<dyn Error
             let lines = pairs.iter().map(|&(a, b)| sight::sight_lines(grid, a, b));
             Answer::Lines(lines.collect())
         }
+        Question::NewBattle { seed } => Answer::Setup(new_battle(seed)?.into()),
     })
 }
 

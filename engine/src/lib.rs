@@ -7,11 +7,17 @@
 //! [`rules`] keep every later sum far from overflowing.
 
 pub mod cover;
+pub mod data;
 pub mod dice;
+pub mod drawing;
 pub mod errors;
 pub mod events;
 pub mod grid;
+pub mod land;
 pub mod map_data;
 pub mod paths;
 pub mod rules;
+pub mod scenario;
 pub mod sight;
+pub mod terrain;
+pub mod to_map;
