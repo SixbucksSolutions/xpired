@@ -7,7 +7,7 @@ from hypothesis import strategies as st
 from helpers import crate, field, ground, ladder, wall
 from xpired.battle_map import BattleMap
 from xpired.bots import play
-from xpired.drawing import DEEP_SNOW, GRASS, LADDER_COST, MUD, Building, to_map
+from xpired.drawing import DEEP_SNOW, GRASS, LADDER_COST, MUD, WATER, Building, to_map
 from xpired.map_data import (
     HIGH,
     HIGH_COVER,
@@ -131,3 +131,35 @@ def test_destroying_a_wall_opens_sight_and_movement() -> None:
     assert battle_map.damage(5, 3) == 0
     assert battle_map.sight.can_see(ground(2, 5), ground(8, 5))
     assert battle_map.paths.step_cost(ground(4, 5), ground(5, 5)) == STEP_COST
+
+
+def test_the_only_way_out_is_over_a_low_wall() -> None:
+    def reach(way_out: str) -> dict[Position, int]:
+        """List what it costs to get from the west end of two tiles between walls and water."""
+        rows = ["......", f"{WATER}.....", WATER * 3 + "..."]
+        blank = " " * 13
+        marks = [blank, blank, "   - -       ", f"      {way_out}      ", blank, blank, blank]
+        paths = BattleMap(to_map("Shut in", rows, marks)).paths
+        return {tile: cost for tile, (cost, _) in paths.reach(ground(1, 1)).items()}
+
+    inside = {ground(1, 1): 0, ground(2, 1): STEP_COST}
+    assert reach("|") == inside
+    over_the_wall = reach("f")
+    assert over_the_wall[ground(3, 1)] == STEP_COST + VAULT_COST
+    assert len(over_the_wall) == len(inside) + 6 + 3 + 3
+
+
+@pytest.mark.parametrize(("walls", "straight"), [(3, True), (5, False)])
+def test_the_cheapest_way_wins_and_not_the_shortest(walls: int, *, straight: bool) -> None:
+    fences = [wall(x, Edge(x, 5, 0, WEST_EDGE), LOW) for x in range(3, 3 + walls)]
+    start, end = ground(2, 5), ground(2 + walls, 5)
+    reach = BattleMap(field(*fences)).paths.reach(start)
+    rows: set[int] = set()
+    tile: Position | None = end
+    while tile:
+        rows.add(tile.y)
+        tile = reach[tile][1]
+    assert (rows == {5}) == straight
+    # Going around takes one more step at each end.
+    around = (walls + 2) * STEP_COST
+    assert reach[end][0] == (walls * VAULT_COST if straight else around)

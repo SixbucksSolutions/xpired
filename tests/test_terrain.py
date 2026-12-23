@@ -1,13 +1,14 @@
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import replace
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from helpers import battle, ladder, unit
+from helpers import battle, ground, ladder, unit
 from xpired import terrain
-from xpired.battle import Battle
+from xpired.battle import Battle, blast_tiles
 from xpired.battle_map import BattleMap
 from xpired.bots import play
 from xpired.dice import MAX_SEED
@@ -393,3 +394,47 @@ def test_a_grenade_damages_a_big_thing_once_and_it_disappears_all_at_once() -> N
         fight.submit(EndTurn())
     assert not fight.map.blocked
     assert not fight.map.barriers
+
+
+@pytest.mark.parametrize("way", range(1, WAYS))
+def test_turning_a_map_changes_nothing_at_its_edge(way: int) -> None:
+    rows = ["......", "......", "......", "......", "....~."]
+    marks = [
+        "             ",
+        "  |     |    ",
+        "         f   ",
+        "             ",
+        "             ",
+        "  -|         ",
+        "             ",
+        "       C     ",
+        " -           ",
+        "            |",
+        "     -       ",
+    ]
+    # Give every tile its own letter, to find out where it is after the turn.
+    letters = ["ABCDEF", "GHIJKL", "MNOPQR", "STUVWX", "abcdef"]
+    places = {letter: ground(x, y) for y, row in enumerate(letters) for x, letter in enumerate(row)}
+    turned_places = {
+        places[letter]: ground(x, y)
+        for y, row in enumerate(turn(letters, way))
+        for x, letter in enumerate(row)
+    }
+    plain = BattleMap(to_map("Plain", rows, marks))
+    turned = BattleMap(to_map("Turned", turn(rows, way), turn(marks, way)))
+
+    def after(tiles: Iterable[Position]) -> set[Position]:
+        return {turned_places[tile] for tile in tiles}
+
+    edge = [at for at in sorted(plain.floors) if at.x in (0, 5) or at.y in (0, 4)]
+    assert any(len(plain.sight.sight_points(at)) > 1 for at in edge)
+    for at in edge:
+        to = turned_places[at]
+        assert after(plain.sight.visible_from(at, 9)) == turned.sight.visible_from(to, 9)
+        assert after(plain.sight.sight_points(at)) == set(turned.sight.sight_points(to))
+        assert after(blast_tiles(plain, at, 4)) == blast_tiles(turned, to, 4)
+        steps = {(turned_places[tile], cost) for tile, cost in plain.paths.neighbors(at)}
+        assert steps == set(turned.paths.neighbors(to))
+        for attacker in plain.floors:
+            cover, _ = plain.cover(at, attacker)
+            assert cover == turned.cover(to, turned_places[attacker])[0]

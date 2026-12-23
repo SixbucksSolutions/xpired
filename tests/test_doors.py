@@ -42,6 +42,7 @@ from xpired.map_data import (
     LOW,
     LOW_COVER,
     NORTH_EDGE,
+    UNBREAKABLE,
     WEST_EDGE,
     Edge,
     MapData,
@@ -565,3 +566,17 @@ def test_a_saved_battle_with_doors_replays_exactly(tmp_path: Path) -> None:
         codec.save(tmp_path / "battle.jsonl", events)
         loaded = codec.load(tmp_path / "battle.jsonl")
         assert first_difference(events, replay(loaded).events) is None
+
+
+def test_a_door_opens_when_whoever_stood_in_its_way_is_dead() -> None:
+    fight = battle(
+        divided(LOW, UNBREAKABLE),
+        unit(1, "soldiers", FAR_WEST),
+        unit(2, "soldiers", WEST, hp=99),
+        unit(3, "aliens", EAST, hp=3),
+        unit(4, "aliens", ground(11, 11)),
+    )
+    assert choices_for(fight, fight.units[2]).doors == ()
+    assert UnitKilled(3, 1) in fight.submit(ThrowGrenade(1, EAST))
+    assert choices_for(fight, fight.units[2]).doors == (DOOR,)
+    assert door_events(fight.submit(UseDoor(2, DOOR))) == [DoorUsed(2, DOOR, is_open=True)]

@@ -1,3 +1,4 @@
+from collections import Counter, defaultdict
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -9,6 +10,7 @@ from helpers import battle, crate, field, ground, unit
 from landscapes import with_floors, with_hills
 from xpired import codec
 from xpired.battle import Battle, IllegalOrderError
+from xpired.battle_map import BattleMap
 from xpired.bots import CAREFUL, HUNTER, Bot, play, view_for
 from xpired.dice import Dice
 from xpired.events import (
@@ -35,8 +37,9 @@ from xpired.events import (
     UnitMoved,
     UseDoor,
 )
-from xpired.games import GameError, Games, PlayerUpdate, UnitChoices, choices_for
+from xpired.games import GameError, Games, PlayerUpdate, Step, UnitChoices, choices_for
 from xpired.map_data import HIGH, MapData, Position
+from xpired.paths import VAULT_COST
 from xpired.scenario import new_battle
 from xpired.weapons import FRAG
 
@@ -257,3 +260,75 @@ def test_choices_follow_the_grenade_that_would_be_thrown() -> None:
     assert choices.grenades == (short, FRAG)
     assert ground(3, 5) in choices.throws
     assert ground(4, 5) not in choices.throws
+
+
+def test_choices_do_not_tell_where_somebody_unseen_stands() -> None:
+    def choices(hidden: Position) -> UnitChoices:
+        fight = battle(
+            field(), unit(1, "soldiers", ground(2, 5), sight=2), unit(2, "aliens", hidden)
+        )
+        assert not fight.spotted["soldiers"]
+        return choices_for(fight, fight.units[1])
+
+    in_the_way = ground(6, 5)
+    offered = choices(in_the_way)
+    assert {step.to: step.cost for step in offered.steps}[in_the_way] == 8
+    assert offered == choices(ground(11, 11))
+
+
+def test_a_shot_has_the_chance_that_was_shown() -> None:
+    shots = 0
+    for seed in range(4):
+        fight = Battle(new_battle(seed))
+        bots = {"soldiers": Bot(fight.setup, "soldiers", CAREFUL)}
+        bots["aliens"] = Bot(fight.setup, "aliens", HUNTER)
+        while not fight.ended:
+            order, why = bots[fight.active].next_order(view_for(fight, fight.active))
+            if not isinstance(order, Shoot):
+                fight.submit(order, why)
+                continue
+            offered = choices_for(fight, fight.units[order.unit]).shots
+            (shown,) = [shot for shot in offered if shot.target == order.target]
+            events = fight.submit(order, why)
+            shot = next(event for event in events if isinstance(event, ShotFired))
+            assert (shot.chance, shot.cover, shot.flanked) == (
+                shown.chance,
+                shown.cover,
+                shown.flanked,
+            )
+            shots += 1
+    assert shots > 20
+
+
+def last_part(battle_map: BattleMap, step: Step) -> str:
+    """Say how a path gets to its last tile."""
+    if step.to.level != step.before.level:
+        return "climb"
+    if battle_map.closed_doors_between(step.before, step.to):
+        return "door"
+    straight = step.to.x == step.before.x or step.to.y == step.before.y
+    cost = battle_map.paths.step_cost(step.before, step.to)
+    return "vault" if straight and cost == VAULT_COST else "walk"
+
+
+def test_the_cover_shown_for_a_tile_is_the_cover_it_gives() -> None:
+    arrived: Counter[str] = Counter()
+    for seed in range(4):
+        dice = Dice(seed)
+        fight = Battle(replace(new_battle(seed), max_turns=8))
+        while not fight.ended:
+            for soldier in fight.living("soldiers") * 2:
+                choices = choices_for(fight, soldier)
+                by_part: defaultdict[str, list[Step]] = defaultdict(list)
+                for step in choices.steps:
+                    by_part[last_part(fight.map, step)].append(step)
+                part = sorted(by_part)[dice.roll(0, len(by_part) - 1)]
+                step = by_part[part][dice.roll(0, len(by_part[part]) - 1)]
+                fight.submit(Move(soldier.id, path_to(choices, step.to)))
+                # An alien that nobody saw may have stopped the soldier.
+                if soldier.position == step.to:
+                    assert fight.map.cover_around(step.to) == step.cover
+                    arrived[part] += 1
+            fight.submit(EndTurn())
+            fight.submit(EndTurn())
+    assert min(arrived[part] for part in ("climb", "door", "vault", "walk")) >= 5
