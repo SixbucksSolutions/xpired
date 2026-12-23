@@ -86,6 +86,10 @@ wall, but need a slope or a ladder to get up a cliff. A shot from at least one s
 above its target hits more often. Point at a tile to see how high it is,
 or press T to turn the ground into a walking map with contour lines.
 
+A grenade can land wherever somebody in the squad can see, as long as it has a way to get there. It
+flies past a corner that the soldier can lean around, or over a wall or a low house, but not through
+a wall or a ceiling. If glass is in the way, it breaks.
+
 Every soldier carries a different weapon:
 
 | Weapon | Best at | Drawback |

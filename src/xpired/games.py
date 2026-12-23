@@ -15,6 +15,7 @@ from xpired import codec
 from xpired.battle import (
     Battle,
     Unit,
+    can_throw,
     critical_chance,
     first_difference,
     replay,
@@ -113,6 +114,7 @@ def choices_for(battle: Battle, unit: Unit) -> UnitChoices:
             if ready
             and unit.grenades
             and distance_squared(unit.position, tile) <= unit.grenades[0].reach ** 2
+            and can_throw(battle.map, unit.position, tile)
         ),
         overwatch=unit.can_fire,
         reload=ready and unit.ammo < unit.setup.weapon.clip,

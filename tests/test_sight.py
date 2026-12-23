@@ -366,6 +366,14 @@ def test_fast_way_agrees_with_the_witness(data: MapData, choices: st.DataObject)
             lines = battle_map.sight.sight_lines(tile, other)
             assert len(lines) == len(set(lines))
             assert set(lines) == slow_sight.lines(battle_map, tile, other)
+            is_clear = battle_map.sight.clear_arc(tile, other)
+            assert is_clear == slow_sight.clear(battle_map, tile, other, arc=True)
+            assert is_clear == battle_map.sight.clear_arc(other, tile)
+            if is_clear:
+                broken = slow_sight.shattered(battle_map, tile, other, arc=True)
+                in_order = [pane for panes in broken for pane in sorted(panes)]
+                found = battle_map.sight.shattered_by(tile, other, in_an_arc=True)
+                assert list(found) == in_order
             for line in lines:
                 broken = slow_sight.shattered(battle_map, *line)
                 in_order = [pane for panes in broken for pane in sorted(panes)]

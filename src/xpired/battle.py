@@ -146,6 +146,27 @@ def shot_odds(
     return ShotOdds(*lines[best], chance, cover, owner, flanked=cover < rules.low_cover)
 
 
+def can_throw(battle_map: BattleMap, start: Position, at: Position) -> bool:
+    """Say whether a grenade can fly from one tile to another.
+
+    It goes along any line of sight, or in an arc over what is in the way.
+    """
+    return battle_map.sight.can_see(start, at) or battle_map.sight.clear_arc(start, at)
+
+
+def glass_in_the_way(battle_map: BattleMap, start: Position, at: Position) -> tuple[int, ...]:
+    """Return the IDs of what a grenade shatters on its way.
+
+    It takes the first way without any glass, or the first one of all. The lines of sight come
+    first, in their own order, and then the arc.
+    """
+    sight = battle_map.sight
+    ways = [sight.shattered_by(*line) for line in sight.sight_lines(start, at)]
+    if sight.clear_arc(start, at):
+        ways.append(sight.shattered_by(start, at, in_an_arc=True))
+    return min(ways, key=bool)
+
+
 def critical_chance(rules: Rules, shooter: UnitSetup, odds: ShotOdds) -> int:
     """Return the chance that a hit is critical. Reaction shots never are."""
     return shooter.weapon.critical + (rules.flank_critical_bonus if odds.flanked else 0)
@@ -342,6 +363,9 @@ class Battle:
             raise IllegalOrderError("That tile is too far to throw to.")
         if at not in self.sight[unit.side]:
             raise IllegalOrderError("Nobody on this side can see that tile.")
+        # Both sides know the map, so this tells nobody anything new.
+        if not can_throw(self.map, unit.position, at):
+            raise IllegalOrderError("Something solid is in the way of a throw to that tile.")
 
     def _check_path(self, unit: Unit, path: tuple[Position, ...]) -> None:
         if not path:
@@ -450,7 +474,7 @@ class Battle:
         self._after_losses()
 
     def _shatter(self, obstacles: tuple[int, ...], by: Unit) -> None:
-        """Break everything that a shot went through, however much it could still take."""
+        """Break all glass that a shot or a grenade went through, whatever it could still take."""
         enough = max((self.map.obstacle_hp[obstacle] for obstacle in obstacles), default=0)
         self._damage_obstacles(obstacles, enough, UNBREAKABLE, by)
 
@@ -464,6 +488,7 @@ class Battle:
     def _throw(self, unit: Unit, at: Position) -> None:
         unit.actions = 0
         grenade, unit.grenades = unit.grenades[0], unit.grenades[1:]
+        self._shatter(glass_in_the_way(self.map, unit.position, at), unit)
         self._record(GrenadeExploded(unit.id, at, grenade.blast))
         blast = blast_tiles(self.map, at, grenade.blast)
         victims = [u for u in self.units.values() if u.alive and u.position in blast]

@@ -34,6 +34,7 @@ export interface Rules {
   readonly eye_height: number;
   readonly lean_height: number;
   readonly glass_height: number;
+  readonly throw_height: number;
   readonly blast_height: number;
   readonly fall_damage: number;
   readonly fall_height: number;

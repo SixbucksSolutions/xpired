@@ -50,6 +50,20 @@ the one that leaves the target the least cover, and the first of those that are 
 - The chance that a player is offered, the one a bot expects and the one a shot has MUST come from
   the same function. Shots on overwatch use it too.
 
+A grenade needs an open way to a tile that somebody on its side sees:
+
+- It can follow any line of sight between the thrower and that tile, even one that needs leaning.
+- It can also fly in an arc, from the tile where the thrower stands. It goes straight from the
+  thrower's eyes to a point above the middle of the way, and straight down from there to eye height
+  above the target. That point is `throw_height` above the higher of the two tiles. Whatever blocks a
+  line of sight blocks an arc too, and so does a ceiling.
+- With 18, an arc gets over a house with one floor that is 3 tiles deep and has a low wall around its
+  roof. It does not get over a house with two floors, unless that is only 1 tile deep.
+- Glass on the way breaks before the grenade explodes, by the same rules as for a shot. The grenade
+  takes the first way without glass, or the first one of all when there is glass on each. The lines
+  of sight come first, in the order above, and the arc comes last.
+- Both sides know the whole map, so the reason for refusing a throw gives nothing away.
+
 Sight MUST be mutual and MUST use whole numbers only. `visible_from` and `sight_lines` MUST
 agree. A level number MUST NOT be used to work out a height.
 
@@ -62,6 +76,7 @@ there a floor? Ground, walls and floors of all levels end up in the same slices.
 A line passes through a few slices, and in each it can hit only certain bits. Those depend on the
 way to the other tile and on the difference between the eyes, so the engine works them out once
 and remembers them. The line is clear when none of its bits is set.
+An arc passes through the same tiles as a straight line. Only its heights differ.
 
 A look around asks two quick questions first. Is anything in the way at any height between the two
 pairs of eyes? If not, the line is clear. Does a wall fill all of that height? Then it is blocked.

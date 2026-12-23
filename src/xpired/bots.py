@@ -13,6 +13,7 @@ from xpired.battle import (
     ShotOdds,
     Unit,
     blast_tiles,
+    can_throw,
     has_shot,
     shot_odds,
 )
@@ -200,6 +201,8 @@ class Bot:
         for enemy in view.enemies:
             at = enemy.position
             if distance_squared(unit.position, at) > grenade.reach**2 or at not in view.sight:
+                continue
+            if not can_throw(view.map, unit.position, at):
                 continue
             blast = blast_tiles(view.map, at, grenade.blast)
             if friends & blast:
