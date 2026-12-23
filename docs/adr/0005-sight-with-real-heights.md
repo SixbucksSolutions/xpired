@@ -57,8 +57,9 @@ A grenade needs an open way to a tile that somebody on its side sees:
   thrower's eyes to a point above the middle of the way, and straight down from there to eye height
   above the target. That point is `throw_height` above the higher of the two tiles. Whatever blocks a
   line of sight blocks an arc too, and so does a ceiling.
-- With 18, an arc gets over a house with one floor that is 3 tiles deep and has a low wall around its
-  roof. It does not get over a house with two floors, unless that is only 1 tile deep.
+- That height is 24, or three storeys, which is about as high as a hand grenade really flies. With
+  the reach of a frag grenade, an arc gets over a house with one floor that is up to 6 tiles deep,
+  or 4 with a low wall around its roof. It gets over two floors only if the house is up to 2 deep.
 - Glass on the way breaks before the grenade explodes, by the same rules as for a shot. The grenade
   takes the first way without glass, or the first one of all when there is glass on each. The lines
   of sight come first, in the order above, and the arc comes last.

@@ -136,10 +136,9 @@ RULES = Rules(
     eye_height=6,
     lean_height=HIGH,
     glass_height=HIGH,
-    # Enough to get over a house with one floor that is 3 tiles deep and has a low wall around its
-    # roof, or 5 deep without one. A house with two floors is 16 high, and an arc is lower than that
-    # when it gets there, unless the house is only 1 tile deep.
-    throw_height=2 * STOREY + 2,
+    # A hand grenade really flies about this high. It gets over a house with one floor that is 6
+    # tiles deep, or 4 with a low wall around its roof, and over one with two floors that is 2 deep.
+    throw_height=3 * STOREY,
     blast_height=STOREY,
     fall_damage=2,
     fall_height=STOREY,

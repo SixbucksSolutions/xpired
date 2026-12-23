@@ -87,7 +87,7 @@ OTHER = Rules(
 # Raise the version in `rules.py` whenever something about the balance changes, and then record
 # both of these again.
 VERSION = 3
-FINGERPRINT = "ef00258598e48406"
+FINGERPRINT = "981927ad470455c9"
 
 
 def test_the_version_goes_up_when_the_balance_changes() -> None:

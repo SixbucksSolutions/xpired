@@ -87,9 +87,9 @@ def test_a_grenade_flies_over_one_floor_and_not_over_two() -> None:
         assert not can_throw(high, one, other)
 
 
-@pytest.mark.parametrize("wide", [2, 3, 4, 5])
-def test_a_house_with_two_floors_is_too_high_however_narrow_it_is(wide: int) -> None:
-    for floors in (1, 2):
+@pytest.mark.parametrize("wide", [1, 2, 3, 6])
+def test_only_a_narrow_house_with_two_floors_is_low_enough(wide: int) -> None:
+    for floors, most in ((1, 6), (2, 2), (3, 0)):
         block = [crate(x + 1, x, 0, floors * STOREY) for x in range(4, 4 + wide)]
         battle_map = BattleMap(field(*block, height=1))
         ways = [
@@ -98,7 +98,7 @@ def test_a_house_with_two_floors_is_too_high_however_narrow_it_is(wide: int) -> 
             for east in range(4 + wide, 12)
             if east - west <= FRAG.reach
         ]
-        assert any(ways) == (floors == 1)
+        assert any(ways) == (wide <= most)
 
 
 def test_a_ceiling_stops_a_grenade() -> None:
