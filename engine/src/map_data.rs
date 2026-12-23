@@ -5,6 +5,22 @@
 
 use serde::{Deserialize, Serialize};
 
+// Heights share one scale, whether they belong to the ground, an obstacle or a pair of eyes.
+pub const LOW: i32 = 4;
+pub const HIGH: i32 = 8;
+/// From one floor of a building to the next.
+pub const STOREY: i32 = 8;
+
+// What the cover of an obstacle takes off the chance to hit somebody behind it.
+pub const POOR_COVER: i32 = 10;
+pub const LOW_COVER: i32 = 20;
+pub const HIGH_COVER: i32 = 40;
+
+// What it takes to break an obstacle.
+pub const ANYTHING: i32 = 0;
+pub const EXPLOSIONS: i32 = 1;
+pub const UNBREAKABLE: i32 = 2;
+
 /// North, east, south and west. A slope names its direction by its place in this list.
 pub const DIRECTIONS: [(i32, i32); 4] = [(0, -1), (1, 0), (0, 1), (-1, 0)];
 pub const DIAGONALS: [(i32, i32); 4] = [(1, -1), (1, 1), (-1, 1), (-1, -1)];
@@ -42,8 +58,8 @@ impl From<Position> for (i32, i32, i32) {
 }
 
 /// The west (axis 0) or north (axis 1) side of a tile, so that every edge has one name.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
-#[serde(from = "(i32, i32, i32, usize)")]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(from = "(i32, i32, i32, usize)", into = "(i32, i32, i32, usize)")]
 pub struct Edge {
     pub x: i32,
     pub y: i32,
@@ -75,7 +91,13 @@ impl From<(i32, i32, i32, usize)> for Edge {
     }
 }
 
-#[derive(Clone, Debug, Deserialize)]
+impl From<Edge> for (i32, i32, i32, usize) {
+    fn from(edge: Edge) -> Self {
+        (edge.x, edge.y, edge.level, edge.axis)
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct TerrainType {
     pub letter: char,
@@ -85,8 +107,11 @@ pub struct TerrainType {
 }
 
 /// One place to stand on or look at. It is saved as a list of these fields.
-#[derive(Clone, Copy, Debug, Deserialize)]
-#[serde(from = "(i32, i32, i32, char, i32, usize, i32)")]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(
+    from = "(i32, i32, i32, char, i32, usize, i32)",
+    into = "(i32, i32, i32, char, i32, usize, i32)"
+)]
 pub struct Tile {
     pub at: Position,
     pub terrain: char,
@@ -110,7 +135,14 @@ impl From<(i32, i32, i32, char, i32, usize, i32)> for Tile {
     }
 }
 
-#[derive(Clone, Debug, Deserialize)]
+impl From<Tile> for (i32, i32, i32, char, i32, usize, i32) {
+    fn from(tile: Tile) -> Self {
+        let Position { x, y, level } = tile.at;
+        (x, y, level, tile.terrain, tile.height, tile.up, tile.rise)
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ObstacleData {
     pub id: u32,
@@ -127,7 +159,7 @@ pub struct ObstacleData {
     pub edge: Option<Edge>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Link {
     pub a: Position,
@@ -136,7 +168,7 @@ pub struct Link {
     pub cost: u32,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Structure {
     pub name: String,
@@ -147,7 +179,7 @@ pub struct Structure {
     pub needs: usize,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct MapData {
     pub name: String,
