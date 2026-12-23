@@ -65,6 +65,8 @@ that is only about speed or structure MUST NOT change a single battle.
 
 - Stay in your worktree. Commit in small steps to your own branch, and do not push, merge or
   rebase unless you are asked to.
+- Do not use `git stash`. All worktrees share one list of stashes, so one agent can get the changes of
+  another. Commit unfinished work to your branch instead.
 - Write a test for every rule, and see it fail before the rule exists. Do not weaken a test to make
   it pass. If a rule changed on purpose, say which tests had to change and why.
 - Prefer the simplest code that does the job, and delete what your change makes unnecessary.
