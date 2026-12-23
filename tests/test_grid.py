@@ -5,9 +5,10 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from helpers import crate, field, ground, ladder, wall
+from landscapes import with_floors
 from xpired.battle_map import BattleMap
 from xpired.bots import play
-from xpired.drawing import DEEP_SNOW, GRASS, LADDER_COST, MUD, Building, to_map
+from xpired.drawing import DEEP_SNOW, GRASS, LADDER_COST, MUD, WATER, Building, to_map
 from xpired.map_data import (
     HIGH,
     HIGH_COVER,
@@ -15,6 +16,7 @@ from xpired.map_data import (
     LOW_COVER,
     WEST_EDGE,
     Edge,
+    MapData,
     Position,
     Tile,
 )
@@ -133,3 +135,62 @@ def test_destroying_a_wall_opens_sight_and_movement() -> None:
     assert battle_map.damage(5, 3) == 0
     assert battle_map.sight.can_see(ground(2, 5), ground(8, 5))
     assert battle_map.paths.step_cost(ground(4, 5), ground(5, 5)) == STEP_COST
+
+
+def test_the_only_way_out_is_over_a_low_wall() -> None:
+    def reach(way_out: str) -> dict[Position, int]:
+        """List what it costs to get from the west end of two tiles between walls and water."""
+        rows = ["......", f"{WATER}.....", WATER * 3 + "..."]
+        blank = " " * 13
+        marks = [blank, blank, "   - -       ", f"      {way_out}      ", blank, blank, blank]
+        paths = BattleMap(to_map("Shut in", rows, marks)).paths
+        return {tile: cost for tile, (cost, _) in paths.reach(ground(1, 1)).items()}
+
+    inside = {ground(1, 1): 0, ground(2, 1): STEP_COST}
+    assert reach("|") == inside
+    over_the_wall = reach("f")
+    assert over_the_wall[ground(3, 1)] == STEP_COST + VAULT_COST
+    assert len(over_the_wall) == len(inside) + 6 + 3 + 3
+
+
+@pytest.mark.parametrize(("walls", "straight"), [(3, True), (5, False)])
+def test_the_cheapest_way_wins_and_not_the_shortest(walls: int, *, straight: bool) -> None:
+    fences = [wall(x, Edge(x, 5, 0, WEST_EDGE), LOW) for x in range(3, 3 + walls)]
+    start, end = ground(2, 5), ground(2 + walls, 5)
+    reach = BattleMap(field(*fences)).paths.reach(start)
+    rows: set[int] = set()
+    tile: Position | None = end
+    while tile:
+        rows.add(tile.y)
+        tile = reach[tile][1]
+    assert (rows == {5}) == straight
+    # Going around takes one more step at each end.
+    around = (walls + 2) * STEP_COST
+    assert reach[end][0] == (walls * VAULT_COST if straight else around)
+
+
+def with_links_reversed(data: MapData) -> MapData:
+    """List the links backward. A building names its links by their place in that list."""
+    last = len(data.links) - 1
+    buildings = (
+        replace(each, links=tuple(last - number for number in each.links))
+        for each in data.structures
+    )
+    return replace(data, links=data.links[::-1], structures=tuple(buildings))
+
+
+def test_the_order_of_units_and_links_changes_nothing_about_a_battle() -> None:
+    for seed in range(2):
+        setup = new_battle(seed)
+        backward = replace(setup, map=with_links_reversed(setup.map), units=setup.units[::-1])
+        assert play(backward).events[1:] == play(setup).events[1:]
+
+
+def test_the_order_of_links_changes_nothing_about_paths_and_sight() -> None:
+    data = with_floors(generate(0).map)
+    assert len(data.links) > 1
+    battle_map, backward = BattleMap(data), BattleMap(with_links_reversed(data))
+    for link in data.links:
+        for end in (link.a, link.b):
+            assert battle_map.paths.reach(end) == backward.paths.reach(end)
+            assert battle_map.sight.visible_from(end, 9) == backward.sight.visible_from(end, 9)
