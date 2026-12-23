@@ -4,7 +4,7 @@ The same setup and orders always produce the same events. Nothing here draws
 anything or decides what a unit should do.
 """
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, replace
 from math import isqrt
 
@@ -95,6 +95,10 @@ class Unit:
 
 @dataclass(frozen=True, slots=True)
 class ShotOdds:
+    """The line a shot takes, and what that means for it."""
+
+    start: Position
+    end: Position
     chance: int
     cover: int
     cover_owner: int | None
@@ -117,8 +121,16 @@ def shot_odds(
     *,
     reaction: bool = False,
 ) -> ShotOdds:
-    """Work out the chance to hit between two tiles, ignoring whether the shooter can see."""
-    cover, owner = battle_map.cover(target, start)
+    """Work out the chance to hit between two tiles, ignoring whether the shooter can see.
+
+    Of all open lines, the shooter takes the first one that leaves the target the least cover. Cover
+    counts from where that line starts, which can be a tile the shooter leans into. Distance and
+    height count from the tile where the shooter stands.
+    """
+    lines = battle_map.sight.sight_lines(start, target) or ((start, target),)
+    covers = [battle_map.cover(target, line[0]) for line in lines]
+    best = min(range(len(lines)), key=lambda index: covers[index][0])
+    cover, owner = covers[best]
     distance = isqrt(distance_squared(start, target))
     weapon, rules = shooter.weapon, battle_map.rules
     chance = shooter.aim + weapon.aim - cover
@@ -131,7 +143,28 @@ def shot_odds(
         chance = chance * rules.reaction_percent // 100
     chance = max(rules.lowest_chance, min(rules.highest_chance, chance))
     # Poor cover, such as a wire fence, does not keep anybody from being flanked.
-    return ShotOdds(chance, cover, owner, flanked=cover < rules.low_cover)
+    return ShotOdds(*lines[best], chance, cover, owner, flanked=cover < rules.low_cover)
+
+
+def can_throw(battle_map: BattleMap, start: Position, at: Position) -> bool:
+    """Say whether a grenade can fly from one tile to another.
+
+    It goes along any line of sight, or in an arc over what is in the way.
+    """
+    return battle_map.sight.can_see(start, at) or battle_map.sight.clear_arc(start, at)
+
+
+def glass_in_the_way(battle_map: BattleMap, start: Position, at: Position) -> tuple[int, ...]:
+    """Return the IDs of what a grenade shatters on its way.
+
+    It takes the first way without any glass, or the first one of all. The lines of sight come
+    first, in their own order, and then the arc.
+    """
+    sight = battle_map.sight
+    ways = [sight.shattered_by(*line) for line in sight.sight_lines(start, at)]
+    if sight.clear_arc(start, at):
+        ways.append(sight.shattered_by(start, at, in_an_arc=True))
+    return min(ways, key=bool)
 
 
 def critical_chance(rules: Rules, shooter: UnitSetup, odds: ShotOdds) -> int:
@@ -139,8 +172,8 @@ def critical_chance(rules: Rules, shooter: UnitSetup, odds: ShotOdds) -> int:
     return shooter.weapon.critical + (rules.flank_critical_bonus if odds.flanked else 0)
 
 
-def blast_tiles(battle_map: BattleMap, center: Position, limit: int) -> set[Position]:
-    """List the tiles an explosion reaches: on its own level and at about the same height."""
+def _tiles_in_reach(battle_map: BattleMap, center: Position, limit: int) -> set[Position]:
+    """List the tiles close enough to an explosion and at about its height, on any level."""
     reach = isqrt(limit)
     tiles = battle_map.tiles
     height, reach_up = tiles[center].middle, battle_map.rules.blast_height
@@ -149,9 +182,61 @@ def blast_tiles(battle_map: BattleMap, center: Position, limit: int) -> set[Posi
         for dy in range(-reach, reach + 1)
         for dx in range(-reach, reach + 1)
         if dx * dx + dy * dy <= limit
-        and (tile := Position(center.x + dx, center.y + dy, center.level)) in tiles
+        for level in range(battle_map.levels)
+        if (tile := Position(center.x + dx, center.y + dy, level)) in tiles
         and abs(tiles[tile].middle - height) < reach_up
     }
+
+
+def blast_tiles(battle_map: BattleMap, center: Position, limit: int) -> set[Position]:
+    """List the tiles where an explosion hurts people.
+
+    Whatever would block a line of sight from there protects them, and nobody can lean away from it.
+    """
+    return {
+        tile
+        for tile in _tiles_in_reach(battle_map, center, limit)
+        if battle_map.sight.clear_line(center, tile)
+    }
+
+
+def obstacles_in_blast(battle_map: BattleMap, center: Position, grenade: Grenade) -> list[int]:
+    """List the IDs of the obstacles that an explosion damages, from the lowest to the highest."""
+    tiles = {
+        tile
+        for tile in _tiles_in_reach(battle_map, center, grenade.wall_blast)
+        if tile.level == center.level or battle_map.sight.can_see(center, tile)
+    }
+
+    def touches(x: int, y: int, level: int) -> bool:
+        return Position(x, y, level) in tiles
+
+    return sorted(
+        obstacle.id
+        for obstacle in battle_map.obstacles.values()
+        if obstacle.toughness <= EXPLOSIONS
+        and any(
+            touches(edge.x, edge.y, edge.level)
+            or touches(edge.x - (edge.axis == 0), edge.y - (edge.axis == 1), edge.level)
+            for edge in battle_map.edges_of[obstacle.id]
+        )
+    )
+
+
+def hurt_by(
+    battle_map: BattleMap, center: Position, grenade: Grenade, people: Collection[Position]
+) -> set[Position]:
+    """Return who a grenade would hurt, after it has broken what it can."""
+    near = _tiles_in_reach(battle_map, center, grenade.blast).intersection(people)
+    hurt = near & blast_tiles(battle_map, center, grenade.blast)
+    broken = [
+        obstacle
+        for obstacle in obstacles_in_blast(battle_map, center, grenade)
+        if battle_map.obstacle_hp[obstacle] <= grenade.wall_damage
+    ]
+    if hurt == near or not broken:
+        return hurt
+    return near & blast_tiles(battle_map.without(broken), center, grenade.blast)
 
 
 def landing(battle_map: BattleMap, start: Position, taken: frozenset[Position]) -> Position:
@@ -238,9 +323,7 @@ class Battle:
 
     def submit(self, order: Order, why: str = "") -> list[Event]:
         """Carry out an order and return what happened. An illegal order changes nothing."""
-        if self.ended:
-            raise IllegalOrderError("The battle is over.")
-        self._check(order)
+        self.check(order)
         start = len(self.events)
         self._record(OrderGiven(self.active, order, why))
         match order:
@@ -269,6 +352,12 @@ class Battle:
             case EndTurn():
                 self._end_turn()
         return self.events[start:]
+
+    def check(self, order: Order) -> None:
+        """Raise an error that says why if an order is not allowed. It changes nothing."""
+        if self.ended:
+            raise IllegalOrderError("The battle is over.")
+        self._check(order)
 
     def _check(self, order: Order) -> None:
         if isinstance(order, EndTurn):
@@ -325,6 +414,9 @@ class Battle:
             raise IllegalOrderError("That tile is too far to throw to.")
         if at not in self.sight[unit.side]:
             raise IllegalOrderError("Nobody on this side can see that tile.")
+        # Both sides know the map, so this tells nobody anything new.
+        if not can_throw(self.map, unit.position, at):
+            raise IllegalOrderError("Something solid is in the way of a throw to that tile.")
 
     def _check_path(self, unit: Unit, path: tuple[Position, ...]) -> None:
         if not path:
@@ -359,6 +451,10 @@ class Battle:
             if self.unit_at(step):
                 return
             unit.position = step
+            enemy = other_side(unit.side)
+            if unit.id in self.spotted[enemy]:
+                # Whoever watches this step knows where it leads, even if that is out of sight.
+                self.last_known[enemy][unit.id] = step
             self._record(UnitMoved(unit.id, step))
             self._refresh_sight()
             if not self._survives_overwatch(unit):
@@ -394,8 +490,6 @@ class Battle:
         unit.ammo -= 1
         weapon = unit.setup.weapon
         odds = shot_odds(self.map, unit.setup, unit.position, target.position, reaction=reaction)
-        line = self.map.sight.sight_line(unit.position, target.position)
-        start, end = line or (unit.position, target.position)
         roll = self._dice.roll(1, 100)
         result: ShotResult = "miss"
         if roll <= odds.chance:
@@ -408,8 +502,8 @@ class Battle:
             ShotFired(
                 unit=unit.id,
                 target=target.id,
-                start=start,
-                end=end,
+                start=odds.start,
+                end=odds.end,
                 reaction=reaction,
                 chance=odds.chance,
                 cover=odds.cover,
@@ -419,7 +513,7 @@ class Battle:
             )
         )
         self._reveal(unit)
-        self._shatter(self.map.sight.shattered_by(start, end), unit)
+        self._shatter(self.map.sight.shattered_by(odds.start, odds.end), unit)
         if odds.cover_owner is not None and (result == "cover" or weapon.tears):
             self._damage_obstacles([odds.cover_owner], weapon.cover_damage, ANYTHING, unit)
         if result in ("cover", "miss"):
@@ -431,7 +525,7 @@ class Battle:
         self._after_losses()
 
     def _shatter(self, obstacles: tuple[int, ...], by: Unit) -> None:
-        """Break everything that a shot went through, however much it could still take."""
+        """Break all glass that a shot or a grenade went through, whatever it could still take."""
         enough = max((self.map.obstacle_hp[obstacle] for obstacle in obstacles), default=0)
         self._damage_obstacles(obstacles, enough, UNBREAKABLE, by)
 
@@ -445,40 +539,36 @@ class Battle:
     def _throw(self, unit: Unit, at: Position) -> None:
         unit.actions = 0
         grenade, unit.grenades = unit.grenades[0], unit.grenades[1:]
-        self._record(GrenadeExploded(unit.id, at, grenade.blast))
-        blast = blast_tiles(self.map, at, grenade.blast)
-        victims = [u for u in self.units.values() if u.alive and u.position in blast]
-        inner = blast_tiles(self.map, at, grenade.wall_blast)
-        self._damage_obstacles(self._obstacles_beside(inner), grenade.wall_damage, EXPLOSIONS, unit)
-        for victim in victims:
+        self._shatter(glass_in_the_way(self.map, unit.position, at), unit)
+        # Break things first, because only what is still there after that protects anybody.
+        obstacles = obstacles_in_blast(self.map, at, grenade)
+        damage = self._damage(obstacles, grenade.wall_damage, EXPLOSIONS)
+        blast = blast_tiles(self.map, at, grenade.blast) & self.map.floors
+        self._record(GrenadeExploded(unit.id, at, tuple(sorted(blast))))
+        self._report(damage, unit)
+        for victim in [u for u in self.units.values() if u.alive and u.position in blast]:
             self._hurt(victim, grenade.damage, unit)
         self._after_losses()
-
-    def _obstacles_beside(self, tiles: set[Position]) -> list[int]:
-        def touches(x: int, y: int, level: int) -> bool:
-            return Position(x, y, level) in tiles
-
-        return [
-            obstacle.id
-            for obstacle in self.map.obstacles.values()
-            if any(
-                touches(edge.x, edge.y, edge.level)
-                or touches(edge.x - (edge.axis == 0), edge.y - (edge.axis == 1), edge.level)
-                for edge in self.map.edges_of[obstacle.id]
-            )
-        ]
 
     def _damage_obstacles(
         self, obstacles: Iterable[int], amount: int, breaks: int, by: Unit
     ) -> None:
+        self._report(self._damage(obstacles, amount, breaks), by)
+
+    def _damage(self, obstacles: Iterable[int], amount: int, breaks: int) -> list[ObstacleDamaged]:
         """Damage every obstacle that is no tougher than what `breaks` can break."""
+        return [
+            ObstacleDamaged(obstacle, amount, self.map.damage(obstacle, amount))
+            for obstacle in obstacles
+            if self.map.obstacles[obstacle].toughness <= breaks
+        ]
+
+    def _report(self, damage: Iterable[ObstacleDamaged], by: Unit) -> None:
+        """Record what was damaged, and what follows when something is gone."""
         destroyed = False
-        for obstacle in obstacles:
-            if self.map.obstacles[obstacle].toughness > breaks:
-                continue
-            left = self.map.damage(obstacle, amount)
-            destroyed = destroyed or left == 0
-            self._record(ObstacleDamaged(obstacle, amount, left))
+        for each in damage:
+            destroyed = destroyed or each.hp == 0
+            self._record(each)
         if destroyed:
             self._refresh_sight()
             self._warn_of_collapse(by)
@@ -642,8 +732,6 @@ class Battle:
                 unit = self.units[event.unit]
                 setup = replace(unit.setup, position=unit.position)
                 return EnemySighted(side, setup, unit.hp, unit.overwatch)
-            case UnitMoved() if self.units[event.unit].side != side:
-                return event if event.to in self.sight[side] else None
             case UnitRevealed() | ShotFired() | GrenadeExploded() | DoorUsed() | DoorBlocked():
                 return event if self._knows(side, event.unit) else replace(event, unit=UNKNOWN_UNIT)
             case UnitKilled():

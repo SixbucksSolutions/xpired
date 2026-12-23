@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { blastRadius } from "../src/attacks.ts";
 import { sameTile } from "../src/command.ts";
 import type { Event, Position } from "../src/events.ts";
 import { parseRecording } from "../src/recording.ts";
@@ -23,7 +22,7 @@ function allOf<Type extends Event["type"]>(type: Type): readonly Extract<Event, 
 void test("Files that are not recordings are refused", () => {
   assert.throws(() => parseRecording("hello"), /Line 1 is not a battle event/u);
   assert.throws(() => parseRecording('{"type":"reloaded","unit":1}'), /not an Xpired recording/u);
-  assert.throws(() => parseRecording(TEXT.replace('"format":12', '"format":8')), /not 8/u);
+  assert.throws(() => parseRecording(TEXT.replace(/"format":\d+/u, '"format":8')), /not 8/u);
 });
 
 void test("The final state matches the recording", () => {
@@ -48,6 +47,36 @@ void test("A side remembers ground it can no longer see", () => {
   assert.ok([...tiles].every((tile) => explored.has(tile)));
 });
 
+function see(gained: readonly number[], lost: readonly number[]): Event {
+  return { type: "sight_changed", side: "soldiers", gained, lost };
+}
+
+void test("An enemy is remembered where it went until somebody sees that it is not there", () => {
+  const { setup } = recording;
+  const alien = setup.units.find(({ side }) => side === "aliens");
+  assert.ok(alien);
+  const { id: unit } = alien;
+  // The tile number of a tile in the first row is its column.
+  const events: Event[] = [
+    ...recording.events.slice(0, 1),
+    see([3], []),
+    { type: "unit_moved", unit, to: [3, 0, 0] },
+    { type: "unit_spotted", side: "soldiers", unit },
+    { type: "unit_moved", unit, to: [4, 0, 0] },
+    { type: "unit_lost", side: "soldiers", unit },
+    see([4], []),
+    see([], [4]),
+  ];
+  function remembered(count: number): readonly Position[] {
+    return [...stateAfter({ events, setup }, count).sight.soldiers.lastSeen.values()];
+  }
+  assert.deepEqual(remembered(5), []);
+  assert.deepEqual(remembered(6), [[4, 0, 0]]);
+  // Once forgotten, it stays forgotten when the tile is out of view again.
+  assert.deepEqual(remembered(7), []);
+  assert.deepEqual(remembered(8), []);
+});
+
 void test("Moments cover the whole battle in order", () => {
   const counts = findMoments(recording).map(({ count }) => count);
   assert.equal(counts.at(-1), recording.events.length);
@@ -62,6 +91,23 @@ void test("A shot stays on screen while its damage plays out", () => {
   assert.ok(index > 0);
   assert.notEqual(currentAttack(recording, index + 1), null);
   assert.equal(currentAttack(recording, 1), null);
+});
+
+void test("An attack that nothing follows is shown before the last moment", () => {
+  for (const type of ["shot_fired", "grenade_exploded"] as const) {
+    const count = recording.events.findIndex((event) => event.type === type) + 1;
+    assert.ok(count > 0);
+    const events = recording.events.slice(0, count);
+    const [shown, last] = findMoments({ ...recording, events }).slice(-2);
+    assert.deepEqual(shown, { count, duration: 900 });
+    assert.deepEqual(last, { count, duration: 0 });
+  }
+  const moved = recording.events.findIndex((event) => event.type === "unit_moved") + 1;
+  const counts = findMoments({ ...recording, events: recording.events.slice(0, moved) });
+  assert.deepEqual(
+    counts.slice(-2).map(({ count }) => count),
+    [moved - 1, moved],
+  );
 });
 
 void test("A person playing is not told whether the enemy sees their soldiers", () => {
@@ -167,11 +213,6 @@ void test("A door says which way it opens", () => {
     ],
     ["north", "south", "west", "east", null],
   );
-});
-
-void test("An explosion is drawn as wide as its blast", () => {
-  assert.equal(blastRadius(4), 2.3);
-  assert.equal(blastRadius(9), 3.3);
 });
 
 void test("Pointing at a tile names what stands on it and its building", () => {

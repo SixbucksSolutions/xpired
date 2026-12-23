@@ -1,7 +1,8 @@
 from collections import Counter, defaultdict
 from collections.abc import Callable
 from dataclasses import replace
-from itertools import product
+from functools import partial
+from itertools import count, pairwise, product
 from pathlib import Path
 from time import process_time
 
@@ -100,7 +101,7 @@ def test_player_learns_nothing_the_soldiers_cannot_see(tmp_path: Path, seed: int
     known = {soldier.id for soldier in setup.units}
     assert known == {1, 2, 3, 4}
     soldiers, visible = set(known), set[int]()
-    for event in learned[1:]:
+    for event, following in pairwise([*learned[1:], None]):
         match event:
             case SightChanged():
                 assert event.side == "soldiers"
@@ -114,7 +115,9 @@ def test_player_learns_nothing_the_soldiers_cannot_see(tmp_path: Path, seed: int
             case UnitMoved() if event.unit not in soldiers:
                 x, y, level = event.to
                 assert event.unit in known
-                assert x + setup.map.width * (y + setup.map.height * level) in visible
+                in_view = x + setup.map.width * (y + setup.map.height * level) in visible
+                # They also watch the step that takes somebody out of view, and none after it.
+                assert in_view or following == UnitLost("soldiers", event.unit)
             case UnitDamaged():
                 assert event.unit in known
             case ShotFired() | DoorUsed() | DoorBlocked():
@@ -235,14 +238,28 @@ def with_ruins(data: MapData) -> MapData:
     return replace(tall, structures=tuple(fragile))
 
 
+def with_three_floors() -> BattleStarted:
+    """Return the first battle on a map with one of the tallest buildings there are."""
+    setups = map(new_battle, count())
+    return next(each for each in setups if any(tile.level == 3 for tile in each.map.tiles))
+
+
 @pytest.mark.timing
 @pytest.mark.parametrize(
-    "change", [unchanged, with_hills, with_floors, with_hills_and_floors, with_ruins]
+    ("start", "change"),
+    [
+        (partial(new_battle, 1), unchanged),
+        (partial(new_battle, 1), with_hills),
+        (partial(new_battle, 1), with_floors),
+        (partial(new_battle, 1), with_hills_and_floors),
+        (partial(new_battle, 1), with_ruins),
+        (with_three_floors, unchanged),
+    ],
 )
 def test_loading_and_starting_stay_under_the_limit(
-    tmp_path: Path, change: Callable[[MapData], MapData]
+    tmp_path: Path, start: Callable[[], BattleStarted], change: Callable[[MapData], MapData]
 ) -> None:
-    setup = new_battle(1)
+    setup = start()
     setup = replace(setup, map=change(setup.map))
     # Nobody can die, so this battle uses every turn the rules allow.
     tough = replace(setup, units=tuple(replace(soldier, hp=500) for soldier in setup.units))

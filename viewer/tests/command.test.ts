@@ -83,8 +83,8 @@ const state: BattleState = {
   rules: RULES,
   side: "soldiers",
   sight: {
-    aliens: { explored: new Set(), spotted: new Set(), tiles: new Set() },
-    soldiers: { explored: new Set(), spotted: new Set([5]), tiles: new Set() },
+    aliens: { explored: new Set(), lastSeen: new Map(), spotted: new Set(), tiles: new Set() },
+    soldiers: { explored: new Set(), lastSeen: new Map(), spotted: new Set([5]), tiles: new Set() },
   },
   turn: 1,
   units: unitAt(5, [5, 0, 1]),
@@ -190,4 +190,17 @@ void test("The next unit is the next one that can act", () => {
   assert.equal(nextUnit(squad, 2), 4);
   assert.equal(nextUnit(squad, 4), 2);
   assert.equal(nextUnit([choicesFor(1, 0)], 1), null);
+});
+
+void test("Of two enemies one above the other, a click picks the one on that floor", () => {
+  const choices = choicesFor(1);
+  const [shot] = choices.shots;
+  assert.ok(shot);
+  const both = { ...choices, shots: [shot, { ...shot, target: 6 }] };
+  const units = new Map([...unitAt(5, [5, 0, 1]), ...unitAt(6, [5, 0, 0])]);
+  const targets = [0, 1, 2].map((level) => {
+    const order = orderAt(both, { ...state, units }, [5, 0, level], false);
+    return order?.type === "shoot" ? order.target : null;
+  });
+  assert.deepEqual(targets, [6, 5, 5]);
 });

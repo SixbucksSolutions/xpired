@@ -1,7 +1,10 @@
 """Who sees whom. The rules are in ADR0005, and `slow_sight.py` is the witness for them."""
 
+import json
 from collections import Counter
 from dataclasses import replace
+from itertools import product
+from pathlib import Path
 
 import pytest
 from hypothesis import given, settings
@@ -11,6 +14,7 @@ import slow_sight
 from helpers import crate, field, ground, ladder, pane, wall, with_tiles
 from landscapes import with_floors, with_hills
 from test_rules import OTHER
+from xpired import codec
 from xpired.battle_map import BattleMap
 from xpired.drawing import GRASS, ROOF
 from xpired.map_data import (
@@ -33,6 +37,7 @@ from xpired.terrain import generate
 SIZE = 7
 SEE_THROUGH = 0
 EAST = 1
+SOUTH = 2
 tiles = st.builds(Position, st.integers(0, SIZE - 1), st.integers(0, SIZE - 1), st.integers(0, 1))
 edges = st.builds(
     Edge,
@@ -164,6 +169,14 @@ def land(
     return BattleMap(replace(field(*obstacles, width=len(heights), height=SIZE), tiles=tiles))
 
 
+def saved_map(name: str) -> tuple[MapData, list[tuple[Position, Position]]]:
+    """Read a map on which the two engines disagreed, and the lines that it was about."""
+    file = Path(__file__).parent.parent / "engine" / "tests" / "saved" / f"{name}.json"
+    load, ask = json.loads(file.read_text(encoding="utf-8"))["questions"]
+    data = codec.decode(MapData, load["map"])
+    return data, [(Position(*a), Position(*b)) for a, b in ask["pairs"]]
+
+
 def upstairs(x: int, y: int) -> Position:
     return Position(x, y, 1)
 
@@ -231,6 +244,36 @@ def test_slope_blocks_with_its_high_side() -> None:
     a, b = ground(1, 3), ground(8, 3)
     for rise, seen in ((6, True), (8, False)):
         assert land([0] * 10, ramps={(4, 0): rise}).sight.can_see(a, b) is seen
+
+
+@pytest.mark.parametrize("ways", list(product((EAST, SOUTH), repeat=2)))
+@pytest.mark.parametrize(("second", "seen"), [(7, True), (8, False), (9, False)])
+def test_nobody_sees_into_a_slope_right_where_another_one_ends(
+    ways: tuple[int, int], second: int, *, seen: bool
+) -> None:
+    # The line rises from 6 to 10. It leaves the first slope at a corner that is 8 high, exactly
+    # where the line is. At the end of the second slope, it is at 9.3.
+    a, b = ground(0, 0), ground(3, 3)
+    heights = {b: (4, 0, 0), ground(1, 1): (6, ways[0], 2), ground(2, 2): (second, ways[1], 2)}
+    data = with_tiles(
+        field(width=4, height=4),
+        lambda tile: Tile(*tile[:4], *heights.get(tile.position, (0, 0, 0))),
+    )
+    battle_map = BattleMap(data)
+    assert slow_sight.sees(battle_map, a, b) is seen
+    assert battle_map.sight.can_see(a, b) is seen
+    assert (b in battle_map.sight.visible_from(a, 9)) is seen
+    assert (a in battle_map.sight.visible_from(b, 9)) is seen
+
+
+def test_nobody_sees_out_of_a_slope_right_where_another_one_begins() -> None:
+    # The Rust engine found this map. Its line is under the high corner of the first slope.
+    data, lines = saved_map("line-between-two-slopes")
+    battle_map = BattleMap(data)
+    for a, b in lines:
+        assert not battle_map.sight.can_see(a, b)
+        assert b not in battle_map.sight.visible_from(a, 11)
+        assert not slow_sight.sees(battle_map, a, b)
 
 
 def test_wall_stands_on_the_higher_side() -> None:
@@ -363,8 +406,18 @@ def test_fast_way_agrees_with_the_witness(data: MapData, choices: st.DataObject)
             sees = slow_sight.sees(battle_map, tile, other)
             assert battle_map.sight.can_see(tile, other) == sees
             assert (other in seen) == (sees and distance_squared(tile, other) <= 25)
-            line = battle_map.sight.sight_line(tile, other)
-            if line:
+            lines = battle_map.sight.sight_lines(tile, other)
+            assert len(lines) == len(set(lines))
+            assert set(lines) == slow_sight.lines(battle_map, tile, other)
+            is_clear = battle_map.sight.clear_arc(tile, other)
+            assert is_clear == slow_sight.clear(battle_map, tile, other, arc=True)
+            assert is_clear == battle_map.sight.clear_arc(other, tile)
+            if is_clear:
+                broken = slow_sight.shattered(battle_map, tile, other, arc=True)
+                in_order = [pane for panes in broken for pane in sorted(panes)]
+                found = battle_map.sight.shattered_by(tile, other, in_an_arc=True)
+                assert list(found) == in_order
+            for line in lines:
                 broken = slow_sight.shattered(battle_map, *line)
                 in_order = [pane for panes in broken for pane in sorted(panes)]
                 assert list(battle_map.sight.shattered_by(*line)) == in_order
@@ -388,6 +441,16 @@ def test_whole_maps_agree_with_the_witness(seed: int) -> None:
                 assert {at for at in near if battle_map.sight.can_see(tile, at)} == sees
 
 
+def test_a_line_between_two_slopes_on_a_whole_map_agrees_with_the_witness() -> None:
+    # On these hills, a line from here gets to a corner between two slopes at exactly their height.
+    battle_map = BattleMap(with_hills(generate(49).map, 49))
+    tile = ground(9, 7)
+    near = {at for at in battle_map.tiles if distance_squared(tile, at) <= 121}
+    sees = {at for at in near if slow_sight.sees(battle_map, tile, at)}
+    assert battle_map.sight.visible_from(tile, 11) == sees
+    assert ground(0, 13) not in sees
+
+
 @pytest.mark.parametrize("apart", [0, 1, 2])
 @pytest.mark.parametrize("floors", [(1,), (1, 2), (2,)])
 def test_people_on_different_floors_do_not_see_each_other(
@@ -408,7 +471,8 @@ def test_people_on_different_floors_do_not_see_each_other(
 
 def test_every_step_leads_to_a_tile_in_view_except_through_a_closed_door() -> None:
     steps: Counter[str] = Counter()
-    for seed in range(2):
+    # Together, these maps have every kind of step.
+    for seed in (0, 7):
         flat = generate(seed).map
         for data in (flat, with_floors(flat)):
             battle_map = BattleMap(data)

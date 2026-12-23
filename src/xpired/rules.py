@@ -63,10 +63,12 @@ class Rules:
       only lean to tiles that are an `easy_step` away.
     - `glass_height` is how far up a wall that is all glass reaches.
 
-    Explosions and buildings that collapse:
+    Grenades, explosions and buildings that collapse:
 
+    - `throw_height` is how high a grenade flies in an arc, counted from the higher one of the two
+      tiles where it starts and lands.
     - `blast_height` limits an explosion. It reaches only tiles that are less than this much higher
-      or lower than the one it is on.
+      or lower than the one it is on, whatever level they are on.
     - `fall_damage` is what somebody loses for each `fall_height` of a fall, rounded down.
     - `collapse_damage` is what somebody loses when a floor or a roof comes down on them.
     - `rubble_height`, `rubble_hp` and `rubble_toughness` describe the rubble that is left. They
@@ -101,6 +103,7 @@ class Rules:
     lean_height: int
     glass_height: int
 
+    throw_height: int
     blast_height: int
     fall_damage: int
     fall_height: int
@@ -112,7 +115,7 @@ class Rules:
 
 # What a new battle starts with.
 RULES = Rules(
-    version=1,
+    version=3,
     actions_per_turn=2,
     close_range=5,
     height_bonus=20,
@@ -133,6 +136,9 @@ RULES = Rules(
     eye_height=6,
     lean_height=HIGH,
     glass_height=HIGH,
+    # A hand grenade really flies about this high. It gets over a house with one floor that is 6
+    # tiles deep, or 4 with a low wall around its roof, and over one with two floors that is 2 deep.
+    throw_height=3 * STOREY,
     blast_height=STOREY,
     fall_damage=2,
     fall_height=STOREY,
@@ -169,6 +175,7 @@ def check_rules(rules: Rules) -> None:
         ("low_cover", "high_cover"),
         ("easy_step", "highest_step"),
         ("easy_step", "cliff_height"),
+        ("eye_height", "throw_height"),
     )
     for low, high in in_order:
         if values[low] > values[high]:

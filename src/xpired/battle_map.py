@@ -1,5 +1,7 @@
 """The battlefield: its current state, with the answers about movement and sight."""
 
+from collections.abc import Iterable
+from copy import copy
 from typing import override
 
 from xpired.grid import Grid
@@ -37,6 +39,20 @@ class BattleMap(Grid):
         self.paths = Paths(self)
         self.sight = Sight(self)
         return rubble
+
+    def without(self, obstacles: Iterable[int]) -> BattleMap:
+        """Return a copy of this map in which some obstacles are gone, to find out what changes."""
+        other = copy(self)
+        other.obstacles = dict(self.obstacles)
+        other.obstacle_hp = dict(self.obstacle_hp)
+        other.open_doors = set(self.open_doors)
+        other.blocked = set(self.blocked)
+        other.barriers = dict(self.barriers)
+        other.paths = Paths(other)
+        other.sight = Sight(other)
+        for obstacle in obstacles:
+            other.damage(obstacle, self.obstacle_hp[obstacle])
+        return other
 
     def _forget_around(self, obstacle_id: int) -> None:
         self.paths.forget()

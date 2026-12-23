@@ -104,7 +104,7 @@ TRAIN_STATION = draw(
     "Train station",
     """
   +-+w+-+<+-+w+-+
- .|x  |     |  c|L
+ .|x  |     |  c|.
   +   +     +   +
  .(   w  j      |.
   +-+g+<+-+g+-+(+
@@ -114,6 +114,7 @@ TRAIN_STATION = draw(
 + + + + + + + + + +
 """,
     roof=True,
+    steep=True,
 )
 
 TOWN_HALL = draw(

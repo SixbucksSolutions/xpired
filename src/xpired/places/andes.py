@@ -38,7 +38,7 @@ VILLAGE_CHURCH = draw(
     +     +
  . .wp   pw. .
     +     +
- . L#p   p#. .
+ . .#p   p#. .
 +s+ +#+)+#.s+s+
 s. . . . . I .s
 +     .       +
@@ -50,6 +50,7 @@ s8 . . . . . 8s
 +s+s+s+ +s+s+s+
 """,
     roof=True,
+    steep=True,
 )
 
 WEAVING_WORKSHOP = draw(
@@ -82,12 +83,13 @@ STONE_STOREHOUSE = draw(
 +     +     +     +
 |           |     (
 +-+(+-+-+(+-+-+(+-+
- L . . . . . . . .
+ . . . . . . . . .
 +s+s+s+ +s+s.s+s+s+
  . . . . . . k . .
 +s+s+s+s+s+s+ +s+s+
 """,
     roof=True,
+    steep=True,
 )
 
 HERDER_HUT = draw(
@@ -98,19 +100,20 @@ HERDER_HUT = draw(
 +     +s+ . +s+
 w      . . h .s
 +-+ +-+       +
- L . .s. . . .s
+ . . .s. . . .s
 + . + +s+     +
  . E . .s. . .s
 + + + + +s+ +s+
 """,
     roof=True,
+    steep=True,
 )
 
 GRAIN_MILL = draw(
     "Grain mill",
     """
 + + + + + + +
- . Ls~s. . .
+ . .s~s. . .
   +-+-+w+-+
  .|0     P|.
   +       +
@@ -124,6 +127,7 @@ GRAIN_MILL = draw(
 + + + + + + +
 """,
     roof=True,
+    steep=True,
 )
 
 TERRACED_SLOPE = draw(

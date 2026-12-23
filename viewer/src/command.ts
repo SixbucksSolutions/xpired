@@ -1,4 +1,4 @@
-import type { Edge, Order, Position, UnitChoices } from "./events.ts";
+import type { Edge, Order, Position, ThrowGrenade, UnitChoices } from "./events.ts";
 import type { BattleState, Obstacle } from "./state.ts";
 
 export function sameTile(one: Position, other: Position): boolean {
@@ -17,17 +17,27 @@ export function pathTo({ steps }: UnitChoices, tile: Position): readonly Positio
   return path;
 }
 
-/** Return the shot a unit has at whoever stands on a tile, whichever floor is showing. */
+/**
+ * Return the shot a unit has at whoever stands on a tile, whichever floor is showing. When two
+ * stand one above the other, it is the one on that floor.
+ */
 export function shotAt(
   { shots }: UnitChoices,
   { units }: BattleState,
-  [x, y]: Position,
+  tile: Position,
 ): UnitChoices["shots"][number] | null {
-  const shot = shots.find(({ target }) => {
+  const there = shots.filter(({ target }) => {
     const position = units.get(target)?.position;
-    return position?.[0] === x && position[1] === y;
+    return position?.[0] === tile[0] && position[1] === tile[1];
   });
-  return shot ?? null;
+  const here = there.find(({ target }) => units.get(target)?.position[2] === tile[2]);
+  return here ?? there[0] ?? null;
+}
+
+/** Return the order that throws a grenade at a tile, or null if it is not offered. */
+export function throwAt({ unit, throws }: UnitChoices, tile: Position): ThrowGrenade | null {
+  const offered = throws.some((at) => sameTile(at, tile));
+  return offered ? { type: "throw_grenade", unit, at: tile } : null;
 }
 
 /** Turn a click on a tile into an order, or null when it does not mean one. */
@@ -37,11 +47,9 @@ export function orderAt(
   tile: Position,
   throwing: boolean,
 ): Order | null {
-  const { unit, throws } = choices;
+  const { unit } = choices;
   if (throwing) {
-    return throws.some((at) => sameTile(at, tile))
-      ? { type: "throw_grenade", unit, at: tile }
-      : null;
+    return throwAt(choices, tile);
   }
   const shot = shotAt(choices, state, tile);
   if (shot !== null) {

@@ -2,6 +2,7 @@ import "./style.css";
 
 import { fightBattle, listGames, loadGame, startGame } from "./engine.ts";
 import { attempt, page } from "./page.ts";
+import { changeFloor } from "./panels.ts";
 import {
   clickMap,
   current,
@@ -15,7 +16,6 @@ import {
   select,
   selectNext,
   show,
-  showLevel,
   skip,
   toggleThrow,
 } from "./session.ts";
@@ -94,7 +94,15 @@ const KEYS: ReadonlyMap<string, () => void> = new Map([
   [
     "f",
     (): void => {
-      showLevel(page.level.value === "0" ? 1 : 0);
+      changeFloor(page.level, 1);
+      show();
+    },
+  ],
+  [
+    "v",
+    (): void => {
+      changeFloor(page.level, -1);
+      show();
     },
   ],
   [

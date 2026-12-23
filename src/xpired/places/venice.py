@@ -31,10 +31,10 @@ PALACE = draw(
 w   (. . W . L|   w
 +-+ +-+w+ +w+-+ +-+
 wQ    |j         x|
-+     +     +     +
-|          M|  d  w
-+     +     +     +
-|  d  |I   I|     |
++     + ^   +     +
+|        U M|  d  w
++     + ^   +     +
+|  d  |I U I|     |
 +     +     +     +
 w    u|     |x    w
 +w+-+w+w+(+w+w+-+w+
@@ -42,6 +42,25 @@ w    u|     |x    w
       +i+ +i+
  ~ N ~ ~i.i~ ~ N ~
         + +
+""",
+    """
++-+-+         +-+-+
+|u  |. . . . .|  x|
++   +         +   +
+w   w. . . . .w   w
++-+(+-+w+-+w+-+(+-+
+w     |     |     w
++     +     +     +
+|     (  :  (     |
++     +     +     +
+w  u  |  :  |Q    w
++     +     +     +
+|x    |     |x   d|
++w+-+w+w+w+w+w+-+w+
+ . . . . . . . . .
++ + + + + + + + + +
+ . . . . . . . . .
++ + + + + + + + + +
 """,
     roof=True,
 )
@@ -92,7 +111,7 @@ FISH_HALL = draw(
 + +s+s+ + + + +
  I   3 I     I|.
 +             +
-s        c    |L
+s        c    |.
 +             +
  I 3   I   n I|.
 +             +
@@ -104,13 +123,14 @@ s        c    |L
         + + +
 """,
     roof=True,
+    steep=True,
 )
 
 BOATYARD = draw(
     "Boatyard",
     """
 + .s.s+s+y+w+y+ +y+
-s. E E Lyx       ?y
+s. E E .yx       ?y
 + .     +         +
 s. N . .y    N    w
 +       +         +
@@ -126,6 +146,7 @@ s. N . .y  I   I  y
 + + + + + + + + + +
 """,
     roof=True,
+    steep=True,
 )
 
 GLASS_WORKSHOP = draw(
@@ -236,7 +257,7 @@ NARROW_HOUSE = draw(
   +     +
  .w    Q|
   + +-+-+
- L|     |
+ .|     |
   +     +
  .w  d  w
   +     +
@@ -246,11 +267,13 @@ NARROW_HOUSE = draw(
     + +
 """,
     roof=True,
+    steep=True,
 )
 
 THEME = Theme(
     main=(PALACE, ARCADE, FISH_HALL, BOATYARD, WASHDAY_ALLEY, BRIDGE_CORNER),
     others=(
+        PALACE,
         ARCADE,
         FISH_HALL,
         WASHDAY_ALLEY,

@@ -11,7 +11,7 @@ import pytest
 from helpers import battle, crate, field, ground, pane, unit, wall
 from test_collapse import TARGET, village
 from xpired import codec
-from xpired.battle import Battle, blast_tiles, first_difference, replay, shot_odds
+from xpired.battle import Battle, blast_tiles, can_throw, first_difference, replay, shot_odds
 from xpired.battle_map import BattleMap
 from xpired.bots import CAREFUL, Bot, play, view_for
 from xpired.drawing import (
@@ -20,6 +20,7 @@ from xpired.drawing import (
     GRASS,
     LADDER_COST,
     PARAPET,
+    STAIRS_COST,
     TERRAIN,
     WALLS,
     to_map,
@@ -73,6 +74,7 @@ OTHER = Rules(
     eye_height=5,
     lean_height=4,
     glass_height=5,
+    throw_height=9,
     blast_height=5,
     fall_damage=1,
     fall_height=4,
@@ -84,8 +86,8 @@ OTHER = Rules(
 
 # Raise the version in `rules.py` whenever something about the balance changes, and then record
 # both of these again.
-VERSION = 1
-FINGERPRINT = "2afd0825204ea7ee"
+VERSION = 3
+FINGERPRINT = "981927ad470455c9"
 
 
 def test_the_version_goes_up_when_the_balance_changes() -> None:
@@ -100,6 +102,7 @@ def test_the_version_goes_up_when_the_balance_changes() -> None:
         PARAPET,
         FEWEST_SUPPORTS,
         LADDER_COST,
+        STAIRS_COST,
     )
     found = sha256(json.dumps(codec.encode(balance)).encode()).hexdigest()[:16]
     assert (RULES.version, found) == (VERSION, FINGERPRINT), (
@@ -190,6 +193,11 @@ def shattered(rules: Rules) -> tuple[int, ...]:
     return duel(rules, glass).map.sight.shattered_by(ground(1, 5), ground(8, 5))
 
 
+def throws_over_a_tower(rules: Rules) -> bool:
+    towers = (crate(y + 1, 4, y, 3 * HIGH) for y in range(12))
+    return can_throw(duel(rules, *towers).map, ground(1, 5), ground(7, 5))
+
+
 def tiles_in_a_blast(rules: Rules) -> int:
     return len(blast_tiles(on_land(rules, "+4").map, ground(0, 0), 4))
 
@@ -250,6 +258,7 @@ EFFECTS: list[tuple[str, int, Question, object, object]] = [
     ("lean_height", 9, sees_around(HIGH), True, False),
     ("lean_height", 7, sees_around(7), False, True),
     ("glass_height", 5, shattered, (1,), ()),
+    ("throw_height", 40, throws_over_a_tower, False, True),
     ("blast_height", 3, tiles_in_a_blast, 2, 1),
     ("fall_damage", 3, after_a_collapse, COLLAPSED, (6, *COLLAPSED[1:])),
     ("fall_height", 4, after_a_collapse, COLLAPSED, (5, *COLLAPSED[1:])),
@@ -334,6 +343,7 @@ def test_nothing_reads_the_version() -> None:
         {"low_cover": 50},
         {"easy_step": 5},
         {"easy_step": 9, "highest_step": 9},
+        {"throw_height": 5},
         {"rubble_toughness": 3},
     ],
 )

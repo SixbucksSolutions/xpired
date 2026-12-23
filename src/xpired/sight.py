@@ -77,6 +77,37 @@ def _route(dx: int, dy: int) -> tuple[int, tuple[_Step, ...]]:
     return end, (*steps, _Step(x, y, before, way_in, end, (0, 0)))
 
 
+@cache
+def _arc(dx: int, dy: int) -> tuple[int, tuple[_Step, ...]]:
+    """List the same tiles for an arc, whose middle is always the end of a step.
+
+    That is where it stops rising. It is above the middle of a tile or of a side, or a corner.
+    """
+    end, route = _route(dx, dy)
+    middle = end // 2
+    steps: list[_Step] = []
+    for step in route:
+        if step.time_in < middle < step.time_out:
+            steps.append(step._replace(time_out=middle, way_out=(0, 0)))
+            steps.append(step._replace(time_in=middle, way_in=(0, 0)))
+        else:
+            steps.append(step)
+    return end, tuple(steps)
+
+
+def _climb(time: int, end: int, rise: int, peak: int | None) -> int:
+    """Return how far above its start a line is at some time, multiplied by `end`.
+
+    With a peak, it goes straight up to that height until half of the time has passed, and then
+    straight on to its end.
+    """
+    if peak is None:
+        return rise * time
+    if 2 * time <= end:
+        return peak * 2 * time
+    return peak * end + (rise - peak) * (2 * time - end)
+
+
 class _Hits(NamedTuple):
     """What a line touches in one tile and on its way out of it, as bits in a slice.
 
@@ -90,9 +121,10 @@ class _Hits(NamedTuple):
 
 
 @cache
-def _hits(dx: int, dy: int, rows: int) -> tuple[_Hits, ...]:
+def _hits(dx: int, dy: int, rows: int, *, in_an_arc: bool) -> tuple[_Hits, ...]:
     """List what a line touches, for every step of its route."""
-    return tuple(_hits_of(step, rows) for step in _route(dx, dy)[1])
+    steps = _arc(dx, dy)[1] if in_an_arc else _route(dx, dy)[1]
+    return tuple(_hits_of(step, rows) for step in steps)
 
 
 def _hits_of(step: _Step, rows: int) -> _Hits:
@@ -134,16 +166,19 @@ class _Line(NamedTuple):
 
 
 @cache
-def _line(dx: int, dy: int, rise: int, rows: int) -> _Line:
-    """Prepare a line to eyes that are higher than those at its start by `rise`."""
-    end, steps = _route(dx, dy)
-    hits = _hits(dx, dy, rows)
+def _line(dx: int, dy: int, rise: int, rows: int, peak: int | None = None) -> _Line:
+    """Prepare a line to eyes that are higher than those at its start by `rise`.
+
+    With a peak, it is an arc that gets that much higher than the eyes at its start.
+    """
+    end, steps = _route(dx, dy) if peak is None else _arc(dx, dy)
+    hits = _hits(dx, dy, rows, in_an_arc=peak is not None)
     checks: dict[int, int] = {}
     pairs: list[tuple[int, int, int]] = []
     enters = 0
     for number, (floor, edges, other) in enumerate(hits):
-        leaves = rise * steps[number].time_out
-        low, high = (enters, leaves) if rise > 0 else (leaves, enters)
+        leaves = _climb(steps[number].time_out, end, rise, peak)
+        low, high = (enters, leaves) if enters < leaves else (leaves, enters)
         for height in range(low // end + 1, -(-high // end)):
             checks[height] = checks.get(height, 0) | floor
         height = leaves // end
@@ -151,9 +186,11 @@ def _line(dx: int, dy: int, rise: int, rows: int) -> _Line:
             pairs.append((height, edges, other))
         elif edges:
             checks[height] = checks.get(height, 0) | edges
-        if edges and rise and leaves == height * end:
-            # Here it could slip through exactly where two floors meet.
-            pairs.append((height, floor, hits[number + 1].floor))
+        if edges and leaves == height * end:
+            goes_on = _climb(steps[number + 1].time_out, end, rise, peak) - leaves
+            if goes_on * (leaves - enters) > 0:
+                # Here it could slip through exactly where two floors meet.
+                pairs.append((height, floor, hits[number + 1].floor))
         enters = leaves
     return _Line(tuple(checks.items()), tuple(pairs))
 
@@ -232,7 +269,7 @@ class Sight:
         self._slope_slices: dict[int, int] = {}
         self._between: dict[tuple[int, int], _Between] = {}
 
-        self._lines: dict[tuple[Position, Position], tuple[Position, Position] | None] = {}
+        self._lines: dict[tuple[Position, Position], tuple[tuple[Position, Position], ...]] = {}
         self._visible: dict[tuple[Position, int], frozenset[Position]] = {}
         self._straight: dict[tuple[Position, int], frozenset[Position]] = {}
         # The edges that changed since a straight view was worked out, as bits in a slice.
@@ -255,11 +292,14 @@ class Sight:
         around = ((0, 0), *DIRECTIONS, *DIAGONALS)
         for at, tile in tiles.items():
             x, y, level = at
-            # Ground counts only next to a floor, where a line could slip through between them.
+            # Ground counts only next to a floor or a slope, where a line could slip through between
+            # the two.
             if not level and not any(
                 (x + dx, y + dy, on) in tiles for dx, dy in around for on in upper
             ):
-                continue
+                near = (tiles.get(Position(x + dx, y + dy, 0)) for dx, dy in around)
+                if not any(ground and ground.rise for ground in near):
+                    continue
             if tile.rise:
                 self._slopes.setdefault((x, y), []).append((level, tile))
             slices = self._slope_slices if tile.rise else self._slices
@@ -302,7 +342,7 @@ class Sight:
             key: tiles for key, tiles in self._visible.items() if far(key[0], key[1] + 2)
         }
 
-    def _clear_line(self, a: Position, b: Position) -> bool:
+    def clear_line(self, a: Position, b: Position) -> bool:
         """Say whether nothing is between the eyes of units in the middle of two tiles."""
         start, end = sorted((a, b))
         eyes = self._eyes[start]
@@ -310,6 +350,26 @@ class Sight:
         return self._open_slices((start.x, start.y), eyes, line) and not (
             self._slopes and self._meets_slope(start, end)
         )
+
+    def clear_arc(self, a: Position, b: Position) -> bool:
+        """Say whether something can fly from one unit's eyes to another's in an arc.
+
+        It goes straight up to a point above the middle of the way, and straight down from there.
+        """
+        if a not in self._eyes or b not in self._eyes:
+            return False
+        start, end = sorted((a, b))
+        eyes, peak = self._eyes[start], self._peak(start, end)
+        line = _line(end.x - start.x, end.y - start.y, self._eyes[end] - eyes, self._rows, peak)
+        return self._open_slices((start.x, start.y), eyes, line) and not (
+            self._slopes and self._meets_slope(start, end, peak)
+        )
+
+    def _peak(self, start: Position, end: Position) -> int:
+        """Return how far the top of an arc is above the eyes at its start."""
+        rules = self._grid.rules
+        higher = max(self._eyes[start], self._eyes[end]) - rules.eye_height
+        return higher + rules.throw_height - self._eyes[start]
 
     def _open_slices(self, start: tuple[int, int], eyes: int, line: _Line) -> bool:
         """Follow a line from slice to slice. Slopes have to be checked separately."""
@@ -332,17 +392,21 @@ class Sight:
         self._moved_slices[height][start] = found
         return found
 
-    def _meets_slope(self, start: Position, end: Position) -> bool:
+    def _meets_slope(self, start: Position, end: Position, peak: int | None = None) -> bool:
         """Say whether a line goes through a sloping floor, or between a slope and a floor."""
-        length, steps = _route(end.x - start.x, end.y - start.y)
+        way = end.x - start.x, end.y - start.y
+        length, steps = _route(*way) if peak is None else _arc(*way)
         eyes = self._eyes[start]
         rise = self._eyes[end] - eyes
 
         def sides(step: _Step, tile: Tile) -> tuple[int, int]:
             """Say if the line enters and leaves above a surface (1), below (-1) or on it (0)."""
-            enters = eyes * length + rise * step.time_in - length * tile.toward(*step.way_in)
-            leaves = eyes * length + rise * step.time_out - length * tile.toward(*step.way_out)
-            return _sign(enters), _sign(leaves)
+            enters = _climb(step.time_in, length, rise, peak)
+            leaves = _climb(step.time_out, length, rise, peak)
+            return (
+                _sign(enters + length * (eyes - tile.toward(*step.way_in))),
+                _sign(leaves + length * (eyes - tile.toward(*step.way_out))),
+            )
 
         def slips_through(number: int, side: int) -> bool:
             """Say if the line comes out on this side of a tile where it meets the one before."""
@@ -406,42 +470,51 @@ class Sight:
         return points
 
     def sight_line(self, a: Position, b: Position) -> tuple[Position, Position] | None:
-        """Return the ends of a clear line between units on two tiles, or None.
+        """Return the ends of the first clear line between units on two tiles, or None."""
+        return next(iter(self.sight_lines(a, b)), None)
 
-        One of the ends is a tile beside its unit when that unit has to lean.
+    def sight_lines(self, a: Position, b: Position) -> tuple[tuple[Position, Position], ...]:
+        """Return the ends of every clear line between units on two tiles, in a fixed order.
+
+        One of the ends is a tile beside its unit when that unit has to lean. The line between the
+        two tiles comes first. Then the unit on the tile that is first by X, Y and level leans out,
+        and then the other one.
         """
         if a not in self._eyes or b not in self._eyes:
-            return None
+            return ()
         key = (a, b) if a <= b else (b, a)
         if key not in self._lines:
-            self._lines[key] = self._find_sight_line(*key)
-        line = self._lines[key]
-        return line if line is None or a <= b else (line[1], line[0])
+            self._lines[key] = tuple(self._find_sight_lines(*key))
+        lines = self._lines[key]
+        return lines if a <= b else tuple((end, start) for start, end in lines)
 
-    def _find_sight_line(self, a: Position, b: Position) -> tuple[Position, Position] | None:
-        if b in self._linked.get(a, ()):
-            return a, b
-        for point in self.sight_points(a):
-            if self._clear_line(point, b):
-                return point, b
+    def _find_sight_lines(self, a: Position, b: Position) -> Iterable[tuple[Position, Position]]:
+        if b in self._linked.get(a, ()) or self.clear_line(a, b):
+            yield a, b
+        for point in self.sight_points(a)[1:]:
+            if self.clear_line(point, b):
+                yield point, b
         for point in self.sight_points(b)[1:]:
-            if self._clear_line(a, point):
-                return a, point
-        return None
+            if self.clear_line(a, point):
+                yield a, point
 
-    def shattered_by(self, start: Position, end: Position) -> tuple[int, ...]:
+    def shattered_by(
+        self, start: Position, end: Position, *, in_an_arc: bool = False
+    ) -> tuple[int, ...]:
         """Return the IDs of what a shot along a clear line shatters, in the order it gets there.
 
-        At a corner, a shot takes a way around that is open and has no glass wall on it.
+        A grenade shatters the same things, on a line or in an arc. At a corner, both take a way
+        around that is open and has no glass wall on it.
         If there is none, every glass wall on the open ways shatters.
         """
         length, steps = _route(end.x - start.x, end.y - start.y)
         eyes = self._eyes[start]
         rise = self._eyes[end] - eyes
+        peak = self._peak(start, end) if in_an_arc else None
         found: dict[int, None] = {}
         # The last step ends in the middle of a tile, so it crosses nothing.
         for step in steps[:-1]:
-            height = eyes + rise * step.time_out // length
+            height = eyes + _climb(step.time_out, length, rise, peak) // length
             here = Position(start.x + step.x, start.y + step.y, 0)
             ways = [
                 {pane for edge in way for pane in self._shattering_on(edge, height)}
@@ -481,7 +554,7 @@ class Sight:
         return cached
 
     def _find_visible(self, tile: Position, radius: int) -> frozenset[Position]:
-        """Find the same as `_find_sight_line`, for all tiles together."""
+        """Find where `_find_sight_lines` finds a line, for all tiles together."""
         # Leaning out makes a line up to one tile longer.
         straight, *leaning = (
             self._straight_from(point, radius + 1) for point in self.sight_points(tile)
@@ -541,7 +614,7 @@ class Sight:
                     line = _line(-dx, -dy, eyes - other, rows)
                     is_open = self._open_slices(there, other, line)
                 if is_open and found.slopes & touched:
-                    is_open = not self._meets_slope(*sorted((point, target)))
+                    is_open = not self._meets_slope(min(point, target), max(point, target))
                 (clear if is_open else blocked).append(target)
         return clear, blocked
 

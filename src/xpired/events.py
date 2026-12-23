@@ -11,7 +11,7 @@ from typing import ClassVar, Literal
 from xpired.map_data import MapData, ObstacleData, Position
 from xpired.rules import Rules
 
-FORMAT = 12
+FORMAT = 14
 
 # Stands for a unit in what a side knows, when the side has not seen which one it was.
 UNKNOWN_UNIT = 0
@@ -58,7 +58,8 @@ class Grenade:
     """What a unit throws. The rules read these numbers and never the name.
 
     - `reach` is how many tiles away it can land.
-    - `blast` says who gets hurt: everybody whose squared distance from it is at most this.
+    - `blast` says who gets hurt: everybody whose squared distance from it is at most this, unless
+      something that still stands protects them.
     - `wall_blast` says the same for obstacles, which have to touch a tile that close.
     """
 
@@ -250,10 +251,12 @@ class ShotFired:
 
 @dataclass(frozen=True, slots=True)
 class GrenadeExploded:
+    """A grenade went off. It hurt whoever stood on one of the tiles."""
+
     tag: ClassVar[str] = "grenade_exploded"
     unit: int
     at: Position
-    blast: int
+    tiles: tuple[Position, ...]
 
 
 @dataclass(frozen=True, slots=True)

@@ -77,14 +77,31 @@ door only breaks in an explosion, and anything breaks the others.
 Blow away more than half of the outer and inner walls of a building's ground floor, and it is
 about to collapse. Both sides are told, and the map marks it in red. It comes down when the other
 side ends its next turn, so everybody has a chance to get out. Whoever is still inside loses 3
-health, and whoever is on the roof falls and loses 2. The walls that were left become rubble that
-people can climb over and hide behind.
+health, and whoever is higher up falls and loses 2 for every floor. The walls that were left become
+rubble that people can climb over and hide behind.
+
+Some buildings have two or three floors, and stairs that people see, shoot and throw
+grenades through. The floor beside them stops all of that. **Floor** lists every level, and
+the view follows whoever acts. A soldier or alien on another floor is faint, with an arrow
+that points up or down for each floor between. A flat roof can be reached by stairs or a
+ladder, and nobody can stand on a steep one or on a tent.
 
 The ground has heights too. Somebody in a ditch is in low cover on every side and can still
 shoot over the rim, and the foot of a cliff is high cover. Soldiers climb a small step like a low
 wall, but need a slope or a ladder to get up a cliff. A shot from at least one storey
 above its target hits more often. Point at a tile to see how high it is,
 or press T to turn the ground into a walking map with contour lines.
+
+A grenade can land wherever somebody in the squad can see, as long as it has a way to get there. It
+flies past a corner that the soldier can lean around, or over a wall or a low house, but not through
+a wall or a ceiling. If glass is in the way, it breaks.
+
+The explosion breaks walls first. After that, a high wall or a floor that still stands protects
+whoever is behind it. A low wall does not.
+
+While you aim, the map marks every tile where people would be hurt once the walls have broken, and
+circles everybody you know of who stands there. A warning names your own soldiers among them. If the
+blast also reaches another floor, a note says how many tiles it hits there.
 
 Every soldier carries a different weapon:
 
@@ -103,7 +120,7 @@ Every soldier carries a different weapon:
 | R | Reload |
 | D | Open or close a door beside the soldier |
 | E | End the turn |
-| F | Switch between the ground and the roof |
+| F and V | Look one floor up, or one floor down |
 | T | Color the ground by its height, with a line for every 2 of it |
 | Space | Skip ahead to your next decision |
 | Left and right arrows | Step back and forward through what happened |
@@ -136,18 +153,19 @@ before the next one starts.
 | Wave | Goal | Question it answers |
 | --- | --- | --- |
 | 1 | A working game engine in Python, with a simple 2D viewer | Are the rules fun, and is the design sound? |
-| 2 | A cleanroom rewrite of the engine in a language chosen for the long term | Can it be fast and well structured? |
+| 2 | A cleanroom rewrite of the engine in Rust, made for the long term | Can it be fast and well structured? |
 | 3 | A full graphics engine on top | Can it look and feel like a finished game? |
 
 Wave 1 favors speed of change over speed of execution. Its code is meant to be
 replaced. What carries forward is what it teaches us, along with the recorded
 battles that the next engine is tested against.
 
-The likely path after wave 1 is a rules engine in Rust, with Unreal Engine 5
-drawing the battle. Unreal would only send orders and show events, as the
-browser viewer does now, and the browser viewer stays. The first step is to play
-one recorded battle in Unreal, which needs no new engine. The language is chosen
-after that.
+The proposal for wave 2 is a rules engine in Rust
+([ADR0007](docs/adr/0007-rust-for-the-wave-2-engine.md)), with Unreal Engine 5
+drawing the battle in wave 3. Unreal would only send orders and show events, as
+the browser viewer does now, and the browser viewer stays. Dice, movement and
+sight exist in Rust already, in `engine`, and give the same answers as the Python
+engine. The rest of the rules come next.
 
 ## Design
 

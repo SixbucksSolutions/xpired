@@ -298,6 +298,21 @@ canvas {
   background: repeating-linear-gradient(135deg, #ff6f4d 0 2px, transparent 2px 6px);
 }
 
+.legend .stairs {
+  border-radius: 0;
+  clip-path: polygon(0 25%, 100% 0, 100% 100%, 0 75%);
+  background: repeating-linear-gradient(90deg, #cdb891 0 2px, transparent 2px 4px);
+}
+
+.legend .elsewhere {
+  width: 9px;
+  height: 9px;
+  border: solid var(--text);
+  border-width: 2px 0 0 2px;
+  border-radius: 0;
+  transform: translateY(3px) rotate(45deg);
+}
+
 .legend .step {
   height: 0;
   border-top: 1px solid #e8d6aa;

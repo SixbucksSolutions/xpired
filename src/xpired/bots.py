@@ -12,8 +12,9 @@ from xpired.battle import (
     Battle,
     ShotOdds,
     Unit,
-    blast_tiles,
+    can_throw,
     has_shot,
+    hurt_by,
     shot_odds,
 )
 from xpired.battle_map import BattleMap
@@ -41,6 +42,10 @@ TYPICAL_DAMAGE = 3
 # How far a sniper lets the squad get ahead, in tiles, before giving up a shot to follow.
 SNIPER_GAP = 5
 
+# After this many turns, a unit without a good shot at the enemies in view moves closer. Before that
+# it waits for one, and two squads that both wait would never finish.
+PATIENCE = 15
+
 
 @dataclass(frozen=True, slots=True)
 class Temper:
@@ -66,6 +71,7 @@ class View:
     """Everything one side knows."""
 
     side: Side
+    turn: int
     map: BattleMap
     sight: frozenset[Position]
     units: tuple[Unit, ...]
@@ -94,6 +100,7 @@ class View:
 def view_for(battle: Battle, side: Side) -> View:
     return View(
         side=side,
+        turn=battle.turn,
         map=battle.map,
         sight=battle.sight[side],
         units=tuple(battle.living(side)),
@@ -173,6 +180,8 @@ class Bot:
                 return move
         if target and chance >= self.temper.lowest_shot:
             return Shoot(unit.id, target.id), f"Best shot available, {chance}%"
+        if view.turn > PATIENCE and unit.actions == all_actions:
+            return self._advance(unit, view)
         return self._wait(unit, "No good shot, waiting for one")
 
     def _leave(self, unit: Unit, view: View) -> tuple[Order, str] | None:
@@ -201,10 +210,13 @@ class Bot:
             at = enemy.position
             if distance_squared(unit.position, at) > grenade.reach**2 or at not in view.sight:
                 continue
-            blast = blast_tiles(view.map, at, grenade.blast)
-            if friends & blast:
+            if not can_throw(view.map, unit.position, at):
                 continue
-            caught = [other for other in view.enemies if other.position in blast]
+            enemies = {other.position for other in view.enemies}
+            hurt = hurt_by(view.map, at, grenade, friends | enemies)
+            if friends & hurt:
+                continue
+            caught = [other for other in view.enemies if other.position in hurt]
             kills = sum(other.hp <= grenade.damage for other in caught)
             value = len(caught) + kills
             if (value >= WORTH_A_GRENADE or chance < POOR_SHOT) and (
@@ -294,6 +306,12 @@ class Bot:
         )
 
     def _goal(self, unit: Unit, view: View) -> tuple[Position, str]:
+        if view.enemies:
+            nearest = min(
+                (enemy.position for enemy in view.enemies),
+                key=lambda tile: (distance_squared(unit.position, tile), tile),
+            )
+            return nearest, "Closing in for a better shot"
         if view.last_known:
             nearest = min(
                 view.last_known,
@@ -301,9 +319,18 @@ class Bot:
             )
             return nearest, "Heading for an enemy's last known position"
         search = [_open_tile_near(view.map, tile) for tile in self._search]
-        unseen = [tile for tile in search if tile not in view.sight]
-        # Start with places nobody has looked at, then the ones seen longest ago.
-        goal = min(unseen, key=lambda tile: view.last_seen.get(tile, -1), default=search[0])
+        known = view.sight | view.last_seen.keys()
+        goal = next((tile for tile in search if tile not in known), None)
+        if goal is None:
+            # Whoever is left hides somewhere else, maybe upstairs. Start with places nobody has
+            # looked at, then the ones seen longest ago, and take the closest of them.
+            ways = view.map.paths.reach(unit.position)
+            unseen = (tile for tile in ways if tile not in view.sight)
+            goal = min(
+                unseen,
+                key=lambda tile: (view.last_seen.get(tile, -1), ways[tile][0], tile),
+                default=search[0],
+            )
         return goal, "Searching for the enemy"
 
 
