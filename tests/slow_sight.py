@@ -199,9 +199,12 @@ def points(grid: Grid, tile: Position) -> list[Position]:
     return found
 
 
+def lines(grid: Grid, a: Position, b: Position) -> set[tuple[Position, Position]]:
+    """List the ends of every open line between units on two tiles, of whom one may lean out."""
+    linked = any({a, b} == {link.a, link.b} for link in grid.links)
+    leaning = [(point, b) for point in points(grid, a)] + [(a, point) for point in points(grid, b)]
+    return {ends for ends in leaning if (linked and ends == (a, b)) or clear(grid, *ends)}
+
+
 def sees(grid: Grid, a: Position, b: Position) -> bool:
-    return (
-        any({a, b} == {link.a, link.b} for link in grid.links)
-        or any(clear(grid, point, b) for point in points(grid, a))
-        or any(clear(grid, a, point) for point in points(grid, b))
-    )
+    return bool(lines(grid, a, b))

@@ -95,6 +95,10 @@ class Unit:
 
 @dataclass(frozen=True, slots=True)
 class ShotOdds:
+    """The line a shot takes, and what that means for it."""
+
+    start: Position
+    end: Position
     chance: int
     cover: int
     cover_owner: int | None
@@ -117,8 +121,16 @@ def shot_odds(
     *,
     reaction: bool = False,
 ) -> ShotOdds:
-    """Work out the chance to hit between two tiles, ignoring whether the shooter can see."""
-    cover, owner = battle_map.cover(target, start)
+    """Work out the chance to hit between two tiles, ignoring whether the shooter can see.
+
+    Of all open lines, the shooter takes the first one that leaves the target the least cover. Cover
+    counts from where that line starts, which can be a tile the shooter leans into. Distance and
+    height count from the tile where the shooter stands.
+    """
+    lines = battle_map.sight.sight_lines(start, target) or ((start, target),)
+    covers = [battle_map.cover(target, line[0]) for line in lines]
+    best = min(range(len(lines)), key=lambda index: covers[index][0])
+    cover, owner = covers[best]
     distance = isqrt(distance_squared(start, target))
     weapon, rules = shooter.weapon, battle_map.rules
     chance = shooter.aim + weapon.aim - cover
@@ -131,7 +143,7 @@ def shot_odds(
         chance = chance * rules.reaction_percent // 100
     chance = max(rules.lowest_chance, min(rules.highest_chance, chance))
     # Poor cover, such as a wire fence, does not keep anybody from being flanked.
-    return ShotOdds(chance, cover, owner, flanked=cover < rules.low_cover)
+    return ShotOdds(*lines[best], chance, cover, owner, flanked=cover < rules.low_cover)
 
 
 def critical_chance(rules: Rules, shooter: UnitSetup, odds: ShotOdds) -> int:
@@ -403,8 +415,6 @@ class Battle:
         unit.ammo -= 1
         weapon = unit.setup.weapon
         odds = shot_odds(self.map, unit.setup, unit.position, target.position, reaction=reaction)
-        line = self.map.sight.sight_line(unit.position, target.position)
-        start, end = line or (unit.position, target.position)
         roll = self._dice.roll(1, 100)
         result: ShotResult = "miss"
         if roll <= odds.chance:
@@ -417,8 +427,8 @@ class Battle:
             ShotFired(
                 unit=unit.id,
                 target=target.id,
-                start=start,
-                end=end,
+                start=odds.start,
+                end=odds.end,
                 reaction=reaction,
                 chance=odds.chance,
                 cover=odds.cover,
@@ -428,7 +438,7 @@ class Battle:
             )
         )
         self._reveal(unit)
-        self._shatter(self.map.sight.shattered_by(start, end), unit)
+        self._shatter(self.map.sight.shattered_by(odds.start, odds.end), unit)
         if odds.cover_owner is not None and (result == "cover" or weapon.tears):
             self._damage_obstacles([odds.cover_owner], weapon.cover_damage, ANYTHING, unit)
         if result in ("cover", "miss"):

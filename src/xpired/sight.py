@@ -232,7 +232,7 @@ class Sight:
         self._slope_slices: dict[int, int] = {}
         self._between: dict[tuple[int, int], _Between] = {}
 
-        self._lines: dict[tuple[Position, Position], tuple[Position, Position] | None] = {}
+        self._lines: dict[tuple[Position, Position], tuple[tuple[Position, Position], ...]] = {}
         self._visible: dict[tuple[Position, int], frozenset[Position]] = {}
         self._straight: dict[tuple[Position, int], frozenset[Position]] = {}
         # The edges that changed since a straight view was worked out, as bits in a slice.
@@ -406,28 +406,33 @@ class Sight:
         return points
 
     def sight_line(self, a: Position, b: Position) -> tuple[Position, Position] | None:
-        """Return the ends of a clear line between units on two tiles, or None.
+        """Return the ends of the first clear line between units on two tiles, or None."""
+        return next(iter(self.sight_lines(a, b)), None)
 
-        One of the ends is a tile beside its unit when that unit has to lean.
+    def sight_lines(self, a: Position, b: Position) -> tuple[tuple[Position, Position], ...]:
+        """Return the ends of every clear line between units on two tiles, in a fixed order.
+
+        One of the ends is a tile beside its unit when that unit has to lean. The line between the
+        two tiles comes first. Then the unit on the tile that is first by X, Y and level leans out,
+        and then the other one.
         """
         if a not in self._eyes or b not in self._eyes:
-            return None
+            return ()
         key = (a, b) if a <= b else (b, a)
         if key not in self._lines:
-            self._lines[key] = self._find_sight_line(*key)
-        line = self._lines[key]
-        return line if line is None or a <= b else (line[1], line[0])
+            self._lines[key] = tuple(self._find_sight_lines(*key))
+        lines = self._lines[key]
+        return lines if a <= b else tuple((end, start) for start, end in lines)
 
-    def _find_sight_line(self, a: Position, b: Position) -> tuple[Position, Position] | None:
-        if b in self._linked.get(a, ()):
-            return a, b
-        for point in self.sight_points(a):
+    def _find_sight_lines(self, a: Position, b: Position) -> Iterable[tuple[Position, Position]]:
+        if b in self._linked.get(a, ()) or self._clear_line(a, b):
+            yield a, b
+        for point in self.sight_points(a)[1:]:
             if self._clear_line(point, b):
-                return point, b
+                yield point, b
         for point in self.sight_points(b)[1:]:
             if self._clear_line(a, point):
-                return a, point
-        return None
+                yield a, point
 
     def shattered_by(self, start: Position, end: Position) -> tuple[int, ...]:
         """Return the IDs of what a shot along a clear line shatters, in the order it gets there.
@@ -481,7 +486,7 @@ class Sight:
         return cached
 
     def _find_visible(self, tile: Position, radius: int) -> frozenset[Position]:
-        """Find the same as `_find_sight_line`, for all tiles together."""
+        """Find where `_find_sight_lines` finds a line, for all tiles together."""
         # Leaning out makes a line up to one tile longer.
         straight, *leaning = (
             self._straight_from(point, radius + 1) for point in self.sight_points(tile)

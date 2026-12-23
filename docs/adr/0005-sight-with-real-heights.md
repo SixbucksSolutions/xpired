@@ -35,7 +35,22 @@ The heights in this section are those of the first set of rules. Each battle sav
 - Units at the two ends of a ladder or stairs always see each other, even over the low wall around a
   roof. Otherwise two enemies could block each other there without either one knowing why.
 
-Sight MUST be mutual and MUST use whole numbers only. `visible_from` and `sight_line` MUST
+A shot can have several open lines, because either of the two units can lean out. The shooter takes
+the one that leaves the target the least cover, and the first of those that are equally good:
+
+- The line between the two tiles comes first. Then the unit on the tile that is first by X, Y and
+  level leans out, whichever of the two it is, and then the other one.
+- A unit goes through the high obstacles around it in the order north, east, south, west. Around
+  one in the north it leans west, then east. In the east it is south, then north. In the south it is
+  east, then west, and in the west it is north, then south.
+- Cover counts from the tile where the line starts, which can be the one the shooter leans into. It
+  is what stands around the target's own tile, even if the target leans out. Only an obstacle that
+  gives this cover can stop the shot or be damaged as cover.
+- Distance and height count from the tile where the shooter stands.
+- The chance that a player is offered, the one a bot expects and the one a shot has MUST come from
+  the same function. Shots on overwatch use it too.
+
+Sight MUST be mutual and MUST use whole numbers only. `visible_from` and `sight_lines` MUST
 agree. A level number MUST NOT be used to work out a height.
 
 ## Decision
