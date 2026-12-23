@@ -2,6 +2,8 @@
 
 **December 23, 2026**
 
+> The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in [BCP 14](https://www.rfc-editor.org/bcp/bcp14) [[RFC2119](https://www.rfc-editor.org/info/rfc2119/)] [[RFC8174](https://www.rfc-editor.org/info/rfc8174/)] when, and only when, they appear in all capitals, as shown here.
+
 The Rust engine plays a whole battle, from the seed to the winner, 15 times as fast as the Python
 engine: 9.7 milliseconds against 147. That is the average of 600 battles. Both engines produced the
 same events in every one.
@@ -69,14 +71,33 @@ things there were worth changing:
   known to be flat. The compiler is also told to put three functions in the place where they are
   used.
 
+In a battle played by bots, two thirds of the gain came from the first change, and with 36 units
+almost nine tenths.
+
+With U units on a side that see V tiles each, and T tiles on the map, putting the views together took
+O(U·V log(U·V)) and takes O(U·T/64 + T) now. Following lines is as much work as before for one look,
+O(N·L) for N tiles in range and lines of length L. Only each tile on the way costs less.
+
 What each unit sees is still forgotten whenever the map changes, as
 [ADR0007](adr/0007-rust-for-the-wave-2-engine.md) decided. Following lines of sight is now almost 90%
-of a replay. Doing that less often is the next step, if it is ever needed.
+of a replay.
 
 ## Compiler options
 
-Compared with the usual release build, before and after the changes above. A battle played by two
-bots:
+`cargo build` does not optimize at all, and `cargo build --release` uses `opt-level = 3`. Speed MUST
+be measured with `--release`, because without it the engine is about as slow as the one in Python.
+The average of 30 whole battles, after the changes above:
+
+| `opt-level` | Milliseconds |
+| --- | --- |
+| 0 | 149 |
+| 1 | 11.4 |
+| 2 | 10.7 |
+| 3, which we use | 10.0 |
+| s, for a small program | 14.1 |
+
+Other options, compared with the usual release build, before and after the changes above. A battle
+played by two bots:
 
 | Option | Before | After | Used |
 | --- | --- | --- | --- |
@@ -95,6 +116,38 @@ The options do not change what a profile says about large parts: with each of fo
 95 to 97% of a replay was working out what both sides see. They do change what it says about single
 functions. The same one had 1% or 68%, because the compiler had put it into others. So a profile of
 this engine is only good for large parts, and for counting how often something happens.
+
+## Worth another look
+
+Nothing here is needed for the game as it is. Each has a reason to come back to it.
+
+| Idea | What it may bring | When |
+| --- | --- | --- |
+| Look around less often (#81) | Keeping the views that a change on the map cannot affect, as the Python engine does, saves 13% of the looks with 9 units and 24% with 36. More needs a new idea. | When something plays battles in bulk or tries many moves ahead, such as #50 or #68 |
+| A build guided by a profile | 19%, with the overflow checks on | When there is a finished game to hand out |
+| How bots choose | It was about a third of a battle between bots, most of it for comparing the tiles they could go to | When bots get smarter (#68), which makes this part grow |
+| Loading without playing every order again (#72) | At most the time that a load takes: 7 milliseconds on average, 15 for the slowest of 600, and 46 for a battle over 80 turns | When battles get much longer, or a player notices |
+
+Not measured yet: the whole turn of the aliens as one wait, the laptop after the changes, memory on
+Windows, and another memory allocator. The profile showed no sign that memory is a problem.
+
+## Dry holes
+
+These were tried or thought through. They SHOULD NOT be tried again unless the reason no longer
+holds.
+
+| Idea | What happened | Why |
+| --- | --- | --- |
+| `lto`, `codegen-units = 1`, `panic = "abort"`, code for one processor | 1% or less | The time goes into one loop in one library, with many branches and lookups. These options have little to work with. |
+| No overflow checks | About 13% in a replay | A wrong number would change a battle without a word. A guided build gains more and keeps them. |
+| `#[inline]` on all the small functions in that loop | Nothing | The compiler already considered them. Only `#[inline(always)]` helps. |
+| `#[inline(always)]` on all of them, and not just on three | Nothing more | The three are the ones that matter. |
+| Threads for one battle | Not built | One look is too short to hand to another thread, see ADR0007. For many battles, run one on each processor. |
+| A faster Python engine | Not built | It is there to check the Rust engine, and simple code is a better witness. Once the browser game uses the Rust engine (#74), no player waits for it. |
+
+One wrong idea is worth remembering too. Rust was slow with many units, and the obvious reason was
+that it works out views again that Python remembers. That was a third of the time. The sorting that
+nobody had thought of was half of it. **Measure before changing anything.**
 
 ## On a laptop
 
