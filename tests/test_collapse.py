@@ -478,12 +478,12 @@ def test_a_side_learns_only_what_it_sees_of_the_people_in_it() -> None:
 def test_a_side_looks_on_the_ground_for_somebody_it_last_saw_on_the_roof() -> None:
     thrower = replace(THROWER, sight=5)
     fight = broken(village(4), alien(roof(6, 4), sight=5), thrower=thrower)
-    # The soldier is somewhere else before the alien moves.
+    # The soldier is somewhere else before the alien moves, and so sees only its first step.
     fight.units[1].position = ground(0, 10)
     fight.submit(Move(9, tuple(roof(x, 4) for x in range(7, 11))))
-    assert fight.last_known["soldiers"] == {9: roof(6, 4)}
+    assert fight.last_known["soldiers"] == {9: roof(7, 4)}
     fight.submit(EndTurn())
-    assert fight.last_known["soldiers"] == {9: ground(6, 4)}
+    assert fight.last_known["soldiers"] == {9: ground(7, 4)}
     order, why = Bot(fight.setup, "soldiers", HUNTER).next_order(view_for(fight, "soldiers"))
     assert isinstance(order, Move), why
 

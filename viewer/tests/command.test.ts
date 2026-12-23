@@ -83,8 +83,8 @@ const state: BattleState = {
   rules: RULES,
   side: "soldiers",
   sight: {
-    aliens: { explored: new Set(), spotted: new Set(), tiles: new Set() },
-    soldiers: { explored: new Set(), spotted: new Set([5]), tiles: new Set() },
+    aliens: { explored: new Set(), lastSeen: new Map(), spotted: new Set(), tiles: new Set() },
+    soldiers: { explored: new Set(), lastSeen: new Map(), spotted: new Set([5]), tiles: new Set() },
   },
   turn: 1,
   units: unitAt(5, [5, 0, 1]),

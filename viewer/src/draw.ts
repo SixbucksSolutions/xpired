@@ -3,7 +3,7 @@ import { drawWarnings } from "./collapse.ts";
 import type { GrenadeExploded, MapData, ShotFired, Side } from "./events.ts";
 import type { Plan } from "./overlay.ts";
 import { drawAim, drawReach } from "./overlay.ts";
-import { COLORS, FULL_CIRCLE, TILE, center, tileNumber } from "./paint.ts";
+import { COLORS, FULL_CIRCLE, TILE, center } from "./paint.ts";
 import type { BattleState, Unit } from "./state.ts";
 import { otherSide } from "./state.ts";
 import { drawFog, drawLadders, drawObstacles, drawTiles } from "./terrain.ts";
@@ -109,22 +109,18 @@ function drawUnit(context: CanvasRenderingContext2D, scene: Scene, unit: Unit): 
 }
 
 /** Mark where each enemy was last seen, until somebody can see that the tile is empty. */
-function drawLastSeen(context: CanvasRenderingContext2D, { map, state }: Scene): void {
-  const { spotted, tiles } = state.sight.soldiers;
+function drawLastSeen(context: CanvasRenderingContext2D, { state }: Scene): void {
   context.strokeStyle = COLORS.aliens;
   context.fillStyle = COLORS.aliens;
   context.lineWidth = 1.5;
   context.globalAlpha = 0.6;
-  for (const { setup, position, hp } of state.units.values()) {
-    const lost = setup.side === "aliens" && hp > 0 && !spotted.has(setup.id);
-    if (lost && !tiles.has(tileNumber(map, position))) {
-      const [x, y] = center(position);
-      context.setLineDash([3, 3]);
-      context.beginPath();
-      context.arc(x, y, TILE * 0.36, 0, FULL_CIRCLE);
-      context.stroke();
-      context.fillText("?", x, y);
-    }
+  for (const position of state.sight.soldiers.lastSeen.values()) {
+    const [x, y] = center(position);
+    context.setLineDash([3, 3]);
+    context.beginPath();
+    context.arc(x, y, TILE * 0.36, 0, FULL_CIRCLE);
+    context.stroke();
+    context.fillText("?", x, y);
   }
   context.setLineDash([]);
   context.globalAlpha = 1;

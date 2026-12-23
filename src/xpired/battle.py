@@ -364,6 +364,10 @@ class Battle:
             if self.unit_at(step):
                 return
             unit.position = step
+            enemy = other_side(unit.side)
+            if unit.id in self.spotted[enemy]:
+                # Whoever watches this step knows where it leads, even if that is out of sight.
+                self.last_known[enemy][unit.id] = step
             self._record(UnitMoved(unit.id, step))
             self._refresh_sight()
             if not self._survives_overwatch(unit):
@@ -647,8 +651,6 @@ class Battle:
                 unit = self.units[event.unit]
                 setup = replace(unit.setup, position=unit.position)
                 return EnemySighted(side, setup, unit.hp, unit.overwatch)
-            case UnitMoved() if self.units[event.unit].side != side:
-                return event if event.to in self.sight[side] else None
             case UnitRevealed() | ShotFired() | GrenadeExploded() | DoorUsed() | DoorBlocked():
                 return event if self._knows(side, event.unit) else replace(event, unit=UNKNOWN_UNIT)
             case UnitKilled():
