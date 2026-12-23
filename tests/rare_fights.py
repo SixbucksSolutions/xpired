@@ -565,7 +565,7 @@ def _bots_in_a_falling_building() -> Iterator[RareFight]:
         ),
         [
             EndTurn(),
-            Move(9, (ground(9, 5), ground(8, 5))),
+            Move(9, (ground(10, 4),)),
             EndTurn(),
             ThrowGrenade(1, TARGET),
             EndTurn(),
@@ -648,6 +648,16 @@ def _bots_that_search() -> Iterator[RareFight]:
         _setup(field(), replace(soldier(ground(5, 4), hp=9), sight=4), *blind),
         [Move(1, tuple(ground(5, y) for y in (3, 2, 1, 0))), EndTurn(), EndTurn()],
     )
+    # The squad sees the first places that a bot searches, so it goes on to the next one.
+    for name, places in (
+        ("the middle", ((7, 4), (1, 8))),
+        ("the third corner", ((6, 7), (6, 6), (3, 3), (8, 3))),
+    ):
+        squad = [
+            replace(soldier(ground(x, y), number), sight=1)
+            for number, (x, y) in enumerate(places, start=1)
+        ]
+        yield f"a search that starts at {name}", _setup(field(), *squad, alien(ground(0, 0))), []
     # Nobody ever finds the alien on the roof, so the bot looks everywhere.
     hidden = Position(1, 9, 1)
     in_the_way = [

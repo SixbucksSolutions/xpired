@@ -18,6 +18,7 @@ from xpired.battle import Battle, IllegalOrderError
 from xpired.bots import CAREFUL, HUNTER, Bot, view_for
 from xpired.events import SIDES, BattleStarted, Event, Order, Side, ThrowGrenade
 from xpired.games import Blast, UnitChoices, blast_of, choices_for
+from xpired.scenario import new_battle
 
 SOURCE = Path(__file__).parent.parent / "src" / "xpired"
 
@@ -66,6 +67,8 @@ class BattleAnswers:
                 return self.bot_order(question["temper"])
             case "play":
                 return self.play()
+            case "new_battle":
+                return new_battle(question["seed"])
             case unknown:
                 raise ValueError(f"There is no question {unknown!r}.")
 

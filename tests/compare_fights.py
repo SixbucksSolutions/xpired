@@ -12,7 +12,8 @@ mistake is found, compare the Python engine with itself after changing a piece o
 After the start and after every order, both engines have to give the same new events, the same news
 for each side and the same choices. The whole state, what a grenade would do and what each kind of
 bot would order are compared now and then on generated maps, and after every order on small ones. In
-the end, bots play every battle until it is over. `--whole` adds battles that only bots play.
+the end, bots play every battle until it is over. `--whole` adds battles that each engine makes from
+the seed, and that only bots play.
 
 A seed stands for the battle that a new game with it starts, and two on other land with other
 numbers. The rough battles are small and random, and a few more are written by hand for what is
@@ -145,6 +146,10 @@ class Duel:
             raise ValueError(f"A {temper} bot gave the order {order}, but: {error}") from error
         return order, why
 
+    def new_battle(self, seed: int) -> None:
+        """Ask how the battle for a seed starts, which has to be how this one did."""
+        self._compare({"ask": "new_battle", "seed": seed}, self.setup)
+
     def play(self) -> None:
         """Let bots play the battle to its end."""
         first = len(self.battle.events)
@@ -164,6 +169,8 @@ class Duel:
                 self.bot_order(question["temper"])
             case "play":
                 self.play()
+            case "new_battle":
+                self.new_battle(question["seed"])
             case _:
                 self.state()
 
@@ -420,9 +427,14 @@ def rough_fights(numbers: Iterable[int]) -> Iterator[Fight]:
 
 
 def whole_fights(seeds: Iterable[int]) -> Iterator[Fight]:
-    """Let bots play the battles for many seeds, and ask only once what happened."""
+    """Make and play the battles for many seeds, and ask only once what happened."""
     for seed in seeds:
-        yield f"Whole seed {seed}", new_battle(seed), Duel.play
+
+        def play(duel: Duel, seed: int = seed) -> None:
+            duel.new_battle(seed)
+            duel.play()
+
+        yield f"Whole seed {seed}", new_battle(seed), play
 
 
 def scripted_fights() -> Iterator[Fight]:
