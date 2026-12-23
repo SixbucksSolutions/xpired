@@ -77,7 +77,7 @@ def rare_fights() -> Iterator[RareFight]:
 
 
 def _doors() -> Iterator[RareFight]:
-    hidden = _setup(divided(), soldier(WEST, hp=9), alien(EAST, hp=9))
+    hidden = _setup(divided(), soldier(ground(0, 0), 3), soldier(WEST, hp=9), alien(EAST, hp=9))
     yield "door held against a move", hidden, [Move(1, (EAST,)), Move(1, (ground(3, 5),))]
     yield "door held against a hand", hidden, [UseDoor(1, DOOR), EndTurn(), UseDoor(9, DOOR)]
     watched = _setup(

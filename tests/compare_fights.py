@@ -28,6 +28,7 @@ import time
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import replace
 from functools import partial
+from itertools import chain
 from typing import Any, NamedTuple, cast
 
 from battle_answers import BattleAnswers, python_program
@@ -55,6 +56,8 @@ MOST_ORDERS_ON_ROUGH_LAND = 40
 ORDERS_AFTER_A_SCRIPT = 8
 # On generated maps, the state and some grenades are compared after every so many orders.
 EVERY = 6
+# Stop after this many battles in which the engines disagree.
+MOST_FAILURES = 20
 TEMPERS = (CAREFUL, HUNTER)
 # How long to look for a shorter version of a battle in which the engines disagree.
 SHORTEN_SECONDS = 20.0
@@ -335,7 +338,7 @@ def _report(rust: Program, name: str, first: _Case) -> str:
 type Fight = tuple[str, BattleStarted, Callable[[Duel], None]]
 
 
-def _generated(seeds: Iterable[int]) -> Iterator[Fight]:
+def generated_fights(seeds: Iterable[int]) -> Iterator[Fight]:
     for seed in seeds:
         for number, (land, setup) in enumerate(generated_setups(seed)):
             dice = Dice(seed)
@@ -348,7 +351,7 @@ def _generated(seeds: Iterable[int]) -> Iterator[Fight]:
             )
 
 
-def _rough(numbers: Iterable[int]) -> Iterator[Fight]:
+def rough_fights(numbers: Iterable[int]) -> Iterator[Fight]:
     for number in numbers:
         dice = Dice(number)
         setup = rough_setup(dice)
@@ -357,7 +360,7 @@ def _rough(numbers: Iterable[int]) -> Iterator[Fight]:
         yield f"Rough {number}", setup, partial(_play, dice=dice, player=player, most=most)
 
 
-def _rare() -> Iterator[Fight]:
+def scripted_fights() -> Iterator[Fight]:
     for number, (name, setup, orders) in enumerate(rare_fights()):
 
         def play(duel: Duel, seed: int = number, orders: Sequence[Order] = orders) -> None:
@@ -368,8 +371,11 @@ def _rare() -> Iterator[Fight]:
         yield f"Rare {name}", setup, play
 
 
-def compare(rust: Program | None, fights: Iterable[Fight]) -> int:
-    """Play battles, print where the engines disagree and return how often they did."""
+def compare(rust: Program | None, fights: Iterable[Fight], most: int = MOST_FAILURES) -> int:
+    """Play battles, print where the engines disagree and return how often they did.
+
+    It gives up when that happens too often, because then the reason is likely the same every time.
+    """
     failed = 0
     for name, setup, play in fights:
         duel: Duel | None = None
@@ -382,6 +388,8 @@ def compare(rust: Program | None, fights: Iterable[Fight]) -> int:
             case = _Case(setup, duel.given if duel else [], error.difference)
             print(_report(rust, name, case), flush=True)
             failed += 1
+            if failed == most:
+                break
     return failed
 
 
@@ -420,10 +428,10 @@ def main() -> None:
     else:
         rust = None if options.python_only else RustEngine()
     first: int = options.first
-    failed = compare_bad_setups(rust)
-    failed += compare(rust, _rare())
-    failed += compare(rust, _rough(range(first, first + options.rough)))
-    failed += compare(rust, _generated(range(first, first + options.seeds)))
+    numbers = range(first, first + options.rough)
+    seeds = range(first, first + options.seeds)
+    fights = chain(scripted_fights(), rough_fights(numbers), generated_fights(seeds))
+    failed = compare_bad_setups(rust) + compare(rust, fights)
     if rust:
         rust.stop()
     for what, times in COVERED.items():
