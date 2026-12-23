@@ -205,8 +205,9 @@ class Places:
         way = next(way for way in range(WAYS) if turn(site.place.rows, way) == site.rows)
         count(_faced(way, upstairs=bool(site.place.upper)))
         others = land.streets or [other.box for other in land.sites[:-1]]
-        if others:
-            is_near = min(map(site.box.gap, others)) <= (1 if land.streets else NEIGHBORS)
+        gaps = [cast("int", site.box.gap(other)) for other in others]
+        if gaps:
+            is_near = min(gaps) <= (1 if land.streets else NEIGHBORS)
             count("A place was near others" if is_near else "A place was far from others")
 
 
@@ -249,7 +250,8 @@ def watch_the_generator() -> None:
         count(f"A layout was thrown away because {problem}", when=problem is not None)
         return problem
 
-    vars(terrain).update(_buildings=watched_buildings, problem_with=watched_problem)
+    for name, step in (("_buildings", watched_buildings), ("problem_with", watched_problem)):
+        setattr(terrain, name, step)
 
 
 def count_map(data: MapData) -> None:
