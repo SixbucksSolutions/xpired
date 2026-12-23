@@ -1,0 +1,242 @@
+//! What happens when the sim engine panics. These tests take its dice away for that.
+
+#![expect(
+    clippy::panic_in_result_fn,
+    reason = "A test has to stop when something is wrong"
+)]
+
+use std::error::Error;
+use std::fs;
+
+use uuid::Uuid;
+use xpired_engine::events::{BattleSetup, Order, TeamId};
+
+use self::engine_helpers::{alien, at, field, setup, soldier};
+use self::folder::Folder;
+use crate::log::{Belonging, Entry, do_they_belong};
+use crate::players::{Player, Players, person_against_bot};
+use crate::problem::{Problem, ProblemKind};
+
+use super::SimMediator;
+
+#[expect(dead_code, reason = "The tests of the sim engine use the rest")]
+#[path = "../../../tests/rules/helpers.rs"]
+mod engine_helpers;
+#[path = "../../tests/battles/folder.rs"]
+mod folder;
+
+type Tested = Result<(), Box<dyn Error>>;
+
+const SOLDIERS: TeamId = TeamId::Soldiers;
+const SHOT: Order = Order::Shoot { unit: 1, target: 2 };
+
+/// Two people who see each other from the start. No order but a shot rolls any dice.
+fn duel() -> BattleSetup {
+    let units = vec![soldier(1, at(0, 0)), alien(2, at(7, 0))];
+    let mut duel = setup(field(8, 1, vec![]), units);
+    duel.max_turns = 50;
+    duel
+}
+
+fn two_people() -> Players {
+    [SOLDIERS, TeamId::Aliens]
+        .map(|team| (team, Player::Person))
+        .into()
+}
+
+fn take_dice_away(mediator: &mut SimMediator, id: Uuid) {
+    if let Some(open) = mediator.open.get_mut(&id) {
+        open.take_dice_away();
+    }
+}
+
+fn log_of(folder: &Folder, id: Uuid) -> Result<Vec<Entry>, Box<dyn Error>> {
+    let log = fs::read_to_string(folder.file(id, "log.jsonl"))?;
+    let entries = log.lines().map(serde_json::from_str);
+    Ok(entries.collect::<Result<_, _>>()?)
+}
+
+fn kind_of<Answer>(answer: Result<Answer, Problem>) -> Option<ProblemKind> {
+    answer.err().map(|problem| problem.kind)
+}
+
+#[test]
+fn a_panic_ends_the_battle_until_somebody_loads_it() -> Tested {
+    let folder = Folder::new();
+    let mut mediator = SimMediator::new(folder.path(), "Test");
+    let id = mediator.start_from(duel(), two_people())?.battle_id;
+    let step = Order::Move {
+        unit: 1,
+        path: vec![at(1, 0)],
+    };
+    mediator.order(id, SOLDIERS, step)?;
+    let safe = fs::read(folder.file(id, "save.jsonl"))?;
+    take_dice_away(&mut mediator, id);
+    let problem = mediator.order(id, SOLDIERS, SHOT).err();
+    let problem = problem.ok_or("The shot needs a die.")?;
+    assert_eq!(problem.kind, ProblemKind::Crash);
+    assert!(problem.message.contains("Everything before it is safe"));
+
+    // The order was in the log before it was carried out, and nothing comes after the crash.
+    let log = log_of(&folder, id)?;
+    let Some(
+        [
+            ..,
+            Entry::Order {
+                number: 2, order, ..
+            },
+            Entry::Crashed { message, .. },
+        ],
+    ) = log.get(..)
+    else {
+        return Err(format!("{log:?}").into());
+    };
+    assert_eq!(order, &SHOT);
+    assert_eq!(problem.detail.as_ref(), Some(message));
+    assert!(message.starts_with("A roll from"), "{message}");
+
+    // She loads nothing by herself.
+    let gone = Some(ProblemKind::NotOpen);
+    assert_eq!(kind_of(mediator.order(id, SOLDIERS, SHOT)), gone);
+    assert_eq!(kind_of(mediator.update(id, SOLDIERS, 0)), gone);
+    assert_eq!(kind_of(mediator.preview(id, SOLDIERS, 1, at(3, 0))), gone);
+    assert_eq!(fs::read(folder.file(id, "save.jsonl"))?, safe);
+
+    // The battle in the save has its dice.
+    mediator.load(id, two_people(), None)?;
+    mediator.order(id, SOLDIERS, SHOT)?;
+    assert_eq!(mediator.check(id)?.orders, 2);
+    Ok(())
+}
+
+#[test]
+fn a_panic_of_a_bot_leaves_a_save_in_which_the_person_decides() -> Tested {
+    let folder = Folder::new();
+    let mut mediator = SimMediator::new(folder.path(), "Test");
+    let id = mediator.start_from(duel(), person_against_bot())?.battle_id;
+    let watch = Order::Overwatch { unit: 1 };
+    mediator.order(id, SOLDIERS, watch)?;
+    take_dice_away(&mut mediator, id);
+    let ended = mediator.order(id, SOLDIERS, Order::EndTurn {});
+    assert_eq!(kind_of(ended), Some(ProblemKind::Crash));
+    let log = log_of(&folder, id)?;
+    let Some([.., given, Entry::Crashed { .. }]) = log.get(..) else {
+        return Err(format!("{log:?}").into());
+    };
+    assert!(matches!(
+        given,
+        Entry::Order {
+            team: TeamId::Aliens,
+            why: Some(_),
+            ..
+        }
+    ));
+
+    mediator.load(id, person_against_bot(), None)?;
+    assert_eq!(mediator.check(id)?.orders, 1);
+    mediator.order(id, SOLDIERS, Order::EndTurn {})?;
+    assert!(mediator.check(id)?.orders > 2);
+    Ok(())
+}
+
+#[test]
+fn a_crash_after_a_failed_save_does_not_promise_too_much() -> Tested {
+    let folder = Folder::new();
+    let mut mediator = SimMediator::new(folder.path(), "Test");
+    let id = mediator.start_from(duel(), two_people())?.battle_id;
+    fs::create_dir_all(folder.file(id, "save.tmp"))?;
+    let update = mediator.order(id, SOLDIERS, Order::Overwatch { unit: 1 })?;
+    assert_eq!(update.notices.len(), 1);
+    // Somebody on overwatch needs a die for whoever moves in view.
+    mediator.order(id, SOLDIERS, Order::EndTurn {})?;
+    take_dice_away(&mut mediator, id);
+    let step = Order::Move {
+        unit: 2,
+        path: vec![at(6, 0)],
+    };
+    let problem = mediator.order(id, TeamId::Aliens, step).err();
+    let message = problem.map_or_default(|problem| problem.message);
+    assert!(
+        message.contains("only what an older save has is safe"),
+        "{message}"
+    );
+    Ok(())
+}
+
+/// Give orders that roll no dice: one step there and back in each turn.
+fn walk(mediator: &mut SimMediator, id: Uuid, from: usize, to: usize) -> Tested {
+    for number in from..to {
+        let (team, unit, there, back) = if number % 6 < 3 {
+            (SOLDIERS, 1, at(1, 0), at(0, 0))
+        } else {
+            (TeamId::Aliens, 2, at(6, 0), at(7, 0))
+        };
+        let path = |tile| Order::Move {
+            unit,
+            path: vec![tile],
+        };
+        let order = match number % 3 {
+            0 => path(there),
+            1 => path(back),
+            _ => Order::EndTurn {},
+        };
+        mediator.order(id, team, order)?;
+    }
+    Ok(())
+}
+
+/// This is the example on page 5 of the posters.
+#[test]
+fn saves_and_logs_belong_together_after_going_back_and_after_a_crash() -> Tested {
+    let folder = Folder::new();
+    let mut mediator = SimMediator::new(folder.path(), "Test");
+    let read = |id, name| fs::read(folder.file(id, name));
+    let id = mediator.start_from(duel(), two_people())?.battle_id;
+    walk(&mut mediator, id, 0, 40)?;
+    let old_40 = read(id, "save.jsonl")?;
+    walk(&mut mediator, id, 40, 50)?;
+    let with_50 = read(id, "save.jsonl")?;
+
+    assert_eq!(mediator.load(id, two_people(), Some(30))?.battle_id, id);
+    assert_eq!(read(id, "save.jsonl")?, with_50);
+    // Other orders than before: whoever is first only ends the turn.
+    for team in [SOLDIERS, TeamId::Aliens].into_iter().cycle().take(10) {
+        mediator.order(id, team, Order::EndTurn {})?;
+    }
+    let with_40 = read(id, "save.jsonl")?;
+    take_dice_away(&mut mediator, id);
+    let crash = mediator.order(id, SOLDIERS, SHOT);
+    assert_eq!(kind_of(crash), Some(ProblemKind::Crash));
+    let log = read(id, "log.jsonl")?;
+    assert_eq!(read(id, "save.jsonl")?, with_40);
+    for save in [&old_40, &with_50, &with_40] {
+        assert_eq!(do_they_belong(save, &log)?, Belonging::Yes);
+    }
+
+    // Another battle from the same setup, with none of the orders or with others.
+    let other = mediator.start_from(duel(), two_people())?.battle_id;
+    let nothing = read(other, "save.jsonl")?;
+    mediator.order(other, SOLDIERS, Order::Overwatch { unit: 1 })?;
+    for save in [nothing, read(other, "save.jsonl")?] {
+        assert_eq!(do_they_belong(&save, &log)?, Belonging::No);
+    }
+    // The same battle with other orders at the end.
+    mediator.load(id, two_people(), Some(12))?;
+    mediator.order(id, SOLDIERS, Order::Overwatch { unit: 1 })?;
+    let elsewhere = read(id, "save.jsonl")?;
+    assert_eq!(do_they_belong(&elsewhere, &log)?, Belonging::No);
+    assert_eq!(
+        do_they_belong(&elsewhere, &read(id, "log.jsonl")?)?,
+        Belonging::Yes
+    );
+
+    // A log that somebody deleted begins again, and it does not have the first orders.
+    fs::remove_file(folder.file(id, "log.jsonl"))?;
+    mediator.load(id, two_people(), None)?;
+    mediator.order(id, SOLDIERS, Order::EndTurn {})?;
+    assert_eq!(mediator.check(id)?.log, Belonging::CannotTell);
+    mediator.load(id, two_people(), Some(0))?;
+    mediator.order(id, SOLDIERS, Order::EndTurn {})?;
+    assert_eq!(mediator.check(id)?.log, Belonging::Yes);
+    Ok(())
+}
