@@ -18,7 +18,7 @@ from collections.abc import Callable, Iterable
 from concurrent.futures import ProcessPoolExecutor
 from typing import Any, NamedTuple, cast
 
-from compare_engines import RustEngine
+from rust_engine import RustEngine
 from xpired import codec, terrain
 from xpired.dice import MAX_SEED
 from xpired.drawing import (

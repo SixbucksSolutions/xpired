@@ -1,0 +1,487 @@
+"""Small battles written by hand, for what hardly ever happens by itself."""
+
+from collections.abc import Iterator, Sequence
+from dataclasses import replace
+from typing import NamedTuple
+
+from helpers import crate, door, field, ground, pane, unit, wall, with_tiles
+from landscapes import with_floors
+from test_collapse import TARGET, THROWER, alien, roof, soldier, village
+from test_doors import DOOR, EAST, FAR_EAST, WEST, divided
+from test_floors import FLAT_HOUSE, FOOT, LOWER, STAIRS_UP_AND_UP, TOP, UPPER, around
+from test_heights import land_data
+from test_memory import WALL
+from xpired.dice import Dice
+from xpired.drawing import ROOF
+from xpired.events import (
+    FORMAT,
+    BattleStarted,
+    EndTurn,
+    Grenade,
+    Move,
+    Order,
+    Overwatch,
+    Reload,
+    Shoot,
+    ThrowGrenade,
+    UnitSetup,
+    UseDoor,
+)
+from xpired.map_data import (
+    ANYTHING,
+    EXPLOSIONS,
+    HIGH,
+    LOW,
+    NORTH_EDGE,
+    STOREY,
+    UNBREAKABLE,
+    WEST_EDGE,
+    Edge,
+    MapData,
+    ObstacleData,
+    Position,
+    Structure,
+    Tile,
+)
+from xpired.rules import RULES, Rules
+from xpired.weapons import AUTOCANNON, FRAG, SNIPER_RIFLE
+
+
+class Refused(NamedTuple):
+    """An order in a script that is not allowed."""
+
+    order: Order
+
+
+type RareFight = tuple[str, BattleStarted, Sequence[Order | Refused]]
+
+SEED = 1
+
+# Every shot hits, also on overwatch.
+SURE = replace(RULES, lowest_chance=100, highest_chance=100)
+# Nobody hits anything without help.
+UNSURE = replace(RULES, lowest_chance=0)
+WEAK = Grenade(name="popper", reach=9, blast=2, damage=1, wall_blast=1, wall_damage=1)
+
+
+def _setup(
+    data: MapData, *units: UnitSetup, max_turns: int = 6, rules: Rules = RULES
+) -> BattleStarted:
+    return BattleStarted(
+        format=FORMAT, seed=SEED, max_turns=max_turns, rules=rules, map=data, units=units
+    )
+
+
+def rare_fights() -> Iterator[RareFight]:
+    """List battles, each with a name and the orders it starts with."""
+    yield from _doors()
+    yield from _collapses()
+    yield from _landings()
+    yield from _cover()
+    yield from _glass()
+    yield from _glass_heights()
+    yield from _explosions()
+    yield from _land()
+    yield from _turns()
+
+
+def _doors() -> Iterator[RareFight]:
+    hidden = _setup(divided(), soldier(ground(0, 0), 3), soldier(WEST, hp=9), alien(EAST, hp=9))
+    yield "door held against a move", hidden, [Move(1, (EAST,)), Move(1, (ground(3, 5),))]
+    yield "door held against a hand", hidden, [UseDoor(1, DOOR), EndTurn(), UseDoor(9, DOOR)]
+    watched = _setup(
+        divided(), soldier(FAR_EAST), alien(WEST, hp=1), alien(ground(0, 0), 10), rules=SURE
+    )
+    yield (
+        "death in a doorway",
+        watched,
+        [Overwatch(1), EndTurn(), Move(9, (EAST, ground(6, 5)))],
+    )
+    several = _setup(
+        divided(),
+        soldier(FAR_EAST, 3),
+        soldier(ground(9, 6), 2),
+        soldier(ground(0, 9), 1),
+        alien(WEST, hp=30),
+        rules=SURE,
+    )
+    yield (
+        "several people on overwatch",
+        several,
+        [Overwatch(3), Overwatch(2), Overwatch(1), EndTurn(), Move(9, (EAST, ground(6, 5)))],
+    )
+    # The door that opens first is the one with the lower ID, and then somebody holds the other.
+    double = divided(swings_into=EAST)
+    extra = replace(door(98, Edge(5, 5, 0, WEST_EDGE)), swings_into=WEST)
+    for name, obstacles in (
+        ("double door", (*double.obstacles, extra)),
+        ("double door in another order", (extra, *reversed(double.obstacles))),
+    ):
+        data = replace(double, obstacles=obstacles)
+        setup = _setup(data, soldier(WEST, hp=9), alien(EAST, hp=9))
+        yield name, setup, [Move(1, (EAST,)), EndTurn(), UseDoor(9, 98), UseDoor(9, DOOR)]
+    corner = field(
+        replace(door(7, Edge(5, 5, 0, WEST_EDGE)), swings_into=ground(4, 5)),
+        door(3, Edge(5, 5, 0, NORTH_EDGE)),
+        pane(5, Edge(5, 6, 0, NORTH_EDGE)),
+        door(1, Edge(6, 5, 0, WEST_EDGE), is_open=True),
+    )
+    yield (
+        "doors at a corner",
+        _setup(corner, soldier(ground(5, 5)), alien(ground(9, 9))),
+        [UseDoor(1, 7), UseDoor(1, 3), EndTurn(), EndTurn(), UseDoor(1, 1), UseDoor(1, 7)],
+    )
+
+
+def _collapses() -> Iterator[RareFight]:
+    tall = with_floors(village(4, 9))
+    crowd = (
+        alien(Position(10, 5, 3), hp=20),
+        alien(Position(9, 5, 2), 10, hp=20),
+        alien(Position(10, 5, 2), 11, hp=20),
+        alien(roof(10, 5), 12, hp=9),
+        alien(ground(10, 5), 13, hp=9),
+        alien(ground(10, 9), 14, hp=3),
+        alien(roof(8, 9), 15, hp=2),
+    )
+    break_both = [ThrowGrenade(2, ground(7, 9)), ThrowGrenade(1, TARGET), EndTurn(), EndTurn()]
+    other = replace(
+        RULES,
+        fall_damage=3,
+        fall_height=5,
+        collapse_damage=1,
+        rubble_height=6,
+        rubble_hp=2,
+        rubble_toughness=ANYTHING,
+    )
+    for name, rules in (("", RULES), (" under other rules", other)):
+        yield (
+            f"two tall buildings fall on a crowd{name}",
+            _setup(tall, THROWER, soldier(ground(2, 9), 2), *crowd, rules=rules),
+            break_both,
+        )
+    yield (
+        "each side breaks a building",
+        _setup(
+            village(4, 9),
+            THROWER,
+            alien(ground(2, 9)),
+            soldier(roof(9, 9), 2),
+            alien(roof(9, 4), 8),
+        ),
+        [ThrowGrenade(1, TARGET), EndTurn(), ThrowGrenade(9, ground(7, 9)), EndTurn(), EndTurn()],
+    )
+    yield (
+        "a building falls on the last of both sides",
+        _setup(village(4), soldier(ground(10, 4), hp=3), alien(roof(10, 5), hp=2)),
+        [ThrowGrenade(1, TARGET), EndTurn(), EndTurn()],
+    )
+    yield (
+        "a building falls when time runs out",
+        _setup(village(4), THROWER, alien(ground(10, 5), hp=3), max_turns=1),
+        [ThrowGrenade(1, TARGET), EndTurn(), EndTurn()],
+    )
+    yield (
+        "a building falls and time runs out",
+        _setup(village(4), THROWER, alien(ground(10, 5), hp=30), max_turns=1),
+        [ThrowGrenade(1, TARGET), EndTurn(), EndTurn()],
+    )
+    hut = village(4)
+    (building,) = hut.structures
+    brittle = replace(
+        hut,
+        obstacles=tuple(replace(each, toughness=ANYTHING, hp=1) for each in hut.obstacles),
+        structures=(replace(building, needs=len(building.supports)),),
+    )
+    gunner = replace(soldier(ground(2, 4)), weapon=AUTOCANNON)
+    yield (
+        "a shot breaks a building",
+        _setup(brittle, gunner, alien(ground(6, 4), hp=30)),
+        [Shoot(1, 9), EndTurn(), EndTurn()],
+    )
+    yield (
+        "a reaction shot breaks a building",
+        _setup(brittle, gunner, alien(ground(7, 4), hp=30), rules=SURE),
+        [Overwatch(1), EndTurn(), Move(9, (ground(6, 4), ground(6, 5))), EndTurn(), EndTurn()],
+    )
+
+
+def _landings() -> Iterator[RareFight]:
+    # Only the top floor falls. Its people stay on the floor below it, however far the free tile is,
+    # and do not drop to the ground right under them.
+    terrace = tuple(Position(x, y, 1) for x in (6, 7, 8) for y in (4, 5))
+    data = field(wall(1, Edge(6, 5, 0, WEST_EDGE), HIGH), roof=terrace)
+    top = Tile(7, 5, 2, ROOF, 2 * STOREY)
+    building = Structure(
+        name="Hut on a terrace",
+        tiles=(top.position,),
+        obstacles=(),
+        links=(),
+        supports=(1,),
+        needs=1,
+    )
+    data = replace(data, tiles=(*data.tiles, top), structures=(building,))
+    yield (
+        "somebody lands beside a tile that is taken",
+        _setup(data, THROWER, alien(top.position, hp=9), alien(roof(7, 5), 8, hp=9)),
+        [ThrowGrenade(1, ground(5, 5)), EndTurn(), EndTurn()],
+    )
+    # Nobody sees that the one on the roof cannot land right below, because somebody is there.
+    yield (
+        "somebody falls out of sight onto a tile that is taken",
+        _setup(
+            village(4),
+            replace(THROWER, sight=5),
+            replace(soldier(ground(14, 5), 2), sight=5),
+            alien(roof(10, 5), hp=9),
+            alien(ground(10, 5), 8, hp=9),
+        ),
+        [
+            ThrowGrenade(1, TARGET),
+            Move(2, tuple(ground(14, y) for y in (6, 7, 8, 9, 10))),
+            EndTurn(),
+            EndTurn(),
+        ],
+    )
+
+
+def _cover() -> Iterator[RareFight]:
+    """Let shots stop in every kind of cover, by chance and because a weapon tears it down."""
+    beside = Edge(6, 5, 0, WEST_EDGE)
+    kinds = {
+        "a crate": crate(1, 5, 5, LOW, hp=9),
+        "a wall": wall(1, beside, LOW, hp=9),
+        "a door": door(1, beside, LOW),
+        "a wall that is too tough": wall(1, beside, LOW, hp=9, toughness=EXPLOSIONS),
+    }
+    target = alien(ground(6, 5), hp=30)
+    rifleman = unit(2, "soldiers", ground(1, 6), aim=0)
+    gunner = replace(unit(1, "soldiers", ground(1, 5), AUTOCANNON), aim=0)
+    for name, obstacle in kinds.items():
+        # A shot that misses almost always hits this cover.
+        setup = _setup(field(replace(obstacle, cover=99)), gunner, rifleman, target, rules=UNSURE)
+        yield (
+            f"cover behind {name}",
+            setup,
+            [Shoot(2, 9), Overwatch(1), EndTurn(), Move(9, (ground(6, 6), ground(6, 7)))],
+        )
+        poor = _setup(field(replace(obstacle, cover=10)), gunner, rifleman, target, rules=SURE)
+        yield f"poor cover behind {name}", poor, [Shoot(1, 9), Shoot(2, 9)]
+    # The first roll is exactly the last one that hits the cover.
+    exact = replace(crate(1, 5, 5, LOW, hp=9), cover=Dice(SEED).roll(1, 100))
+    yield (
+        "a shot that just hits the cover",
+        _setup(field(exact), gunner, target, rules=UNSURE),
+        [Shoot(1, 9)],
+    )
+    # Two crates protect equally well, and the one in the north comes first.
+    corner = field(crate(2, 6, 4, LOW, hp=30), crate(1, 7, 5, LOW, hp=30))
+    northeast = replace(gunner, position=ground(10, 1))
+    # What stands on a tile comes before a wall on the edge, whatever their IDs are.
+    both = field(wall(1, beside, LOW, hp=30), crate(2, 5, 5, LOW, hp=30))
+    yield "a crate before a wall", _setup(both, gunner, target), [Shoot(1, 9)]
+    yield "two equal crates", _setup(corner, northeast, target), [Shoot(1, 9)]
+    # A step in the ground protects as well as the bars on top of it, and it comes first.
+    bars = field(wall(1, Edge(6, 5, 0, WEST_EDGE), 0, hp=30))
+    ledge = with_tiles(bars, lambda tile: tile._replace(height=4 if tile.x > 5 else 0))
+    above = replace(gunner, position=ground(9, 5))
+    below = alien(ground(5, 5), hp=30)
+    yield "bars on a ledge", _setup(ledge, above, below), [Shoot(1, 9)]
+    # The shot shatters the glass before it could damage it as cover.
+    glass = replace(pane(1, beside), cover=40)
+    yield "cover that shatters", _setup(field(glass), gunner, target), [Shoot(1, 9)]
+    blank = " " * 11
+    ditch = land_data(["++-++"], [blank, "     C     ", blank])
+    yield (
+        "a container in a ditch",
+        _setup(ditch, soldier(ground(4, 0)), alien(ground(1, 0), hp=30)),
+        [Shoot(1, 9), EndTurn(), Shoot(9, 1)],
+    )
+
+
+def _glass() -> Iterator[RareFight]:
+    # Both ways around the corner in the middle of the line have to be looked at.
+    first, second = Edge(5, 4, 0, WEST_EDGE), Edge(5, 5, 0, NORTH_EDGE)
+    third, fourth = Edge(4, 5, 0, NORTH_EDGE), Edge(5, 5, 0, WEST_EDGE)
+    ceiling = tuple(Position(x, y, 1) for x in range(12) for y in range(12))
+    layouts: dict[str, tuple[ObstacleData, ...]] = {
+        "one way": (pane(1, first),),
+        "both ways": (pane(4, first), pane(2, third)),
+        "every edge": (pane(4, first), pane(2, second), pane(3, third), pane(1, fourth)),
+        "tough glass": (pane(4, first, hp=0), pane(2, third, hp=7)),
+        "glass or a wall": (pane(1, first, hp=30), wall(9, third, HIGH, hp=99)),
+    }
+    layouts["tough glass"] = tuple(
+        replace(glass, toughness=UNBREAKABLE) for glass in layouts["tough glass"]
+    )
+    for name, obstacles in layouts.items():
+        setup = _setup(
+            field(*obstacles, roof=ceiling),
+            soldier(ground(3, 3)),
+            soldier(ground(2, 2), 2),
+            alien(ground(6, 6), hp=30),
+            alien(ground(7, 7), 8, hp=30),
+        )
+        yield f"a shot at a corner with {name}", setup, [Shoot(1, 9), Shoot(2, 8)]
+        yield f"a throw at a corner with {name}", setup, [ThrowGrenade(1, ground(6, 6))]
+    # Glass above glass: only the pane that the line goes through breaks.
+    decks = tuple(Position(x, y, 1) for x in (2, 3, 7, 8) for y in (4, 5))
+    stacked = field(
+        pane(3, Edge(3, 5, 0, WEST_EDGE)),
+        pane(2, Edge(3, 5, 1, WEST_EDGE)),
+        pane(1, Edge(8, 5, 1, WEST_EDGE)),
+        roof=decks,
+    )
+    yield (
+        "glass on two floors",
+        _setup(stacked, soldier(roof(2, 5)), alien(roof(8, 5), hp=30), alien(ground(8, 5), 8)),
+        [Shoot(1, 9), EndTurn(), ThrowGrenade(9, roof(2, 5))],
+    )
+    # High above the wall between the two, a pane stands on a floor that nothing else is near.
+    over = field(
+        *(wall(y + 10, Edge(5, y, 0, WEST_EDGE), HIGH) for y in range(12)),
+        pane(1, Edge(5, 5, 2, WEST_EDGE)),
+    )
+    over = replace(over, tiles=(*over.tiles, over.tiles[0]._replace(x=5, y=5, level=2, height=16)))
+    yield (
+        "a grenade breaks glass in an arc",
+        _setup(over, soldier(ground(2, 5)), soldier(ground(9, 11), 2), alien(ground(8, 5))),
+        [ThrowGrenade(1, ground(8, 5))],
+    )
+    # Straight ahead there is glass, and a pillar and a ceiling stop every other throw.
+    glass = [pane(y + 1, Edge(4, y, 0, WEST_EDGE)) for y in range(5, 12)]
+    pillar = (crate(30, 3, 6, HIGH), wall(31, Edge(3, 5, 0, WEST_EDGE), HIGH))
+    yield (
+        "a grenade flies around glass",
+        _setup(field(*glass, *pillar, roof=ceiling), soldier(ground(3, 5)), alien(ground(8, 5))),
+        [ThrowGrenade(1, ground(8, 5))],
+    )
+
+
+def _glass_heights() -> Iterator[RareFight]:
+    """Let a shot pass exactly at the lower and the upper end of a glass wall."""
+    glass = pane(1, Edge(5, 5, 0, WEST_EDGE))
+    units = soldier(ground(2, 5)), alien(ground(8, 5), hp=30)
+    eyes = RULES.eye_height
+    for height in (eyes - 2, eyes, eyes + 1):
+        rules = replace(RULES, glass_height=height)
+        yield f"glass {height} high", _setup(field(glass), *units, rules=rules), [Shoot(1, 9)]
+    for height in (eyes - 1, eyes):
+        ridge = with_tiles(
+            field(glass), lambda tile, top=height: tile._replace(height=top if tile.x == 5 else 0)
+        )
+        yield f"glass on a ridge {height} high", _setup(ridge, *units), [Shoot(1, 9)]
+
+
+def _explosions() -> Iterator[RareFight]:
+    here = ground(5, 5)
+    yield (
+        "a grenade kills the last of both sides",
+        _setup(field(), soldier(here, hp=3), alien(ground(6, 5), hp=2)),
+        [ThrowGrenade(1, here)],
+    )
+    # The list of obstacles is not in the order of their IDs, which is the order of the damage.
+    row = [crate(number, x, 4, LOW, hp=hp) for number, x, hp in ((8, 4, 1), (3, 5, 9), (5, 6, 8))]
+    log = replace(crate(2, 4, 7, LOW, hp=1), tiles=(ground(4, 7), ground(5, 7), ground(6, 7)))
+    walls = [
+        wall(7, Edge(7, 5, 0, WEST_EDGE), HIGH, hp=9),
+        wall(4, Edge(7, 5, 0, WEST_EDGE), LOW, hp=1),
+        wall(6, Edge(7, 6, 0, WEST_EDGE), HIGH, hp=1),
+    ]
+    thrower = replace(soldier(ground(1, 5), hp=9), grenades=(WEAK, FRAG, FRAG))
+    yield (
+        "several grenades on several things",
+        _setup(
+            field(*row, *walls, log), thrower, alien(ground(7, 5), hp=20), alien(ground(7, 6), 8)
+        ),
+        [ThrowGrenade(1, here), EndTurn(), EndTurn(), ThrowGrenade(1, here)],
+    )
+
+
+def _land() -> Iterator[RareFight]:
+    gunner = replace(soldier(ground(0, 1), hp=9), weapon=AUTOCANNON)
+    cliffs = land_data(["++++-+48++>4"] * 3)
+    yield (
+        "shots at people below the ground",
+        _setup(cliffs, gunner, alien(ground(4, 1), hp=30), alien(ground(7, 1), 8, hp=30)),
+        [Shoot(1, 9), EndTurn(), Shoot(8, 1), Shoot(9, 1), EndTurn(), Reload(1), Shoot(1, 9)],
+    )
+    house = around(FLAT_HOUSE)
+    yield (
+        "a fight on the stairs",
+        _setup(house, soldier(FOOT, hp=20), alien(TOP, hp=20)),
+        [
+            Shoot(1, 9),
+            EndTurn(),
+            ThrowGrenade(9, LOWER),
+            EndTurn(),
+            Move(1, (LOWER, UPPER)),
+            EndTurn(),
+            Move(9, (UPPER._replace(x=TOP.x, y=TOP.y + 1, level=1),)),
+            EndTurn(),
+            Move(1, (TOP,)),
+        ],
+    )
+    yield (
+        "stairs over stairs",
+        _setup(around(STAIRS_UP_AND_UP), soldier(FOOT, hp=20), alien(TOP, hp=20)),
+        [],
+    )
+    sniper = replace(soldier(ground(0, 0)), sight=3, weapon=SNIPER_RIFLE)
+    yield (
+        "a target that only a teammate sees",
+        _setup(field(), sniper, soldier(ground(9, 11), 2), alien(ground(10, 10), hp=30)),
+        [Shoot(1, 9)],
+    )
+
+    # The target is exactly as far away as the weapon reaches.
+    just = replace(sniper, weapon=replace(SNIPER_RIFLE, reach=10))
+    yield (
+        "a target at the end of the reach",
+        _setup(field(), just, soldier(ground(8, 9), 2), alien(ground(8, 6), hp=30)),
+        [Shoot(1, 9)],
+    )
+
+
+def _turns() -> Iterator[RareFight]:
+    # Without ammunition and with too few actions, the engine names the actions.
+    single = replace(soldier(ground(2, 5), hp=30), weapon=replace(SNIPER_RIFLE, clip=1))
+    yield (
+        "several reasons to refuse",
+        _setup(field(), single, alien(ground(8, 5), hp=30)),
+        [
+            Shoot(1, 9),
+            EndTurn(),
+            EndTurn(),
+            Refused(Overwatch(1)),
+            Move(1, (ground(2, 6),)),
+            Refused(Overwatch(1)),
+            Refused(Shoot(1, 9)),
+            Refused(Shoot(1, 1)),
+        ],
+    )
+    yield (
+        "nothing happens until time runs out",
+        _setup(field(), soldier(ground(0, 0)), alien(ground(11, 11)), max_turns=2),
+        [EndTurn()] * 4,
+    )
+    # The alien goes behind a wall, and later nobody is where it was last seen.
+    behind = _setup(
+        field(*WALL),
+        replace(soldier(ground(5, 7), hp=30), sight=4),
+        alien(ground(7, 7), hp=30),
+        alien(ground(11, 0), 8, sight=2),
+    )
+    around_it = tuple(ground(7, y) for y in (6, 5))
+    away = tuple(ground(x, 4) for x in (8, 9, 10))
+    yield (
+        "somebody is not where they were last seen",
+        behind,
+        [
+            EndTurn(),
+            Move(9, around_it),
+            Move(9, (ground(7, 4), *away)),
+            EndTurn(),
+            Move(1, (ground(6, 7), ground(7, 7))),
+        ],
+    )
