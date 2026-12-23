@@ -165,7 +165,8 @@ Wave 2 is a rules engine in Rust
 is to draw the battle with Unreal Engine 5. Unreal would only send orders and show events, as
 the browser viewer does now, and the browser viewer stays. The Rust engine in
 `engine` makes the same maps, plays by the same rules and has the same
-computer-controlled squads as the Python engine. `check.py` compares them.
+computer-controlled squads as the Python engine. `check.py` compares them, and
+`uv run python tests/compare_speed.py` measures how fast both are.
 
 ## Design
 

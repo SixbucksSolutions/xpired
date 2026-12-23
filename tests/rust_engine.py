@@ -75,6 +75,13 @@ class Program:
         self._process = self._start()
         return STOPPED
 
+    def peak_memory(self) -> int | None:
+        """Return the most memory the program has had so far, in KiB, which only Linux tells."""
+        if sys.platform != "linux":
+            return None
+        status = Path(f"/proc/{self._process.pid}/status").read_text(encoding="utf-8")
+        return next(int(row.split()[1]) for row in status.splitlines() if row.startswith("VmHWM"))
+
     def stop(self) -> None:
         """Let the program end, wait for it and clean up."""
         self._process.communicate()
@@ -85,10 +92,11 @@ class Program:
 class RustEngine(Program):
     """The Rust program, built from the code as it is now."""
 
-    def __init__(self) -> None:
+    def __init__(self, program: str = "answers") -> None:
+        """Build and start one of the programs in engine/src/bin."""
         build = ["cargo", "build", "--quiet", "--release", "--locked"]
         subprocess.run(build, cwd=ENGINE, check=True)  # noqa: S603  Nothing here comes from outside
-        name = "answers.exe" if sys.platform == "win32" else "answers"
+        name = f"{program}.exe" if sys.platform == "win32" else program
         super().__init__([ENGINE / "target" / "release" / name])
 
 
