@@ -216,10 +216,10 @@ class UnitLost:
 
 
 @dataclass(frozen=True, slots=True)
-class ShooterRevealed:
+class UnitRevealed:
     """An unseen unit fired or met somebody at a door, so the other side knows where it is."""
 
-    tag: ClassVar[str] = "shooter_revealed"
+    tag: ClassVar[str] = "unit_revealed"
     side: Side
     unit: int
     at: Position
@@ -351,7 +351,7 @@ type Event = (
     | UnitSpotted
     | EnemySighted
     | UnitLost
-    | ShooterRevealed
+    | UnitRevealed
     | ShotFired
     | GrenadeExploded
     | ObstacleDamaged

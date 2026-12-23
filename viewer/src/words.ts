@@ -193,7 +193,7 @@ export function describe(state: BattleState, event: Event): Line | null {
     case "unit_moved":
     case "sight_changed":
     case "unit_lost":
-    case "shooter_revealed":
+    case "unit_revealed":
     case "reloaded": {
       return null;
     }

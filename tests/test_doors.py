@@ -24,11 +24,11 @@ from xpired.events import (
     ObstacleDamaged,
     Overwatch,
     Shoot,
-    ShooterRevealed,
     ShotFired,
     ThrowGrenade,
     UnitKilled,
     UnitMoved,
+    UnitRevealed,
     UnitSpotted,
     UseDoor,
     Weapon,
@@ -432,8 +432,8 @@ def test_an_unseen_unit_holds_a_door_and_both_sides_learn_where_the_other_is(
     events = fight.submit(order)
     assert events[2 if walks_first else 1 :][-3:] == [
         DoorBlocked(1, DOOR),
-        ShooterRevealed("aliens", 1, WEST),
-        ShooterRevealed("soldiers", 2, EAST),
+        UnitRevealed("aliens", 1, WEST),
+        UnitRevealed("soldiers", 2, EAST),
     ]
     assert fight.units[1].position == WEST
     assert fight.units[1].actions == 1
@@ -443,11 +443,11 @@ def test_an_unseen_unit_holds_a_door_and_both_sides_learn_where_the_other_is(
     assert fight.last_known["soldiers"] == {2: EAST}
     assert fight.known["soldiers"][known["soldiers"] :][-2:] == [
         DoorBlocked(1, DOOR),
-        ShooterRevealed("soldiers", UNKNOWN_UNIT, EAST),
+        UnitRevealed("soldiers", UNKNOWN_UNIT, EAST),
     ]
     assert fight.known["aliens"][known["aliens"] :] == [
         DoorBlocked(UNKNOWN_UNIT, DOOR),
-        ShooterRevealed("aliens", UNKNOWN_UNIT, WEST),
+        UnitRevealed("aliens", UNKNOWN_UNIT, WEST),
     ]
     assert first_difference(fight.events, replay(fight.events).events) is None
 
@@ -462,17 +462,31 @@ def test_choices_do_not_tell_that_somebody_unseen_holds_a_door() -> None:
 
 
 @pytest.mark.parametrize("temper", [CAREFUL, HUNTER])
-def test_a_bot_does_not_push_a_door_that_somebody_holds(temper: Temper) -> None:
-    for swings_into, expected in ((EAST, Overwatch(1)), (WEST, Move(1, (EAST,)))):
-        fight = fight_at_the_door(alien=EAST, swings_into=swings_into)
-        fight.last_known["soldiers"][2] = EAST
-        order, _ = Bot(fight.setup, "soldiers", temper).next_order(view_for(fight, "soldiers"))
-        assert order == expected
+def test_a_bot_tries_a_door_that_somebody_holds_once_a_turn(temper: Temper) -> None:
+    fight = fight_at_the_door(alien=EAST)
+    fight.last_known["soldiers"][2] = EAST
+    bot = Bot(fight.setup, "soldiers", temper)
+    for _ in range(2):
+        for expected in (Move(1, (EAST,)), Overwatch(1), EndTurn()):
+            order, _ = bot.next_order(view_for(fight, "soldiers"))
+            assert order == expected
+            fight.submit(order)
+        fight.submit(EndTurn())
+    assert sum(isinstance(event, DoorBlocked) for event in fight.events) == 2
     # From further away, it walks up to the door and stops there.
     fight = fight_at_the_door(soldier=ground(2, 5), alien=EAST)
     fight.last_known["soldiers"][2] = EAST
     order, _ = Bot(fight.setup, "soldiers", temper).next_order(view_for(fight, "soldiers"))
     assert order == Move(1, (ground(3, 5), WEST))
+
+
+@pytest.mark.parametrize("temper", [CAREFUL, HUNTER])
+def test_a_bot_does_not_wait_for_somebody_who_left_the_door(temper: Temper) -> None:
+    fight = fight_at_the_door(alien=ground(11, 0))
+    fight.last_known["soldiers"][2] = EAST
+    order, _ = Bot(fight.setup, "soldiers", temper).next_order(view_for(fight, "soldiers"))
+    fight.submit(order)
+    assert fight.map.open_doors == {DOOR}
 
 
 @pytest.mark.parametrize("swings_into", [WEST, EAST])

@@ -272,10 +272,14 @@ class Bot:
         )
         if best == unit.position:
             return self._wait(unit, "Holding this position")
-        path = _part_before_held_door(unit, _path(reach, best), view)
-        if not path:
-            return self._wait(unit, "Waiting for whoever holds the door")
-        return Move(unit.id, path), why
+        path = _path(reach, best)
+        before = _part_before_held_door(unit, path, view)
+        if before:
+            return Move(unit.id, before), why
+        # Whoever held the door may have left without anybody noticing.
+        if unit.actions == ACTIONS_PER_TURN:
+            return Move(unit.id, path[:1]), "Trying the door"
+        return self._wait(unit, "Waiting for whoever holds the door")
 
     @staticmethod
     def _keeps_up(unit: Unit, view: View) -> bool:
@@ -324,7 +328,7 @@ def _part_before_held_door(
 ) -> tuple[Position, ...]:
     """Cut a path off in front of a door that somebody was last known to stand in the way of.
 
-    Without this, a bot would push the same door turn after turn. Whoever is behind it can still
+    A bot tries such a door once a turn and waits the rest of it. Whoever is behind it can still
     open it, because the door swings toward them.
     """
     here = unit.position

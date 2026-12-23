@@ -35,7 +35,6 @@ from xpired.events import (
     Reload,
     Reloaded,
     Shoot,
-    ShooterRevealed,
     ShotFired,
     ShotResult,
     Side,
@@ -46,6 +45,7 @@ from xpired.events import (
     UnitKilled,
     UnitLost,
     UnitMoved,
+    UnitRevealed,
     UnitSetup,
     UnitSpotted,
     UseDoor,
@@ -450,7 +450,7 @@ class Battle:
         enemy = other_side(unit.side)
         if unit.id not in self.spotted[enemy]:
             self.last_known[enemy][unit.id] = unit.position
-            self._record(ShooterRevealed(enemy, unit.id, unit.position))
+            self._record(UnitRevealed(enemy, unit.id, unit.position))
 
     def _throw(self, unit: Unit, at: Position) -> None:
         unit.actions = 0
@@ -636,7 +636,7 @@ class Battle:
     def _as_known_to(self, side: Side, event: Event) -> Event | None:
         """Return what a side learns from an event, or None if it learns nothing."""
         if (
-            isinstance(event, OrderGiven | SightChanged | UnitSpotted | UnitLost | ShooterRevealed)
+            isinstance(event, OrderGiven | SightChanged | UnitSpotted | UnitLost | UnitRevealed)
             and event.side != side
         ):
             return None
@@ -653,7 +653,7 @@ class Battle:
                 return EnemySighted(side, setup, unit.hp, unit.overwatch)
             case UnitMoved() if self.units[event.unit].side != side:
                 return event if event.to in self.sight[side] else None
-            case ShooterRevealed() | ShotFired() | GrenadeExploded() | DoorUsed() | DoorBlocked():
+            case UnitRevealed() | ShotFired() | GrenadeExploded() | DoorUsed() | DoorBlocked():
                 return event if self._knows(side, event.unit) else replace(event, unit=UNKNOWN_UNIT)
             case UnitKilled():
                 return event if self._knows(side, event.by) else replace(event, by=UNKNOWN_UNIT)
