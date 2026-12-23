@@ -1,6 +1,10 @@
 //! The rules on small maps that a person can check, and maps that no person would make.
 //!
 //! `tests/compare_engines.py` compares whole maps with the Python engine.
+#![expect(
+    clippy::indexing_slicing,
+    reason = "That is how to change a field in JSON"
+)]
 
 use std::iter::repeat_with;
 
@@ -135,6 +139,15 @@ fn the_height_of_a_step_decides_who_gets_across() {
         let step = grid(map);
         assert_eq!(cost(&step, at(0, 0), at(1, 0)), expected);
         assert_eq!(cost(&step, at(1, 0), at(0, 0)), expected);
+    }
+}
+
+#[test]
+fn a_low_wall_on_a_ledge_is_too_high_to_climb() {
+    for (height, expected) in [(2, Some(3)), (4, None)] {
+        let mut map = field(2, 1, &[wall(1, LOW, 1, 0, WEST_EDGE)]);
+        map["tiles"][1][4] = json!(height);
+        assert_eq!(cost(&grid(map), at(0, 0), at(1, 0)), expected);
     }
 }
 

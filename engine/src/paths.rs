@@ -23,7 +23,7 @@ pub struct Stop {
 pub fn neighbors(grid: &Grid, tile: Position) -> Vec<(Position, u32)> {
     grid.index_of(tile).map_or_else(Vec::new, |start| {
         steps_from(grid, start)
-            .map(|(target, cost)| (grid.spots()[target].position(), cost))
+            .map(|(target, cost)| (grid.numbered(target).position(), cost))
             .collect()
     })
 }
@@ -36,16 +36,20 @@ pub fn neighbors(grid: &Grid, tile: Position) -> Vec<(Position, u32)> {
 /// When several paths to a tile cost the same, the previous tile is the one that is cheapest to
 /// get to, and the first by position if there are still several.
 #[must_use]
+#[expect(
+    clippy::indexing_slicing,
+    reason = "Both lists have a place for every number that a tile can have"
+)]
 pub fn reach(grid: &Grid, start: Position, budget: Option<u32>, avoid: &[Position]) -> Vec<Stop> {
     let Some(start) = grid.index_of(start) else {
         return Vec::new();
     };
-    let spots = grid.spots();
-    let mut barred = vec![false; spots.len()];
+    let count = grid.spots().len();
+    let mut barred = vec![false; count];
     for tile in avoid.iter().filter_map(|&tile| grid.index_of(tile)) {
         barred[tile] = true;
     }
-    let mut found = vec![None; spots.len()];
+    let mut found = vec![None; count];
     found[start] = Some((0, None));
     // Spots are in the order of their positions, so the lower of two numbers comes first by
     // position too.
@@ -65,7 +69,7 @@ pub fn reach(grid: &Grid, start: Position, budget: Option<u32>, avoid: &[Positio
             }
         }
     }
-    let position = |number: usize| spots[number].position();
+    let position = |number: usize| grid.numbered(number).position();
     found
         .into_iter()
         .enumerate()
@@ -81,7 +85,7 @@ pub fn reach(grid: &Grid, start: Position, budget: Option<u32>, avoid: &[Positio
 
 /// List the numbers of the spots one step away from a spot, each with its cost.
 fn steps_from(grid: &Grid, start: usize) -> impl Iterator<Item = (usize, u32)> {
-    let here = &grid.spots()[start];
+    let here = grid.numbered(start);
     let at = here.position();
     let straight = DIRECTIONS.into_iter().filter_map(move |(dx, dy)| {
         let target = standable(grid, at.beside(dx, dy))?;
@@ -95,11 +99,11 @@ fn steps_from(grid: &Grid, start: usize) -> impl Iterator<Item = (usize, u32)> {
         .links()
         .iter()
         .copied()
-        .filter(|&(target, _)| grid.spots()[target].is_standable());
+        .filter(|&(target, _)| grid.numbered(target).is_standable());
     straight
         .chain(diagonal)
         .chain(linked)
-        .map(|(target, cost)| (target, cost + extra(here, &grid.spots()[target])))
+        .map(|(target, cost)| (target, cost + extra(here, grid.numbered(target))))
 }
 
 /// Return what the ground adds to a step, which is the same in both directions.
@@ -109,7 +113,7 @@ fn extra(a: &Spot, b: &Spot) -> u32 {
 
 fn standable(grid: &Grid, tile: Position) -> Option<usize> {
     grid.index_of(tile)
-        .filter(|&index| grid.spots()[index].is_standable())
+        .filter(|&index| grid.numbered(index).is_standable())
 }
 
 /// Return the cost of a step across an edge between two tiles, or None if nobody gets across.

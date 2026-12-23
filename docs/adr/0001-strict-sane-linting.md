@@ -17,6 +17,7 @@ pain. This covers every language in the repository.
 | --- | --- | --- | --- |
 | Python | ruff | ruff | pyright, in strict mode |
 | TypeScript | Oxlint, with `oxlint-tsgolint` for rules that need types | Prettier | TypeScript 7 |
+| Rust | Clippy, with every finished group on | rustfmt | The compiler |
 
 - Each language MUST have a linter, a formatter and, where one exists, a type
   checker. Each MUST start from its strictest setting, with every finished rule

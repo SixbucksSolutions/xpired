@@ -65,7 +65,7 @@ fn find_line(
         start
             .links()
             .iter()
-            .any(|&(target, _)| grid.spots()[target].position() == b)
+            .any(|&(target, _)| grid.numbered(target).position() == b)
     };
     if is_linked() || is_clear(grid, start, end) {
         return Some((a, b));

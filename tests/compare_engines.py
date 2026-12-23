@@ -27,6 +27,7 @@ from typing import Any, cast
 from hypothesis import HealthCheck, Phase, given, settings
 from hypothesis import strategies as st
 
+from helpers import wall, with_tiles
 from landscapes import with_floors, with_hills
 from test_sight import rough_maps
 from xpired import codec
@@ -35,6 +36,7 @@ from xpired.dice import MAX_SEED, Dice
 from xpired.map_data import (
     DIRECTIONS,
     HIGH,
+    LOW,
     UNBREAKABLE,
     Edge,
     MapData,
@@ -183,6 +185,15 @@ class Judge:
                 COVERED["A step went over an obstacle"] += bool(kinds)
                 COVERED["A step went over rubble"] += "rubble" in kinds
                 COVERED["A step went up or down a ledge"] += edge in grid.steps
+        for way in DIRECTIONS:
+            tile = start._replace(x=start.x + way[0], y=start.y + way[1])
+            edge = edge_beside(start, *way)
+            if not grid.standable(tile) or edge not in grid.steps:
+                continue
+            barrier = grid.barriers.get(edge)
+            COVERED["A low wall on a ledge was too high"] += bool(barrier and barrier.crossable)
+            covers = [grid.edge_height(edge_beside(start, *side)) for side in _sides_of(way)]
+            COVERED["A ledge kept somebody from leaning"] += not barrier and max(covers) >= HIGH
 
     def _count_leaning(
         self, pair: tuple[Position, Position], line: tuple[Position, Position] | None
@@ -194,11 +205,15 @@ class Judge:
                 # Two sides can have high cover. The first one is what the unit leans around.
                 cover = next(
                     side
-                    for side in DIRECTIONS
-                    if side[0] * way[0] + side[1] * way[1] == 0
-                    and self.map.edge_height(edge_beside(unit, *side)) >= HIGH
+                    for side in _sides_of(way)
+                    if self.map.edge_height(edge_beside(unit, *side)) >= HIGH
                 )
                 COVERED[_leaning(cover, way)] += 1
+
+
+def _sides_of(way: tuple[int, int]) -> list[tuple[int, int]]:
+    """List the directions to the left and right of another one, in the usual order."""
+    return [side for side in DIRECTIONS if side[0] * way[0] + side[1] * way[1] == 0]
 
 
 def _leaning(cover: tuple[int, int], way: tuple[int, int]) -> str:
@@ -221,14 +236,11 @@ COVERED = dict.fromkeys(
         "A step went over an obstacle",
         "A step went over rubble",
         "A step went up or down a ledge",
+        "A low wall on a ledge was too high",
+        "A ledge kept somebody from leaning",
         "A line was clear",
         "A line was blocked",
-        *(
-            _leaning(cover, way)
-            for cover in DIRECTIONS
-            for way in DIRECTIONS
-            if cover[0] * way[0] + cover[1] * way[1] == 0
-        ),
+        *(_leaning(cover, way) for cover in DIRECTIONS for way in _sides_of(cover)),
     ),
     0,
 )
@@ -261,10 +273,23 @@ def compare_seed(rust: RustEngine, seed: int, every: int) -> None:
     judge.compare("rolls", [again.roll(*limits) for limits in rolls], seed=seed, limits=rolls)
     _compare_battle(judge, dice, every)
     higher, more = with_hills(flat, seed), with_floors(flat, 2, seed)
-    changed = (("hills", higher), ("floors", more), ("both", with_hills(more, seed)))
+    changed = (
+        ("hills and terraces", with_terraces(higher)),
+        ("floors", more),
+        ("both", with_hills(more, seed)),
+    )
     # Each of these takes as long as the map itself, so every seed gets one of them.
     name, data = changed[seed % len(changed)]
     _compare_battle(Judge(rust, f"Seed {seed} with {name}", data), dice, every)
+
+
+def with_terraces(data: MapData) -> MapData:
+    """Make ledges that people can climb, with a low wall on some of them, which is too high."""
+    raised = with_tiles(data, lambda tile: tile._replace(height=tile.height + tile.x // 6 % 2 * 4))
+    first = max(obstacle.id for obstacle in data.obstacles) + 1
+    ledges = sorted(BattleMap(raised).steps)[::3]
+    fences = (wall(number, edge, LOW) for number, edge in enumerate(ledges, first))
+    return replace(raised, obstacles=(*data.obstacles, *fences))
 
 
 def _compare_battle(judge: Judge, dice: Dice, every: int) -> None:

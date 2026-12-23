@@ -2,6 +2,10 @@
 //!
 //! Obstacles matter to everybody else through the edges they are on. A crate is on the four
 //! edges around its tile, so walls and crates share one set of rules.
+#![expect(
+    clippy::indexing_slicing,
+    reason = "The indexes are made here, and `check` has seen every number from outside"
+)]
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
@@ -250,6 +254,12 @@ impl Grid {
     #[must_use]
     pub fn spots(&self) -> &[Spot] {
         &self.spots.items
+    }
+
+    /// Return a tile by its number in the list of spots, as `index_of` and `Spot::links` give it.
+    #[must_use]
+    pub fn numbered(&self, index: usize) -> &Spot {
+        &self.spots.items[index]
     }
 
     /// List the tiles at a place, from the lowest level up.
