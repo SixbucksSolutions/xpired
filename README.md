@@ -9,6 +9,18 @@ sight and the next roll of the dice decide who goes home.
 a map that is different every time, or watch two computer-controlled squads fight
 it out. There is one kind of alien so far.
 
+## Features
+
+- A new map for every battle, in 20 kinds of places from a Dutch polder to a secret submarine base
+- Fights on roofs, on stairs and through windows, in buildings that come down when their walls do
+- Computer-controlled squads that never cheat, because they know only what their own side has seen or
+  heard
+- The same battle from the same seed and orders, every time and on every computer
+- Two rules engines, in Python and in Rust, that check each other down to the last byte
+- Load times under a tenth of a second with the Rust engine, which the browser game will use next
+  - Yes, even when you load a game from ten turns earlier in the mission you are already in.
+    **Especially** then. IYKYK.
+
 ## Maps
 
 Every battle gets a new map, and the same seed always gives the same one. The

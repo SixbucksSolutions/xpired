@@ -27,7 +27,7 @@ Nothing starts until Terry says so.
 - **Pick up here:** the speed of both engines is measured (#64), and the profile (#65) and the
   compiler options (#66) are done. The results are in [speed.md](speed.md). No work is in progress.
 - The cards in Ready For Work are his preparation. An architect MUST NOT start one because it is
-  there. #74 moves the browser game over to the Rust engine, and #72 is about loading faster.
+  there. #74 moves the browser game over to the Rust engine.
 - When the two engines differ by a single byte, stop, find out which one is right, and make both
   agree. That is Terry's rule. A new rule also has to come up in `tests/compare_fights.py`, which
   counts what it has seen and fails when something that matters is missing.
