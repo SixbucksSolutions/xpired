@@ -23,6 +23,8 @@ They keep working, from version 1.0 on.
   battle MUST NOT use it to look anything up.
 - When the logic of a rule changes, the engine of the last release MUST be kept, and the game
   MUST use it for the battles that started with it.
+- A fix for a mistake in a rule is a change to its logic too. It MUST NOT change a battle that started
+  before the fix: that battle keeps the mistake until its end, and only new battles get the fix.
 - `check.py` MUST replay a saved battle from every version since 1.0.
 
 Before version 1.0 nothing is promised, even for versions that other people can already play.
@@ -38,6 +40,10 @@ be opened. What only a bot uses to choose an order is not a rule and is not save
 Starting a battle is a promise that you can come back to it whenever you like. An update must
 not break it.
 
+That goes for fixes as well. Somebody planned with what the game did and not with what we meant. If a
+soldier lived through turn 5 because of our mistake, a fix that kills them the next time the save is
+opened does not help anybody.
+
 The promise starts at version 1.0 because the game has to be free to change direction while it
 is being built. Carrying every experiment along would slow down all the work after it.
 
@@ -49,6 +55,7 @@ because a save holds the orders they gave and not how they chose them.
 | Option | Why not |
 | --- | --- |
 | Refuse old saves | The players would lose their battles. |
+| Let a fix reach old battles too | The orders after it would lead to another battle, or would not be allowed any more. |
 | Save the state of the battle and continue under the new rules | The history could not be played again, and the numbers somebody planned with would change in the middle of a battle. |
 | Keep every version of a rule in one engine | Both engines would fill up with old rules, and every new rule would have to work with all of them. |
 
