@@ -1,6 +1,7 @@
 """The comparison of speed has to work and to notice different battles. How fast is not tested."""
 
 import json
+import sys
 from dataclasses import replace
 from pathlib import Path
 
@@ -93,3 +94,15 @@ def test_two_saved_runs_are_compared(tmp_path: Path, capsys: pytest.CaptureFixtu
     assert "-25.0%" in before
     assert "Not compared" not in before
     assert "Not compared" in after
+
+
+def test_every_kind_of_work_is_printed(capsys: pytest.CaptureFixture[str]) -> None:
+    times = compare_speed.measure_seeds(ENGINES, [2])
+    compare_speed.print_details("Details", compare_speed.WORK | compare_speed.WAITS, times)
+    compare_speed.print_cases("Cases", {"One case": times})
+    printed = capsys.readouterr().out
+    shown = {**compare_speed.WORK, **compare_speed.WAITS, **compare_speed.COLUMNS}
+    if sys.platform != "linux":
+        shown.pop(compare_speed.MEMORY)
+    for name in (*shown.values(), "One case", *ENGINES):
+        assert name in printed

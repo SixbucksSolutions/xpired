@@ -333,13 +333,13 @@ def percentile(times: list[float], percent: int) -> float:
 
 def print_cases(title: str, cases: Mapping[str, Times]) -> None:
     works = [work for work in COLUMNS if work in next(iter(cases.values()))]
-    say(f"\n{title:<12}" + "".join(f"{COLUMNS[work]:>9}" for work in works))
+    say(f"\n{title:<14}" + "".join(f"{COLUMNS[work]:>9}" for work in works))
     for name, times in cases.items():
         say(f"  {name}")
         for engine in times[works[0]]:
             cells = (number(mean(times[work][engine])) for work in works)
-            say(f"    {engine:<8}" + "".join(f"{cell:>9}" for cell in cells))
-        say(f"    {'Ratio':<8}" + "".join(f"{ratio(times[work]):>9}" for work in works))
+            say(f"    {engine:<10}" + "".join(f"{cell:>9}" for cell in cells))
+        say(f"    {'Ratio':<10}" + "".join(f"{ratio(times[work]):>9}" for work in works))
 
 
 def print_comparison(before: Path, after: Path) -> None:
