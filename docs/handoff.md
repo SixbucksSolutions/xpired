@@ -65,8 +65,9 @@ and names in the code to #83.
   against them.
 - A name has to make sense to an intern on the first day. Terry checks every name that way.
 - Mara is a second opinion at Opus/xhigh, in a session of its own that Terry asks for. A new one starts
-  with [her notes](reviews/mara.md), which also have open questions about the design. Ask her without
-  giving your own answer first, and settle a disagreement with her before you write anything down.
+  with [her last notes](<L7-L8 Review/L7 - 2026-12-23.md>), which also have open questions about the
+  design, and ends by writing new ones there with the day in the name. Ask her without giving your own
+  answer first, and settle a disagreement with her before you write anything down.
 - For the review, Terry treated the Python sim engine as frozen: it changes only for a mistake that we
   can reproduce. The first new rule breaks that, because ADR0003 wants it in both. That is for #80.
 
