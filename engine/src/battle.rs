@@ -49,8 +49,6 @@ pub struct Battle {
     is_over: bool,
     events: Vec<Event>,
     known: PerTeam<BattlefieldKnowledge>,
-    /// The buildings that are about to collapse, each with the unit that caused it.
-    collapsing: BTreeMap<usize, u32>,
     random: SeededRandom,
 }
 
@@ -120,7 +118,6 @@ impl Battle {
             is_over: false,
             events: Vec::new(),
             known: PerTeam::default(),
-            collapsing: BTreeMap::new(),
             random,
         };
         battle.record(setup.into());
@@ -228,12 +225,7 @@ impl Battle {
     /// Return the tiles of every building that is about to collapse. Both teams know them.
     #[must_use]
     pub fn unsafe_tiles(&self) -> BTreeSet<Position> {
-        let structures = self.grid().structures();
-        self.collapsing
-            .keys()
-            .filter_map(|number| structures.get(number))
-            .flat_map(|building| building.tiles.iter().copied())
-            .collect()
+        self.grid().unsafe_tiles()
     }
 
     /// List what each living unit of the active team can do now. Once the battle is over, that is

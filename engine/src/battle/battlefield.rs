@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use super::terrain_grid::TerrainGrid;
+use super::terrain_grid::{PendingCollapse, TerrainGrid};
 use crate::map_data::{ObstacleData, Position};
 use crate::sight;
 
@@ -116,6 +116,11 @@ impl Battlefield {
     pub(super) fn use_door(&mut self, door: u32) -> Option<bool> {
         self.views.clear();
         self.grid.use_door(door)
+    }
+
+    /// See `TerrainGrid::weaken`.
+    pub(super) fn weaken(&mut self, pending: PendingCollapse) -> Vec<usize> {
+        self.grid.weaken(pending)
     }
 
     /// See `TerrainGrid::collapse`.

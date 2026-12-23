@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use super::terrain_grid::{Obstacle, Spot};
+use super::terrain_grid::{Obstacle, PendingCollapse, Spot};
 use crate::events::{EndReason, Event, TeamId};
 use crate::map_data::{Position, UNBREAKABLE};
 
@@ -65,10 +65,8 @@ impl Battle {
 
     fn warn_of_collapse(&mut self, by: u32) {
         let team = self.who(by).team().other();
-        let mut weakened = self.grid().weakened();
-        weakened.retain(|building| !self.collapsing.contains_key(building));
-        for building in weakened {
-            self.collapsing.insert(building, by);
+        let pending = PendingCollapse::new(team, by);
+        for building in self.field.weaken(pending) {
             self.record(Event::BuildingWeakened { building, team });
         }
     }
@@ -76,13 +74,14 @@ impl Battle {
     /// Bring down what the other team broke, now that the active team had a turn to get out.
     pub(super) fn collapse_buildings(&mut self) {
         let falling: Vec<(usize, u32)> = self
-            .collapsing
+            .grid()
+            .buildings()
             .iter()
-            .map(|(&building, &by)| (building, by))
-            .filter(|(_, by)| self.who(*by).team() != self.team_moving)
+            .filter_map(|(&number, building)| Some((number, building.pending_collapse()?)))
+            .filter(|(_, pending)| pending.falls_after_turn_of() == self.team_moving)
+            .map(|(number, pending)| (number, pending.caused_by()))
             .collect();
         for &(building, by) in &falling {
-            self.collapsing.remove(&building);
             self.collapse(building, by);
         }
         if !falling.is_empty() {
@@ -93,10 +92,10 @@ impl Battle {
     /// Bring down one building. People on its upper floors fall, and then those who had a floor or
     /// a roof above them are hurt by it.
     fn collapse(&mut self, building: usize, by: u32) {
-        let Some(structure) = self.grid().structures().get(&building) else {
+        let Some(standing) = self.grid().buildings().get(&building) else {
             return;
         };
-        let tiles: BTreeSet<Position> = structure.tiles.iter().copied().collect();
+        let tiles: BTreeSet<Position> = standing.structure().tiles.iter().copied().collect();
         let is_below_something = |at: Position| {
             let mut above = tiles.iter();
             above.any(|tile| (tile.x, tile.y) == (at.x, at.y) && tile.level > at.level)
