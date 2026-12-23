@@ -145,11 +145,21 @@ def _collapses() -> Iterator[RareFight]:
         alien(roof(8, 9), 15, hp=2),
     )
     break_both = [ThrowGrenade(2, ground(7, 9)), ThrowGrenade(1, TARGET), EndTurn(), EndTurn()]
-    yield (
-        "two tall buildings fall on a crowd",
-        _setup(tall, THROWER, soldier(ground(2, 9), 2), *crowd),
-        break_both,
+    other = replace(
+        RULES,
+        fall_damage=3,
+        fall_height=5,
+        collapse_damage=1,
+        rubble_height=6,
+        rubble_hp=2,
+        rubble_toughness=ANYTHING,
     )
+    for name, rules in (("", RULES), (" under other rules", other)):
+        yield (
+            f"two tall buildings fall on a crowd{name}",
+            _setup(tall, THROWER, soldier(ground(2, 9), 2), *crowd, rules=rules),
+            break_both,
+        )
     yield (
         "each side breaks a building",
         _setup(
@@ -267,6 +277,9 @@ def _cover() -> Iterator[RareFight]:
     # Two crates protect equally well, and the one in the north comes first.
     corner = field(crate(2, 6, 4, LOW, hp=30), crate(1, 7, 5, LOW, hp=30))
     northeast = replace(gunner, position=ground(10, 1))
+    # What stands on a tile comes before a wall on the edge, whatever their IDs are.
+    both = field(wall(1, beside, LOW, hp=30), crate(2, 5, 5, LOW, hp=30))
+    yield "a crate before a wall", _setup(both, gunner, target), [Shoot(1, 9)]
     yield "two equal crates", _setup(corner, northeast, target), [Shoot(1, 9)]
     # A step in the ground protects as well as the bars on top of it, and it comes first.
     bars = field(wall(1, Edge(6, 5, 0, WEST_EDGE), 0, hp=30))
