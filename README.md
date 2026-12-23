@@ -17,8 +17,8 @@ it out. There is one kind of alien so far.
   heard
 - The same battle from the same seed and orders, every time and on every computer
 - Two rules engines, in Python and in Rust, that check each other down to the last byte
-- Load times under a tenth of a second with the Rust engine, which the browser game will use next
-  - Yes, even when you load a game from ten turns earlier in the mission you are already in.
+- Load times under half a second
+  - Yes, even when you load a game ten turns earlier in the mission you are already in.
     **Especially** then. IYKYK.
 
 ## Maps
