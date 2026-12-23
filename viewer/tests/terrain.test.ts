@@ -4,6 +4,7 @@ import { test } from "node:test";
 import type { MapData, ObstacleData } from "../src/events.ts";
 import type { BattleState } from "../src/state.ts";
 import { gapsBetween, nameOf } from "../src/terrain.ts";
+import { RULES } from "./rules.ts";
 
 const CRATE: ObstacleData = {
   id: 1,
@@ -41,6 +42,7 @@ function stateWith(...obstacles: readonly ObstacleData[]): BattleState {
     acting: null,
     map: MAP,
     obstacles: new Map(obstacles.map((data) => [data.id, { data, hp: data.hp, isOpen: false }])),
+    rules: RULES,
     side: "soldiers",
     sight: { aliens: nothing, soldiers: nothing },
     turn: 1,
@@ -75,6 +77,9 @@ void test("Pointing at something says how well it protects and what breaks it", 
     nameOf(stateWith(glass), [2, 3.5], 0),
     "Glass wall, no cover, any shot through it breaks it",
   );
+  // What counts as high cover belongs to the rules of the battle.
+  const strict = { ...state, rules: { ...RULES, high_cover: 50 } };
+  assert.equal(nameOf(strict, [2.5, 3.5], 0), "Crate, low cover, anything can break it");
   assert.equal(nameOf(state, [2.1, 4.5], 0), "");
   assert.equal(nameOf(state, [2.5, 3.5], 1), "");
 });

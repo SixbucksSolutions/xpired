@@ -18,9 +18,11 @@ from xpired.map_data import (
     Position,
     Tile,
 )
-from xpired.paths import DIAGONAL_COST, STEP_COST, VAULT_COST
+from xpired.rules import RULES
 from xpired.scenario import new_battle
 from xpired.terrain import generate
+
+STEP_COST, DIAGONAL_COST, VAULT_COST = RULES.step_cost, RULES.diagonal_cost, RULES.vault_cost
 
 
 @pytest.mark.parametrize(

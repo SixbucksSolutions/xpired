@@ -5,14 +5,15 @@ from typing import override
 from xpired.grid import Grid
 from xpired.map_data import MapData, ObstacleData
 from xpired.paths import Paths
+from xpired.rules import RULES, Rules
 from xpired.sight import Sight
 
 
 class BattleMap(Grid):
     """A grid that keeps what it knows about movement and sight up to date."""
 
-    def __init__(self, data: MapData) -> None:
-        super().__init__(data)
+    def __init__(self, data: MapData, rules: Rules = RULES) -> None:
+        super().__init__(data, rules)
         self.paths = Paths(self)
         self.sight = Sight(self)
 

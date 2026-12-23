@@ -1,16 +1,7 @@
 import { blastRadius } from "./attacks.ts";
 import { pathTo, sameTile, shotAt } from "./command.ts";
-import type { Position, UnitChoices } from "./events.ts";
-import {
-  COLORS,
-  FULL_CIRCLE,
-  HIGH_COVER,
-  LOW_COVER,
-  POOR_COVER,
-  TILE,
-  center,
-  drawLabel,
-} from "./paint.ts";
+import type { Position, Rules, UnitChoices } from "./events.ts";
+import { COLORS, FULL_CIRCLE, TILE, center, drawLabel } from "./paint.ts";
 import type { BattleState } from "./state.ts";
 import { known } from "./state.ts";
 
@@ -21,12 +12,16 @@ export interface Plan {
   readonly hover: Position | null;
 }
 
-/** How wide a cover mark is, by how much the cover protects. */
-const SHIELDS: ReadonlyMap<number, number> = new Map([
-  [POOR_COVER, 0.05],
-  [LOW_COVER, 0.3],
-  [HIGH_COVER, 0.75],
-]);
+/** Return how wide the mark for some cover is, in tiles. */
+function markWidth(rules: Rules, cover: number): number {
+  if (cover === 0) {
+    return 0;
+  }
+  if (cover < rules.low_cover) {
+    return 0.05;
+  }
+  return cover >= rules.high_cover ? 0.75 : 0.3;
+}
 
 /** Which way each side of a tile lies, in the order the engine lists cover. */
 const SIDES = [
@@ -64,13 +59,14 @@ function drawCover(
   context: CanvasRenderingContext2D,
   tile: Position,
   cover: readonly number[],
+  rules: Rules,
 ): void {
   const [x, y] = center(tile);
   context.strokeStyle = COLORS.ladder;
   context.lineWidth = 5;
   context.lineCap = "round";
   for (const [index, [dx, dy]] of SIDES.entries()) {
-    const half = ((SHIELDS.get(cover[index] ?? 0) ?? 0) * TILE) / 2;
+    const half = (markWidth(rules, cover[index] ?? 0) * TILE) / 2;
     if (half > 0) {
       const middleX = x + dx * TILE * 0.38;
       const middleY = y + dy * TILE * 0.38;
@@ -116,7 +112,7 @@ export function drawAim(context: CanvasRenderingContext2D, state: BattleState, p
     const step = choices.steps.find(({ to }) => sameTile(to, hover));
     if (step !== undefined) {
       drawPath(context, position, pathTo(choices, hover));
-      drawCover(context, hover, step.cover);
+      drawCover(context, hover, step.cover, state.rules);
     }
   }
   for (const shot of choices.shots) {

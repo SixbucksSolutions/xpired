@@ -13,6 +13,8 @@ half a second?
 ## The rules
 
 A line runs between the eyes of two units. Eyes are 6 above the middle of a tile.
+The heights in this section are those of the first set of rules. Each battle saves its own, which
+[`rules.py`](../../src/xpired/rules.py) describes.
 
 - A sloping tile is `height + rise` high on the side it rises toward, `height` on the opposite
   side and in between on the other two. A corner belongs to the high or the low side.

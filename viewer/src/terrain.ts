@@ -72,7 +72,7 @@ function groundOf(map: MapData, tile: Position): string {
 }
 
 export function drawTiles(context: CanvasRenderingContext2D, scene: Scene, level: number): void {
-  const { map, perspective, heights } = scene;
+  const { map, perspective, heights, state } = scene;
   for (const tile of tilesOn(map, level)) {
     const [x, y] = tile;
     const ground = groundOf(map, tile);
@@ -89,7 +89,7 @@ export function drawTiles(context: CanvasRenderingContext2D, scene: Scene, level
     colorHeights(context, map, level);
     drawContours(context, map, level);
   }
-  drawRelief(context, map, level);
+  drawRelief(context, map, level, state.rules);
 }
 
 /** Dim what one side cannot see now, and hide most of what it has never seen. */
@@ -233,7 +233,7 @@ export function nameOf(state: BattleState, point: Point, level: number): string 
   const parts = [
     capitalized(data.kind),
     ...describeSwing(obstacle),
-    describeCover(isOpen ? 0 : data.cover),
+    describeCover(state.rules, isOpen ? 0 : data.cover),
     describeBreaking(data),
   ];
   return parts.join(", ");
@@ -266,7 +266,7 @@ export function drawObstacles(
     // What nothing can break has no hp at all.
     context.globalAlpha = hp === 0 ? 1 : 0.45 + (0.55 * obstacle.hp) / hp;
     if (edge !== null && edge[2] === level) {
-      drawWall(context, obstacle, edge);
+      drawWall(context, obstacle, edge, state.rules);
     }
     if (tiles.some((covered) => covered[2] === level)) {
       drawBlock(context, obstacle);
