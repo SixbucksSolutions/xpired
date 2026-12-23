@@ -5,9 +5,10 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
+from contextlib import suppress
 from dataclasses import fields, is_dataclass
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Self, cast
 
 ENGINE = Path(__file__).parent.parent / "engine"
 DISAGREEMENTS = ENGINE / "target" / "disagreements"
@@ -15,6 +16,10 @@ DISAGREEMENTS = ENGINE / "target" / "disagreements"
 
 class DisagreementError(AssertionError):
     """The two engines gave different answers."""
+
+
+# What `Program.ask` returns when the program stopped instead of answering.
+STOPPED = '"The program stopped without an answer."'
 
 
 class Program:
@@ -31,6 +36,14 @@ class Program:
         self._environment = environment
         self._folder = folder
         self._process = self._start()
+
+    def __enter__(self) -> Self:
+        """Use the program in a `with` block, so that it also ends when something goes wrong."""
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        """Stop the program."""
+        self.stop()
 
     def _start(self) -> subprocess.Popen[str]:
         return subprocess.Popen(  # noqa: S603  Only programs of this repository get here
@@ -50,14 +63,17 @@ class Program:
         questions, answers = self._process.stdin, self._process.stdout
         if questions is None or answers is None:
             raise RuntimeError("The program has no input or output.")
-        questions.write(text(question) + "\n")
-        questions.flush()
+        # Writing to a program that is gone fails, unless the pipe has room for the whole question.
+        # That room is much smaller on Windows than on Linux.
+        with suppress(OSError):
+            questions.write(text(question) + "\n")
+            questions.flush()
         answer = answers.readline().rstrip("\n")
         if answer:
             return answer
         self._process.communicate()
         self._process = self._start()
-        return text("The program stopped without an answer.")
+        return STOPPED
 
     def stop(self) -> None:
         """Let the program end, wait for it and clean up."""
