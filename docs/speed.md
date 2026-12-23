@@ -4,7 +4,7 @@
 
 The Rust engine plays a whole battle, from the seed to the winner, 8.8 times as fast as the Python
 engine: 17 milliseconds against 147. That is the average of 600 battles. Both engines produced the
-same events in every one.
+same events in every one. On a laptop, Rust was 8.9 times as fast.
 
 These numbers are a record of that day. To measure again, close other programs and run
 `uv run python tests/compare_speed.py`.
@@ -65,3 +65,22 @@ orders, in milliseconds:
 
 For 600 battles in four processes, the most that one of them needed was 93 MiB in Python and 7 MiB in
 Rust.
+
+## On a laptop
+
+A Windows 11 laptop with an Intel processor, plugged in, with a browser and other ordinary programs
+open. Seeds 0 to 99, one at a time, as averages in milliseconds. The last column is for the same
+100 battles on the cloud computer.
+
+| Work | Python | Rust | Times as fast | The same in the cloud |
+| --- | --- | --- | --- | --- |
+| Whole battle, from the seed to the winner | 169 | 19 | 8.9 | 8.8 |
+| Make the map | 24 | 1.4 | 18 | 22 |
+| Two bots play it to the end | 131 | 17 | 7.8 | 7.6 |
+| Replay the recorded orders, without bots | 50 | 15 | 3.4 | 3.2 |
+| Load a battle before its last order | 58 | 16 | 3.7 | 3.5 |
+| An order, and the choices after it | 2.1 | 0.34 | 6.2 | 5.9 |
+
+A whole battle takes about 17% longer there in both engines. Larger battles change the picture in the
+same way: replaying is 6.0 times as fast in Rust on the largest map, and 1.6 times with 36 units. The
+slowest order took 62 milliseconds in Python and 2.3 in Rust.
