@@ -83,6 +83,8 @@ def rare_fights() -> Iterator[RareFight]:
     yield from _explosions()
     yield from _land()
     yield from _turns()
+    yield from _bots_at_doors()
+    yield from _bots_in_the_open()
 
 
 def _doors() -> Iterator[RareFight]:
@@ -485,3 +487,72 @@ def _turns() -> Iterator[RareFight]:
             Move(1, (ground(6, 7), ground(7, 7))),
         ],
     )
+
+
+def _bots_at_doors() -> Iterator[RareFight]:
+    """Bring bots to doors that somebody unseen holds. They are asked before every order."""
+    near, far = soldier(WEST, hp=9), soldier(ground(1, 5), 3, hp=9)
+    find_out = [UseDoor(1, DOOR), EndTurn(), EndTurn()]
+    yield "bots at a held door", _setup(divided(), near, alien(EAST, hp=9)), find_out
+    yield (
+        "bots on the way to a held door",
+        _setup(divided(), near, far, alien(EAST, hp=9)),
+        [UseDoor(1, DOOR), Move(1, (ground(3, 4),)), EndTurn(), EndTurn()],
+    )
+    # Only somebody on the other side sees an enemy, and the way there leads through the door.
+    scout = replace(soldier(ground(9, 0), 2, hp=9), sight=3, aim=10)
+    prey = replace(alien(ground(11, 1), 8, hp=9), aim=10)
+    yield (
+        "a better tile behind a held door",
+        _setup(divided(), near, scout, alien(EAST, hp=9), prey),
+        find_out,
+    )
+    outside = ground(10, 6)
+    hut = village(4, door="(")
+    obstacles = tuple(
+        each if each.starts_open is None else replace(each, swings_into=outside)
+        for each in hut.obstacles
+    )
+    exit_door = next(each.id for each in obstacles if each.starts_open is not None)
+    yield (
+        "somebody holds the door of a building that will collapse",
+        _setup(
+            replace(hut, obstacles=obstacles),
+            THROWER,
+            soldier(outside, 2, hp=9),
+            alien(ground(10, 5), hp=9),
+        ),
+        [
+            EndTurn(),
+            UseDoor(9, exit_door),
+            EndTurn(),
+            ThrowGrenade(1, TARGET),
+            EndTurn(),
+        ],
+    )
+    for speed in (2, 3, 4, 5):
+        yield (
+            f"a ladder out of a building that will collapse, at speed {speed}",
+            _setup(village(4), THROWER, alien(roof(6, 4), speed=speed, hp=9)),
+            [ThrowGrenade(1, TARGET), EndTurn()],
+        )
+
+
+def _bots_in_the_open() -> Iterator[RareFight]:
+    # Nobody has a good shot for so long that the bots move closer. Two enemies are equally near.
+    crowd = (
+        replace(each, aim=1, grenades=(), speed=4)
+        for each in (soldier(ground(5, 0)), alien(ground(8, 8), 8), alien(ground(2, 8)))
+    )
+    yield (
+        "a long wait for a good shot",
+        _setup(field(), *crowd, max_turns=20),
+        [EndTurn()] * 32,
+    )
+    sniper = replace(soldier(ground(0, 0)), sight=3, weapon=SNIPER_RIFLE)
+    for x in (4, 5, 6):
+        yield (
+            f"a sniper {x} tiles behind the others",
+            _setup(field(), sniper, replace(soldier(ground(x, 0), 2), sight=3), alien(TARGET)),
+            [],
+        )
