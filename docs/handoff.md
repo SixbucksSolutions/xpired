@@ -13,30 +13,34 @@ Delete this file when what it says is done or has moved to a better place.
 ## Where things stand
 
 The sim engine in Rust makes every map, plays by every rule and has the bots, and `check.py` compares
-all of it with the one in Python. What Rust does not have is a `SimMediator`, an Adapter for the browser,
-and saving and loading files. That is #74, in Backlog. The browser game still runs on Python.
+all of it with the one in Python. Since #83 it has the shape that Terry, Mara and the architect agreed on
+in the review (#75), which the [posters](posters) show. Next to it is the package `engine/mediator` with
+the `SimMediator`: she runs the turns, saves, loads and writes the logs. `battles`, a small program in
+there, lets anybody try it.
 
-Terry has finished the review of the Rust code (#75) together with Mara and the architect. Its result is
-a **target design** that nobody has built yet: seven pages in [posters](posters), and the same in words
-on #79, where the newest comment on each point counts. The code still has the old names, such as
-`Battle` with loose fields, `Field`, `Dice` and `Side`.
-
-Recordings are in format 14, and new battles start with version 3 of the rules. The only other branch is
-`p2/shards`, described under Paused.
+The browser game still runs on Python. It moves to Rust with #74, which needs only an Adapter now. New
+saves of the `SimMediator` have format 15. The recordings of Python and the browser are in format 14, and
+new battles start with version 3 of the rules. The only other branch is `p2/shards`, described under
+Paused.
 
 ## What comes next
 
-**Pick up here: #83, building the target design in Rust. It is In Progress**, on the branch
-`p3/target-design`. The card says what belongs to it and what does not. Python stays as it is, and no
-event may change. After it come documents (#76), tests (#77), comments (#78), tech debt (#79) and
-planning (#80), in the triage order. Nothing else starts until Terry says so. Moving the browser game to
-Rust (#74) is Terry's favorite for the planning.
+#83 waits for Terry in Ready For Review. After it come documents (#76), tests (#77), comments (#78),
+tech debt (#79) and planning (#80), in the triage order. Nothing starts until Terry says so. Moving the
+browser game to Rust (#74) is Terry's favorite for the planning.
+
+Open since #83:
+
+- A team learns the seed of its battle, in the first event. With it, anybody can work out where the
+  enemies start and every roll. Python does the same.
+- `battles` calls its build `0.1.0` in the log. A real game has to say exactly which build it is.
+- Nobody has tried the `SimMediator` on Windows yet.
 
 ### What we know about #76
 
 Terry asks to purge aggressively, to update what we need, and to add only where a gap hurts. Show Terry
 what you would delete, keep and rewrite before you change anything. Comments in the code belong to #78,
-and names in the code to #83.
+and the names in the code are done.
 
 - **Names.** The section "Names" in AGENTS.md is new, and most texts are older. "Engine" stands without
   "sim" about 120 times in the documents. README.md has "game engine", "rules engine" and "graphics
@@ -44,7 +48,7 @@ and names in the code to #83.
 - **README.md** says "early in wave 1", although wave 2 plays whole battles. It says that the code of
   wave 1 is meant to be replaced, while ADR0003 keeps it for good. It has no picture.
 - **The diagram.** `docs/posters/posters.py` has what it should show: who creates a battle, what is
-  inside it, and what happens on every order. It has to say that this is the target and not the code.
+  inside it, and what happens on every order.
 - **ADR0002** is replaced by ADR0005 and describes nothing that still exists.
 - **ADR0005** has two halves. "The rules" goes for both sim engines, and comments in the code point to
   it, so it has to survive somewhere. "Decision" describes only how Python does it, and so does the
@@ -54,7 +58,6 @@ and names in the code to #83.
   five tables with 8 bytes for each place now, which makes 40. Its count of 236 mistakes may be wrong,
   as a comment on #79 explains. What still matters are the rules under "Decision", the reasons for Rust
   and perhaps the table of crates.
-- **AGENTS.md** names two places for `FORMAT`. There is a third one in `engine/src/events.rs`.
 - **This file** loses every part that is done or has moved.
 - Before an ADR goes or gets another number, search the code for it: ADR0001, 0004, 0005 and 0007 are
   mentioned there.

@@ -8,14 +8,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::iter::successors;
 
+use crate::battle::terrain_grid::{Spot, TerrainGrid};
 use crate::cover::cover_around;
 use crate::data::{Game, GeneratorError, Place, Storey, Theme};
-use crate::dice::Dice;
 use crate::drawing::{Drawing, NOTHING, Square, WAYS, Way};
-use crate::grid::{Grid, Spot};
 use crate::land::{Area, CROPS, Land, Site, WATER, cheapest_way, pick, shuffled};
 use crate::map_data::{DIRECTIONS, MapData, Position};
 use crate::paths::{Stop, reach};
+use crate::seeded_random::SeededRandom;
 use crate::to_map::{Building, DITCH, LEVEL, Plan, tiles_marked, to_map};
 
 const FORD: char = ':';
@@ -52,7 +52,7 @@ const UNDER_STREET: i32 = 20;
 const BRIDGES: i32 = 3;
 
 /// The battle rolls its own dice from the same seed, so these start somewhere else.
-const OTHER_DICE: u32 = 0x4D41_5053;
+const OTHER_RANDOM: u32 = 0x4D41_5053;
 
 /// A map, and where everybody starts on it.
 #[derive(Clone, Debug)]
@@ -68,11 +68,11 @@ pub struct Terrain {
 ///
 /// Returns an error when there is a mistake in a drawing, or when no layout can be played.
 pub fn generate(data: &Game, seed: u32) -> Result<Terrain, GeneratorError> {
-    let mut dice = Dice::new(seed ^ OTHER_DICE);
-    let theme = pick(&mut dice, &data.themes)?;
+    let mut random = SeededRandom::new(seed ^ OTHER_RANDOM);
+    let theme = pick(&mut random, &data.themes)?;
     let mut last = None;
     for _ in 0..MOST_LAYOUTS {
-        let terrain = lay_out(data, theme, &mut dice)?;
+        let terrain = lay_out(data, theme, &mut random)?;
         last = problem_with(data, &terrain)?;
         if last.is_none() {
             return Ok(terrain);
@@ -84,16 +84,20 @@ pub fn generate(data: &Game, seed: u32) -> Result<Terrain, GeneratorError> {
     )))
 }
 
-fn lay_out(data: &Game, theme: &Theme, dice: &mut Dice) -> Result<Terrain, GeneratorError> {
-    let way = Way::numbered(dice.roll(0, WAYS - 1));
-    let (long, short) = (dice.roll(24, 27), dice.roll(20, 22));
+fn lay_out(
+    data: &Game,
+    theme: &Theme,
+    random: &mut SeededRandom,
+) -> Result<Terrain, GeneratorError> {
+    let way = Way::numbered(random.roll(0, WAYS - 1));
+    let (long, short) = (random.roll(24, 27), random.roll(20, 22));
     // A finished map is always wider than it is tall, because screens are.
     let size = if way.sideways {
         (short, long)
     } else {
         (long, short)
     };
-    let mut land = Land::new(data, theme, dice, size);
+    let mut land = Land::new(data, theme, random, size);
     add_main_place(&mut land)?;
     if theme.streets {
         add_streets(&mut land)?;
@@ -103,10 +107,10 @@ fn lay_out(data: &Game, theme: &Theme, dice: &mut Dice) -> Result<Terrain, Gener
     let water = add_water(&mut land);
     add_roads(&mut land);
     dig_ditches(&mut land);
-    for _ in 0..land.dice.roll(theme.fields.0, theme.fields.1) {
+    for _ in 0..land.random.roll(theme.fields.0, theme.fields.1) {
         add_field(&mut land)?;
     }
-    let woods = land.dice.roll(theme.woods.0, theme.woods.1);
+    let woods = land.random.roll(theme.woods.0, theme.woods.1);
     for _ in 0..woods {
         add_woods(&mut land)?;
     }
@@ -156,7 +160,7 @@ struct Fit<'data> {
 impl<'data> Fit<'data> {
     /// Turn a place in a random way, and list where it fits then, row by row.
     fn find(land: &mut Land<'data>, key: &'data str) -> Result<Self, GeneratorError> {
-        let way = Way::numbered(land.dice.roll(0, WAYS - 1));
+        let way = Way::numbered(land.random.roll(0, WAYS - 1));
         let place = land.data.place(key)?.turned(way);
         let (wide, tall) = (place.ground.width(), place.ground.height());
         let fits = |area: &Area| {
@@ -178,7 +182,7 @@ impl<'data> Fit<'data> {
 
     /// Build the place in one of these areas.
     fn build(self, land: &mut Land<'data>, areas: &[Area]) -> Result<(), GeneratorError> {
-        let area = *pick(land.dice, areas)?;
+        let area = *pick(land.random, areas)?;
         land.build(Site {
             key: self.key,
             place: self.place,
@@ -190,7 +194,7 @@ impl<'data> Fit<'data> {
 
 /// Build the place that the map is named after, in the third of all areas nearest to the middle.
 fn add_main_place(land: &mut Land<'_>) -> Result<(), GeneratorError> {
-    let key = pick(land.dice, &land.theme.main)?;
+    let key = pick(land.random, &land.theme.main)?;
     let fit = Fit::find(land, key)?;
     let middle = (land.width() / 2, land.height() / 2);
     let mut areas = fit.areas.clone();
@@ -208,7 +212,7 @@ fn add_main_place(land: &mut Land<'_>) -> Result<(), GeneratorError> {
 fn add_buildings(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let theme = land.theme;
     let is_tall = land.chance(TALL);
-    for number in 0..land.dice.roll(theme.more_places.0, theme.more_places.1) {
+    for number in 0..land.random.roll(theme.more_places.0, theme.more_places.1) {
         let mut unused: Vec<&str> = Vec::new();
         let mut unused_tall: Vec<&str> = Vec::new();
         for key in &theme.others {
@@ -253,7 +257,7 @@ fn first_that_fits<'data>(
     land: &mut Land<'data>,
     keys: Vec<&'data str>,
 ) -> Result<Option<Fit<'data>>, GeneratorError> {
-    for key in shuffled(land.dice, keys).into_iter().take(TRIES) {
+    for key in shuffled(land.random, keys).into_iter().take(TRIES) {
         let fit = Fit::find(land, key)?;
         if !fit.areas.is_empty() {
             return Ok(Some(fit));
@@ -332,10 +336,10 @@ fn add_streets(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let mut ways = vec![across, down];
     ways.retain(|options| !options.is_empty());
     if ways.len() > 1 && land.chance(50) {
-        ways = vec![pick(land.dice, &ways)?.clone()];
+        ways = vec![pick(land.random, &ways)?.clone()];
     }
     for options in &ways {
-        let street = *pick(land.dice, options)?;
+        let street = *pick(land.random, options)?;
         land.streets.push(street);
     }
     let streets = land.streets.clone();
@@ -409,7 +413,7 @@ fn add_bridges(land: &mut Land<'_>, canal: Area, others: &[Area]) -> Result<(), 
         if bridges.is_empty() {
             continue;
         }
-        for tile in pick(land.dice, &bridges)?.tiles() {
+        for tile in pick(land.random, &bridges)?.tiles() {
             land.pave(tile, land.theme.path);
             for side in sides {
                 land.put_beside(tile, side, LOW_WALL);
@@ -423,9 +427,9 @@ fn add_bridges(land: &mut Land<'_>, canal: Area, others: &[Area]) -> Result<(), 
 fn place_squads(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     for (mark, count, spread) in [(SOLDIER, 4, 2), (ALIEN, 5, 3)] {
         let room = land.width() - 2 - spread * (count - 1);
-        let left = 1 + land.dice.roll(0, (room - 1).max(0));
+        let left = 1 + land.random.roll(0, (room - 1).max(0));
         for number in 0..count {
-            let depth = land.dice.roll(1, 2);
+            let depth = land.random.roll(1, 2);
             let y = if mark == ALIEN {
                 depth
             } else {
@@ -473,7 +477,7 @@ fn add_water<'data>(land: &mut Land<'data>) -> &'data str {
 /// It may go under a street. The street then stays as it is, like a bridge.
 fn winding_way(land: &mut Land<'_>) -> Vec<Square> {
     let rows = START_DEPTH..land.height() - START_DEPTH - 1;
-    let start = (0, land.dice.roll(rows.start, rows.end - 1));
+    let start = (0, land.random.roll(rows.start, rows.end - 1));
     let right = land.width() - 1;
     let ends = rows.clone().map(|y| (right, y)).collect();
     let prices = land.roughness();
@@ -515,13 +519,13 @@ fn add_stream(land: &mut Land<'_>) -> bool {
         }
     }
     // This is rolled even when there is no stream.
-    let crossings = land.dice.roll(2, 3);
+    let crossings = land.random.roll(2, 3);
     if way.is_empty() {
         return false;
     }
     let part = land.width() / crossings;
     for number in 0..crossings {
-        let left = number * part + land.dice.roll(1, part - 3);
+        let left = number * part + land.random.roll(1, part - 3);
         for &(x, y) in wet.iter().filter(|(x, _)| (left..=left + 1).contains(x)) {
             land.pave((x, y), FORD);
             land.kept.extend([(x, y - 1), (x, y), (x, y + 1)]);
@@ -546,11 +550,11 @@ fn add_roads(land: &mut Land<'_>) {
     if land.streets.is_empty() {
         let (first_row, last_row) = (START_DEPTH - 1, height - START_DEPTH);
         let (start, end) = if land.chance(50) {
-            let start = (0, land.dice.roll(first_row, last_row));
-            (start, (width - 1, land.dice.roll(first_row, last_row)))
+            let start = (0, land.random.roll(first_row, last_row));
+            (start, (width - 1, land.random.roll(first_row, last_row)))
         } else {
-            let start = (land.dice.roll(2, width - 3), 0);
-            (start, (land.dice.roll(2, width - 3), height - 1))
+            let start = (land.random.roll(2, width - 3), 0);
+            (start, (land.random.roll(2, width - 3), height - 1))
         };
         lead_way(land, &[start], &BTreeSet::from([end]), road);
     }
@@ -615,9 +619,9 @@ fn doorsteps(land: &Land<'_>, site: &Site<'_>) -> Vec<Square> {
 
 /// Plant a field, with a hedge, a fence or a stone wall around most of it.
 fn add_field(land: &mut Land<'_>) -> Result<(), GeneratorError> {
-    let (wide, tall) = (land.dice.roll(5, 9), land.dice.roll(4, 7));
-    let left = land.dice.roll(0, land.width() - wide);
-    let top = land.dice.roll(1, land.height() - tall - 1);
+    let (wide, tall) = (land.random.roll(5, 9), land.random.roll(4, 7));
+    let left = land.random.roll(0, land.width() - wide);
+    let top = land.random.roll(1, land.height() - tall - 1);
     let field = Area {
         left,
         top,
@@ -649,9 +653,9 @@ fn add_field(land: &mut Land<'_>) -> Result<(), GeneratorError> {
 
 /// Grow trees that stand closer together near the middle of the woods.
 fn add_woods(land: &mut Land<'_>) -> Result<(), GeneratorError> {
-    let x = land.dice.roll(1, land.width() - 2);
-    let y = land.dice.roll(3, land.height() - 4);
-    let size = land.dice.roll(3, 5);
+    let x = land.random.roll(1, land.width() - 2);
+    let y = land.random.roll(3, land.height() - 4);
+    let size = land.random.roll(3, 5);
     for tile in land.tiles() {
         let distance = distance_squared((x, y), tile).isqrt();
         if distance <= size && land.is_free(tile) && land.chance(48 - 8 * distance) {
@@ -671,7 +675,7 @@ fn park(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     // A floor can be made of the same thing as the street.
     let indoors: BTreeSet<Square> = land.sites.iter().flat_map(Site::covered).collect();
     let is_street = !land.streets.is_empty();
-    for (x, y) in shuffled(land.dice, land.tiles().collect()) {
+    for (x, y) in shuffled(land.random, land.tiles().collect()) {
         let has_room = is_street
             && land.relief.get(x, y) == LEVEL
             && land.ground_at((x, y)) == theme.road
@@ -698,8 +702,8 @@ fn park(land: &mut Land<'_>) -> Result<(), GeneratorError> {
 /// Put something to hide behind wherever there is nothing nearby.
 fn scatter(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let theme = land.theme;
-    let spacing = land.dice.roll(theme.spacing.0, theme.spacing.1);
-    for (x, y) in shuffled(land.dice, land.tiles().collect()) {
+    let spacing = land.random.roll(theme.spacing.0, theme.spacing.1);
+    for (x, y) in shuffled(land.random, land.tiles().collect()) {
         if !land.is_free((x, y)) || has_cover_nearby(land, (x, y), spacing) {
             continue;
         }
@@ -806,7 +810,7 @@ pub fn problem_with(data: &Game, terrain: &Terrain) -> Result<Option<Problem>, G
         soldiers,
         aliens,
     } = terrain;
-    let grid = Grid::new(map, data.rules)?;
+    let grid = TerrainGrid::new(map, data.rules)?;
     // The way between the middle of both squads stands for all of them.
     let (Some(&start), Some(&end), SOLDIERS, ALIENS) = (
         soldiers.get(SOLDIERS / 2),

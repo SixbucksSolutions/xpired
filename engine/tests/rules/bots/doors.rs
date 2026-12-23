@@ -24,7 +24,6 @@ fn a_unit_tries_a_held_door_once_a_turn() {
     assert_eq!(follow(&mut fight, HUNTER), "Searching for the enemy");
     assert_eq!(
         fight
-            .0
             .events()
             .iter()
             .filter(|&event| *event == blocked)

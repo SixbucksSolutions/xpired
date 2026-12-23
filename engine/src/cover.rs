@@ -2,7 +2,7 @@
 
 use std::cmp::Reverse;
 
-use crate::grid::{Grid, Spot};
+use crate::battle::terrain_grid::{Spot, TerrainGrid};
 use crate::map_data::{DIRECTIONS, Edge, ObstacleData, Position};
 use crate::rules::Rules;
 
@@ -22,7 +22,7 @@ pub struct Cover {
     clippy::module_name_repetitions,
     reason = "The Python engine calls it that too"
 )]
-pub fn cover_around(grid: &Grid, tile: Position) -> [i32; 4] {
+pub fn cover_around(grid: &TerrainGrid, tile: Position) -> [i32; 4] {
     DIRECTIONS.map(|way| {
         grid.spot(tile)
             .map_or(0, |spot| cover_beside(grid, spot, way).amount)
@@ -38,7 +38,7 @@ pub fn cover_around(grid: &Grid, tile: Position) -> [i32; 4] {
     clippy::module_name_repetitions,
     reason = "It reads better where it is used"
 )]
-pub fn cover_against(grid: &Grid, tile: Position, attacker: Position) -> Cover {
+pub fn cover_against(grid: &TerrainGrid, tile: Position, attacker: Position) -> Cover {
     let Some(spot) = grid.spot(tile) else {
         return Cover::default();
     };
@@ -61,7 +61,7 @@ pub fn cover_against(grid: &Grid, tile: Position, attacker: Position) -> Cover {
 /// The best cover stops a shot. When two protect equally well, that is the ground, which nothing
 /// can damage. Then it is whatever stands on the next tile, because a shot gets there before it
 /// gets to a wall on the edge. After that, the lowest ID counts.
-fn cover_beside(grid: &Grid, spot: &Spot, (dx, dy): (i32, i32)) -> Cover {
+fn cover_beside(grid: &TerrainGrid, spot: &Spot, (dx, dy): (i32, i32)) -> Cover {
     let at = spot.position();
     let step = grid.spot(at.beside(dx, dy)).map_or(0, |beside| {
         beside.toward((-dx, -dy)) - spot.toward((dx, dy))

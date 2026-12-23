@@ -3,16 +3,16 @@
 use std::collections::BTreeSet;
 
 use xpired_engine::battle::Battle;
-use xpired_engine::battle::unit::Unit;
-use xpired_engine::dice::Dice;
-use xpired_engine::events::{BattleStarted, Order, Side};
+use xpired_engine::battle::battlefield::unit::Unit;
+use xpired_engine::events::{BattleSetup, Order, TeamId};
 use xpired_engine::map_data::{HIGH, LOW, NORTH_EDGE, Position, WEST_EDGE};
+use xpired_engine::seeded_random::SeededRandom;
 use xpired_engine::sight::visible_from;
 
 use crate::helpers::{alien, at, door, edge, frag, hut, pane, setup, soldier, wall};
 
 /// Put doors, glass and walls around the hut, and people who can take a lot.
-fn crowded() -> BattleStarted {
+fn crowded() -> BattleSetup {
     let mut map = hut(12);
     map.obstacles.extend([
         door(10, edge(4, 4, NORTH_EDGE), false),
@@ -37,8 +37,8 @@ fn crowded() -> BattleStarted {
     setup(map, units)
 }
 
-/// Pick any order that the choices of the active side allow.
-fn pick(battle: &Battle, dice: &mut Dice) -> Order {
+/// Pick any order that the choices of the active team allow.
+fn pick(battle: &Battle, random: &mut SeededRandom) -> Order {
     let mut orders = vec![Order::EndTurn {}];
     for choices in battle.choices() {
         let unit = choices.unit;
@@ -65,7 +65,7 @@ fn pick(battle: &Battle, dice: &mut Dice) -> Order {
         );
     }
     let last = i32::try_from(orders.len()).unwrap_or(1) - 1;
-    let chosen = usize::try_from(dice.roll(0, last)).unwrap_or(0);
+    let chosen = usize::try_from(random.roll(0, last)).unwrap_or(0);
     orders.swap_remove(chosen)
 }
 
@@ -73,14 +73,14 @@ fn pick(battle: &Battle, dice: &mut Dice) -> Order {
 fn every_remembered_view_is_what_a_fresh_look_shows() {
     let (mut compared, mut changes) = (0, 0);
     for seed in 0..12 {
-        let mut dice = Dice::new(seed);
-        let Ok(mut battle) = Battle::new(crowded()) else {
+        let mut random = SeededRandom::new(seed);
+        let Ok((mut battle, _)) = Battle::new(crowded()) else {
             unreachable!("The setup is fine.");
         };
         for _ in 0..60 {
             let obstacles = battle.grid().obstacles().count();
-            let order = pick(&battle, &mut dice);
-            assert!(battle.is_over() || battle.submit(order, "").is_ok());
+            let order = pick(&battle, &mut random);
+            assert!(battle.is_over() || battle.submit(order).is_ok());
             changes += usize::from(battle.grid().obstacles().count() < obstacles);
             let mut seen = [BTreeSet::new(), BTreeSet::new()];
             for unit in battle.units() {
@@ -91,18 +91,16 @@ fn every_remembered_view_is_what_a_fresh_look_shows() {
                     compared += 1;
                 }
                 let [soldiers, aliens] = &mut seen;
-                let side = if unit.side() == Side::Soldiers {
+                let team = if battle.team_of(unit.id()) == Some(TeamId::Soldiers) {
                     soldiers
                 } else {
                     aliens
                 };
-                if unit.is_alive() {
-                    side.extend(fresh(unit.position()));
-                }
+                team.extend(fresh(unit.position()));
             }
-            for (side, tiles) in Side::BOTH.into_iter().zip(seen) {
+            for (team, tiles) in battle.teams().into_iter().zip(seen) {
                 if !battle.is_over() {
-                    assert!(tiles.iter().eq(battle.known(side).sight()));
+                    assert!(tiles.iter().eq(battle.known(team).sight()));
                 }
             }
         }

@@ -1,13 +1,11 @@
 //! What breaks, what falls down and who gets hurt.
 
-use std::collections::BTreeSet;
+use crate::events::{EndReason, Event};
+use crate::map_data::UNBREAKABLE;
 
-use crate::events::{EndReason, Event, Side};
-use crate::grid::{Obstacle, Spot};
-use crate::map_data::{Position, UNBREAKABLE};
-
-use super::Battle;
-use super::unit::Unit;
+use super::battlefield::Landing;
+use super::referee::Referee;
+use super::terrain_grid::{Building, Obstacle, PendingCollapse};
 
 /// What damage did to one obstacle.
 pub(super) struct Damage {
@@ -16,16 +14,16 @@ pub(super) struct Damage {
     hp: i32,
 }
 
-impl Battle {
+impl Referee<'_> {
     /// Damage every obstacle that is still there and no tougher than what `breaks` can break.
     ///
     /// Nobody is told of it before `report`.
     pub(super) fn damage(&mut self, obstacles: &[u32], amount: i32, breaks: i32) -> Vec<Damage> {
         let mut damage = Vec::new();
         for &obstacle in obstacles {
-            let there = self.grid().obstacle(obstacle);
+            let there = self.battle.grid().obstacle(obstacle);
             if there.is_some_and(|there| there.data().toughness <= breaks)
-                && let Some(hp) = self.field.damage(obstacle, amount)
+                && let Some(hp) = self.battlefield().damage(obstacle, amount)
             {
                 damage.push(Damage {
                     obstacle,
@@ -57,33 +55,40 @@ impl Battle {
     ///
     /// All of it takes as much damage as the strongest pane needs.
     pub(super) fn shatter(&mut self, panes: &[u32], by: u32) {
-        let there = panes.iter().filter_map(|&pane| self.grid().obstacle(pane));
+        let there = panes
+            .iter()
+            .filter_map(|&pane| self.battle.grid().obstacle(pane));
         let enough = there.map(Obstacle::hp).max().unwrap_or(0);
         let damage = self.damage(panes, enough, UNBREAKABLE);
         self.report(damage, by);
     }
 
     fn warn_of_collapse(&mut self, by: u32) {
-        let side = self.who(by).side().other();
-        let mut weakened = self.grid().weakened();
-        weakened.retain(|building| !self.collapsing.contains_key(building));
-        for building in weakened {
-            self.collapsing.insert(building, by);
-            self.record(Event::BuildingWeakened { building, side });
+        let battlefield = self.battlefield();
+        let Some(cause) = battlefield.team_of(by) else {
+            return;
+        };
+        // Everybody else has a turn to get out before the team that did it has its next.
+        let team = battlefield.team_before(cause);
+        for building in battlefield.weaken(PendingCollapse::new(team, by)) {
+            self.record(Event::BuildingWeakened { building, team });
         }
     }
 
-    /// Bring down what the other side broke, now that the active side had a turn to get out.
+    /// Bring down what was waiting for the end of this turn.
     pub(super) fn collapse_buildings(&mut self) {
-        let falling: Vec<(usize, u32)> = self
-            .collapsing
-            .iter()
-            .map(|(&building, &by)| (building, by))
-            .filter(|(_, by)| self.who(*by).side() != self.active)
+        let is_due = |building: &Building| {
+            let pending = building.pending_collapse();
+            pending
+                .is_some_and(|pending| pending.falls_after_turn_of() == self.battle.team_moving())
+        };
+        let buildings = self.battle.grid().buildings().iter();
+        let falling: Vec<usize> = buildings
+            .filter(|(_, building)| is_due(building))
+            .map(|(&number, _)| number)
             .collect();
-        for &(building, by) in &falling {
-            self.collapsing.remove(&building);
-            self.collapse(building, by);
+        for &building in &falling {
+            self.collapse(building);
         }
         if !falling.is_empty() {
             self.after_losses();
@@ -92,110 +97,49 @@ impl Battle {
 
     /// Bring down one building. People on its upper floors fall, and then those who had a floor or
     /// a roof above them are hurt by it.
-    fn collapse(&mut self, building: usize, by: u32) {
-        let Some(structure) = self.grid().structures().get(&building) else {
+    fn collapse(&mut self, building: usize) {
+        let Some(collapse) = self.battlefield().collapse(building) else {
             return;
         };
-        let tiles: BTreeSet<Position> = structure.tiles.iter().copied().collect();
-        let is_below_something = |at: Position| {
-            let mut above = tiles.iter();
-            above.any(|tile| (tile.x, tile.y) == (at.x, at.y) && tile.level > at.level)
-        };
-        let inside = || {
-            self.units()
-                .filter(|unit| unit.is_alive() && tiles.contains(&unit.position()))
-        };
-        let buried: Vec<u32> = inside()
-            .filter(|unit| is_below_something(unit.position()))
-            .map(Unit::id)
-            .collect();
-        let falling: Vec<(u32, i32)> = inside()
-            .filter(|unit| unit.position().level > 0)
-            .map(|unit| (unit.id(), self.height_of(unit.position())))
-            .collect();
-        let Some(rubble) = self.field.collapse(building) else {
-            return;
-        };
+        let (rubble, by) = (collapse.rubble, collapse.caused_by);
         self.record(Event::BuildingCollapsed { building, rubble });
-        self.look_for_the_fallen();
-        self.fall(&falling, by);
-        for unit in buried {
-            if self.who(unit).is_alive() {
-                self.hurt(unit, self.grid().rules().collapse_damage, by);
-            }
-        }
-    }
-
-    /// Move what both sides remember of people on tiles that are gone.
-    ///
-    /// Both know that whoever they last saw up there is not up there any more. They look where
-    /// somebody would land if nobody else were around.
-    fn look_for_the_fallen(&mut self) {
-        let grid = self.field.grid();
-        for side in Side::BOTH {
-            self.known.of_mut(side).relocate(|tile| {
-                let is_gone = grid.spot(tile).is_none();
-                is_gone.then(|| grid.landing(tile, |_| false)).flatten()
-            });
-        }
-    }
-
-    /// Drop units whose tiles are gone, each from a height, to the surface below.
-    ///
-    /// They all land before anybody looks around, because nobody can see from a tile that is gone.
-    fn fall(&mut self, falling: &[(u32, i32)], by: u32) {
-        let living = self.units().filter(|unit| unit.is_alive());
-        let mut taken: BTreeSet<Position> = living.map(Unit::position).collect();
-        for &(unit, _) in falling {
-            let from = self.who(unit).position();
-            // The setup of the battle made sure that there is room on the ground.
-            if let Some(tile) = self.grid().landing(from, |tile| taken.contains(&tile)) {
-                self.change(unit, |unit| unit.move_to(tile));
-                taken.insert(tile);
-            }
-        }
         self.refresh_sight();
-        let rules = *self.grid().rules();
-        for &(unit, height) in falling {
-            let to = self.who(unit).position();
+        let rules = *self.battle.grid().rules();
+        for Landing { unit, to, drop } in collapse.landings {
             self.record(Event::UnitMoved { unit, to });
-            let drop = height - self.height_of(to);
             let damage = rules.fall_damage * drop / rules.fall_height;
             if damage > 0 {
                 self.hurt(unit, damage, by);
             }
         }
+        for unit in collapse.buried {
+            self.hurt(unit, rules.collapse_damage, by);
+        }
     }
 
-    fn height_of(&self, tile: Position) -> i32 {
-        self.grid().spot(tile).map_or(0, Spot::middle)
-    }
-
-    /// Take health from a unit. Once it is dead, both sides forget where it was.
+    /// Take health from a unit, unless it is dead already. Once it dies, its enemies forget where it
+    /// was.
     pub(super) fn hurt(&mut self, unit: u32, amount: i32, by: u32) {
-        self.change(unit, |unit| unit.lose_hp(amount));
-        let hp = self.who(unit).hp();
+        let Some(hp) = self.battlefield().hurt(unit, amount) else {
+            return;
+        };
         self.record(Event::UnitDamaged { unit, amount, hp });
         if hp == 0 {
             self.record(Event::UnitKilled { unit, by });
-            for side in Side::BOTH {
-                self.known.of_mut(side).forget(unit);
+            for enemy in self.enemies_of(unit) {
+                self.battlefield().knowledge_mut(enemy).forget(unit);
             }
         }
     }
 
-    /// End the battle if a side has nobody left. Otherwise, see what the dead no longer see.
+    /// End the battle if fewer than two teams have somebody left. Otherwise, see what the dead no
+    /// longer see.
     pub(super) fn after_losses(&mut self) {
-        let [soldiers, aliens] = Side::BOTH.map(|side| self.living(side).next().is_some());
-        let winner = match (soldiers, aliens) {
-            (true, true) => {
-                self.refresh_sight();
-                return;
-            }
-            (true, false) => Some(Side::Soldiers),
-            (false, true) => Some(Side::Aliens),
-            (false, false) => None,
-        };
-        self.end(winner, EndReason::Eliminated);
+        let left = self.battle.teams_left();
+        if left.len() < 2 {
+            self.end(left.first().copied(), EndReason::Eliminated);
+        } else {
+            self.refresh_sight();
+        }
     }
 }

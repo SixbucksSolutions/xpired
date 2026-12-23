@@ -13,8 +13,10 @@ Which language should the engine of wave 2 be written in, and which parts of it 
 Rust. One library in [`engine`](../../engine) holds all the rules. Unreal calls it through a thin
 C++ layer, and a small server gives the browser viewer the same messages.
 
-- The library MUST NOT open files, read a clock, use a network or draw anything. Programs around it
-  do that.
+- The library MUST NOT open files, read a clock, use a network or draw anything. The `SimMediator` does
+  that, in a package of its own next to the library, and both Unreal and the server go through it.
+- A panic of the sim engine MUST NOT end the game. The `SimMediator` catches it and throws the battle
+  away, because it may be half changed. So no build may use `panic = "abort"`.
 - The engine MUST NOT use `unsafe`. The layer for Unreal needs some, so it MUST be a package of its
   own.
 - Rules MUST use whole numbers only, and a bad map or battle MUST be an error and not a crash.
@@ -142,6 +144,8 @@ those of December 2026.
 | Tests with random input | [hegeltest](https://crates.io/crates/hegeltest) 0.54.8 | MIT | Not yet. It is built on Hypothesis, which the Python tests use, but it is a beta that still changes. |
 | Tests with random input | [quickcheck](https://crates.io/crates/quickcheck), [arbtest](https://crates.io/crates/arbtest) | MIT, with a second choice | No. Proptest describes a random map in less code. |
 | Dice | [rand_xoshiro](https://crates.io/crates/rand_xoshiro) 0.8.2 | MIT or Apache-2.0 | No. It has the same generator, SplitMix64, and would give the same rolls. But the generator is five lines that never change, and the crate brings a second one along. Turning a number into a roll would still be ours. |
+| SHA2-256 | [sha2](https://crates.io/crates/sha2) 0.11.3 | MIT or Apache-2.0 | **Yes**, for the `SimMediator` only. The standard library has no hash that is the same in every language, and nobody should write their own. |
+| The ID of a battle | [uuid](https://crates.io/crates/uuid) 1.30.0 | Apache-2.0 or MIT | **Yes**, for the `SimMediator` only. It takes random numbers from the system, which the sim engine must not do. |
 | Finding paths | [pathfinding](https://crates.io/crates/pathfinding) 4.17.0 | Apache-2.0 or MIT | No. The costs would be right, but it compares only costs, so which of two equal paths wins is left open. Putting that right takes about as much code as the search itself. |
 | Finding paths | [petgraph](https://crates.io/crates/petgraph) 0.8.3 | MIT or Apache-2.0 | No. It wants the map as a graph, and its search returns only the costs and not the way. |
 | Fields of view | [bracket-pathfinding](https://crates.io/crates/bracket-pathfinding), [symmetric-shadowcasting](https://crates.io/crates/symmetric-shadowcasting), [doryen-fov](https://crates.io/crates/doryen-fov), [shadowcast](https://crates.io/crates/shadowcast) | CC0-1.0 for the second one, MIT for the others | No. They work on flat maps where a tile is either open or solid. None knows heights, walls between tiles, floors or leaning. The first three had their last release between 2019 and 2022. |

@@ -140,7 +140,7 @@ def for_people(x: float, y: float = 571.5) -> None:
     text(after, y, "Only for people. Loading does not need it", 11, REGULAR, "l")
 
 
-def header(title: str, note: str = "Target design, not today's code") -> None:
+def header(title: str, note: str = "The sim engine and the SimMediator in Rust") -> None:
     text(28, 38, title, 19, BOLD, "l")
     text(980, 38, f"{note}  |  {DAY}", 11, REGULAR, "r")
 
@@ -660,7 +660,7 @@ for_people(x, 577.5)
 c.showPage()
 
 # Page 4
-header("Xpired: the type of every field in a save", "Fields of the target, types of today's code")
+header("Xpired: the type of every field in a save", "Types and names of the Rust code")
 
 
 def table(x: float, y: float, title: str, fields: str) -> float:
@@ -692,14 +692,14 @@ column(
     (
         "Save",
         (
-            "format:u32 label:Label(new) seed:u32 max_turns:u32 rules:Rules map:MapData "
-            "units:Vec<UnitSetup> orders:Vec<Order> replay_checksum:[u8;32](new) "
-            "file_checksum:[u8;32](new)"
+            "format:u32 label:Label seed:u32 max_turns:u32 rules:Rules map:MapData "
+            "units:Vec<UnitSetup> orders:Vec<Order> replay_checksum:Checksum "
+            "file_checksum:Checksum"
         ),
     ),
     (
-        "Label (new)",
-        "*battle_id:Uuid(v4) *turn:u32 *is_over:bool *winner:Option<Side> *saved_at:i64(new)",
+        "Label",
+        "*battle_id:Uuid *turn:u32 *is_over:bool *winner:Option<TeamId> *saved_at:i64",
     ),
     (
         "MapData",
@@ -709,6 +709,7 @@ column(
         ),
     ),
     ("Position", "x:i32 y:i32 level:i32"),
+    ("Checksum", "algo:sha2-256 value:[u8;32]"),
 )
 whole = {"version", "actions_per_turn", "step_cost", "diagonal_cost", "vault_cost"}
 column(
@@ -741,7 +742,7 @@ column(
     (
         "UnitSetup",
         (
-            "id:u32 *name:String side:Side position:Position hp:i32 aim:i32 sight:u32 "
+            "id:u32 *name:String team:TeamId position:Position hp:i32 aim:i32 sight:u32 "
             "speed:u32 weapon:Weapon grenades:Vec<Grenade>"
         ),
     ),
@@ -768,14 +769,14 @@ y = column(
         "Structure (building)",
         "*name:String tiles:Vec<Position> obstacles:Vec<u32> supports:Vec<u32> needs:usize",
     ),
-    ("Side (Team later)", "Soldiers:variant Aliens:variant"),
+    ("TeamId", "Soldiers:variant Aliens:variant"),
 )
 box(796, y, 184, 552 - y)
 for i, line in enumerate(
     [
-        "Types and names are those of",
-        "today's code. (new) is only a",
-        "proposal.",
+        'The JSON calls team "side".',
+        "battle_id is a UUIDv4. saved_at is",
+        "in milliseconds since 1970, UTC.",
         "",
         "usize is as wide as the computer.",
         "Before 1.0, up, axis and needs",
@@ -790,7 +791,7 @@ for_people(28)
 c.showPage()
 
 # Page 5
-header("Xpired: what lives around a save")
+header("Xpired: what lives around a save", "Built in Rust, apart from the bug report (#82)")
 box(28, 58, 560, 300)
 put(42, 74, "One folder for each battle, named after its ID (UUIDv4)", 14, BOLD)
 labelled(
@@ -799,7 +800,7 @@ labelled(
     160,
     254,
     "holds",
-    "Save (1..*)",
+    "Save (1)",
     "Everything on page 3",
     "",
     "It has all orders from",
@@ -1000,7 +1001,7 @@ text(28, 571.5, "The arrow shows what file_checksum covers", 11, REGULAR, "l")
 c.showPage()
 
 # Page 7
-header("Xpired: who is who")
+header("Xpired: who is who", "Built in Rust, apart from the Adapters (#74)")
 box(28, 58, 400, 230)
 text(42, 74, "UI subsystem, can be swapped", 14, BOLD, "l")
 for y, name, wire in [

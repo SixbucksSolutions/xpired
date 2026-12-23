@@ -1,0 +1,202 @@
+//! Everything that one team can base a decision on.
+
+use std::collections::BTreeSet;
+use std::fmt;
+
+use crate::events::{BattleSetup, TeamId, UnitSetup, Weapon};
+use crate::map_data::Position;
+use crate::shots::Shooter;
+
+use super::battlefield::Battlefield;
+use super::battlefield::unit::Unit;
+use super::battlefield_knowledge::BattlefieldKnowledge;
+use super::terrain_grid::TerrainGrid;
+
+/// An enemy that somebody sees. Its ammunition and what it has thrown are not to be seen.
+#[derive(Clone, Copy)]
+pub struct Enemy<'battle> {
+    unit: &'battle Unit,
+}
+
+impl<'battle> Enemy<'battle> {
+    #[must_use]
+    pub const fn id(self) -> u32 {
+        self.unit.id()
+    }
+
+    #[must_use]
+    pub const fn position(self) -> Position {
+        self.unit.position()
+    }
+
+    #[must_use]
+    pub const fn hp(self) -> i32 {
+        self.unit.hp()
+    }
+
+    #[must_use]
+    pub const fn is_on_overwatch(self) -> bool {
+        self.unit.is_on_overwatch()
+    }
+
+    #[must_use]
+    pub const fn weapon(self) -> &'battle Weapon {
+        &self.unit.setup().weapon
+    }
+
+    #[must_use]
+    pub const fn shooter(self) -> Shooter<'battle> {
+        self.unit.shooter()
+    }
+}
+
+/// This shows only what everybody may ask an enemy for.
+impl fmt::Debug for Enemy<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Enemy")
+            .field("id", &self.id())
+            .field("position", &self.position())
+            .field("hp", &self.hp())
+            .field("is_on_overwatch", &self.is_on_overwatch())
+            .field("shooter", &self.shooter())
+            .finish_non_exhaustive()
+    }
+}
+
+/// Everything that one team can base a decision on.
+///
+/// A bot gets this and nothing else. It holds the team's own units and the enemies in view, and
+/// nothing in it leads to anybody else. All teams know the map and which buildings are about to
+/// fall. This does not compile, because the battle and its units are out of reach:
+///
+/// ```compile_fail,E0616
+/// fn peek(view: &xpired_engine::battle::team_view::TeamView<'_>) -> usize {
+///     view.enemies()[0].unit.ammo() as usize
+/// }
+/// ```
+///
+/// This is the same with something that everybody can see, and it does compile:
+///
+/// ```
+/// fn look(view: &xpired_engine::battle::team_view::TeamView<'_>) -> i32 {
+///     view.enemies()[0].hp()
+/// }
+/// ```
+#[derive(Clone)]
+pub struct TeamView<'battle> {
+    team: TeamId,
+    turn: u32,
+    grid: &'battle TerrainGrid,
+    knowledge: &'battle BattlefieldKnowledge,
+    squad: Vec<&'battle Unit>,
+    enemies: Vec<Enemy<'battle>>,
+    unsafe_tiles: BTreeSet<Position>,
+    starts: Vec<Position>,
+}
+
+/// This shows only what the methods give, and leaves out the map, which is long.
+impl fmt::Debug for TeamView<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("TeamView")
+            .field("team", &self.team)
+            .field("turn", &self.turn)
+            .field("knowledge", &self.knowledge)
+            .field("squad", &self.squad)
+            .field("enemies", &self.enemies)
+            .field("unsafe_tiles", &self.unsafe_tiles)
+            .field("starts", &self.starts)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<'battle> TeamView<'battle> {
+    /// Pick what a team knows from everything there is.
+    pub(super) fn new(
+        team: TeamId,
+        turn: u32,
+        battlefield: &'battle Battlefield,
+        setup: &BattleSetup,
+    ) -> Self {
+        let knowledge = battlefield.knowledge(team);
+        let in_view = knowledge.spotted().iter();
+        let mut own: Vec<&UnitSetup> = setup.units.iter().collect();
+        own.retain(|unit| unit.team == team);
+        own.sort_unstable_by_key(|unit| unit.id);
+        Self {
+            team,
+            turn,
+            grid: battlefield.grid(),
+            knowledge,
+            squad: battlefield.units_of(team).collect(),
+            enemies: in_view
+                .filter_map(|&enemy| battlefield.unit(enemy))
+                .map(|unit| Enemy { unit })
+                .collect(),
+            unsafe_tiles: battlefield.grid().unsafe_tiles(),
+            starts: own.iter().map(|unit| unit.position).collect(),
+        }
+    }
+
+    #[must_use]
+    pub const fn team(&self) -> TeamId {
+        self.team
+    }
+
+    #[must_use]
+    pub const fn turn(&self) -> u32 {
+        self.turn
+    }
+
+    #[must_use]
+    pub const fn grid(&self) -> &'battle TerrainGrid {
+        self.grid
+    }
+
+    #[must_use]
+    pub const fn knowledge(&self) -> &'battle BattlefieldKnowledge {
+        self.knowledge
+    }
+
+    /// List the team's own living units, in the order of their IDs.
+    #[must_use]
+    pub fn squad(&self) -> &[&'battle Unit] {
+        &self.squad
+    }
+
+    /// List the enemies in view, in the order of their IDs.
+    #[must_use]
+    pub fn enemies(&self) -> &[Enemy<'battle>] {
+        &self.enemies
+    }
+
+    /// Return the tiles of every building that is about to collapse, also those on its roof.
+    #[must_use]
+    pub const fn unsafe_tiles(&self) -> &BTreeSet<Position> {
+        &self.unsafe_tiles
+    }
+
+    /// List where the team's own units started, also those who are dead by now, in the
+    /// order of their IDs.
+    #[must_use]
+    pub fn starts(&self) -> &[Position] {
+        &self.starts
+    }
+
+    /// Return the tiles where the team knows that somebody is standing.
+    #[must_use]
+    pub fn occupied(&self) -> BTreeSet<Position> {
+        let own = self.squad.iter().map(|unit| unit.position());
+        own.chain(self.enemies.iter().map(|enemy| enemy.position()))
+            .collect()
+    }
+
+    /// Say whether the team knows of nothing in the way of a door beside one of its units.
+    ///
+    /// The unit itself is never in the way.
+    #[must_use]
+    pub fn can_use_door(&self, unit: &Unit, door: u32) -> bool {
+        let occupied = self.occupied();
+        let is_taken = |tile| tile != unit.position() && occupied.contains(&tile);
+        self.grid.can_swing(door, is_taken)
+    }
+}

@@ -8,9 +8,9 @@ use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 use std::iter::successors;
 
 use crate::data::{Game, GeneratorError, Place, Theme};
-use crate::dice::Dice;
 use crate::drawing::{Drawing, NOTHING, Square, is_odd};
 use crate::map_data::DIRECTIONS;
+use crate::seeded_random::SeededRandom;
 use crate::to_map::{JOINT, LADDER, LEVEL};
 
 pub const CROPS: char = ',';
@@ -87,7 +87,7 @@ impl Site<'_> {
 pub struct Land<'data> {
     pub data: &'data Game,
     pub theme: &'data Theme,
-    pub dice: &'data mut Dice,
+    pub random: &'data mut SeededRandom,
     pub ground: Drawing,
     pub relief: Drawing,
     /// What stands on the land, with edges.
@@ -103,13 +103,13 @@ impl<'data> Land<'data> {
     pub fn new(
         data: &'data Game,
         theme: &'data Theme,
-        dice: &'data mut Dice,
+        random: &'data mut SeededRandom,
         (width, height): (i32, i32),
     ) -> Self {
         Self {
             data,
             theme,
-            dice,
+            random,
             ground: Drawing::blank(width, height, theme.ground),
             relief: Drawing::blank(width, height, LEVEL),
             marks: Drawing::blank(2 * width + 1, 2 * height + 1, NOTHING),
@@ -208,7 +208,7 @@ impl<'data> Land<'data> {
     }
 
     pub fn chance(&mut self, percent: i32) -> bool {
-        self.dice.roll(1, 100) <= percent
+        self.random.roll(1, 100) <= percent
     }
 
     /// Pick one of the letters in a text.
@@ -217,13 +217,13 @@ impl<'data> Land<'data> {
     ///
     /// Returns an error when there are none.
     pub fn pick(&mut self, letters: &[char]) -> Result<char, GeneratorError> {
-        pick(self.dice, letters).copied()
+        pick(self.random, letters).copied()
     }
 
     /// Say how hard it is to cross each tile, so that a way over them winds.
     pub fn roughness(&mut self) -> BTreeMap<Square, i32> {
         self.tiles()
-            .map(|tile| (tile, self.dice.roll(1, 9)))
+            .map(|tile| (tile, self.random.roll(1, 9)))
             .collect()
     }
 
@@ -239,9 +239,12 @@ impl<'data> Land<'data> {
 /// # Errors
 ///
 /// Returns an error when there are none.
-pub fn pick<'list, T>(dice: &mut Dice, options: &'list [T]) -> Result<&'list T, GeneratorError> {
+pub fn pick<'list, T>(
+    random: &mut SeededRandom,
+    options: &'list [T],
+) -> Result<&'list T, GeneratorError> {
     let last = i32::try_from(options.len()).unwrap_or(i32::MAX) - 1;
-    usize::try_from(dice.roll(0, last))
+    usize::try_from(random.roll(0, last))
         .ok()
         .and_then(|number| options.get(number))
         .ok_or_else(|| GeneratorError::new("There is nothing to pick from.".to_owned()))
@@ -249,12 +252,12 @@ pub fn pick<'list, T>(dice: &mut Dice, options: &'list [T]) -> Result<&'list T, 
 
 /// Put things in a random order.
 #[must_use]
-pub fn shuffled<T>(dice: &mut Dice, items: Vec<T>) -> Vec<T> {
+pub fn shuffled<T>(random: &mut SeededRandom, items: Vec<T>) -> Vec<T> {
     let mut order = items;
     // From the last place to the second, each gets one of the things that have no place yet.
     for last in (1..order.len()).rev() {
         let limit = i32::try_from(last).unwrap_or(i32::MAX);
-        order.swap(last, usize::try_from(dice.roll(0, limit)).unwrap_or(last));
+        order.swap(last, usize::try_from(random.roll(0, limit)).unwrap_or(last));
     }
     order
 }

@@ -1,6 +1,6 @@
-//! What each side learns, remembers and forgets.
+//! What each team learns, remembers and forgets.
 
-use xpired_engine::events::{Event, Side, UNKNOWN_UNIT};
+use xpired_engine::events::{Event, TeamId, UNKNOWN_UNIT};
 use xpired_engine::map_data::{HIGH, ObstacleData, WEST_EDGE};
 
 use crate::helpers::{Fight, alien, at, edge, field, soldier, wall};
@@ -13,16 +13,16 @@ fn screen() -> Vec<ObstacleData> {
 }
 
 #[test]
-fn a_side_starts_with_its_own_units_only() {
+fn a_team_starts_with_its_own_units_only() {
     let units = vec![
         alien(5, at(7, 0)),
         soldier(3, at(1, 0)),
         soldier(1, at(1, 1)),
     ];
     let fight = Fight::new(field(8, 6, screen()), units, &[]);
-    for (side, ids) in [(Side::Soldiers, vec![3, 1]), (Side::Aliens, vec![5])] {
-        let known = fight.0.known(side).events().first();
-        let Some(Event::BattleStarted(setup)) = known else {
+    for (team, ids) in [(TeamId::Soldiers, vec![3, 1]), (TeamId::Aliens, vec![5])] {
+        let learned = fight.learned_by(team);
+        let Some(Event::BattleStarted(setup)) = learned.first() else {
             unreachable!("A battle starts with its setup.");
         };
         let found: Vec<u32> = setup.units.iter().map(|unit| unit.id).collect();
@@ -34,26 +34,21 @@ fn a_side_starts_with_its_own_units_only() {
 fn spotting_an_enemy_tells_where_and_how_it_is_now() {
     let units = vec![soldier(1, at(1, 0)), alien(2, at(7, 0))];
     let mut fight = Fight::new(field(8, 6, screen()), units, &[]);
-    assert!(fight.0.view(Side::Soldiers).enemies().is_empty());
+    assert!(fight.0.view(TeamId::Soldiers).enemies().is_empty());
     fight.end_turn();
     fight.walk(2, &[at(7, 1), at(7, 2), at(6, 3), at(5, 4)]);
-    let seen = fight
-        .0
-        .known(Side::Soldiers)
-        .events()
-        .iter()
-        .find_map(|event| {
-            let Event::EnemySighted { unit, hp, .. } = event else {
-                return None;
-            };
-            Some((unit.id, *hp, unit.position))
-        });
+    let seen = fight.learned_by(TeamId::Soldiers).iter().find_map(|event| {
+        let Event::EnemySighted { unit, hp, .. } = event else {
+            return None;
+        };
+        Some((unit.id, *hp, unit.position))
+    });
     // The soldier leans around nothing here, so it sees the alien once it is past the wall.
     let Some((2, 5, first)) = seen else {
         unreachable!("The alien walked into view.");
     };
     assert_ne!(first, at(7, 0));
-    let view = fight.0.view(Side::Soldiers);
+    let view = fight.0.view(TeamId::Soldiers);
     let enemies: Vec<_> = view
         .enemies()
         .iter()
@@ -63,14 +58,21 @@ fn spotting_an_enemy_tells_where_and_how_it_is_now() {
 }
 
 #[test]
-fn a_side_remembers_the_tile_behind_the_corner_until_it_looks_there() {
+fn a_team_remembers_the_tile_behind_the_corner_until_it_looks_there() {
     let units = vec![soldier(1, at(1, 0)), alien(2, at(4, 4))];
     let mut fight = Fight::new(field(8, 6, screen()), units, &[]);
     fight.end_turn();
     fight.walk(2, &[at(4, 3), at(4, 2), at(4, 1)]);
-    let known = |fight: &Fight| fight.0.known(Side::Soldiers).last_known().get(&2).copied();
+    let known = |fight: &Fight| {
+        fight
+            .0
+            .known(TeamId::Soldiers)
+            .last_known()
+            .get(&2)
+            .copied()
+    };
     let behind = known(&fight);
-    assert!(fight.0.known(Side::Soldiers).spotted().is_empty());
+    assert!(fight.0.known(TeamId::Soldiers).spotted().is_empty());
     // At (4, 2) it could still be seen, because it could lean out from there.
     assert_eq!(behind, Some(at(4, 1)));
     // The alien leaves, and nobody notices. The soldier comes to look.
@@ -78,7 +80,7 @@ fn a_side_remembers_the_tile_behind_the_corner_until_it_looks_there() {
     assert_eq!(known(&fight), behind);
     fight.end_turn();
     fight.walk(1, &[at(2, 1), at(3, 2), at(3, 3), at(4, 3)]);
-    let is_there = fight.0.known(Side::Soldiers).sees(at(4, 1));
+    let is_there = fight.0.known(TeamId::Soldiers).sees(at(4, 1));
     assert!(is_there);
     assert_ne!(known(&fight), behind);
 }
@@ -91,16 +93,17 @@ fn a_shot_from_the_dark_tells_where_it_came_from_and_not_who_fired() {
     let mut fight = Fight::new(field(12, 1, vec![]), units, &[100]);
     fight.end_turn();
     fight.shoot(2, 1);
-    let known = fight.0.known(Side::Soldiers);
-    let shot = known.events().iter().find_map(|event| {
+    let known = fight.0.known(TeamId::Soldiers);
+    let learned = fight.learned_by(TeamId::Soldiers);
+    let shot = learned.iter().find_map(|event| {
         let Event::ShotFired { unit, .. } = event else {
             return None;
         };
         Some(*unit)
     });
     assert_eq!(shot, Some(UNKNOWN_UNIT));
-    assert!(known.events().contains(&Event::UnitRevealed {
-        side: Side::Soldiers,
+    assert!(learned.contains(&Event::UnitRevealed {
+        team: TeamId::Soldiers,
         unit: UNKNOWN_UNIT,
         at: at(11, 0),
     }));
@@ -110,16 +113,16 @@ fn a_shot_from_the_dark_tells_where_it_came_from_and_not_who_fired() {
         matches!(
             event,
             Event::OrderGiven {
-                side: Side::Aliens,
+                team: TeamId::Aliens,
                 ..
             }
         )
     };
-    assert_eq!(known.events().iter().filter(is_order).count(), 0);
+    assert_eq!(learned.iter().filter(is_order).count(), 0);
 }
 
 #[test]
-fn a_side_does_not_learn_that_it_hurt_somebody_unseen() {
+fn a_team_does_not_learn_that_it_hurt_somebody_unseen() {
     let mut blind = soldier(1, at(0, 0));
     blind.sight = 4;
     let units = vec![blind, alien(2, at(5, 0))];
@@ -131,8 +134,8 @@ fn a_side_does_not_learn_that_it_hurt_somebody_unseen() {
         amount: 3,
         hp: 2,
     };
-    assert!(fight.0.known(Side::Aliens).events().contains(&hurt));
-    assert!(!fight.0.known(Side::Soldiers).events().contains(&hurt));
+    assert!(fight.learned_by(TeamId::Aliens).contains(&hurt));
+    assert!(!fight.learned_by(TeamId::Soldiers).contains(&hurt));
 }
 
 #[test]
@@ -141,16 +144,39 @@ fn a_tile_out_of_view_keeps_the_time_when_it_was_seen_last() {
     short.sight = 2;
     let units = vec![short, alien(2, at(11, 0))];
     let mut fight = Fight::new(field(12, 1, vec![]), units, &[]);
-    assert!(fight.0.known(Side::Soldiers).last_seen().is_empty());
-    let events_before = fight.0.events().len();
+    assert!(fight.0.known(TeamId::Soldiers).last_seen().is_empty());
+    let events_before = fight.events().len();
     fight.walk(1, &[at(1, 0), at(2, 0), at(3, 0)]);
-    let seen: Vec<_> = fight.0.known(Side::Soldiers).last_seen().iter().collect();
+    let seen: Vec<_> = fight.0.known(TeamId::Soldiers).last_seen().iter().collect();
     // The order and the last step are recorded before the tile is lost.
     let last_step = fight
-        .0
         .events()
         .iter()
         .rposition(|event| matches!(event, Event::UnitMoved { .. }));
     assert_eq!(seen, [(&at(0, 0), &last_step.map_or(0, |step| step + 1))]);
-    assert!(events_before < fight.0.events().len());
+    assert!(events_before < fight.events().len());
+}
+
+#[test]
+fn printing_what_a_team_sees_gives_no_secret_of_an_enemy_away() {
+    let mut enemy = alien(2, at(7, 0));
+    enemy.name = "Secret name".to_owned();
+    enemy.weapon.clip = 777;
+    if let Some(grenade) = enemy.grenades.first_mut() {
+        grenade.name = "Secret grenade".to_owned();
+    }
+    let units = vec![soldier(1, at(0, 0)), enemy, alien(888, at(11, 0))];
+    let fight = Fight::new(field(12, 1, vec![]), units, &[]);
+    let view = fight.0.view(TeamId::Soldiers);
+    let [enemy] = view.enemies() else {
+        unreachable!("One of the two is close enough to be seen.");
+    };
+    assert_eq!((enemy.id(), enemy.hp()), (2, 5));
+    for printed in [format!("{enemy:?}"), format!("{view:?}")] {
+        assert!(printed.contains("Enemy { id: 2"), "{printed}");
+        assert!(!printed.contains("Secret"), "{printed}");
+        assert!(!printed.contains("888"), "{printed}");
+    }
+    let printed = format!("{enemy:?}");
+    assert!(!printed.contains("ammo") && !printed.contains("thrown"));
 }

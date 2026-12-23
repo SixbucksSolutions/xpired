@@ -14,14 +14,14 @@ use std::collections::VecDeque;
         reason = "A copy made by accident would roll the same numbers again"
     )
 )]
-pub struct Dice {
+pub struct SeededRandom {
     state: u64,
     /// What a test wants to come up next.
     #[cfg(feature = "loaded-dice")]
     loaded: Option<VecDeque<i32>>,
 }
 
-impl Dice {
+impl SeededRandom {
     #[must_use]
     pub fn new(seed: u32) -> Self {
         Self {

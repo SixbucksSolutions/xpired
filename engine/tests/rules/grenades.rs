@@ -1,6 +1,6 @@
 //! Grenades: where they can fly, what they break and whom they hurt.
 
-use xpired_engine::battle::unit::Unit;
+use xpired_engine::battle::battlefield::unit::Unit;
 use xpired_engine::events::{Event, Order};
 use xpired_engine::explosions::can_throw;
 use xpired_engine::map_data::{EXPLOSIONS, Edge, HIGH, LOW, MapData, UNBREAKABLE, WEST_EDGE};
@@ -218,4 +218,24 @@ fn a_grenade_can_land_in_water_and_hurts_nobody_there() {
         Some(tiles.iter().all(|tile| tile.x != 5) && tiles.contains(&at(6, 1)))
     });
     assert_eq!(tiles, Some(true));
+}
+
+#[test]
+fn a_grenade_hurts_people_of_all_teams_in_the_order_of_their_ids() {
+    let units = vec![
+        soldier(1, at(1, 1)),
+        soldier(7, at(5, 1)),
+        alien(6, at(6, 1)),
+        soldier(3, at(6, 2)),
+        alien(2, at(6, 0)),
+    ];
+    let mut fight = Fight::new(field(12, 3, vec![]), units, &[]);
+    let events = fight.throw(1, at(6, 1));
+    let hurt = events.iter().filter_map(|event| {
+        let Event::UnitDamaged { unit, .. } = event else {
+            return None;
+        };
+        Some(*unit)
+    });
+    assert_eq!(hurt.collect::<Vec<_>>(), [2, 3, 6, 7]);
 }

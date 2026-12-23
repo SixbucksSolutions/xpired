@@ -1,7 +1,8 @@
 //! Buildings that lose their supports, and what happens to the people in them.
 
+use xpired_engine::battle::terrain_grid::{Building, PendingCollapse};
 use xpired_engine::cover::cover_around;
-use xpired_engine::events::{Event, Order, Side, UnitSetup};
+use xpired_engine::events::{Event, Order, TeamId, UnitSetup};
 use xpired_engine::map_data::{MapData, Position};
 
 use crate::helpers::{Fight, alien, at, field, floor, grid, hut, soldier, upstairs};
@@ -26,15 +27,15 @@ fn fallen(units: Vec<UnitSetup>) -> (Fight, Vec<Event>) {
 }
 
 #[test]
-fn a_weakened_building_falls_at_the_end_of_the_other_sides_turn() {
+fn a_weakened_building_falls_at_the_end_of_the_other_teams_turn() {
     let mut fight = broken(vec![thrower(), alien(2, at(11, 11))]);
     let warning = Event::BuildingWeakened {
         building: 0,
-        side: Side::Aliens,
+        team: TeamId::Aliens,
     };
-    for side in Side::BOTH {
-        assert!(fight.0.known(side).events().contains(&warning));
-        assert_eq!(fight.0.view(side).unsafe_tiles().len(), 8);
+    for team in fight.0.teams() {
+        assert!(fight.learned_by(team).contains(&warning));
+        assert_eq!(fight.0.view(team).unsafe_tiles().len(), 8);
     }
     fight.end_turn();
     assert!(fight.0.grid().spot(upstairs(4, 4, 1)).is_some());
@@ -85,7 +86,7 @@ fn whoever_dies_in_a_collapse_was_killed_by_whoever_caused_it() {
 }
 
 #[test]
-fn both_sides_look_below_for_somebody_they_last_saw_on_the_roof() {
+fn both_teams_look_below_for_somebody_they_last_saw_on_the_roof() {
     let units = vec![thrower(), alien(3, upstairs(5, 4, 1)), alien(2, at(11, 11))];
     let mut map = hut(12);
     map.obstacles
@@ -97,7 +98,14 @@ fn both_sides_look_below_for_somebody_they_last_saw_on_the_roof() {
     }
     let mut fight = Fight::new(map, units, &[]);
     fight.throw(1, at(3, 4));
-    let known = |fight: &Fight| fight.0.known(Side::Soldiers).last_known().get(&3).copied();
+    let known = |fight: &Fight| {
+        fight
+            .0
+            .known(TeamId::Soldiers)
+            .last_known()
+            .get(&3)
+            .copied()
+    };
     assert_eq!(known(&fight), Some(upstairs(5, 4, 1)));
     fight.end_turn();
     fight.end_turn();
@@ -121,6 +129,60 @@ fn the_ladder_of_a_fallen_building_is_gone() {
     fight.end_turn();
     let gone = "There is no way from (4, 6, 0) to (4, 5, 1).";
     assert_eq!(climb(&fight), Err(gone.to_owned()));
+}
+
+#[test]
+fn people_of_all_teams_fall_and_are_buried_in_the_order_of_their_ids() {
+    let mut units = vec![
+        soldier(7, upstairs(5, 5, 1)),
+        alien(6, upstairs(5, 4, 1)),
+        soldier(5, at(5, 5)),
+        alien(4, at(5, 4)),
+        soldier(3, upstairs(4, 5, 1)),
+        alien(2, at(11, 11)),
+    ];
+    for unit in &mut units {
+        unit.hp = 20;
+    }
+    units.push(thrower());
+    let (fight, events) = fallen(units);
+    let moved = events.iter().filter_map(|event| {
+        let Event::UnitMoved { unit, to } = event else {
+            return None;
+        };
+        Some((*unit, *to))
+    });
+    let hurt = events.iter().filter_map(|event| {
+        let Event::UnitDamaged { unit, amount, .. } = event else {
+            return None;
+        };
+        Some((*unit, *amount))
+    });
+    // Two of them find the tile below them taken, and the first of the two has the first pick.
+    let landed = [(3, at(4, 5)), (6, at(4, 4)), (7, at(5, 6))];
+    assert_eq!(moved.collect::<Vec<_>>(), landed);
+    let expected = [(3, 2), (6, 2), (7, 2), (4, 3), (5, 3)];
+    assert_eq!(hurt.collect::<Vec<_>>(), expected);
+    for (unit, tile) in landed {
+        assert_eq!(fight.position(unit), Some(tile));
+    }
+}
+
+#[test]
+fn nothing_that_a_team_can_print_says_who_caused_a_collapse() {
+    // The ID of the thrower is nowhere else in what the aliens know.
+    let units = vec![soldier(777, at(0, 4)), alien(2, at(11, 11))];
+    let mut fight = Fight::new(hut(12), units, &[]);
+    fight.throw(777, at(3, 4));
+    let view = fight.0.view(TeamId::Aliens);
+    assert!(view.enemies().is_empty());
+    let pending = view.grid().buildings().get(&0);
+    let pending = pending.and_then(Building::pending_collapse);
+    let falls_after = pending.map(PendingCollapse::falls_after_turn_of);
+    assert_eq!(falls_after, Some(TeamId::Aliens));
+    let printed = format!("{:?} {view:?}", view.grid());
+    assert!(printed.contains("falls_after_turn_of"));
+    assert!(!printed.contains("777"), "{printed}");
 }
 
 /// Put roofs over a row of tiles, one building for each pair.

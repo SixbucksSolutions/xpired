@@ -1,38 +1,27 @@
 //! The orders that go into a battle and the events that come out.
 //!
-//! This is the JSON that the Python engine saves, one event for each line. The first event holds
-//! the whole setup, and every order is recorded too, so a recording is enough to run the battle
-//! again. `src/xpired/events.py` has the same types.
+//! Their JSON is the one that the Python sim engine has, apart from what `recordings` adds to it.
+//! `src/xpired/events.py` has the same types, and says "side" where a team is meant here.
+
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
 use crate::map_data::{MapData, ObstacleData, Position};
 use crate::rules::Rules;
 
-/// The version of the recordings that this engine reads and writes.
-pub const FORMAT: u32 = 14;
-
-/// Stands for a unit in what a side knows, when the side has not seen which one it was.
+/// Stands for a unit in what a team knows, when the team has not seen which one it was.
 pub const UNKNOWN_UNIT: u32 = 0;
 
+/// The teams, in the order in which they take their turns.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Side {
+pub enum TeamId {
     Soldiers,
     Aliens,
-}
-
-impl Side {
-    /// Both sides, in the order in which they take their turns.
-    pub const BOTH: [Self; 2] = [Self::Soldiers, Self::Aliens];
-
-    #[must_use]
-    pub const fn other(self) -> Self {
-        match self {
-            Self::Soldiers => Self::Aliens,
-            Self::Aliens => Self::Soldiers,
-        }
-    }
+    /// Shows in a test that nothing depends on there being two.
+    #[cfg(test)]
+    Others,
 }
 
 /// What a unit fires. The rules read these numbers and never the name.
@@ -81,7 +70,8 @@ pub struct Grenade {
 pub struct UnitSetup {
     pub id: u32,
     pub name: String,
-    pub side: Side,
+    #[serde(rename = "side")]
+    pub team: TeamId,
     pub position: Position,
     pub hp: i32,
     pub aim: i32,
@@ -93,11 +83,11 @@ pub struct UnitSetup {
 
 /// Everything a battle starts with.
 ///
-/// JSON has it as an event, with `"type":"battle_started"` in front. `Event::from` makes one.
+/// The first event of a battle holds it, and the Python sim engine calls it `BattleStarted` too.
+/// `Event::from` makes that event.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct BattleStarted {
-    pub format: u32,
+pub struct BattleSetup {
     pub seed: u32,
     pub max_turns: u32,
     pub rules: Rules,
@@ -158,50 +148,56 @@ pub enum EndReason {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Event {
-    BattleStarted(Box<BattleStarted>),
+    BattleStarted(Box<BattleSetup>),
     TurnStarted {
         turn: u32,
-        side: Side,
+        #[serde(rename = "side")]
+        team: TeamId,
     },
     OrderGiven {
-        side: Side,
+        #[serde(rename = "side")]
+        team: TeamId,
         order: Order,
-        why: String,
     },
     UnitMoved {
         unit: u32,
         to: Position,
     },
-    /// Tiles a side can now see or no longer sees.
+    /// Tiles a team can now see or no longer sees.
     ///
     /// A tile's number is x + width * (y + height * level).
     SightChanged {
-        side: Side,
+        #[serde(rename = "side")]
+        team: TeamId,
         gained: Vec<u32>,
         lost: Vec<u32>,
     },
-    /// A side can now see an enemy unit.
+    /// A team can now see an enemy unit.
     UnitSpotted {
-        side: Side,
+        #[serde(rename = "side")]
+        team: TeamId,
         unit: u32,
     },
-    /// What a side learns when it spots an enemy.
+    /// What a team learns when it spots an enemy.
     ///
-    /// This takes the place of `UnitSpotted` in what one side knows. A recording never holds it.
+    /// This takes the place of `UnitSpotted` in what one team knows. A recording never holds it.
     EnemySighted {
-        side: Side,
+        #[serde(rename = "side")]
+        team: TeamId,
         unit: Box<UnitSetup>,
         hp: i32,
         overwatch: bool,
     },
-    /// A side can no longer see an enemy unit.
+    /// A team can no longer see an enemy unit.
     UnitLost {
-        side: Side,
+        #[serde(rename = "side")]
+        team: TeamId,
         unit: u32,
     },
-    /// An unseen unit fired or met somebody at a door, so the other side knows where it is.
+    /// An unseen unit fired or met somebody at a door, so the other team knows where it is.
     UnitRevealed {
-        side: Side,
+        #[serde(rename = "side")]
+        team: TeamId,
         unit: u32,
         at: Position,
     },
@@ -234,10 +230,11 @@ pub enum Event {
     /// A building lost too many of its supports, so it is about to collapse.
     ///
     /// `building` is its number, counted from 0 in the map's list. It comes down at the end of the
-    /// next turn of `side`, which is the side that did not cause it.
+    /// next turn of `team`, which is the last one before the team that caused it has another turn.
     BuildingWeakened {
         building: usize,
-        side: Side,
+        #[serde(rename = "side")]
+        team: TeamId,
     },
     /// A building came down. Its tiles above the ground, its links and its obstacles are gone.
     ///
@@ -273,14 +270,31 @@ pub enum Event {
         unit: u32,
     },
     BattleEnded {
-        winner: Option<Side>,
+        winner: Option<TeamId>,
         reason: EndReason,
         turn: u32,
     },
 }
 
-impl From<BattleStarted> for Event {
-    fn from(setup: BattleStarted) -> Self {
+/// What happened after one order, or at the start of a battle.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Outcome {
+    /// Everything. This gives away what the other teams do.
+    pub events: Vec<Event>,
+    /// What each team learned of it. This is all that a person who commands it may be sent.
+    pub learned: BTreeMap<TeamId, Vec<Event>>,
+}
+
+impl Outcome {
+    /// List what a team learned, which can be nothing.
+    #[must_use]
+    pub fn learned_by(&self, team: TeamId) -> &[Event] {
+        self.learned.get(&team).map_or(&[], Vec::as_slice)
+    }
+}
+
+impl From<BattleSetup> for Event {
+    fn from(setup: BattleSetup) -> Self {
         Self::BattleStarted(Box::new(setup))
     }
 }

@@ -1,8 +1,8 @@
 //! Squads that the computer commands.
 //!
-//! A bot decides from a [`View`], which holds what its side knows and nothing else. It never rolls
-//! dice and remembers nothing, so the same view always gets the same order. What it needs from the
-//! start of the battle, which is where its own side stood, is part of the view.
+//! A bot decides from a [`TeamView`], which holds what its team knows and nothing else. It never
+//! rolls dice and remembers nothing, so the same view always gets the same order. What it needs from
+//! the start of the battle, which is where its own team stood, is part of the view.
 //!
 //! Wherever several choices are equally good, the documentation of the function says which one it
 //! takes. Another engine has to take the same one.
@@ -10,13 +10,13 @@
 use std::cmp::Reverse;
 
 use crate::battle::Battle;
-use crate::battle::knowledge::{Enemy, View};
-use crate::battle::unit::Unit;
+use crate::battle::battlefield::unit::Unit;
+use crate::battle::team_view::{Enemy, TeamView};
+use crate::battle::terrain_grid::{Spot, TerrainGrid};
 use crate::cover::cover_against;
 use crate::errors::IllegalOrderError;
-use crate::events::{Order, Side};
+use crate::events::{Order, Outcome, TeamId};
 use crate::explosions::{can_throw, danger_zone};
-use crate::grid::{Grid, Spot};
 use crate::map_data::Position;
 use crate::paths::{Stop, reach};
 use crate::shots::{Shooter, ShotOdds, has_shot, shot_odds};
@@ -69,13 +69,13 @@ pub const HUNTER: Temper = Temper {
 /// An order, and why the bot gives it.
 type Choice = (Order, String);
 
-/// Choose the next order for a side.
+/// Choose the next order for a team.
 ///
 /// Units with a weapon that tears cover apart go first, so that the others get better shots. Apart
 /// from that, they go in the order of their IDs. The first one that has something useful left to do
 /// gets the order.
 #[must_use]
-pub fn next_order(view: &View<'_>, temper: &Temper) -> (Order, String) {
+pub fn next_order(view: &TeamView<'_>, temper: &Temper) -> (Order, String) {
     let mut squad = view.squad().to_vec();
     squad.sort_by_key(|unit| !unit.setup().weapon.tears);
     squad
@@ -87,21 +87,26 @@ pub fn next_order(view: &View<'_>, temper: &Temper) -> (Order, String) {
 
 /// Play a battle to its end, with careful soldiers against aliens that hunt them.
 ///
+/// It returns what came of each order, and why the bot gave it.
+///
 /// # Errors
 ///
 /// Returns an error when a bot gives an order that the rules do not allow, which is a mistake in the
 /// bot.
-pub fn play(battle: &mut Battle) -> Result<(), IllegalOrderError> {
+pub fn play(battle: &mut Battle) -> Result<Vec<(Outcome, String)>, IllegalOrderError> {
+    let mut steps = Vec::new();
     while !battle.is_over() {
-        let side = battle.active();
-        let temper = match side {
-            Side::Soldiers => CAREFUL,
-            Side::Aliens => HUNTER,
+        let team = battle.team_moving();
+        let temper = match team {
+            TeamId::Soldiers => CAREFUL,
+            TeamId::Aliens => HUNTER,
+            #[cfg(test)]
+            TeamId::Others => HUNTER,
         };
-        let (order, why) = next_order(&battle.view(side), &temper);
-        battle.submit(order, &why)?;
+        let (order, why) = next_order(&battle.view(team), &temper);
+        steps.push((battle.submit(order)?, why));
     }
-    Ok(())
+    Ok(steps)
 }
 
 /// How good a tile is to fight from.
@@ -114,7 +119,7 @@ struct Worth {
 
 /// What a bot thinks about while it chooses an order for one unit.
 struct Mind<'view> {
-    view: &'view View<'view>,
+    view: &'view TeamView<'view>,
     temper: &'view Temper,
     unit: &'view Unit,
 }
@@ -255,7 +260,7 @@ impl Mind<'_> {
 
     /// Throw a grenade if that beats a shot with this chance to hit.
     ///
-    /// The bot aims at an enemy, and never where the grenade would hurt its own side. Each enemy it
+    /// The bot aims at an enemy, and never where the grenade would hurt its own team. Each enemy it
     /// hurts counts once, and once more if it dies. Of equal targets, it is the enemy with the
     /// lowest ID.
     fn grenade(&self, chance: i32) -> Option<Choice> {
@@ -503,12 +508,12 @@ fn worth_of_shot(shooter: Shooter<'_>, odds: &ShotOdds) -> i64 {
     (i64::from(odds.chance) * twice_the_damage).div_euclid(2 * TYPICAL_DAMAGE)
 }
 
-/// List where the enemy might be when nobody knows: straight across the map from where this side
+/// List where the enemy might be when nobody knows: straight across the map from where this team
 /// started, in the middle, and near the northwest, northeast, southeast and southwest corners.
 ///
-/// Where the side started is the average of its units, rounded down. On a small map, some of these
+/// Where the team started is the average of its units, rounded down. On a small map, some of these
 /// places are outside of it.
-fn usual_places(view: &View<'_>) -> [Position; 6] {
+fn usual_places(view: &TeamView<'_>) -> [Position; 6] {
     let (width, height) = view.grid().size();
     let across = |size: i32, of: fn(&Position) -> i32| {
         let starts = view.starts().iter().map(of);
@@ -533,7 +538,7 @@ fn usual_places(view: &View<'_>) -> [Position; 6] {
 ///
 /// Of two that are equally near, it is the first by position. When nobody can stand anywhere on the
 /// ground, it is `here`.
-fn open_tile_near(grid: &Grid, place: Position, here: Position) -> Position {
+fn open_tile_near(grid: &TerrainGrid, place: Position, here: Position) -> Position {
     let spots = grid.spots().iter().filter(|spot| spot.is_standable());
     spots
         .map(Spot::position)

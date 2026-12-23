@@ -112,8 +112,11 @@ folder keeps its older name, `XSpired`.
 - After changing a place, a theme, a squad, a weapon, `RULES` or what a letter means, run
   `uv run xpired data`. The Rust engine reads all of these from the file that it writes.
 - When a change means that old recordings can no longer be read, or no longer
-  replay the same, `FORMAT` MUST be raised in `events.py` and in
-  `viewer/src/recording.ts`. Then save `viewer/tests/battle.jsonl` again.
+  replay the same, `FORMAT` MUST be raised in `events.py`, in `viewer/src/recording.ts` and in
+  `engine/src/recordings.rs`. Then save `viewer/tests/battle.jsonl` again.
+- The save files of the `SimMediator` have a number of their own, `FORMAT` in
+  `engine/mediator/src/save_file.rs`. It MUST go up when the layout of a save, an event or the logic of
+  a rule changes, a fix included.
 - From version 1.0 on, a new version MUST open every battle saved by version 1.0 or later
   and continue it under the rules it started with. Before that, any change MAY break old
   saves ([ADR0006](docs/adr/0006-old-saves-keep-working.md)).

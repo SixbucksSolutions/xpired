@@ -12,7 +12,7 @@ use std::iter::repeat_with;
 use std::time::Instant;
 
 use serde::Deserialize;
-use xpired_engine::grid::{Grid, Spot};
+use xpired_engine::battle::terrain_grid::{Spot, TerrainGrid};
 use xpired_engine::map_data::{MapData, Position};
 use xpired_engine::rules::Rules;
 use xpired_engine::{paths, sight};
@@ -29,10 +29,10 @@ struct Setup {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let text = io::read_to_string(io::stdin())?;
-    let load = || -> Result<(Grid, u32), Box<dyn Error>> {
+    let load = || -> Result<(TerrainGrid, u32), Box<dyn Error>> {
         let setup: Setup = serde_json::from_str(&text)?;
         let first = setup.map.obstacles.first().map_or(0, |first| first.id);
-        Ok((Grid::new(&setup.map, setup.rules)?, first))
+        Ok((TerrainGrid::new(&setup.map, setup.rules)?, first))
     };
     let (grid, obstacle) = load()?;
     let tiles: Vec<Position> = grid
@@ -53,7 +53,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         let reach = |&tile| paths::reach(&grid, tile, None, &[]).len();
         tiles.iter().map(reach).sum::<usize>()
     });
-    measure("View from every tile", || {
+    measure("TeamView from every tile", || {
         let view = |&tile| sight::visible_from(&grid, tile, RADIUS).len();
         tiles.iter().map(view).sum::<usize>()
     });

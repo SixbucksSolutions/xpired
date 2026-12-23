@@ -1,4 +1,4 @@
-//! What a bot does with what its side knows, and which of several equal choices it takes.
+//! What a bot does with what its team knows, and which of several equal choices it takes.
 
 mod advances;
 mod collapses;
@@ -10,7 +10,7 @@ mod shots;
 
 use xpired_engine::battle::Battle;
 use xpired_engine::bots::{CAREFUL, HUNTER, Temper, next_order, play};
-use xpired_engine::events::{Event, Order, Side, UnitSetup};
+use xpired_engine::events::{Event, Order, TeamId, UnitSetup};
 use xpired_engine::map_data::{HIGH, LOW, MapData, ObstacleData, Position, WEST_EDGE};
 
 use crate::helpers::{
@@ -23,10 +23,10 @@ const STUBBORN: Temper = Temper {
     ..HUNTER
 };
 
-/// Ask a bot for the next order of the active side, and check that the rules allow it.
+/// Ask a bot for the next order of the active team, and check that the rules allow it.
 fn ask(fight: &Fight, temper: Temper) -> (Order, String) {
     let battle = &fight.0;
-    let (order, why) = next_order(&battle.view(battle.active()), &temper);
+    let (order, why) = next_order(&battle.view(battle.team_moving()), &temper);
     assert_eq!(battle.check(&order), Ok(()), "{order:?}");
     (order, why)
 }
@@ -74,17 +74,19 @@ fn two_bots_play_a_battle_to_its_end_and_a_replay_agrees() {
         alien(3, at(11, 11)),
         alien(4, at(10, 11)),
     ];
-    let Ok(mut battle) = Battle::new(setup(hut(12), units)) else {
+    let Ok((mut battle, start)) = Battle::new(setup(hut(12), units)) else {
         unreachable!("The setup is fine.");
     };
-    assert_eq!(play(&mut battle), Ok(()));
+    let Ok(steps) = play(&mut battle) else {
+        unreachable!("Bots only give orders that are allowed.");
+    };
     assert!(battle.is_over());
-    let again = Battle::replay(battle.events());
-    assert_eq!(again.as_ref().map(Battle::events), Ok(battle.events()));
+    let mut outcomes = vec![start];
+    outcomes.extend(steps.into_iter().map(|(outcome, _)| outcome));
+    let again = Battle::replay(battle.setup().clone(), battle.orders().to_vec());
+    assert_eq!(again.map(|(_, outcomes)| outcomes), Ok(outcomes));
     // There is nothing left to play.
-    let length = battle.events().len();
-    assert_eq!(play(&mut battle), Ok(()));
-    assert_eq!(battle.events().len(), length);
+    assert_eq!(play(&mut battle), Ok(Vec::new()));
 }
 
 #[test]

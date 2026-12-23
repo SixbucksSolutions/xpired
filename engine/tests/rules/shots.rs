@@ -14,9 +14,7 @@ fn chance_from(distance: i32, change: impl Fn(&mut UnitSetup)) -> i32 {
     let units = vec![shooter, alien(2, at(distance, 1))];
     let mut fight = Fight::new(field(20, 3, vec![]), units, &[100]);
     fight.shoot(1, 2);
-    shots(fight.0.events())
-        .first()
-        .map_or(0, |shot| shot.chance)
+    shots(&fight.events()).first().map_or(0, |shot| shot.chance)
 }
 
 #[test]

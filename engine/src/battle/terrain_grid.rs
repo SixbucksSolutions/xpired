@@ -9,10 +9,12 @@
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
 use std::mem;
 use std::ops::Range;
 
 use crate::errors::{BadMapError, check};
+use crate::events::TeamId;
 use crate::map_data::{
     DIRECTIONS, Edge, Link, MapData, NORTH_EDGE, ObstacleData, Position, Structure, Tile,
     UNBREAKABLE, WEST_EDGE,
@@ -119,6 +121,74 @@ pub struct Obstacle {
 
 type Foot = (Position, (i32, i32));
 
+/// A building that still stands.
+#[derive(Clone, Debug)]
+pub struct Building {
+    structure: Structure,
+    /// Is empty as long as enough of its supports are left.
+    pending_collapse: Option<PendingCollapse>,
+}
+
+/// What is known of a building that is about to collapse.
+///
+/// Everybody is told when it falls. Who caused it is a secret of the battle, and a bot that wants to
+/// know does not compile:
+///
+/// ```compile_fail,E0624
+/// use xpired_engine::battle::team_view::TeamView;
+///
+/// fn peek(view: &TeamView<'_>) -> Option<u32> {
+///     let building = view.grid().buildings().get(&0)?;
+///     building.pending_collapse().map(|pending| pending.caused_by())
+/// }
+/// ```
+///
+/// This is the same without the secret, and it does compile:
+///
+/// ```
+/// use xpired_engine::battle::team_view::TeamView;
+/// use xpired_engine::events::TeamId;
+///
+/// fn look(view: &TeamView<'_>) -> Option<TeamId> {
+///     let building = view.grid().buildings().get(&0)?;
+///     building.pending_collapse().map(|pending| pending.falls_after_turn_of())
+/// }
+/// ```
+#[derive(Clone, Copy)]
+pub struct PendingCollapse {
+    falls_after_turn_of: TeamId,
+    caused_by: u32,
+}
+
+impl PendingCollapse {
+    pub(super) const fn new(falls_after_turn_of: TeamId, caused_by: u32) -> Self {
+        Self {
+            falls_after_turn_of,
+            caused_by,
+        }
+    }
+
+    /// Return the team at the end of whose next turn it comes down.
+    #[must_use]
+    pub const fn falls_after_turn_of(self) -> TeamId {
+        self.falls_after_turn_of
+    }
+
+    /// Return the unit that broke it.
+    pub(super) const fn caused_by(self) -> u32 {
+        self.caused_by
+    }
+}
+
+/// This leaves out who caused it, because everybody can print the map.
+impl fmt::Debug for PendingCollapse {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PendingCollapse")
+            .field("falls_after_turn_of", &self.falls_after_turn_of)
+            .finish_non_exhaustive()
+    }
+}
+
 /// Things at places on the map, sorted by X, then Y, with those at one place next to each other.
 ///
 /// Besides the things, this takes 8 bytes for every place in the rectangle around the map.
@@ -173,7 +243,7 @@ impl<T> Columns<T> {
 
 /// The current state of a map. Doors move, obstacles break and buildings can collapse.
 #[derive(Clone, Debug)]
-pub struct Grid {
+pub struct TerrainGrid {
     rules: Rules,
     width: i32,
     height: i32,
@@ -186,10 +256,10 @@ pub struct Grid {
     owners: [Columns<(i32, u32)>; 2],
     links: Vec<Link>,
     /// The buildings that still stand, by their number in the map's list.
-    structures: BTreeMap<usize, Structure>,
+    buildings: BTreeMap<usize, Building>,
 }
 
-impl Grid {
+impl TerrainGrid {
     /// Set up a map for a battle.
     ///
     /// # Errors
@@ -227,7 +297,15 @@ impl Grid {
                 .collect(),
             owners: [Columns::new(0, 0, []), Columns::new(0, 0, [])],
             links: data.links.clone(),
-            structures: data.structures.iter().cloned().enumerate().collect(),
+            buildings: data
+                .structures
+                .iter()
+                .map(|structure| Building {
+                    structure: structure.clone(),
+                    pending_collapse: None,
+                })
+                .enumerate()
+                .collect(),
         };
         grid.measure(spots);
         Ok(grid)
@@ -340,8 +418,18 @@ impl Grid {
 
     /// List the buildings that still stand, by their number in the map's list.
     #[must_use]
-    pub const fn structures(&self) -> &BTreeMap<usize, Structure> {
-        &self.structures
+    pub const fn buildings(&self) -> &BTreeMap<usize, Building> {
+        &self.buildings
+    }
+
+    /// Return the tiles of every building that is about to collapse, also those on its roof.
+    #[must_use]
+    pub fn unsafe_tiles(&self) -> BTreeSet<Position> {
+        self.buildings
+            .values()
+            .filter(|building| building.pending_collapse.is_some())
+            .flat_map(|building| building.structure.tiles.iter().copied())
+            .collect()
     }
 
     /// Remove an obstacle, and say whether it was there.
@@ -433,19 +521,19 @@ impl Grid {
             .collect()
     }
 
-    /// List the buildings that have too few supports left to stand, by their numbers.
-    #[must_use]
-    pub fn weakened(&self) -> Vec<usize> {
-        let is_weak = |building: &Structure| {
-            let supports = building.supports.iter();
+    /// Take note of the buildings that have too few supports left to stand, and list the new ones by
+    /// their numbers.
+    pub(super) fn weaken(&mut self, pending: PendingCollapse) -> Vec<usize> {
+        let mut weakened = Vec::new();
+        for (&number, building) in &mut self.buildings {
+            let supports = building.structure.supports.iter();
             let left = supports.filter(|id| self.obstacles.contains_key(id));
-            left.count() < building.needs
-        };
-        self.structures
-            .iter()
-            .filter(|(_, building)| is_weak(building))
-            .map(|(&number, _)| number)
-            .collect()
+            if building.pending_collapse.is_none() && left.count() < building.structure.needs {
+                building.pending_collapse = Some(pending);
+                weakened.push(number);
+            }
+        }
+        weakened
     }
 
     /// Return where somebody lands who falls: the nearest free tile on the surface below.
@@ -476,7 +564,7 @@ impl Grid {
     /// Its floors and everything in it are gone, and what is left of its supports becomes rubble.
     /// The answer lists that rubble in the order of the IDs, or is None if the building was gone.
     pub fn collapse(&mut self, building: usize) -> Option<Vec<ObstacleData>> {
-        let building = self.structures.remove(&building)?;
+        let building = self.buildings.remove(&building)?.structure;
         for id in &building.obstacles {
             if !building.supports.contains(id) {
                 self.obstacles.remove(id);
@@ -654,6 +742,20 @@ impl Side {
             height: before.height.max(height),
             crossable: before.crossable && crossable,
         });
+    }
+}
+
+impl Building {
+    /// Return what it was at the start.
+    #[must_use]
+    pub const fn structure(&self) -> &Structure {
+        &self.structure
+    }
+
+    /// Return when it falls, if it is about to.
+    #[must_use]
+    pub const fn pending_collapse(&self) -> Option<PendingCollapse> {
+        self.pending_collapse
     }
 }
 

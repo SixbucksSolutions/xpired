@@ -1,6 +1,6 @@
 //! Which orders the rules allow.
 //!
-//! A refusal never tells a side anything that it does not know. Somebody unseen who is in the way
+//! A refusal never tells a team anything that it does not know. Somebody unseen who is in the way
 //! stops a move or a door only when it is tried.
 
 use crate::errors::IllegalOrderError;
@@ -8,9 +8,10 @@ use crate::events::Order;
 use crate::explosions::can_throw;
 use crate::map_data::Position;
 use crate::paths;
+use crate::shots::has_shot;
 
 use super::Battle;
-use super::unit::Unit;
+use super::battlefield::unit::Unit;
 
 type Answer = Result<(), IllegalOrderError>;
 
@@ -33,7 +34,7 @@ impl Battle {
     ///
     /// Returns the first reason that the rules have against the order.
     pub fn check(&self, order: &Order) -> Answer {
-        demand(!self.is_over, || "The battle is over.".to_owned())?;
+        demand(!self.is_over(), || "The battle is over.".to_owned())?;
         if let Order::Move { unit, path } = order {
             return self.check_path(self.ready_unit(*unit)?, path);
         }
@@ -47,11 +48,26 @@ impl Battle {
         }
     }
 
+    /// Say whether a unit has a line of fire to an enemy its team can see.
+    pub(super) fn can_target(&self, unit: u32, target: u32) -> bool {
+        let is_in_view = |team| self.known(team).spotted().contains(&target);
+        let (Some(shooter), Some(enemy)) = (self.unit(unit), self.unit(target)) else {
+            return false;
+        };
+        self.team_of(unit).is_some_and(is_in_view)
+            && has_shot(
+                self.grid(),
+                shooter.shooter(),
+                shooter.position(),
+                enemy.position(),
+            )
+    }
+
     /// Find a unit that can take orders and has actions left.
     fn ready_unit(&self, id: u32) -> Result<&Unit, IllegalOrderError> {
         let unit = self
             .unit(id)
-            .filter(|unit| unit.is_alive() && unit.side() == self.active)
+            .filter(|_| self.team_of(id) == Some(self.team_moving()))
             .ok_or_else(|| format!("Unit {id} cannot take orders now."))?;
         demand(unit.actions() > 0, || {
             format!("{} has no actions left.", unit.setup().name)
@@ -63,7 +79,7 @@ impl Battle {
         demand(!path.is_empty(), || {
             "A move needs at least one step.".to_owned()
         })?;
-        let occupied = self.view(unit.side()).occupied();
+        let occupied = self.view(self.team_moving()).occupied();
         let mut total = 0_u64;
         let mut tile = unit.position();
         for &step in path {
@@ -84,12 +100,14 @@ impl Battle {
     }
 
     fn check_shot(&self, unit: &Unit, target: u32) -> Answer {
+        let mut enemies = self.state.battlefield.enemies_of(self.team_moving());
+        let is_enemy = |team| enemies.any(|enemy| enemy == team);
         let enemy = self
             .unit(target)
-            .filter(|enemy| enemy.is_alive() && enemy.side() != unit.side())
+            .filter(|_| self.team_of(target).is_some_and(is_enemy))
             .ok_or_else(|| format!("Unit {target} is not a living enemy."))?;
         check_weapon(unit)?;
-        demand(self.can_target(unit, enemy), || {
+        demand(self.can_target(unit.id(), target), || {
             let (name, other) = (&unit.setup().name, &enemy.setup().name);
             format!("{name} has no shot at {other}.")
         })
@@ -104,10 +122,10 @@ impl Battle {
         demand(unit.position().distance_squared(at) <= reach, || {
             "That tile is too far to throw to.".to_owned()
         })?;
-        demand(self.known(unit.side()).sees(at), || {
+        demand(self.known(self.team_moving()).sees(at), || {
             "Nobody on this side can see that tile.".to_owned()
         })?;
-        // Both sides know the map, so this tells nobody anything new.
+        // All teams know the map, so this tells nobody anything new.
         demand(can_throw(self.grid(), unit.position(), at), || {
             "Something solid is in the way of a throw to that tile.".to_owned()
         })
@@ -121,10 +139,13 @@ impl Battle {
             .obstacle(door)
             .filter(|_| beside.contains(&door))
             .ok_or_else(|| format!("{name} is not beside a door with the ID {door}."))?;
-        demand(self.view(unit.side()).can_use_door(unit, door), || {
-            let kind = &obstacle.data().kind;
-            format!("The {kind} cannot move, because something is in its way.")
-        })
+        demand(
+            self.view(self.team_moving()).can_use_door(unit, door),
+            || {
+                let kind = &obstacle.data().kind;
+                format!("The {kind} cannot move, because something is in its way.")
+            },
+        )
     }
 }
 

@@ -1,7 +1,7 @@
 //! What protects somebody, and how well.
 
+use xpired_engine::battle::terrain_grid::TerrainGrid;
 use xpired_engine::cover::{Cover, cover_against, cover_around};
-use xpired_engine::grid::Grid;
 use xpired_engine::map_data::{HIGH, LOW, NORTH_EDGE, POOR_COVER, Position, WEST_EDGE};
 
 use crate::helpers::{a_crate, at, edge, field, grid, raise, wall};
@@ -21,7 +21,7 @@ const fn from_the_ground(amount: i32) -> Cover {
 }
 
 /// Look from a tile in the middle to the east, over ground that is this high from there on.
-fn beside_a_step(height: i32) -> Grid {
+fn beside_a_step(height: i32) -> TerrainGrid {
     grid(&raise(field(5, 3, vec![]), |tile| {
         if tile.x > 1 { height } else { 0 }
     }))

@@ -10,11 +10,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 
 use xpired_engine::data::{Game, GeneratorError, Storey, game};
-use xpired_engine::dice::Dice;
 use xpired_engine::drawing::{Drawing, Square, WAYS, Way};
 use xpired_engine::land::{Area, cheapest_way, pick, shuffled};
 use xpired_engine::map_data::{Edge, MapData, NORTH_EDGE, Position, WEST_EDGE};
 use xpired_engine::scenario::{battle_from, new_battle, usual_rules};
+use xpired_engine::seeded_random::SeededRandom;
 use xpired_engine::terrain::{Problem, Terrain, problem_with};
 use xpired_engine::to_map::{Building, LEVEL, Plan, to_map};
 
@@ -482,20 +482,20 @@ fn equally_cheap_ways_are_told_apart_by_their_tiles() {
 
 #[test]
 fn picking_and_shuffling_follow_the_dice() -> Outcome {
-    let (mut dice, mut same) = (Dice::new(7), Dice::new(7));
+    let (mut random, mut same) = (SeededRandom::new(7), SeededRandom::new(7));
     let letters = ['a', 'b', 'c', 'd', 'e'];
     let number = usize::try_from(same.roll(0, 4))?;
-    assert_eq!(pick(&mut dice, &letters).ok(), letters.get(number));
-    assert!(message(pick::<char>(&mut dice, &[])).contains("nothing to pick from"));
+    assert_eq!(pick(&mut random, &letters).ok(), letters.get(number));
+    assert!(message(pick::<char>(&mut random, &[])).contains("nothing to pick from"));
     // Even nothing takes a roll.
     same.roll(0, 0);
-    let mixed = shuffled(&mut dice, letters.to_vec());
+    let mixed = shuffled(&mut random, letters.to_vec());
     let mut expected = letters;
     for last in [4, 3, 2, 1] {
         expected.swap(usize::try_from(last)?, usize::try_from(same.roll(0, last))?);
     }
     assert_eq!(mixed, expected);
-    assert_eq!(dice.roll(1, 1_000_000), same.roll(1, 1_000_000));
+    assert_eq!(random.roll(1, 1_000_000), same.roll(1, 1_000_000));
     Ok(())
 }
 

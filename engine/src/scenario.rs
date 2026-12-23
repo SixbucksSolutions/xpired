@@ -1,7 +1,7 @@
 //! Who fights: the squads, on a different map for every seed.
 
 use crate::data::{Game, GeneratorError, game};
-use crate::events::{BattleStarted, FORMAT, Side};
+use crate::events::{BattleSetup, TeamId};
 use crate::rules::Rules;
 use crate::terrain::generate;
 
@@ -19,7 +19,7 @@ pub fn usual_rules() -> Result<Rules, GeneratorError> {
 /// # Errors
 ///
 /// Returns an error only when there is a mistake in the data of the game.
-pub fn new_battle(seed: u32) -> Result<BattleStarted, GeneratorError> {
+pub fn new_battle(seed: u32) -> Result<BattleSetup, GeneratorError> {
     battle_from(game()?, seed)
 }
 
@@ -28,15 +28,17 @@ pub fn new_battle(seed: u32) -> Result<BattleStarted, GeneratorError> {
 /// # Errors
 ///
 /// Returns what is wrong with the data.
-pub fn battle_from(data: &Game, seed: u32) -> Result<BattleStarted, GeneratorError> {
+pub fn battle_from(data: &Game, seed: u32) -> Result<BattleSetup, GeneratorError> {
     let terrain = generate(data, seed)?;
     let mut soldiers = terrain.soldiers.into_iter();
     let mut aliens = terrain.aliens.into_iter();
     let mut units = data.units.clone();
     for unit in &mut units {
-        let start = match unit.side {
-            Side::Soldiers => soldiers.next(),
-            Side::Aliens => aliens.next(),
+        let start = match unit.team {
+            TeamId::Soldiers => soldiers.next(),
+            TeamId::Aliens => aliens.next(),
+            #[cfg(test)]
+            TeamId::Others => None,
         };
         unit.position = start
             .ok_or_else(|| GeneratorError::new(format!("{} has no place to start.", unit.name)))?;
@@ -46,8 +48,7 @@ pub fn battle_from(data: &Game, seed: u32) -> Result<BattleStarted, GeneratorErr
             "Somebody is missing from a squad.".to_owned(),
         ));
     }
-    Ok(BattleStarted {
-        format: FORMAT,
+    Ok(BattleSetup {
         seed,
         max_turns: data.max_turns,
         rules: data.rules,
