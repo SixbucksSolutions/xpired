@@ -59,11 +59,14 @@ along it, although the ground is solid. `tests/slow_sight.py` and the Rust engin
 first 1,000 generated maps had such a line. It is fixed, and the tests have that map now.
 
 That comparison came before the rest of the rules, so it does not cover the arcs in which grenades
-fly, which glass a shot shatters, or how much cover somebody has. Whole battles do. Both engines
-played 300 battles between bots and 410 with random orders, most of those with other numbers in the
-rules or on maps with hills and more floors. After each order they had the same events, the same
-knowledge on each side, the same state and the same choices, and they refused the same orders with
-the same words.
+fly, which glass a shot shatters, or how much cover somebody has. Whole battles do.
+[`compare_fights.py`](../../tests/compare_fights.py) plays them in both engines: generated maps,
+small random ones, and battles written by hand for what is rare. After each order it compares the
+events, what each side learned and what can be done next, and it also gives orders that are not
+allowed. The engines agreed on 180 battles on generated maps and 2,400 small ones.
+
+The comparison was tested too. It found all of 123 mistakes made on purpose in a copy of the Python
+engine. Of 24 in the Rust engine it found 23, and the last one cannot change a battle.
 
 These are the fastest of five runs in Rust and the first run in Python, in milliseconds. The
 computer was a laptop with an Intel Core i7-13700H, 64 GB of memory and Windows 11, and little else
