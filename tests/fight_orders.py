@@ -198,7 +198,8 @@ def _strange_path(dice: Dice, battle: Battle, unit: Unit | None) -> tuple[Positi
     if unit is None or way == 1:
         return ()
     here = unit.position
-    if way == 2:
+    # Somebody who died upstairs stays where a floor was, even after the building fell.
+    if way == 2 or here not in battle.map.tiles:
         return (_any_tile(dice, battle),)
     if way == 3:
         dx, dy = pick(dice, DIRECTIONS)
