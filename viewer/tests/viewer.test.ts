@@ -93,6 +93,23 @@ void test("A shot stays on screen while its damage plays out", () => {
   assert.equal(currentAttack(recording, 1), null);
 });
 
+void test("An attack that nothing follows is shown before the last moment", () => {
+  for (const type of ["shot_fired", "grenade_exploded"] as const) {
+    const count = recording.events.findIndex((event) => event.type === type) + 1;
+    assert.ok(count > 0);
+    const events = recording.events.slice(0, count);
+    const [shown, last] = findMoments({ ...recording, events }).slice(-2);
+    assert.deepEqual(shown, { count, duration: 900 });
+    assert.deepEqual(last, { count, duration: 0 });
+  }
+  const moved = recording.events.findIndex((event) => event.type === "unit_moved") + 1;
+  const counts = findMoments({ ...recording, events: recording.events.slice(0, moved) });
+  assert.deepEqual(
+    counts.slice(-2).map(({ count }) => count),
+    [moved - 1, moved],
+  );
+});
+
 void test("A person playing is not told whether the enemy sees their soldiers", () => {
   const { setup, events } = recording;
   const soldiers = new Set(

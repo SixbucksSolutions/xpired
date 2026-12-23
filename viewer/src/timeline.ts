@@ -49,6 +49,10 @@ const AFTERMATH: ReadonlySet<Event["type"]> = new Set([
   "unit_spotted",
 ]);
 
+function isAttack(event: Event | undefined): event is GrenadeExploded | ShotFired {
+  return event?.type === "shot_fired" || event?.type === "grenade_exploded";
+}
+
 export function findMoments({ events }: Recording): readonly Moment[] {
   const moments: Moment[] = [];
   let duration = 0;
@@ -62,6 +66,10 @@ export function findMoments({ events }: Recording): readonly Moment[] {
     }
   }
   moments.push({ count: events.length, duration });
+  if (isAttack(events[moments.at(-2)?.count ?? 0])) {
+    // Nothing follows this attack, so add a moment to stop at after it has been shown.
+    moments.push({ count: events.length, duration: 0 });
+  }
   return moments;
 }
 
@@ -72,7 +80,7 @@ export function currentAttack(
 ): GrenadeExploded | ShotFired | null {
   for (let index = count - 1; index >= 0; index -= 1) {
     const event = events[index];
-    if (event?.type === "shot_fired" || event?.type === "grenade_exploded") {
+    if (isAttack(event)) {
       return event;
     }
     if (event === undefined || !AFTERMATH.has(event.type)) {

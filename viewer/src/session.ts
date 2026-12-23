@@ -222,11 +222,13 @@ export function give(order: Order | null): void {
     try {
       const next = await giveOrder(update.game, order);
       const longer = recordingOf([...recording.events, ...next.events]);
-      const before = playback.index;
+      const moments = findMoments(longer);
       open(longer, game, next);
       selectReady(next);
       waiting = false;
-      playback.load(findMoments(longer), before);
+      // Start with what is new, because everything before it has been shown.
+      const first = moments.findIndex(({ count }) => count > recording.events.length);
+      playback.load(moments, first);
       playback.play();
     } finally {
       waiting = false;
