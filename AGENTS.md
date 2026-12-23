@@ -26,11 +26,15 @@ folder keeps its older name, `XSpired`.
   card, an agent MUST compare that with the host (`nproc`). If the host is too small, it MUST ask
   Terry before it starts. Whoever writes a card SHOULD add the tag when the work needs it.
 
+  Work in which code is reviewed or written MUST have a medium host or a larger one. When it is not
+  clear which size is right, an agent MUST ask for the larger one, because time is worth much more to
+  Terry than what the host costs.
+
   | Tag | Agentspace host | Processors | Memory | For |
   | --- | --- | --- | --- | --- |
-  | `#agentspacexs` | XS, c9g.large | 2 | 4 GB | Terry and the architect, to read and talk |
-  | `#agentspacesmall` | Small, m9g.large | 2 | 8 GB | Terry and the architect, without subagents |
-  | None | Medium, m9g.xlarge | 4 | 16 GB | Most development |
+  | `#agentspacexs` | XS, c9g.large | 2 | 4 GB | Terry and the architect, only to talk |
+  | `#agentspacesmall` | Small, m9g.large | 2 | 8 GB | Terry and the architect, to plan or to write documents |
+  | None | Medium, m9g.xlarge | 4 | 16 GB | Most work on code |
   | `#agentspacelarge` | Large, m9g.2xlarge | 8 | 32 GB | Several agents who build and test |
   | `#agentspacexlarge` | XL, m9g.4xlarge | 16 | 64 GB | Long runs of many battles |
 
