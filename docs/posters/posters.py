@@ -131,10 +131,10 @@ def legend(y: float, *entries: tuple[str, str]) -> float:
     return x
 
 
-def for_people(x: float) -> None:
-    text(x, 571.5, "Italics", 11, ITALIC, "l")
+def for_people(x: float, y: float = 571.5) -> None:
+    text(x, y, "Italics", 11, ITALIC, "l")
     after = x + width_of("Italics", ITALIC, 11) + 5
-    text(after, 571.5, "Only for people. Loading does not need it", 11, REGULAR, "l")
+    text(after, y, "Only for people. Loading does not need it", 11, REGULAR, "l")
 
 
 def header(title: str, note: str = "Target design, not today's code") -> None:
@@ -500,9 +500,9 @@ labelled(
     186,
     62,
     "computed",
-    "Events fingerprint",
-    "How the replay should come",
-    "out: did our engine change?",
+    "replay_checksum",
+    "SHA2-256 of the events, which",
+    "are NOT in the file. See below",
     size=14,
     sub=11,
     gap=15,
@@ -513,9 +513,9 @@ labelled(
     188,
     62,
     "computed",
-    "Checksum, at the end",
-    "SHA2-256 of the whole file",
-    "before it: is it intact?",
+    "file_checksum, last",
+    "SHA2-256 of every byte before",
+    "it: is the file intact?",
     size=14,
     sub=11,
     gap=15,
@@ -612,9 +612,23 @@ for i, (name, fields) in enumerate(
 text(778, 418, "Every team's, the bots' too.", 11, REGULAR, "l")
 text(778, 434, "Bots can then change without", 11, REGULAR, "l")
 text(778, 450, "breaking a save.", 11, REGULAR, "l")
-box(28, 490, 952, 62)
-for i, (a, b) in enumerate(
+box(28, 484, 952, 80)
+for i, (what, meaning) in enumerate(
     [
+        (
+            "Order or event?",
+            (
+                "An order is what somebody told a unit to do. An event is what happened then. "
+                "Only the orders are saved"
+            ),
+        ),
+        (
+            "replay_checksum:",
+            (
+                "the engine that loads a save makes the events again. If their hash is not "
+                "this one, that engine is not acting right"
+            ),
+        ),
         (
             "Replaying gives back:",
             (
@@ -629,15 +643,17 @@ for i, (a, b) in enumerate(
         ("Has to go in once players can choose:", "who plays which team, and how hard the bot is"),
     ]
 ):
-    text(40, 503 + 18 * i, a, 11.5, BOLD, "l")
-    text(46 + width_of(a, BOLD, 11.5), 503 + 18 * i, b, 11.5, REGULAR, "l")
+    line = 495 + 14.5 * i
+    text(40, line, what, 11, BOLD, "l")
+    after = 46 + width_of(what, BOLD, 11)
+    put(after, line, meaning, 11, REGULAR, 974 - after)
 x = legend(
-    564,
+    570,
     ("fixed", "Never changes"),
     ("grows", "Grows with every order"),
     ("computed", "No battle needs it, kept for a reason"),
 )
-for_people(x)
+for_people(x, 577.5)
 c.showPage()
 
 # Page 4
@@ -674,8 +690,8 @@ column(
         "Save",
         (
             "format:u32 label:Label(new) seed:u32 max_turns:u32 rules:Rules map:MapData "
-            "units:Vec<UnitSetup> orders:Vec<Order> events_fingerprint:[u8;32](new) "
-            "checksum:[u8;32](new)"
+            "units:Vec<UnitSetup> orders:Vec<Order> replay_checksum:[u8;32](new) "
+            "file_checksum:[u8;32](new)"
         ),
     ),
     (
@@ -930,10 +946,10 @@ lines = [
     ("...", "", ""),
     (
         "n - 1",
-        '{"events_fingerprint":{"algo":"sha2-256","value":"..."}}',
-        "How the replay should come out",
+        '{"replay_checksum":{"algo":"sha2-256","value":"..."}}',
+        "Is the engine acting right?",
     ),
-    ("n", '{"checksum":{"algo":"sha2-256","value":"..."}}', "Is every byte above intact?"),
+    ("n", '{"file_checksum":{"algo":"sha2-256","value":"..."}}', "Is the file intact?"),
 ]
 for i, (n, code, what) in enumerate(lines):
     y = 82 + 34 * i
@@ -951,28 +967,32 @@ put(42, 393, "Rules for the file", 14, BOLD)
 for i, line in enumerate(
     [
         "Every line is one JSON object in UTF-8 and ends with a single line feed, on Windows too.",
-        "The checksum is the SHA2-256 of every byte in the lines above it.",
+        "file_checksum is the SHA2-256 of every byte in the lines above it.",
+        (
+            "replay_checksum is that of the events, which are NOT in the file. A replay "
+            "makes them again."
+        ),
         "A reader refuses every other algo, and every field that it does not know.",
         "The list of saves reads only the first two lines.",
         "format goes up when the layout, the events or the logic of a rule changes.",
     ]
 ):
-    put(42, 416 + 19 * i, line, 11.5, REGULAR, 540)
+    put(42, 415 + 16.5 * i, line, 11.5, REGULAR, 540)
 put(42, 516, "Check one by hand. Both have to be the same:", 11.5, BOLD)
 put(42, 533, "head -n -1 save.jsonl | sha256sum     tail -1 save.jsonl", 11, MONO, 540)
 box(600, 376, 380, 172)
 put(614, 393, "Loading asks five questions, in this order", 14, BOLD, 360)
 for i, (w, q) in enumerate(
     [
-        ("Checksum", "Is the file intact?"),
+        ("File checksum", "Is the file intact?"),
         ("Format", "Can this engine open it?"),
         ("Setup", "Does it make sense?"),
         ("Replay", "Is every order allowed?"),
-        ("Fingerprint", "Did it come out the same?"),
+        ("Replay checksum", "Did it come out the same?"),
     ]
 ):
     put(614, 420 + 25 * i, f"{i + 1}.  {w}", 12.5, BOLD)
-    put(728, 420 + 25 * i, q, 12.5, REGULAR, 240)
-text(28, 571.5, "The arrow shows what the checksum covers", 11, REGULAR, "l")
+    put(744, 420 + 25 * i, q, 12.5, REGULAR, 240)
+text(28, 571.5, "The arrow shows what file_checksum covers", 11, REGULAR, "l")
 c.showPage()
 c.save()
