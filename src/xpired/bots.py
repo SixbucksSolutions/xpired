@@ -42,6 +42,10 @@ TYPICAL_DAMAGE = 3
 # How far a sniper lets the squad get ahead, in tiles, before giving up a shot to follow.
 SNIPER_GAP = 5
 
+# After this many turns, a unit without a good shot at the enemies in view moves closer. Before that
+# it waits for one, and two squads that both wait would never finish.
+PATIENCE = 8
+
 
 @dataclass(frozen=True, slots=True)
 class Temper:
@@ -67,6 +71,7 @@ class View:
     """Everything one side knows."""
 
     side: Side
+    turn: int
     map: BattleMap
     sight: frozenset[Position]
     units: tuple[Unit, ...]
@@ -95,6 +100,7 @@ class View:
 def view_for(battle: Battle, side: Side) -> View:
     return View(
         side=side,
+        turn=battle.turn,
         map=battle.map,
         sight=battle.sight[side],
         units=tuple(battle.living(side)),
@@ -173,6 +179,8 @@ class Bot:
                 return move
         if target and chance >= self.temper.lowest_shot:
             return Shoot(unit.id, target.id), f"Best shot available, {chance}%"
+        if view.turn > PATIENCE and unit.actions == ACTIONS_PER_TURN:
+            return self._advance(unit, view)
         return self._wait(unit, "No good shot, waiting for one")
 
     def _leave(self, unit: Unit, view: View) -> tuple[Order, str] | None:
@@ -291,6 +299,12 @@ class Bot:
         )
 
     def _goal(self, unit: Unit, view: View) -> tuple[Position, str]:
+        if view.enemies:
+            nearest = min(
+                (enemy.position for enemy in view.enemies),
+                key=lambda tile: (distance_squared(unit.position, tile), tile),
+            )
+            return nearest, "Closing in for a better shot"
         if view.last_known:
             nearest = min(
                 view.last_known,
