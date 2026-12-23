@@ -117,33 +117,43 @@ The options do not change what a profile says about large parts: with each of fo
 functions. The same one had 1% or 68%, because the compiler had put it into others. So a profile of
 this engine is only good for large parts, and for counting how often something happens.
 
+## When these lists go out of date
+
+Every entry in the next two lists names what it rests on. Files are in `engine/src`, and the hot loop
+in `sight.rs` is `is_clear` with everything it calls.
+
+- Whoever rewrites a large part of that code MUST look at the entries that rest on it again.
+- An entry that no longer holds MUST be marked **OBE**, which is short for "overcome by events", with
+  the date and what overtook it. It stays in the list, so that nobody wonders where it went.
+- An entry that might no longer hold SHOULD be measured again before anybody relies on it.
+
 ## Worth another look
 
 Nothing here is needed for the game as it is. Each has a reason to come back to it.
 
-| Idea | What it may bring | When |
-| --- | --- | --- |
-| Look around less often (#81) | Keeping the views that a change on the map cannot affect, as the Python engine does, saves 13% of the looks with 9 units and 24% with 36. More needs a new idea. | When something plays battles in bulk or tries many moves ahead, such as #50 or #68 |
-| A build guided by a profile | 19%, with the overflow checks on | When there is a finished game to hand out |
-| How bots choose | It was about a third of a battle between bots, most of it for comparing the tiles they could go to | When bots get smarter (#68), which makes this part grow |
-| Loading without playing every order again (#72) | At most the time that a load takes: 7 milliseconds on average, 15 for the slowest of 600, and 46 for a battle over 80 turns | When battles get much longer, or a player notices |
+| Idea | What it may bring | When | Rests on |
+| --- | --- | --- | --- |
+| Look around less often (#81) | Keeping the views that a change on the map cannot affect, as the Python engine does, saves 13% of the looks with 9 units and 24% with 36. More needs a new idea. | When something plays battles in bulk or tries many moves ahead, such as #50 or #68 | `battle/field.rs`, `sight.rs` |
+| A build guided by a profile | 19%, with the overflow checks on | When there is a finished game to hand out | The hot loop in `sight.rs` |
+| How bots choose | It was about a third of a battle between bots, most of it for comparing the tiles they could go to | When bots get smarter (#68), which makes this part grow | `bots.rs` |
+| Loading without playing every order again (#72) | At most the time that a load takes: 7 milliseconds on average, 15 for the slowest of 600, and 46 for a battle over 80 turns | When battles get much longer, or a player notices | `Battle::replay` in `battle.rs` |
 
 Not measured yet: the whole turn of the aliens as one wait, the laptop after the changes, memory on
 Windows, and another memory allocator. The profile showed no sign that memory is a problem.
 
 ## Dry holes
 
-These were tried or thought through. They SHOULD NOT be tried again unless the reason no longer
-holds.
+These were tried or thought through. They SHOULD NOT be tried again while what they rest on is still
+the same.
 
-| Idea | What happened | Why |
-| --- | --- | --- |
-| `lto`, `codegen-units = 1`, `panic = "abort"`, code for one processor | 1% or less | The time goes into one loop in one library, with many branches and lookups. These options have little to work with. |
-| No overflow checks | About 13% in a replay | A wrong number would change a battle without a word. A guided build gains more and keeps them. |
-| `#[inline]` on all the small functions in that loop | Nothing | The compiler already considered them. Only `#[inline(always)]` helps. |
-| `#[inline(always)]` on all of them, and not just on three | Nothing more | The three are the ones that matter. |
-| Threads for one battle | Not built | One look is too short to hand to another thread, see ADR0007. For many battles, run one on each processor. |
-| A faster Python engine | Not built | It is there to check the Rust engine, and simple code is a better witness. Once the browser game uses the Rust engine (#74), no player waits for it. |
+| Idea | What happened | Why | Rests on |
+| --- | --- | --- | --- |
+| `lto`, `codegen-units = 1`, `panic = "abort"`, code for one processor | 1% or less | The time goes into one loop in one library, with many branches and lookups. These options have little to work with. | The hot loop in `sight.rs` |
+| No overflow checks | About 13% in a replay | A wrong number would change a battle without a word. A guided build gains more and keeps them. | The hot loop in `sight.rs`, and what we decided about wrong numbers |
+| `#[inline]` on all the small functions in that loop | Nothing | The compiler already considered them. Only `#[inline(always)]` helps. | The hot loop in `sight.rs` |
+| `#[inline(always)]` on all of them, and not just on three | Nothing more | The three are the ones that matter. | The hot loop in `sight.rs` |
+| Threads for one battle | Not built | One look is too short to hand to another thread, see ADR0007. For many battles, run one on each processor. | `sight.rs`, and one battle being short |
+| A faster Python engine | Not built | It is there to check the Rust engine, and simple code is a better witness. Once the browser game uses the Rust engine (#74), no player waits for it. | Python being the witness (ADR0003) |
 
 One wrong idea is worth remembering too. Rust was slow with many units, and the obvious reason was
 that it works out views again that Python remembers. That was a third of the time. The sorting that
