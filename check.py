@@ -36,9 +36,14 @@ CHECKS = (
     Check("Python format", ROOT, "uv run ruff format --check ."),
     Check("Python types", ROOT, "uv run pyright --warnings"),
     Check("Python tests", ROOT, "uv run pytest -q -n 6 -m 'not timing'"),
-    Check("Rust format", ENGINE, "cargo fmt --check"),
-    Check("Rust lint", ENGINE, "cargo clippy --quiet --locked --all-targets -- -D warnings"),
-    Check("Rust tests", ENGINE, "cargo test --quiet --locked"),
+    Check("Rust format", ENGINE, "cargo fmt --all --check"),
+    # The workspace has two packages: the sim engine, and the SimMediator around it.
+    Check(
+        "Rust lint",
+        ENGINE,
+        "cargo clippy --quiet --locked --workspace --all-targets -- -D warnings",
+    ),
+    Check("Rust tests", ENGINE, "cargo test --quiet --locked --workspace"),
     Check(
         "Same answers in Python and Rust",
         ROOT,
