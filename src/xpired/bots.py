@@ -81,6 +81,16 @@ class View:
     def avoid(self) -> frozenset[Position]:
         return self.occupied | self.unsafe
 
+    @property
+    def held(self) -> frozenset[Position]:
+        """Return where somebody was last known to stand in the way of a closed door."""
+        return frozenset(
+            tile
+            for tile in self.last_known
+            for door in self.map.obstacles.values()
+            if door.swings_into == tile and door.id not in self.map.open_doors
+        )
+
 
 def view_for(battle: Battle, side: Side) -> View:
     return View(
@@ -168,7 +178,8 @@ class Bot:
     def _leave(self, unit: Unit, view: View) -> tuple[Order, str] | None:
         """Take the shortest way out of a building, or return None if there is no time for it."""
         speed = unit.setup.speed
-        reach = view.map.paths.reach(unit.position, unit.actions * speed, view.occupied)
+        taken = view.occupied | view.held
+        reach = view.map.paths.reach(unit.position, unit.actions * speed, taken)
         outside = [(cost, tile) for tile, (cost, _) in reach.items() if tile not in view.unsafe]
         if not outside:
             return None
@@ -215,8 +226,10 @@ class Bot:
                 best_value, best_tile, best_chance = value, tile, chance
         if best_value < stay[0] + self.temper.move_gain:
             return None
-        why = f"Better position, {best_chance}% shot from there"
-        return Move(unit.id, _path(reach, best_tile)), why
+        path = _path(reach, best_tile)
+        if _part_before_held_door(unit, path, view) != path:
+            return None
+        return Move(unit.id, path), f"Better position, {best_chance}% shot from there"
 
     def _value(self, unit: Unit, tile: Position, view: View) -> tuple[int, int]:
         """Score a tile by the best shot from it and the worst shot at it."""
@@ -245,8 +258,11 @@ class Bot:
         reach = view.map.paths.reach(unit.position, unit.setup.speed, view.avoid)
 
         def score(tile: Position) -> tuple[int, Position]:
-            cover, _ = view.map.cover(tile, goal)
-            worth = 3 if cover >= HIGH_COVER else 2 if cover >= LOW_COVER else 0
+            cover, owner = view.map.cover(tile, goal)
+            # Whoever hides behind a closed door still has to go through it. If it counted as much
+            # as a wall, the bot would wait there forever.
+            lasting = owner is None or not view.map.obstacles[owner].crossable
+            worth = 3 if cover >= HIGH_COVER and lasting else 2 if cover >= LOW_COVER else 0
             return to_goal[tile][0] - worth, tile
 
         best = min(
@@ -256,7 +272,14 @@ class Bot:
         )
         if best == unit.position:
             return self._wait(unit, "Holding this position")
-        return Move(unit.id, _path(reach, best)), why
+        path = _path(reach, best)
+        before = _part_before_held_door(unit, path, view)
+        if before:
+            return Move(unit.id, before), why
+        # Whoever held the door may have left without anybody noticing.
+        if unit.actions == ACTIONS_PER_TURN:
+            return Move(unit.id, path[:1]), "Trying the door"
+        return self._wait(unit, "Waiting for whoever holds the door")
 
     @staticmethod
     def _keeps_up(unit: Unit, view: View) -> bool:
@@ -298,6 +321,23 @@ def _path(
             tile = before
 
     return tuple(reversed(list(backwards())))
+
+
+def _part_before_held_door(
+    unit: Unit, path: tuple[Position, ...], view: View
+) -> tuple[Position, ...]:
+    """Cut a path off in front of a door that somebody was last known to stand in the way of.
+
+    A bot tries such a door once a turn and waits the rest of it. Whoever is behind it can still
+    open it, because the door swings toward them.
+    """
+    here = unit.position
+    for index, step in enumerate(path):
+        doors = view.map.closed_doors_between(here, step)
+        if not all(view.map.can_swing(door, view.last_known) for door in doors):
+            return path[:index]
+        here = step
+    return path
 
 
 def play(setup: BattleStarted) -> Battle:

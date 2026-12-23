@@ -66,6 +66,14 @@ Bullets chew through a crate or a car, but only an explosion brings down a wall,
 nothing breaks a boulder. Glass walls protect nobody, and any shot through one breaks it and
 opens a way in.
 
+A closed door hides what is behind it, unless its top half is glass. Walking through one
+opens it, and it stays open. A soldier beside a door can also open or close it for one
+action, to look inside first or to shut it behind the squad. Every door swings to one side,
+which the text shows when you point at it. It cannot move while somebody or something is in the
+way there, and whoever uses it never is. If that is an enemy the squad has not seen, the soldier
+finds out by trying, which takes an action and tells both squads where the other one is. A steel
+door only breaks in an explosion, and anything breaks the others.
+
 Blow away more than half of the outer and inner walls of a building's ground floor, and it is
 about to collapse. Both sides are told, and the map marks it in red. It comes down when the other
 side ends its next turn, so everybody has a chance to get out. Whoever is still inside loses 3
@@ -93,6 +101,7 @@ Every soldier carries a different weapon:
 | G | Aim a grenade, or put it away |
 | O | Go on overwatch, and fire at an alien that moves into view |
 | R | Reload |
+| D | Open or close a door beside the soldier |
 | E | End the turn |
 | F | Switch between the ground and the roof |
 | T | Color the ground by its height, with a line for every 2 of it |

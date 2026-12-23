@@ -77,6 +77,12 @@ const KEYS: ReadonlyMap<string, () => void> = new Map([
       give({ type: "end_turn" });
     },
   ],
+  [
+    "d",
+    (): void => {
+      giveSimple("use_door");
+    },
+  ],
   ["n", selectNext],
   [
     "t",

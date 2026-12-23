@@ -5,13 +5,13 @@ from xpired.places.place import draw
 BUNGALOW = draw(
     "Bungalow",
     """
-+w+-+ +-+w+-+
++w+-+<+-+w+-+
 |  u|  d   n|
 +   +       +
-w          n|
+w   (      n|
 +   +       +
 |x  |Q      w
-+-+w+-+ +-+w+
++-+w+-+(+-+w+
  L .i. . . .i
     +i+i+ +i+
 """,
@@ -21,7 +21,7 @@ w          n|
 DUPLEX = draw(
     "Duplex",
     """
-+w+-+ +-+ +w+
++w+-+(+-+(+w+
 |  n  |n    |
 +     +     +
 w     |     w
@@ -29,7 +29,7 @@ w     |     w
 |  d Q|u    |
 +     +     +
 |     |x    |
-+w+ +-+-+ +w+
++w+(+-+-+(+w+
 f. . Lf. . .f
 +f+ +f+f+ +f+
 """,
@@ -42,8 +42,8 @@ CORNER_HOUSE = draw(
   +-+-+w+-+
  L|u|    n|
 +-+ +     +
-w   |
-+-+ +-+ +-+
+w   |     (
++-+(+-+ +-+
 |x        w
 +         +
 w    d    |
@@ -60,14 +60,14 @@ FAMILY_HOME = draw(
 +-+w+w+-+
 |u  |  n|. .
 +   +   +
-w   |    . .
+w   |   (. .
 +-+ +   +
 |       |. L
 +       +-+-+
-w  Q       x|
+w  Q    (  x|
 +       +   +
 |  d    |  v|
-+-+w+ +-+   +
++-+w+<+-+   +
 e. . . .|   |
 +e+e+ +e+   +
 """,
@@ -77,11 +77,11 @@ e. . . .|   |
 TRAILER_HOME = draw(
     "Trailer home",
     """
-+y+w+y+ +y+y+
++y+w+y+(+y+y+
 yu       n ny
 +   +       +
 w   yQ      w
-+y+w+y+w+ +y+
++y+w+y+w+(+y+
  L . .i. . .
       +i+i+i+
 """,
@@ -97,15 +97,15 @@ APARTMENT_BLOCK = draw(
  .w   |   |   |   w
   +   +   +   +   +
  .|      Q|n      |
-  +-+-+ +-+-+ +-+-+
- .
-  +-+ +-+   +-+-+ +
+  +-+-+(+-+-+(+-+-+
+ .<               <
+  +-+(+-+   +-+-+(+
  .|n    |   |d    |
   +     +   +     +
  .w     |   |     w
   +     +   +     +
  L|d   u|j  |n   u|
-  +-+w+-+-+ +-+w+-+
+  +-+w+-+-+<+-+w+-+
 """,
     roof=True,
 )
@@ -116,7 +116,7 @@ PATIO_HOUSE = draw(
 +-+-+w+w+-+-+w+-+
 |n n  |        x|
 +     +         +
-      |  Q      w
+(     |  Q      w
 +     +         +
 |  d            |
 +-+-+-+ +g+ + +g+
@@ -124,10 +124,10 @@ PATIO_HOUSE = draw(
 +     + +       +
 w       |. . . .s
 +-+-+-+ + +e+e+ +
-w        . . . .
+w       <. . . .
 +     + +       +
 |u   x| |L . . .s
-+-+w+-+ +s+s+s+s+
++-+w+-+(+s+s+s+s+
 """,
     roof=True,
 )
@@ -135,16 +135,16 @@ w        . . . .
 BOARDING_HOUSE = draw(
     "Boarding house",
     """
-+-+w+w+-+ +-+w+-+
++-+w+w+-+<+-+w+-+
 |u  |      x|  n|
 +   +       +   +
-w      d d     n|
+w   (  d d  (  n|
 +-+-+       +-+-+
 w               w
-+   +w+ +-+w+   +
++   +w+(+-+w+   +
 |  u|. . . .|u  |
 +-+-+       +-+-+
-w    . . . .    w
+w   (. . . .(   w
 +   +       +   +
 |u  |L . . .|  u|
 +-+w+s+ + +s+w+-+

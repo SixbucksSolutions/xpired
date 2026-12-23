@@ -187,6 +187,8 @@ def points(grid: Grid, tile: Position) -> list[Position]:
 
 
 def sees(grid: Grid, a: Position, b: Position) -> bool:
-    return any(clear(grid, point, b) for point in points(grid, a)) or any(
-        clear(grid, a, point) for point in points(grid, b)
+    return (
+        any({a, b} == {link.a, link.b} for link in grid.links)
+        or any(clear(grid, point, b) for point in points(grid, a))
+        or any(clear(grid, a, point) for point in points(grid, b))
     )

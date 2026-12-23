@@ -16,11 +16,12 @@ from xpired import codec
 from xpired.battle import COLLAPSE_DAMAGE, FALL_DAMAGE, Battle, landing, replay
 from xpired.battle_map import BattleMap
 from xpired.bots import CAREFUL, HUNTER, Bot, Temper, view_for
-from xpired.drawing import GRASS, NOTHING, ROOF, Building, to_map
+from xpired.drawing import DOORS, GRASS, NOTHING, ROOF, Building, to_map
 from xpired.events import (
     SIDES,
     BuildingCollapsed,
     BuildingWeakened,
+    DoorUsed,
     EndTurn,
     Event,
     Move,
@@ -32,7 +33,9 @@ from xpired.events import (
     UnitKilled,
     UnitMoved,
     UnitSetup,
+    UseDoor,
 )
+from xpired.games import choices_for
 from xpired.map_data import (
     EXPLOSIONS,
     LOW,
@@ -53,8 +56,8 @@ HEIGHT = 14
 TARGET = ground(7, 4)
 
 
-def village(*tops: int) -> MapData:
-    """Draw a hut for each row given: 5 tiles by 2, with its door in the southeast."""
+def village(*tops: int, door: str = " ") -> MapData:
+    """Draw a hut for each row given: 5 tiles by 2, with its doorway in the southeast."""
     marks = [[" "] * (2 * WIDTH + 1) for _ in range(2 * HEIGHT + 1)]
 
     def put(x: int, y: int, down: int, across: int, mark: str) -> None:
@@ -63,7 +66,7 @@ def village(*tops: int) -> MapData:
     for top in tops:
         for x in range(6, 11):
             put(x, top, 0, 1, "-")
-            put(x, top + 2, 0, 1, "-" if x < 10 else " ")
+            put(x, top + 2, 0, 1, "-" if x < 10 else door)
         for y in (top, top + 1):
             put(6, y, 1, 0, "w")
             put(11, y, 1, 0, "|")
@@ -138,6 +141,45 @@ def test_walls_windows_and_pillars_carry_a_building() -> None:
     assert {"parapet", "paper wall", "iron bars", "trellis", "shelves", "altar"} <= {
         kinds[each] for each in built.obstacles
     }
+
+
+def test_no_door_carries_a_building() -> None:
+    gap = village(4).structures[0]
+    for letter in sorted(DOORS):
+        data = village(4, door=letter)
+        (door,) = [each.id for each in data.obstacles if each.starts_open is not None]
+        (hut,) = data.structures
+        assert door in hut.obstacles
+        assert door not in hut.supports
+        assert (len(hut.supports), hut.needs) == (len(gap.supports), gap.needs)
+
+
+@pytest.mark.parametrize("letter", ["(", ")", "}"])
+def test_doors_go_with_their_building_and_the_others_stay(letter: str) -> None:
+    data = village(4, 9, door=letter)
+    first, second = (each.id for each in data.obstacles if each.starts_open is not None)
+    fight = broken(data, alien(ground(10, 11)), alien(ground(10, 6), 10, hp=9))
+    assert fight.map.doors_beside(ground(10, 6)) == (first,)
+    (event,) = all_of(fight.submit(EndTurn()), BuildingCollapsed)
+    assert first not in {rubble.id for rubble in event.rubble}
+    assert first not in fight.map.obstacles
+    assert fight.map.doors_beside(ground(10, 6)) == ()
+    assert fight.map.paths.step_cost(ground(10, 6), ground(10, 5)) == 2
+    is_open = letter == ")"
+    assert fight.map.open_doors == ({second} if is_open else set())
+    assert fight.map.obstacles[second].swings_into == ground(10, 10)
+    fight.submit(EndTurn())
+    assert choices_for(fight, fight.units[10]).doors == ()
+    assert choices_for(fight, fight.units[9]).doors == (second,)
+    assert DoorUsed(9, second, is_open=not is_open) in fight.submit(UseDoor(9, second))
+
+
+def test_a_ladder_that_is_gone_gives_no_sight() -> None:
+    fight = broken(village(4), BYSTANDER)
+    (link,) = fight.map.links
+    assert link.b in fight.map.sight.visible_from(link.a, 9)
+    fight.submit(EndTurn())
+    assert link.b not in fight.map.sight.visible_from(link.a, 9)
 
 
 def test_a_building_with_hardly_any_supports_never_collapses() -> None:
@@ -469,6 +511,22 @@ def test_a_bot_gets_out_in_time() -> None:
         fight.submit(order, why)
     after = fight.events[fight.events.index(all_of(fight.events, BuildingCollapsed)[0]) :]
     assert not all_of(after, UnitDamaged)
+
+
+def test_a_bot_does_not_leave_through_a_door_that_somebody_holds() -> None:
+    data = village(4, door="(")
+    outside = ground(10, 6)
+    obstacles = tuple(
+        each if each.starts_open is None else replace(each, swings_into=outside)
+        for each in data.obstacles
+    )
+    fight = broken(replace(data, obstacles=obstacles), alien(ground(10, 5)))
+    for known, through_the_door in (({}, True), ({1: outside}, False)):
+        fight.last_known["aliens"] = known
+        order, why = Bot(fight.setup, "aliens", HUNTER).next_order(view_for(fight, "aliens"))
+        assert why == "Getting out before the building collapses"
+        assert isinstance(order, Move)
+        assert (order.path[0] == outside) == through_the_door
 
 
 @pytest.mark.parametrize("at", [roof(10, 5), roof(6, 4)])

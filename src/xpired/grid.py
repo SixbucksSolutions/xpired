@@ -4,7 +4,7 @@ Obstacles matter to everybody else through the edges they are on. A crate is on 
 edges around its tile, so walls and crates share one set of rules.
 """
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import replace
 from typing import NamedTuple
 
@@ -69,7 +69,7 @@ class Barrier(NamedTuple):
 
 
 class Grid:
-    """The current state of a map. Obstacles can be destroyed, and buildings can collapse."""
+    """The current state of a map. Doors move, obstacles break and buildings can collapse."""
 
     def __init__(self, data: MapData) -> None:
         self.width = data.width
@@ -82,6 +82,7 @@ class Grid:
         self.obstacles = {obstacle.id: obstacle for obstacle in data.obstacles}
         self.obstacle_hp = {obstacle.id: obstacle.hp for obstacle in data.obstacles}
         self.edges_of = {obstacle.id: tuple(edges_of(obstacle)) for obstacle in data.obstacles}
+        self.open_doors = {obstacle.id for obstacle in data.obstacles if obstacle.starts_open}
         self.blocked: set[Position] = set()
         self.barriers: dict[Edge, Barrier] = {}
         self.floors: frozenset[Position] = frozenset()
@@ -117,6 +118,8 @@ class Grid:
         self.blocked.clear()
         self.barriers.clear()
         for obstacle in self.obstacles.values():
+            if obstacle.id in self.open_doors:
+                continue
             self.blocked.update(obstacle.tiles)
             edges, heights = self.edges_of[obstacle.id], self._heights[obstacle.id]
             for edge, height in zip(edges, heights, strict=True):
@@ -138,8 +141,38 @@ class Grid:
         self.obstacle_hp[obstacle_id] = left
         if left == 0:
             del self.obstacles[obstacle_id]
+            self.open_doors.discard(obstacle_id)
             self._place_obstacles()
         return left
+
+    def use_door(self, door: int) -> bool:
+        """Open a closed door or close an open one, and say whether it is open now."""
+        self.open_doors ^= {door}
+        self._place_obstacles()
+        return door in self.open_doors
+
+    def can_swing(self, door: int, taken: Collection[Position]) -> bool:
+        """Say whether a door has room to move when somebody stands on each of the taken tiles."""
+        space = self.obstacles[door].swings_into
+        return space is None or (self.standable(space) and space not in taken)
+
+    def doors_beside(self, tile: Position) -> tuple[int, ...]:
+        """List the doors on the sides of a tile, whether they are open or closed."""
+        sides = {edge_beside(tile, dx, dy) for dx, dy in DIRECTIONS}
+        return tuple(
+            obstacle.id
+            for obstacle in self.obstacles.values()
+            if obstacle.starts_open is not None and obstacle.edge in sides
+        )
+
+    def closed_doors_between(self, tile: Position, beside: Position) -> tuple[int, ...]:
+        """List the doors somebody has to open to get from a tile to one beside it."""
+        dx, dy = beside.x - tile.x, beside.y - tile.y
+        if tile.level != beside.level or abs(dx) + abs(dy) != 1:
+            return ()
+        barrier = self.barriers.get(edge_beside(tile, dx, dy))
+        owners = barrier.owners if barrier else ()
+        return tuple(door for door in owners if self.obstacles[door].starts_open is not None)
 
     def weakened(self) -> list[int]:
         """List the buildings that have too few supports left to stand."""
@@ -163,6 +196,7 @@ class Grid:
             if each in rubble or each not in building.obstacles
         }
         self.obstacle_hp.update(dict.fromkeys(rubble, RUBBLE_HP))
+        self.open_doors &= self.obstacles.keys()
         self._measure()
         return tuple(rubble.values())
 

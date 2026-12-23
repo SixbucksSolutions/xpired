@@ -7,13 +7,13 @@ from xpired.places.theme import Theme
 PLANTATION_COTTAGE = draw(
     "Plantation cottage",
     """
-+y+w+y+ +y+w+
++y+w+y+(+y+w+
 yu  yn   ?  y
 +   +       +
 w   y    d  w
 +   +       +
 y           y
-+y+w+ +w+w+y+
++y+w+<+w+w+y+
 iQ       d  i
 +           +
 i  j
@@ -51,14 +51,14 @@ COURTYARD_WALK_UP = draw(
 |u   n|u   x|n   u|
 +     +     +     +
 w     |           w
-+-+ +-+w+ +-+w+ +-+
++-+(+-+w+(+-+w+(+-+
                   i
 +-+-+i+i+ +i.i+-+-+
 |n  |. . . . J|  u|
 +   +         +   +
-w    . ~ ~ ~ .    w
+w   (. ~ ~ ~ .(   w
 +-+-+         +-+-+
-w    . ~ ~ ~ .    w
+w   (. ~ ~ ~ .(   w
 +   +       . +   +
 |u  |L . . . J|  x|
 +-+w+s+s+ +s+s+w+-+
@@ -125,13 +125,13 @@ w  n|
 SHOPPING_ROW = draw(
     "Shopping row",
     """
-+-+ +-+-+ +-+ +-+ +
++-+(+-+-+(+-+(+-+ +
 |x   x|q  |x   x|L
 +     +   +     + +
 w     |   |     w.
 +     +   +     + +
 |  n      |n   d|.
-+g+g+ +g+ +g+ +g+ +
++g+g+<+g+<+g+<+g+ +
  I     I       I .
 + . + + + . + + + +
  . vs. .s. vs. . .

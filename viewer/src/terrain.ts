@@ -3,15 +3,14 @@
 import { sameTile } from "./command.ts";
 import { colorHeights, drawContours } from "./contours.ts";
 import type { Scene } from "./draw.ts";
-import type { Edge, MapData, ObstacleData, Position } from "./events.ts";
-import { BLOCKS, GROUND, PLAIN_BLOCK, WALLS } from "./looks.ts";
+import type { MapData, ObstacleData, Position } from "./events.ts";
+import { BLOCKS, GROUND, PLAIN_BLOCK } from "./looks.ts";
 import { COLORS, FULL_CIRCLE, TILE, center, fillTile, tileNumber } from "./paint.ts";
 import { describeHeight, drawRelief } from "./relief.ts";
 import type { BattleState, Obstacle } from "./state.ts";
+import { WEST_EDGE, drawWall, swingOf } from "./walls.ts";
 import { buildingAt, describeCover, describeToughness } from "./words.ts";
 
-const HIGH = 8;
-const WEST_EDGE = 0;
 /** How close to a wall somebody has to point to mean the wall, in tiles. */
 const NEAR_WALL = 0.2;
 
@@ -192,29 +191,6 @@ function drawBlock(context: CanvasRenderingContext2D, { data }: Obstacle): void 
   context.fill();
 }
 
-function drawWall(
-  context: CanvasRenderingContext2D,
-  { data }: Obstacle,
-  [x, y, , axis]: Edge,
-): void {
-  const high = data.height === HIGH;
-  const [color, width] = WALLS.get(data.kind) ?? (high ? [COLORS.wall, 5] : [COLORS.low, 3]);
-  context.strokeStyle = color;
-  context.lineWidth = width;
-  context.lineCap = high ? "square" : "butt";
-  // Dots show that everybody can see through it. Glass is a thin solid line instead.
-  context.setLineDash(data.height === 0 && !data.glass ? [3, 3] : []);
-  context.beginPath();
-  context.moveTo(x * TILE, y * TILE);
-  if (axis === WEST_EDGE) {
-    context.lineTo(x * TILE, (y + 1) * TILE);
-  } else {
-    context.lineTo((x + 1) * TILE, y * TILE);
-  }
-  context.stroke();
-  context.setLineDash([]);
-}
-
 function capitalized(name: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
@@ -243,18 +219,34 @@ function isAt({ edge, tiles }: ObstacleData, [x, y]: Point, level: number): bool
   return on === level && Math.abs(across) <= NEAR_WALL && along >= 0 && along < 1;
 }
 
+function describeBreaking({ glass, height, toughness }: ObstacleData): string {
+  return glass && height === 0 ? "any shot through it breaks it" : describeToughness(toughness);
+}
+
+/** Say whether a door is open and which way it opens, or return nothing for everything else. */
+function describeSwing({ data, isOpen }: Obstacle): readonly string[] {
+  const swing = swingOf(data);
+  if (swing === null) {
+    return [];
+  }
+  return isOpen ? [`open to the ${swing}`] : ["closed", `opens to the ${swing}`];
+}
+
 /** Say what is at a point, how well it protects and what breaks it, or return nothing. */
 export function nameOf(state: BattleState, point: Point, level: number): string {
   const found = [...state.obstacles.values()].filter(({ data }) => isAt(data, point, level));
-  const data = (found.find(({ data: { edge } }) => edge !== null) ?? found[0])?.data;
-  if (data === undefined) {
+  const obstacle = found.find(({ data: { edge } }) => edge !== null) ?? found[0];
+  if (obstacle === undefined) {
     return "";
   }
-  const breaks =
-    data.glass && data.height === 0
-      ? "any shot through it breaks it"
-      : describeToughness(data.toughness);
-  return `${capitalized(data.kind)}, ${describeCover(data.cover)}, ${breaks}`;
+  const { data, isOpen } = obstacle;
+  const parts = [
+    capitalized(data.kind),
+    ...describeSwing(obstacle),
+    describeCover(isOpen ? 0 : data.cover),
+    describeBreaking(data),
+  ];
+  return parts.join(", ");
 }
 
 /** Say what is at a point, what the ground is made of, how high it is and what building it is. */

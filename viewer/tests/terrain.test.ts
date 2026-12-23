@@ -14,6 +14,8 @@ const CRATE: ObstacleData = {
   hp: 4,
   toughness: 0,
   glass: false,
+  starts_open: null,
+  swings_into: null,
   tiles: [[2, 3, 0]],
   edge: null,
 };
@@ -39,7 +41,7 @@ function stateWith(...obstacles: readonly ObstacleData[]): BattleState {
   return {
     acting: null,
     map: MAP,
-    obstacles: new Map(obstacles.map((data) => [data.id, { data, hp: data.hp }])),
+    obstacles: new Map(obstacles.map((data) => [data.id, { data, hp: data.hp, isOpen: false }])),
     side: "soldiers",
     sight: { aliens: nothing, soldiers: nothing },
     turn: 1,

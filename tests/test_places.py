@@ -11,6 +11,7 @@ from xpired.drawing import (
     ARROWS,
     BLOCKS,
     COBBLES,
+    DOORS,
     GRASS,
     HEIGHTS,
     INDOORS,
@@ -26,8 +27,9 @@ from xpired.drawing import (
     Building,
     to_map,
     turn,
+    turn_relief,
 )
-from xpired.map_data import NOTHING, UNBREAKABLE, Position
+from xpired.map_data import DIRECTIONS, NORTH_EDGE, NOTHING, UNBREAKABLE, WEST_EDGE, Position
 from xpired.places.place import LONGEST, SAME, Place, draw
 from xpired.themes import THEMES
 
@@ -107,7 +109,73 @@ def test_every_letter_is_in_a_place_where_it_means_something(place: Place) -> No
 
 
 @drawn
+def test_every_door_is_in_a_wall_and_leads_somewhere(place: Place) -> None:
+    def letter(x: int, y: int) -> str:
+        inside = 0 <= y < len(place.rows) and 0 <= x < len(place.rows[0])
+        return place.rows[y][x] if inside else " "
+
+    for y, row in enumerate(place.rows):
+        for x in [x for x, found in enumerate(row) if found in DOORS and x % 2 != y % 2]:
+            where = f"The door in column {x} of row {y}"
+            along_x, along_y = x % 2, y % 2
+            for end in (-1, 1):
+                corner_x, corner_y = x + end * along_x, y + end * along_y
+                around = {letter(corner_x + dx, corner_y + dy) for dx, dy in DIRECTIONS}
+                others = around - {row[x]}
+                assert others & (WALLS.keys() - DOORS), f"{where} has no wall beside it"
+                # Nobody could go through it if something stood right behind it.
+                beside = letter(x + end * along_y, y + end * along_x)
+                assert beside not in {*BLOCKS, WATER}, f"{where} is blocked"
+            tiles = ((x // 2, y // 2), (x // 2 - along_y, y // 2 - along_x))
+            covered = [
+                place.roof[row][column] == ROOF
+                for column, row in tiles
+                if 0 <= row < len(place.roof) and 0 <= column < len(place.roof[0])
+            ]
+            assert any(covered), f"{where} does not belong to a building"
+
+
+@drawn
+def test_every_door_of_a_turned_place_swings_into_the_building(place: Place) -> None:
+    ground, marks, building, relief = _with_a_border(place)
+    for way in range(WAYS):
+        roof = turn(building.roof, way)
+        data = to_map(
+            "Test",
+            turn(ground, way),
+            turn(marks, way),
+            [Building(place.name, roof)],
+            turn_relief(relief, way),
+        )
+        doors = [obstacle for obstacle in data.obstacles if obstacle.starts_open is not None]
+        assert len(doors) == sum(letter in DOORS for letter in _on_edges(place))
+        for door in doors:
+            assert door.edge is not None
+            assert door.swings_into is not None
+            x, y, _, axis = door.edge
+            sides = {(x, y), (x - (axis == WEST_EDGE), y - (axis == NORTH_EDGE))}
+            into = door.swings_into
+            assert (into.x, into.y) in sides
+            assert roof[into.y][into.x] != NOTHING, f"Way {way}, {door.edge}"
+
+
+def _on_edges(place: Place) -> str:
+    """Return what a drawing has between two tiles. On tiles, the same letters mean blocks."""
+    return "".join(row[1 - y % 2 :: 2] for y, row in enumerate(place.rows))
+
+
+@drawn
 def test_every_part_can_be_reached(place: Place) -> None:
+    ground, marks, building, relief = _with_a_border(place)
+    battle_map = BattleMap(to_map("Test", ground, marks, [building], relief))
+    reached = battle_map.paths.reach(Position(0, 0, 0))
+    missed = battle_map.floors - battle_map.blocked - set(reached)
+    assert not missed, f"Nobody can get to {sorted(missed)}, counted with a tile around the place"
+    assert any(ROOF in row for row in place.roof) == any(tile.level for tile in reached)
+
+
+def _with_a_border(place: Place) -> tuple[list[str], list[str], Building, list[str]]:
+    """Put one tile of grass around a place, so that it is a whole map."""
     wide, tall = len(place.rows[0]) // 2 + 2, len(place.rows) // 2 + 2
     ground = [[GRASS] * wide for _ in range(tall)]
     for y, row in enumerate(place.ground, start=1):
@@ -120,10 +188,4 @@ def test_every_part_can_be_reached(place: Place) -> None:
     building = Building(place.name, roof)
     level = LEVEL * wide
     relief = [level, *(f"{LEVEL}{row}{LEVEL}" for row in place.relief), level]
-    battle_map = BattleMap(
-        to_map("Test", ["".join(row) for row in ground], marks, [building], relief)
-    )
-    reached = battle_map.paths.reach(Position(0, 0, 0))
-    missed = battle_map.floors - battle_map.blocked - set(reached)
-    assert not missed, f"Nobody can get to {sorted(missed)}, counted with a tile around the place"
-    assert any(ROOF in row for row in place.roof) == any(tile.level for tile in reached)
+    return ["".join(row) for row in ground], marks, building, relief

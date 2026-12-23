@@ -1,5 +1,5 @@
-import type { Order, Position, UnitChoices } from "./events.ts";
-import type { BattleState } from "./state.ts";
+import type { Edge, Order, Position, UnitChoices } from "./events.ts";
+import type { BattleState, Obstacle } from "./state.ts";
 
 export function sameTile(one: Position, other: Position): boolean {
   return one[0] === other[0] && one[1] === other[1] && one[2] === other[2];
@@ -49,6 +49,43 @@ export function orderAt(
   }
   const path = pathTo(choices, tile);
   return path.length > 0 ? { type: "move", unit, path } : null;
+}
+
+/** An order that needs no target. A door is the first one beside the unit. */
+export type SimpleOrder = "overwatch" | "reload" | "use_door";
+
+/** Return an order that needs no target, or null if the unit is not allowed to do it. */
+export function simpleOrder(choices: UnitChoices, type: SimpleOrder): Order | null {
+  const { unit, doors } = choices;
+  if (type === "use_door") {
+    const [door] = doors;
+    return door === undefined ? null : { type, unit, door };
+  }
+  return choices[type] ? { type, unit } : null;
+}
+
+const COMPASS = ["north", "east", "south", "west"] as const;
+
+/** Return which side of a tile an edge is on. */
+export function sideOf([x, y]: Position, [column, row, , axis]: Edge): string {
+  // Axis 0 is the west side of a tile and axis 1 the north side.
+  const [before, after] = axis === 0 ? [3, 1] : [0, 2];
+  return COMPASS[column === x && row === y ? before : after] ?? "";
+}
+
+/** Return the doors beside a tile that something is known to be in the way of. */
+export function heldDoors(
+  { obstacles }: Pick<BattleState, "obstacles">,
+  [x, y, level]: Position,
+  doors: readonly number[],
+): readonly Obstacle[] {
+  return [...obstacles.values()].filter(({ data: { edge, id, starts_open: door } }) => {
+    if (edge === null || door === null || doors.includes(id) || edge[2] !== level) {
+      return false;
+    }
+    const [across, along] = edge[3] === 0 ? [edge[0] - x, edge[1] - y] : [edge[1] - y, edge[0] - x];
+    return along === 0 && (across === 0 || across === 1);
+  });
 }
 
 /** Return the next unit that can still act after the current one, or null if nobody can. */

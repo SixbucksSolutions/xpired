@@ -1,8 +1,16 @@
 import { sameTile } from "./command.ts";
-import type { BattleEnded, Event, Position, ShotFired, Side } from "./events.ts";
+import type {
+  BattleEnded,
+  DoorBlocked,
+  DoorUsed,
+  Event,
+  Position,
+  ShotFired,
+  Side,
+} from "./events.ts";
 import { HIGH_COVER, LOW_COVER } from "./paint.ts";
 import type { BattleState } from "./state.ts";
-import { known } from "./state.ts";
+import { known, otherSide } from "./state.ts";
 
 export interface LogLine {
   /** How many events have happened once this line is true. */
@@ -89,6 +97,25 @@ function describeShot(state: BattleState, shot: ShotFired): Line {
   };
 }
 
+function describeDoor(state: BattleState, event: DoorBlocked | DoorUsed): Line {
+  const { unit } = event;
+  const user = state.units.get(unit);
+  const { data, isOpen } = known(state.obstacles, event.door);
+  const rest =
+    event.type === "door_used"
+      ? `${event.is_open ? "opens" : "closes"} a ${data.kind}`
+      : `cannot ${isOpen ? "close" : "open"} the ${data.kind}, something is in its way`;
+  const enemy = user === undefined ? null : otherSide(user.setup.side);
+  const hidden = enemy !== null && !state.sight[enemy].spotted.has(unit);
+  return {
+    detail: "",
+    knownTo: BOTH,
+    text: `${nameOf(state, unit)} ${rest}`,
+    tone: "plain",
+    unseen: hidden ? { side: enemy, text: `Something ${rest}` } : null,
+  };
+}
+
 export function describeEnd(ended: BattleEnded): string {
   if (ended.winner === null) {
     return ended.reason === "eliminated" ? "Nobody is left standing" : "Time ran out";
@@ -130,6 +157,10 @@ export function describe(state: BattleState, event: Event): Line | null {
       const text = `${nameOf(state, event.unit)} throws a grenade`;
       return { detail: "", knownTo: BOTH, text, tone: "bad" };
     }
+    case "door_blocked":
+    case "door_used": {
+      return describeDoor(state, event);
+    }
     case "unit_damaged": {
       const text = `${nameOf(state, event.unit)} loses ${event.amount} health`;
       return { detail: `${event.hp} left`, knownTo: BOTH, text, tone: "bad" };
@@ -162,7 +193,7 @@ export function describe(state: BattleState, event: Event): Line | null {
     case "unit_moved":
     case "sight_changed":
     case "unit_lost":
-    case "shooter_revealed":
+    case "unit_revealed":
     case "reloaded": {
       return null;
     }

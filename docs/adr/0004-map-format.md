@@ -36,6 +36,20 @@ These rules go with it:
   breaks it, whatever the shot's result. A wire fence also has a height of 0, but bullets pass
   through it, so the rules need a field that tells the two apart.
 
+A door is an obstacle on an edge that opens. `starts_open` says whether it is open when a
+battle starts, and is null for everything that is not a door. The other fields describe the
+door while it is closed: people can cross it, and a solid one is as high as a wall. An open
+door blocks nothing, but it is still there, so it can be closed again or destroyed. Which
+doors are open during a battle belongs to the state of the battle and not to the map.
+
+A door swings through one of the two tiles beside it, and `swings_into` says which. It is null for
+everything that is not a door. A door MUST NOT open or close while somebody other than its user,
+or anything that keeps people off the tile, is there. In drawings, a door swings into the smaller
+of the two rooms it is between, counting the tiles under a roof that people can reach without going
+through a wall or a door. Outdoors counts as larger than any room, so a door in an outer wall swings
+into the building. When both sides are equally large, or belong to the same room, it swings to the
+south or east. A door MUST NOT be a support of its building.
+
 `grid.py` puts the separate lists together into one answer for each tile and each edge.
 `paths.py` answers questions about movement and `sight.py` about sight.
 

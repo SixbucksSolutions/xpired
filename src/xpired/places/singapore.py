@@ -49,7 +49,7 @@ HAWKER_CENTER = draw(
 SHOPHOUSE_ROW = draw(
     "Shophouse row",
     """
-  +-+ +w+-+ +-+
+  +-+(+w+-+(+-+
  .|x  |  q|   |
   +   +   +   +
  .|   |       w
@@ -61,7 +61,7 @@ SHOPHOUSE_ROW = draw(
  L|n  |n  |  d|
   +   +   +   +
  .w   |   |
-  +g+ + +g+ + +
+  +g+<+<+g+ + +
  .
   + + + + + + +
  . I   I   I

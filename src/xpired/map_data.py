@@ -118,8 +118,12 @@ class ObstacleData:
       can damage has 0 `hp`.
     - `glass` says whether it has glass in it. With a `height` of 0, it is glass all the way up,
       and every shot whose line goes through it breaks it, whatever its `hp` is.
+    - `starts_open` says whether a door is open when a battle starts, and is None for everything
+      that is not a door. An open door blocks nothing, so the other answers are about a closed one.
+    - `swings_into` is the tile on one side of a door that it moves through when it opens or
+      closes, and is None for everything that is not a door.
     - `tiles` touch each other side to side, and nobody can stand on them. An obstacle on an
-      edge has no tiles.
+      edge has no tiles. A door is always on an edge.
     """
 
     id: int
@@ -130,6 +134,8 @@ class ObstacleData:
     hp: int
     toughness: int
     glass: bool
+    starts_open: bool | None
+    swings_into: Position | None
     tiles: tuple[Position, ...]
     edge: Edge | None
 

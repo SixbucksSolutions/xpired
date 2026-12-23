@@ -5,7 +5,7 @@ from xpired.places.place import draw
 WAREHOUSE = draw(
     "Warehouse",
     """
-  +-+-+ +-+-+w+-+-+
+  +-+-+}+-+-+w+-+-+
  .|               |
   +               +
  .|  c c   c c P  |
@@ -30,15 +30,15 @@ POWER_STATION = draw(
           +-+w+-+-+
  . . . . .|    n x|
           +       +
- . . . . L|
-+-+ + +-+-+ +g+g+-+
+ . . . . L|       }
++-+ + +-+-+}+g+g+-+
 |                B|
 +                 +
 |  G   G   G   O  |
 +  .   .   .      +
 w  G   G   G      w
 +                 +
-               O  |
+}              O  |
 +                 +
 |    q q          |
 +-+w+-+-+-+ + +-+-+
@@ -53,14 +53,14 @@ OFFICE_BLOCK = draw(
 |  d  |x   d|  d  |
 +     +     +     +
 w     |     |     w
-+-+-+ +-+-+ + +-+-+
-         n
-+-+ +-+     +-+ +-+
++-+-+(+-+-+(+(+-+-+
+<        n        <
++-+(+-+     +-+(+-+
 w     |     |     |
-+     +g+ +g+     +
++     +g+<+g+     +
 |d d  g. . .g  d  w
 +     +     +     +
-|     |L . .   d  |
+|     |L . .(  d  |
 +w+-+w+     +-+-+w+
 """,
     roof=True,
@@ -72,7 +72,7 @@ MACHINE_SHOP = draw(
 +-+-+w+-+-+-+-+w+
 |n n       n n  |
 +               +
-
+}               }
 +               +
 |  q   q       P|
 +       +-+ + +-+
@@ -81,7 +81,7 @@ w       w. . . .f
 |  q   q|. . . .f
 +       +       +
 |B     x|L . . .f
-+-+ +-+-+f+f+ +f+
++-+}+-+-+f+f+ +f+
 """,
     roof=True,
 )
@@ -127,16 +127,16 @@ y  E E       P    y
 COLD_STORE = draw(
     "Cold store",
     """
-  +-+-+-+-+ +-+
- .|          B|
+  +-+-+-+-+}+-+
+ .|       (  B|
   + +-+ +-+   +
  .w |x   x|  c|
   + +     +   +
- L| |        P|
+ L| |     }  P|
   + +     +   +
  .| |x P x|
   + +-+-+-+   +
- .
+ .}
   +-+-+w+-+-+-+
 """,
     roof=True,
@@ -145,12 +145,12 @@ COLD_STORE = draw(
 PUMP_HOUSE = draw(
     "Pump house",
     """
-  +-+-+ +
+  +-+-+}+
  .|q    |
   +     +
  L|  o  w
   +     +
- .   o  |
+ .}  o  |
   +     +
  .|    q|
   +-+w+-+

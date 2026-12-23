@@ -9,17 +9,17 @@ HOMESTEAD = draw(
     """
 . +i+i+i+ +i+i+i+i+
  oi  j       u    i
-+i+-+w+-+ +w+-+w+ +
++i+-+w+-+<+w+-+w+ +
 i |u   x| |Q   x| i
 + +     + +     + +
-i w             w i
+i w     ( (     w i
 + +-+-+-+ +-+ +-+ +
    ?   n| |x   u| i
 + +     + +     + +
-i |       |
+i |     ( |
 + +     + +     + +
-i w  d  |    u  w i
-+ +-+w+-+ +w+-+-+i+
+i w  d  | (  u  w i
++ +-+w+-+<+w+-+-+i+
 i    j     d    iL
 +i+i+i+i+ +i+i+i+ +
 """,
@@ -73,10 +73,10 @@ SHEARERS_QUARTERS = draw(
 yu  yu  yu  yx   ?y
 +   +   +   +     +
 y   y  uy   y  d  w
-+ +w+ +w+w+ +     +
++(+w+(+w+w+(+     +
    j     j     d  y
 +i+i+ +i+i+i+     +
- . . . . . Ly
+ . . . . . Ly     (
 + . . . + + +y.w+y+
  . l & l . .   o .
 + + + + + + + + + +

@@ -7,21 +7,21 @@ from xpired.places.theme import Theme
 COLD_LABORATORY = draw(
     "Cold laboratory",
     """
-+-+-+-+-+-+-+w+ +-+
++-+-+-+-+-+-+w+}+-+
 |x x   x I n n   x|
 +                 +
-             d    w
+}            d    w
 +                 +
 |x x   x I   d    |
 +                 +
 |I I   I I       n|
-+         +g+g+ +g+
-w
++         +g+g+<+g+
+w           <     }
 +-+-+-+ +-+-+-.-+w+
  . L|   |  x|. G .
 + + + +-+ +-+ + . +
- . .|      d|. . o
-+ + +-+w+ +w+ + + +
+ . .|   (  d|. . o
++ + +-+w+}+w+ + + +
 """,
     roof=True,
 )
@@ -80,7 +80,7 @@ m. . . . . . .
 + +-+-+-+-+-+ +
 m.|I   q q I|.m
 + +         + +
- .           .m
+ .}         }.m
 + +         + +
 m.w  n   n  |Lm
 + +         + +
@@ -100,14 +100,14 @@ RADAR_STATION = draw(
 .f.f.f+-+w+-+
 f4 . .|q   q|
 . . . +     +
-f. O .      w
+f. O .}     w
 . . . +     +
 f. . L|n   n|
 +-+w+-+     +
-|d   x|
+|d   x|     }
 +     +     +
 w           |
-+-+ +-+-+w+-+
++-+}+-+-+w+-+
 """,
     roof=True,
 )
@@ -117,17 +117,17 @@ DECONTAMINATION_BLOCK = draw(
     """
 + + + + +-+
  L .|    %|
-+-+ +     +
++-+}+     +
 |x  |     w
 +{+ +     +
 w      V  |
-+ +{+     +
++}+{+     +
 |  o|     |
 + +{+     +
 |   |    P|
 +{+ +     +
 wn        |
-+-+ +-+ + +
++-+}+-+ + +
 """,
     roof=True,
 )
@@ -138,12 +138,12 @@ DESERT_BARRACKS = draw(
 +y+w+y+w+y+w+y+w+
 yu   u   u  yo  y
 +           +   +
-
+(           (   (
 +           +y+y+
 w           w. L
 +           . + +
 yu   u   x  yj .
-+y+ +y+w+y+ + + +
++y+(+y+w+y+(+ + +
 """,
     roof=True,
 )
