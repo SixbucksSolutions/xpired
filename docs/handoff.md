@@ -24,9 +24,9 @@ Recordings are in format 14, and new battles start with version 3 of the rules.
 
 Nothing starts until Terry says so.
 
-- **Pick up here:** no work is in progress. The speed of both engines (#64), the profile (#65) and the
-  compiler options (#66) wait for Terry's review, and their results are in [speed.md](speed.md). Next
-  in the triage order is #75, in which Terry gets to know the Rust engine. After it come three cards
+- **Pick up here:** no work is in progress. Terry has approved the speed comparison (#64), the profile
+  (#65) and the compiler options (#66), and their results are in [speed.md](speed.md). Next in the
+  triage order is #75, in which Terry gets to know the Rust engine. After it come three cards
   that clean up documents, tests and comments (#76 to #78), then tech debt (#79) and planning (#80).
 - The cards in Ready For Work are his preparation. An architect MUST NOT start one because it is
   there. Moving the browser game to the Rust engine (#74) is his favorite for the planning in #80.
