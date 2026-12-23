@@ -44,6 +44,9 @@ folder keeps its older name, `XSpired`.
 - `./play.ps1` serves a finished build of the viewer, so that work in progress
   never changes a game somebody is playing. Use `npm run dev` in `viewer` to see
   changes as you make them.
+- A PDF made for Terry MUST be committed and pushed, in `docs/posters`. Its name and every page carry
+  the time in UTC when it was made, as in `xpired-posters_2026-12-23_2021Z.pdf`. A new version takes
+  the place of the old one, which stays in the history.
 - When Terry writes "XCOM" or "XC", he means either Firaxis game. Where they disagree,
   XCOM 2 wins, for now.
 - Numbers from the XCOM games are a good starting point for balance. Names,

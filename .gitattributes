@@ -1,2 +1,4 @@
 # Store and check out text with LF line endings on every platform
 * text=auto eol=lf
+# A PDF can look like text, and a changed line ending would break it
+*.pdf binary
