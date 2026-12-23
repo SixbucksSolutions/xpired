@@ -35,7 +35,6 @@ from xpired.battle_map import BattleMap
 from xpired.dice import MAX_SEED, Dice
 from xpired.map_data import (
     DIRECTIONS,
-    HIGH,
     LOW,
     UNBREAKABLE,
     Edge,
@@ -45,22 +44,11 @@ from xpired.map_data import (
     Tile,
     edge_beside,
 )
+from xpired.rules import RULES, Rules, check_rules
 from xpired.terrain import generate
 
 ENGINE = Path(__file__).parent.parent / "engine"
 DISAGREEMENTS = ENGINE / "target" / "disagreements"
-
-# What the Rust engine is told. If the Python engine uses other numbers, the answers differ.
-RULES = {
-    "step_cost": 2,
-    "diagonal_cost": 3,
-    "vault_cost": 3,
-    "easy_step": 2,
-    "highest_step": 4,
-    "eye_height": 6,
-    "lean_height": 8,
-    "rubble_height": 4,
-}
 
 SIGHT = 11
 MAPS_IN_STRIP = 10
@@ -97,13 +85,13 @@ class RustEngine:
 class Judge:
     """Puts the same questions about one map to both engines."""
 
-    def __init__(self, rust: RustEngine, name: str, data: MapData) -> None:
+    def __init__(self, rust: RustEngine, name: str, data: MapData, rules: Rules = RULES) -> None:
         self.name = name
-        self.map = BattleMap(data)
+        self.map = BattleMap(data, rules)
         self._rust = rust
         # What it takes to get both engines to where they are now.
         self._so_far: list[dict[str, Any]] = []
-        self._change("load", answer=True, map=codec.encode(data), rules=RULES)
+        self._change("load", answer=True, map=codec.encode(data), rules=codec.encode(rules))
 
     def compare(self, ask: str, expected: object, **details: Any) -> None:  # noqa: ANN401
         question = {"ask": ask, **details}
@@ -193,7 +181,9 @@ class Judge:
             barrier = grid.barriers.get(edge)
             COVERED["A low wall on a ledge was too high"] += bool(barrier and barrier.crossable)
             covers = [grid.edge_height(edge_beside(start, *side)) for side in _sides_of(way)]
-            COVERED["A ledge kept somebody from leaning"] += not barrier and max(covers) >= HIGH
+            COVERED["A ledge kept somebody from leaning"] += (
+                not barrier and max(covers) >= self.map.rules.lean_height
+            )
 
     def _count_leaning(
         self, pair: tuple[Position, Position], line: tuple[Position, Position] | None
@@ -206,7 +196,7 @@ class Judge:
                 cover = next(
                     side
                     for side in _sides_of(way)
-                    if self.map.edge_height(edge_beside(unit, *side)) >= HIGH
+                    if self.map.edge_height(edge_beside(unit, *side)) >= self.map.rules.lean_height
                 )
                 COVERED[_leaning(cover, way)] += 1
 
@@ -278,9 +268,29 @@ def compare_seed(rust: RustEngine, seed: int, every: int) -> None:
         ("floors", more),
         ("both", with_hills(more, seed)),
     )
-    # Each of these takes as long as the map itself, so every seed gets one of them.
+    # Each of these takes as long as the map itself, so every seed gets one of them. It also gets
+    # rules of its own, because an engine that ignores the saved ones would pass without them.
     name, data = changed[seed % len(changed)]
-    _compare_battle(Judge(rust, f"Seed {seed} with {name}", data), dice, every)
+    judge = Judge(rust, f"Seed {seed} with {name}", data, other_rules(dice))
+    _compare_battle(judge, dice, every)
+
+
+def other_rules(dice: Dice) -> Rules:
+    """Change every number that movement and sight read."""
+    easy_step = dice.roll(0, 3)
+    rules = replace(
+        RULES,
+        step_cost=dice.roll(1, 4),
+        diagonal_cost=dice.roll(1, 6),
+        vault_cost=dice.roll(1, 6),
+        easy_step=easy_step,
+        highest_step=easy_step + dice.roll(0, 4),
+        eye_height=dice.roll(3, 9),
+        lean_height=dice.roll(3, 9),
+        rubble_height=dice.roll(1, 9),
+    )
+    check_rules(rules)
+    return rules
 
 
 def with_terraces(data: MapData) -> MapData:
@@ -414,7 +424,7 @@ def measure_speed() -> None:
 
 def _measure_map(name: str, data: MapData) -> None:
     print(f"{name}: {len(data.tiles)} tiles in {data.width} by {data.height}")
-    text = _text({"map": codec.encode(data), "rules": RULES})
+    text = _text({"map": codec.encode(data), "rules": codec.encode(RULES)})
     speed = ["cargo", "run", "--quiet", "--release", "--locked", "--example", "speed"]
     rust = subprocess.run(  # noqa: S603  Nothing here comes from outside
         speed, cwd=ENGINE, input=text, capture_output=True, check=True, encoding="utf-8"

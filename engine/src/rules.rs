@@ -2,10 +2,10 @@
 
 use serde::Deserialize;
 
-/// The rules that movement and sight need.
+/// The rules that movement and sight need, from the set of rules that a battle saves.
 ///
-/// A battle saves a longer list. Its other numbers are ignored until the rules that read them are
-/// here too.
+/// `src/xpired/rules.py` describes the whole set. The rest of it is ignored here until the engine
+/// has the rules that read it. Its `version` is a name for people and never decides anything.
 #[derive(Clone, Copy, Debug, Deserialize)]
 pub struct Rules {
     /// What a step to the next tile costs.

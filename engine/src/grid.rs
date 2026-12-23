@@ -476,18 +476,18 @@ fn check_rules(rules: &Rules) -> Result<(), BadMapError> {
         ("diagonal_cost", rules.diagonal_cost),
         ("vault_cost", rules.vault_cost),
     ] {
-        check(cost <= HIGHEST_COST, || {
+        check((1..=HIGHEST_COST).contains(&cost), || {
             format!("The rules cannot have a {name} of {cost}.")
         })?;
     }
-    for (name, height) in [
-        ("easy_step", rules.easy_step),
-        ("highest_step", rules.highest_step),
-        ("eye_height", rules.eye_height),
-        ("lean_height", rules.lean_height),
-        ("rubble_height", rules.rubble_height),
+    for (name, height, lowest) in [
+        ("easy_step", rules.easy_step, 0),
+        ("highest_step", rules.highest_step, rules.easy_step),
+        ("eye_height", rules.eye_height, 1),
+        ("lean_height", rules.lean_height, 1),
+        ("rubble_height", rules.rubble_height, 1),
     ] {
-        check((0..=GREATEST_HEIGHT).contains(&height), || {
+        check((lowest..=GREATEST_HEIGHT).contains(&height), || {
             format!("The rules cannot have a {name} of {height}.")
         })?;
     }
