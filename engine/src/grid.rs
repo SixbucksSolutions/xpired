@@ -8,43 +8,19 @@
 )]
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::error::Error;
-use std::fmt;
 use std::mem;
 use std::ops::Range;
 
+use crate::errors::{BadMapError, check};
 use crate::map_data::{
     DIRECTIONS, Edge, Link, MapData, NORTH_EDGE, ObstacleData, Position, Structure, Tile, WEST_EDGE,
 };
-use crate::rules::Rules;
+use crate::rules::{GREATEST_HEIGHT, HIGHEST_CHANCE, HIGHEST_COST, HIGHEST_HP, Rules, check_rules};
 
 // These limits are far beyond any map we want. They keep every sum in the engine inside its type.
 const MOST_TILES: usize = 1_000_000;
 const LONGEST_SIDE: i32 = 2_000;
 const HIGHEST_LEVEL: i32 = 1_000;
-const GREATEST_HEIGHT: i32 = 10_000;
-const HIGHEST_COST: u32 = 1_000;
-
-/// What is wrong with a map or its rules.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct BadMapError(String);
-
-impl fmt::Display for BadMapError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-impl Error for BadMapError {}
-
-/// Return an error with this message unless something is true.
-fn check(is_fine: bool, message: impl FnOnce() -> String) -> Result<(), BadMapError> {
-    if is_fine {
-        Ok(())
-    } else {
-        Err(BadMapError(message()))
-    }
-}
 
 /// A tile, with what the rest of the map says about it at the moment.
 #[derive(Clone, Debug)]
@@ -115,14 +91,15 @@ pub struct Barrier {
     pub crossable: bool,
 }
 
-/// An obstacle that is still there, with only what movement and sight need to know about it.
+/// An obstacle that is still there.
 #[derive(Clone, Debug)]
-struct Obstacle {
-    height: i32,
-    crossable: bool,
+pub struct Obstacle {
+    /// What it is made of. Its `hp` is what it had at first.
+    data: ObstacleData,
+    /// How much damage it can still take.
+    hp: i32,
     /// Whether a door is open, and None for everything that is not a door.
     is_open: Option<bool>,
-    tiles: Vec<Position>,
     /// The edges it is on. Those of an obstacle with tiles say which tile it stands on there, and
     /// the way from its middle to the edge.
     edges: Vec<(Edge, Option<Foot>)>,
@@ -192,6 +169,9 @@ pub struct Grid {
     /// The west and the north edges, by axis.
     sides: [Columns<Side>; 2],
     obstacles: BTreeMap<u32, Obstacle>,
+    /// Which obstacles were on the west and the north edges when the tiles last changed, by axis.
+    /// Each has a level and an ID. Those on one edge are in the order of their IDs.
+    owners: [Columns<(i32, u32)>; 2],
     links: Vec<Link>,
     /// The buildings that still stand, by their number in the map's list.
     structures: BTreeMap<usize, Structure>,
@@ -233,6 +213,7 @@ impl Grid {
                 .iter()
                 .map(|obstacle| (obstacle.id, Obstacle::new(obstacle)))
                 .collect(),
+            owners: [Columns::new(0, 0, []), Columns::new(0, 0, [])],
             links: data.links.clone(),
             structures: data.structures.iter().cloned().enumerate().collect(),
         };
@@ -298,6 +279,37 @@ impl Grid {
             .copied()
     }
 
+    /// List everything that is still there, in the order of the IDs.
+    pub fn obstacles(&self) -> impl Iterator<Item = &Obstacle> {
+        self.obstacles.values()
+    }
+
+    #[must_use]
+    pub fn obstacle(&self, id: u32) -> Option<&Obstacle> {
+        self.obstacles.get(&id)
+    }
+
+    /// List what is in the way on an edge, in the order of the IDs. An open door is not.
+    pub fn standing_on(&self, edge: Edge) -> impl Iterator<Item = &ObstacleData> {
+        self.all_on(edge)
+            .filter(|obstacle| obstacle.is_open != Some(true))
+            .map(Obstacle::data)
+    }
+
+    fn all_on(&self, edge: Edge) -> impl Iterator<Item = &Obstacle> {
+        let owners = &self.owners[edge.axis];
+        owners.items[owners.range(edge.x, edge.y)]
+            .iter()
+            .filter(move |(level, _)| *level == edge.level)
+            .filter_map(|(_, id)| self.obstacles.get(id))
+    }
+
+    /// List the buildings that still stand, by their number in the map's list.
+    #[must_use]
+    pub const fn structures(&self) -> &BTreeMap<usize, Structure> {
+        &self.structures
+    }
+
     /// Remove an obstacle, and say whether it was there.
     pub fn destroy(&mut self, obstacle: u32) -> bool {
         let was_there = self.obstacles.remove(&obstacle).is_some();
@@ -318,22 +330,23 @@ impl Grid {
         Some(now)
     }
 
-    /// Bring down a building, by its number in the map's list, and say whether it still stood.
+    /// Bring down a building, by its number in the map's list.
     ///
     /// Its floors and everything in it are gone, and what is left of its supports becomes rubble.
-    pub fn collapse(&mut self, building: usize) -> bool {
-        let Some(building) = self.structures.remove(&building) else {
-            return false;
-        };
+    /// The answer lists that rubble in the order of the IDs, or is None if the building was gone.
+    pub fn collapse(&mut self, building: usize) -> Option<Vec<ObstacleData>> {
+        let building = self.structures.remove(&building)?;
         for id in &building.obstacles {
             if !building.supports.contains(id) {
                 self.obstacles.remove(id);
             }
         }
-        for id in &building.supports {
-            if let Some(support) = self.obstacles.get_mut(id) {
-                support.height = self.rules.rubble_height;
-                support.crossable = true;
+        let supports: BTreeSet<u32> = building.supports.into_iter().collect();
+        let mut rubble = Vec::new();
+        for id in supports {
+            if let Some(support) = self.obstacles.get_mut(&id) {
+                support.fall_apart(&self.rules);
+                rubble.push(support.data.clone());
             }
         }
         let above: BTreeSet<Position> = building
@@ -349,7 +362,7 @@ impl Grid {
                 .into_iter()
                 .filter(|spot| !above.contains(&spot.tile.at)),
         );
-        true
+        Some(rubble)
     }
 
     /// Work out everything that follows from the tiles, and place the obstacles on them.
@@ -357,6 +370,7 @@ impl Grid {
         let spots = spots.into_iter().map(|spot| (spot.tile.at, spot));
         self.spots = Columns::new(self.width, self.height, spots);
         self.sides = [WEST_EDGE, NORTH_EDGE].map(|axis| self.find_sides(axis));
+        self.owners = [WEST_EDGE, NORTH_EDGE].map(|axis| self.find_owners(axis));
         self.connect_links();
         self.place_obstacles();
     }
@@ -426,6 +440,21 @@ impl Grid {
             .collect()
     }
 
+    fn find_owners(&self, axis: usize) -> Columns<(i32, u32)> {
+        let owners = self.obstacles.iter().flat_map(|(&id, obstacle)| {
+            let edges = obstacle.edges.iter().map(|&(edge, _)| edge);
+            edges.filter(|edge| edge.axis == axis).map(move |edge| {
+                let place = Position {
+                    x: edge.x,
+                    y: edge.y,
+                    level: edge.level,
+                };
+                (place, (edge.level, id))
+            })
+        });
+        Columns::new(self.width + 1, self.height + 1, owners)
+    }
+
     fn connect_links(&mut self) {
         for spot in &mut self.spots.items {
             spot.links.clear();
@@ -450,7 +479,7 @@ impl Grid {
             if obstacle.is_open == Some(true) {
                 continue;
             }
-            for &tile in &obstacle.tiles {
+            for &tile in &obstacle.data.tiles {
                 if let Some(index) = self.index_of(tile) {
                     self.spots.items[index].is_taken = true;
                 }
@@ -466,7 +495,7 @@ impl Grid {
                     .find(|side| side.level == edge.level);
                 if let Some(side) = side {
                     let depth = own.map_or(0, |own| side.surface - own);
-                    side.add(obstacle.height - depth, obstacle.crossable);
+                    side.add(obstacle.data.height - depth, obstacle.data.crossable);
                 }
             }
         }
@@ -488,6 +517,35 @@ impl Side {
 }
 
 impl Obstacle {
+    #[must_use]
+    pub const fn data(&self) -> &ObstacleData {
+        &self.data
+    }
+
+    /// Return how much damage it can still take.
+    #[must_use]
+    pub const fn hp(&self) -> i32 {
+        self.hp
+    }
+
+    /// Say whether a door is open. Everything else has no answer.
+    #[must_use]
+    pub const fn is_open(&self) -> Option<bool> {
+        self.is_open
+    }
+
+    /// Turn a wall or a pillar into what is left of it after its building collapsed.
+    fn fall_apart(&mut self, rules: &Rules) {
+        "rubble".clone_into(&mut self.data.kind);
+        self.data.height = rules.rubble_height;
+        self.data.crossable = true;
+        self.data.cover = rules.low_cover;
+        self.data.hp = rules.rubble_hp;
+        self.data.toughness = rules.rubble_toughness;
+        self.data.glass = false;
+        self.hp = rules.rubble_hp;
+    }
+
     fn new(data: &ObstacleData) -> Self {
         let around = data.tiles.iter().flat_map(|&tile| {
             DIRECTIONS
@@ -496,10 +554,9 @@ impl Obstacle {
                 .map(move |(dx, dy)| (Edge::beside(tile, dx, dy), Some((tile, (dx, dy)))))
         });
         Self {
-            height: data.height,
-            crossable: data.crossable,
+            data: data.clone(),
+            hp: data.hp,
             is_open: data.starts_open,
-            tiles: data.tiles.clone(),
             edges: data
                 .edge
                 .map(|edge| (edge, None))
@@ -508,30 +565,6 @@ impl Obstacle {
                 .collect(),
         }
     }
-}
-
-fn check_rules(rules: &Rules) -> Result<(), BadMapError> {
-    for (name, cost) in [
-        ("step_cost", rules.step_cost),
-        ("diagonal_cost", rules.diagonal_cost),
-        ("vault_cost", rules.vault_cost),
-    ] {
-        check((1..=HIGHEST_COST).contains(&cost), || {
-            format!("The rules cannot have a {name} of {cost}.")
-        })?;
-    }
-    for (name, height, lowest) in [
-        ("easy_step", rules.easy_step, 0),
-        ("highest_step", rules.highest_step, rules.easy_step),
-        ("eye_height", rules.eye_height, 1),
-        ("lean_height", rules.lean_height, 1),
-        ("rubble_height", rules.rubble_height, 1),
-    ] {
-        check((lowest..=GREATEST_HEIGHT).contains(&height), || {
-            format!("The rules cannot have a {name} of {height}.")
-        })?;
-    }
-    Ok(())
 }
 
 fn check_tiles(data: &MapData) -> Result<(), BadMapError> {
@@ -600,6 +633,15 @@ fn check_the_rest(data: &MapData) -> Result<(), BadMapError> {
         check((0..=GREATEST_HEIGHT).contains(&obstacle.height), || {
             format!("Obstacle {id} cannot be {} high.", obstacle.height)
         })?;
+        for (name, value, highest) in [
+            ("cover", obstacle.cover, HIGHEST_CHANCE),
+            ("hp", obstacle.hp, HIGHEST_HP),
+            ("toughness", obstacle.toughness, HIGHEST_HP),
+        ] {
+            check((0..=highest).contains(&value), || {
+                format!("Obstacle {id} cannot have a {name} of {value}.")
+            })?;
+        }
         check(obstacle.edge.is_some() == obstacle.tiles.is_empty(), || {
             format!("Obstacle {id} has to be either on an edge or on tiles.")
         })?;

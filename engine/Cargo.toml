@@ -30,6 +30,7 @@ blanket_clippy_restriction_lints = "allow"
 
 # These ask for the opposite of another rule that is on.
 implicit_return = "allow"           # `needless_return` keeps the usual style
+pub_with_shorthand = "allow"        # `pub_without_shorthand` asks for it, and so does rustfmt
 question_mark_used = "allow"        # `question_mark` asks for it
 separated_literal_suffix = "allow"  # `unseparated_literal_suffix` asks for it
 

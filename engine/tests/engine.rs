@@ -12,24 +12,13 @@ use proptest::collection::vec;
 use proptest::prelude::*;
 use serde_json::{Value, json};
 use xpired_engine::dice::Dice;
-use xpired_engine::grid::{BadMapError, Grid, Spot};
-use xpired_engine::map_data::{Edge, MapData, NORTH_EDGE, Position, WEST_EDGE};
+use xpired_engine::errors::BadMapError;
+use xpired_engine::grid::{Grid, Spot};
+use xpired_engine::map_data::{Edge, HIGH, LOW, MapData, NORTH_EDGE, Position, WEST_EDGE};
 use xpired_engine::paths::{Stop, neighbors, reach};
-use xpired_engine::rules::Rules;
+use xpired_engine::rules::RULES;
 use xpired_engine::sight::{sight_lines, visible_from};
 
-const RULES: Rules = Rules {
-    step_cost: 2,
-    diagonal_cost: 3,
-    vault_cost: 3,
-    easy_step: 2,
-    highest_step: 4,
-    eye_height: 6,
-    lean_height: 8,
-    rubble_height: 4,
-};
-const LOW: i32 = 4;
-const HIGH: i32 = 8;
 const SIZE: i32 = 5;
 
 const fn at(x: i32, y: i32) -> Position {
@@ -233,8 +222,10 @@ fn a_building_that_falls_takes_its_roof_and_its_ladder_along() {
     assert_eq!(cost(&hut, at(0, 0), roof), Some(4));
     assert!(sees(&hut, at(0, 0), roof));
     assert!(!sees(&hut, at(0, 0), at(2, 0)));
-    assert!(hut.collapse(0));
-    assert!(!hut.collapse(0));
+    let rubble = hut.collapse(0).unwrap_or_default();
+    let ids: Vec<u32> = rubble.iter().map(|each| each.id).collect();
+    assert_eq!(ids, [1, 2]);
+    assert_eq!(hut.collapse(0), None);
     assert_eq!(hut.spot(roof).map(Spot::position), None);
     // The walls are rubble now, which people can climb and look over.
     assert_eq!(cost(&hut, at(0, 0), at(1, 0)), Some(3));

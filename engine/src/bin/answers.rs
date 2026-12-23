@@ -98,7 +98,9 @@ fn answer(loaded: &mut Option<Grid>, line: &str) -> Result<Answer, Box<dyn Error
                 .use_door(door)
                 .ok_or("There is no such door.")?,
         ),
-        Question::Collapse { building } => Answer::Done(in_use(loaded)?.collapse(building)),
+        Question::Collapse { building } => {
+            Answer::Done(in_use(loaded)?.collapse(building).is_some())
+        }
         Question::Neighbors { tile } => Answer::Neighbors(paths::neighbors(in_use(loaded)?, tile)),
         Question::Reach {
             start,
