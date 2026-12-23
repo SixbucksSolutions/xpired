@@ -149,7 +149,8 @@ class Bot:
         """Choose an order, or None when the unit has nothing useful left to do."""
         if unit.position in view.unsafe and (way_out := self._leave(unit, view)):
             return way_out
-        if unit.ammo == 0:
+        # Loading a weapon that never holds anything is not an order anybody can carry out.
+        if unit.ammo == 0 and unit.setup.weapon.clip:
             return Reload(unit.id), "Out of ammunition"
         if not view.enemies:
             return self._advance(unit, view)
@@ -318,7 +319,7 @@ class Bot:
                 key=lambda tile: (distance_squared(unit.position, tile), tile),
             )
             return nearest, "Heading for an enemy's last known position"
-        search = [_open_tile_near(view.map, tile) for tile in self._search]
+        search = [_open_tile_near(view.map, tile, unit.position) for tile in self._search]
         known = view.sight | view.last_seen.keys()
         goal = next((tile for tile in search if tile not in known), None)
         if goal is None:
@@ -334,11 +335,12 @@ class Bot:
         return goal, "Searching for the enemy"
 
 
-def _open_tile_near(battle_map: BattleMap, tile: Position) -> Position:
+def _open_tile_near(battle_map: BattleMap, tile: Position, here: Position) -> Position:
+    """Return the nearest open tile on the ground, or `here` when nobody can stand on any of it."""
     if battle_map.standable(tile):
         return tile
     ground = (t for t in battle_map.floors if t.level == 0 and battle_map.standable(t))
-    return min(ground, key=lambda other: (distance_squared(tile, other), other))
+    return min(ground, key=lambda other: (distance_squared(tile, other), other), default=here)
 
 
 def _path(

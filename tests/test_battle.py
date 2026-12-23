@@ -3,12 +3,12 @@ from dataclasses import replace
 
 import pytest
 
-from helpers import battle, crate, field, ground, pane, unit, wall
+from helpers import battle, crate, field, ground, pane, unit, wall, with_tiles
 from xpired.battle import Battle, IllegalOrderError, blast_tiles, has_shot, replay, shot_odds
 from xpired.battle_map import BattleMap
 from xpired.bots import CAREFUL, HUNTER, Bot, Temper, play, view_for
 from xpired.dice import Dice
-from xpired.drawing import to_map
+from xpired.drawing import TERRAIN, to_map
 from xpired.events import (
     BattleEnded,
     EndTurn,
@@ -749,3 +749,22 @@ def test_a_building_can_only_fall_where_there_is_room_to_land() -> None:
     battle(data, *units)
     with pytest.raises(ValueError, match="needs room for everybody"):
         battle(data, *units, unit(3, "aliens", roof[0]))
+
+
+def test_a_bot_does_not_load_a_weapon_that_never_holds_anything() -> None:
+    empty = replace(RIFLE, clip=0)
+    fight = battle(field(), soldier(2, 5, weapon=empty), alien(8, 5))
+    order, _ = Bot(fight.setup, "soldiers", HUNTER).next_order(view_for(fight, "soldiers"))
+    fight.check(order)
+    assert not isinstance(order, Reload)
+
+
+def test_a_bot_searches_when_nobody_can_stand_on_the_ground() -> None:
+    roof = tuple(Position(x, 0, 1) for x in range(6))
+    screen = wall(1, Edge(3, 0, 1, WEST_EDGE), HIGH)
+    dry = field(screen, width=6, height=1, roof=roof)
+    flooded = with_tiles(dry, lambda tile: tile if tile.level else tile._replace(terrain="~"))
+    data = replace(flooded, terrain=(*dry.terrain, TERRAIN["~"]))
+    fight = battle(data, unit(1, "soldiers", roof[0]), unit(2, "aliens", roof[5]))
+    order, why = Bot(fight.setup, "soldiers", HUNTER).next_order(view_for(fight, "soldiers"))
+    assert (order, why) == (Overwatch(1), "Holding this position")

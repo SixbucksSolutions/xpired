@@ -174,6 +174,7 @@ pub struct View<'battle> {
     squad: Vec<&'battle Unit>,
     enemies: Vec<Enemy<'battle>>,
     unsafe_tiles: BTreeSet<Position>,
+    starts: Vec<Position>,
 }
 
 impl<'battle> View<'battle> {
@@ -189,10 +190,11 @@ impl<'battle> View<'battle> {
     where
         Units: Iterator<Item = &'battle Unit>,
     {
-        let (own, others): (Vec<&Unit>, Vec<&Unit>) = units
-            .filter(|unit| unit.is_alive())
-            .partition(|unit| unit.side() == side);
-        let in_view = |unit: &&Unit| knowledge.spotted.contains(&unit.id());
+        let (mut own, others): (Vec<&Unit>, Vec<&Unit>) =
+            units.partition(|unit| unit.side() == side);
+        let starts = own.iter().map(|unit| unit.setup().position).collect();
+        own.retain(|unit| unit.is_alive());
+        let in_view = |unit: &&Unit| unit.is_alive() && knowledge.spotted.contains(&unit.id());
         Self {
             side,
             turn,
@@ -205,6 +207,7 @@ impl<'battle> View<'battle> {
                 .map(|unit| Enemy { unit })
                 .collect(),
             unsafe_tiles,
+            starts,
         }
     }
 
@@ -244,6 +247,13 @@ impl<'battle> View<'battle> {
     #[must_use]
     pub const fn unsafe_tiles(&self) -> &BTreeSet<Position> {
         &self.unsafe_tiles
+    }
+
+    /// List where the side's own units started, also those who are dead by now, in the order of their
+    /// IDs.
+    #[must_use]
+    pub fn starts(&self) -> &[Position] {
+        &self.starts
     }
 
     /// Return the tiles where the side knows that somebody is standing.
