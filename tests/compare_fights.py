@@ -253,9 +253,14 @@ def _try(rust: Program, setup: BattleStarted, orders: list[Given], last: Questio
     return None
 
 
+def _is_error(found: Difference) -> bool:
+    return found.rust.startswith('{"error":')
+
+
 def _shorten(rust: Program, case: _Case) -> _Case:
-    """Leave out orders, units, obstacles and tiles as long as the engines still disagree."""
+    """Leave out orders, units and parts of the map as long as the engines still disagree."""
     until = time.monotonic() + SHORTEN_SECONDS
+    was_refused = _is_error(case.found)
 
     def leave_out[T](parts: list[T], change: Callable[[list[T]], _Case]) -> None:
         """Try without one half of the parts, then without each quarter and so on."""
@@ -268,7 +273,9 @@ def _shorten(rust: Program, case: _Case) -> _Case:
                 fewer = parts[:start] + parts[start + size :]
                 setup, orders, found = change(fewer)
                 shorter = _try(rust, setup, orders, found.question)
-                if shorter:
+                # The Rust engine also refuses maps that make no sense, such as one with a ladder to
+                # a tile that was left out. That is another matter.
+                if shorter and _is_error(shorter.found) == was_refused:
                     case, parts = shorter, fewer
                 else:
                     start += size
@@ -278,7 +285,7 @@ def _shorten(rust: Program, case: _Case) -> _Case:
         list(case.setup.units),
         lambda units: case._replace(setup=replace(case.setup, units=tuple(units))),
     )
-    for name in ("tiles", "obstacles", "structures"):
+    for name in ("structures", "links", "tiles", "obstacles"):
 
         def change(parts: list[Any], name: str = name) -> _Case:
             data = replace(case.setup.map, **{name: tuple(parts)})
