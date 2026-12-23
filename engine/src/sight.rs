@@ -219,12 +219,12 @@ fn is_clear(grid: &Grid, start: &Spot, end: &Spot, flight: Flight) -> bool {
             };
         }
         let height = heights.at(step.time);
-        let Some(slips) = pass_floors(grid, &step, &here, (step.out, height), length) else {
-            return false;
-        };
         if step.out != (0, 0) && !gets_out(grid, &step, height, length) {
             return false;
         }
+        let Some(slips) = pass_floors(grid, &step, &here, (step.out, height), length) else {
+            return false;
+        };
         here = Point {
             side: (-step.out.0, -step.out.1),
             height,

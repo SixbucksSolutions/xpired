@@ -70,6 +70,9 @@ impl Knowledge {
     /// - `now` has to be in the order of the positions, without repeating any.
     /// - `time` is how many events the battle has.
     pub(super) fn look(&mut self, now: Vec<Position>, time: usize) -> [Vec<Position>; 2] {
+        if now == self.sight {
+            return [Vec::new(), Vec::new()];
+        }
         let gained = missing_from(&self.sight, &now);
         let lost = missing_from(&now, &self.sight);
         self.last_seen.extend(lost.iter().map(|&tile| (tile, time)));
