@@ -284,7 +284,7 @@ def other_rules(dice: Dice) -> Rules:
         diagonal_cost=dice.roll(1, 6),
         vault_cost=dice.roll(1, 6),
         easy_step=easy_step,
-        highest_step=easy_step + dice.roll(0, 4),
+        highest_step=max(1, easy_step + dice.roll(0, 4)),
         eye_height=dice.roll(3, 9),
         lean_height=dice.roll(3, 9),
         rubble_height=dice.roll(1, 9),
