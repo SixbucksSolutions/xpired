@@ -6,18 +6,35 @@ from itertools import pairwise
 
 import pytest
 
-from helpers import battle, field, ground, ladder, unit, with_tiles
+from helpers import battle, crate, door, field, ground, ladder, pane, unit, wall, with_tiles
 from landscapes import with_floors, with_hills
 from slow_sight import surface
-from xpired.battle import blast_tiles, shot_odds
+from xpired.battle import IllegalOrderError, blast_tiles, shot_odds
 from xpired.battle_map import BattleMap
 from xpired.drawing import CREEK, DITCH, GRASS, LADDER_COST, WAYS, to_map, turn, turn_relief
-from xpired.events import ObstacleDamaged, Shoot, ShotFired, ThrowGrenade
+from xpired.events import (
+    EndTurn,
+    Move,
+    ObstacleDamaged,
+    Overwatch,
+    Shoot,
+    ShotFired,
+    Side,
+    ThrowGrenade,
+    UnitDamaged,
+    UnitMoved,
+)
 from xpired.map_data import (
     DIAGONALS,
     DIRECTIONS,
+    HIGH,
     HIGH_COVER,
+    LOW,
     LOW_COVER,
+    NORTH_EDGE,
+    POOR_COVER,
+    WEST_EDGE,
+    Edge,
     MapData,
     Position,
     Tile,
@@ -329,3 +346,101 @@ def test_steps_follow_the_rules_on_rough_land() -> None:
                         and _is_easy(grid, ahead, dx, 0)
                     )
                     assert (grid.paths.step_cost(tile, target) is not None) == is_open
+
+
+FOOT, TOP = ground(5, 6), Position(5, 5, 1)
+ROOFTOP = tuple(Position(x, y, 1) for x in range(3, 8) for y in range(3, 6))
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "chance", "cover"),
+    # 70 percent of 70 - 10 for the fence + 20 for the height, and of 70 at the same height.
+    [(TOP, FOOT, 56, POOR_COVER), (FOOT, TOP, 49, 0)],
+)
+def test_a_watcher_fires_once_after_a_climb_and_counts_from_its_end(
+    start: Position, end: Position, chance: int, cover: int
+) -> None:
+    tower = Position(10, 6, 1)
+    fence = replace(wall(1, Edge(6, 6, 0, WEST_EDGE), LOW), cover=POOR_COVER)
+    house = field(fence, roof=(*ROOFTOP, tower), links=(ladder(FOOT, TOP),))
+    fight = battle(house, unit(1, "soldiers", tower), unit(2, "aliens", start, hp=99))
+    fight.submit(Overwatch(1))
+    fight.submit(EndTurn())
+    assert 2 in fight.spotted["soldiers"]
+    events = fight.submit(Move(2, (end,)))
+    (shot,) = [event for event in events if isinstance(event, ShotFired)]
+    assert events.index(UnitMoved(2, end)) < events.index(shot)
+    assert (shot.chance, shot.cover) == (chance, cover)
+
+
+@pytest.mark.parametrize("other", ["soldiers", "aliens"])
+@pytest.mark.parametrize(("start", "end"), [(FOOT, TOP), (TOP, FOOT)])
+def test_nobody_climbs_to_a_tile_where_somebody_stands(
+    start: Position, end: Position, other: Side
+) -> None:
+    # The low wall around the roof hides the two from each other, except along the ladder.
+    front = Edge(5, 6, 0, NORTH_EDGE)
+    walls = (wall(1, front, HIGH), wall(2, front._replace(level=1), LOW))
+    house = field(
+        *walls,
+        crate(3, 4, 6, LOW),
+        crate(4, 6, 6, LOW),
+        roof=ROOFTOP,
+        links=(ladder(FOOT, TOP),),
+    )
+    fight = battle(
+        house,
+        unit(1, "soldiers", start),
+        unit(2, other, end),
+        unit(3, "aliens", ground(11, 11)),
+    )
+    before = list(fight.events)
+    with pytest.raises(IllegalOrderError, match="Somebody is standing"):
+        fight.submit(Move(1, (end,)))
+    assert fight.events == before
+    assert fight.units[1].actions == 2
+
+
+@pytest.mark.parametrize(("shooter", "chance"), [(1, 70), (2, 90)])
+def test_units_right_above_each_other_have_no_cover(shooter: int, chance: int) -> None:
+    below, above = ground(5, 5), Position(5, 5, 1)
+    edges = [edge_beside(tile, dx, dy) for tile in (below, above) for dx, dy in DIRECTIONS]
+    walls = (wall(number, edge, HIGH) for number, edge in enumerate(edges, start=1))
+    fight = battle(
+        field(*walls, roof=(above,), links=(ladder(below, above),)),
+        unit(1, "soldiers", below, aim=40, hp=99),
+        unit(2, "aliens", above, aim=40, hp=99),
+    )
+    if shooter == 2:
+        fight.submit(EndTurn())
+    events = fight.submit(Shoot(shooter, 3 - shooter))
+    (shot,) = [event for event in events if isinstance(event, ShotFired)]
+    # A rifle gets 6 for each of the 5 tiles that the target is closer than 5.
+    assert (shot.chance, shot.cover, shot.flanked) == (chance, 0, True)
+
+
+@pytest.mark.parametrize("level", [0, 1])
+def test_a_grenade_does_nothing_on_another_floor(level: int) -> None:
+    # The roof is a little lower than usual, so only the floor keeps the blast away.
+    roof = tuple(Position(x, y, 1) for x in range(4, 12) for y in range(3, 8))
+    things = [
+        thing
+        for on, first in ((0, 1), (1, 11))
+        for thing in (
+            wall(first, Edge(6, 5, on, WEST_EDGE), LOW),
+            pane(first + 1, Edge(6, 5, on, NORTH_EDGE)),
+            door(first + 2, Edge(6, 6, on, NORTH_EDGE)),
+        )
+    ]
+    house = with_tiles(field(*things, roof=roof), lambda tile: tile._replace(height=7 * tile.level))
+    fight = battle(
+        house,
+        unit(1, "soldiers", Position(10, 5, level)),
+        unit(2, "aliens", ground(6, 5)),
+        unit(3, "aliens", Position(6, 5, 1)),
+    )
+    events = fight.submit(ThrowGrenade(1, Position(6, 5, level)))
+    hurt = [event.unit for event in events if isinstance(event, UnitDamaged)]
+    broken = [event.obstacle for event in events if isinstance(event, ObstacleDamaged)]
+    assert hurt == [2 + level]
+    assert broken == [each + 10 * level for each in (1, 2, 3)]
