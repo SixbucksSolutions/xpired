@@ -257,6 +257,21 @@ impl Grid {
         &self.spots.items[self.spots.range(x, y)]
     }
 
+    /// List the tiles whose squared distance from another one is at most this, in the order of their
+    /// positions.
+    pub fn spots_near(&self, center: Position, limit: u64) -> impl Iterator<Item = &Spot> {
+        let reach = u32::try_from(limit.isqrt()).unwrap_or(u32::MAX);
+        let nearby = move |middle: i32, end: i32| {
+            let last = middle.saturating_add_unsigned(reach).min(end - 1);
+            middle.saturating_sub_unsigned(reach).max(0)..=last
+        };
+        let rows = nearby(center.y, self.height);
+        nearby(center.x, self.width)
+            .flat_map(move |x| rows.clone().map(move |y| (x, y)))
+            .filter(move |&(x, y)| center.distance_squared(Position { x, y, level: 0 }) <= limit)
+            .flat_map(|(x, y)| self.column(x, y))
+    }
+
     /// Return the number of a tile in the list of spots.
     #[must_use]
     pub fn index_of(&self, tile: Position) -> Option<usize> {
@@ -309,7 +324,8 @@ impl Grid {
             .map(Obstacle::data)
     }
 
-    fn all_on(&self, edge: Edge) -> impl Iterator<Item = &Obstacle> {
+    /// List everything on an edge, open doors too, in the order of the IDs.
+    pub fn all_on(&self, edge: Edge) -> impl Iterator<Item = &Obstacle> {
         let owners = &self.owners[edge.axis];
         owners.items[owners.range(edge.x, edge.y)]
             .iter()
@@ -330,6 +346,17 @@ impl Grid {
             self.place_obstacles();
         }
         was_there
+    }
+
+    /// Return this map as it would be if some obstacles were gone.
+    #[must_use]
+    pub fn without(&self, obstacles: &[u32]) -> Self {
+        let mut other = self.clone();
+        for id in obstacles {
+            other.obstacles.remove(id);
+        }
+        other.place_obstacles();
+        other
     }
 
     /// Damage an obstacle, remove it when it has nothing left, and return what it has left.

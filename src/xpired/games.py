@@ -284,7 +284,7 @@ def _load(path: Path) -> Battle:
 
 
 def _summary(number: int, path: Path) -> GameSummary:
-    lines = path.read_text(encoding="utf-8").splitlines()
+    lines = codec.lines_of(path.read_text(encoding="utf-8"))
     setup = json.loads(lines[0])
     last = json.loads(lines[-1])
     turn = next(line for line in reversed(lines) if line.startswith('{"type":"turn_started"'))

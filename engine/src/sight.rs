@@ -131,25 +131,10 @@ pub fn visible_from(grid: &Grid, tile: Position, radius: u32) -> Vec<Position> {
         return Vec::new();
     };
     let leaning = leans(grid, here);
-    let nearby = |center: i32, end: i32| {
-        let last = center.saturating_add_unsigned(radius).min(end - 1);
-        center.saturating_sub_unsigned(radius).max(0)..=last
-    };
-    let squared = |distance: u32| u64::from(distance).pow(2);
-    let (width, height) = grid.size();
-    let mut seen = Vec::new();
-    for x in nearby(tile.x, width) {
-        for y in nearby(tile.y, height) {
-            let away = squared(x.abs_diff(tile.x)) + squared(y.abs_diff(tile.y));
-            if away <= squared(radius) {
-                let visible =
-                    |there: &&Spot| find_lines(grid, here, &leaning, there).next().is_some();
-                let column = grid.column(x, y).iter().filter(visible);
-                seen.extend(column.map(Spot::position));
-            }
-        }
-    }
-    seen
+    grid.spots_near(tile, u64::from(radius).pow(2))
+        .filter(|there| find_lines(grid, here, &leaning, there).next().is_some())
+        .map(Spot::position)
+        .collect()
 }
 
 /// Find the clear lines between two units one by one, when it is known where the first can lean.

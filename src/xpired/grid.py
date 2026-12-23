@@ -144,22 +144,24 @@ class Grid:
         return space is None or (self.standable(space) and space not in taken)
 
     def doors_beside(self, tile: Position) -> tuple[int, ...]:
-        """List the doors on the sides of a tile, whether they are open or closed."""
+        """List the doors on the sides of a tile, open or closed, in the order of their IDs."""
         sides = {edge_beside(tile, dx, dy) for dx, dy in DIRECTIONS}
-        return tuple(
+        doors = (
             obstacle.id
             for obstacle in self.obstacles.values()
             if obstacle.starts_open is not None and obstacle.edge in sides
         )
+        return tuple(sorted(doors))
 
     def closed_doors_between(self, tile: Position, beside: Position) -> tuple[int, ...]:
-        """List the doors somebody has to open to get from a tile to one beside it."""
+        """List the doors somebody has to open to get from a tile to one beside it, by their IDs."""
         dx, dy = beside.x - tile.x, beside.y - tile.y
         if tile.level != beside.level or abs(dx) + abs(dy) != 1:
             return ()
         barrier = self.barriers.get(edge_beside(tile, dx, dy))
         owners = barrier.owners if barrier else ()
-        return tuple(door for door in owners if self.obstacles[door].starts_open is not None)
+        doors = (door for door in owners if self.obstacles[door].starts_open is not None)
+        return tuple(sorted(doors))
 
     def weakened(self) -> list[int]:
         """List the buildings that have too few supports left to stand."""
@@ -170,9 +172,11 @@ class Grid:
         ]
 
     def collapse(self, number: int) -> tuple[ObstacleData, ...]:
-        """Bring down a building and return the rubble that its last supports leave behind."""
+        """Bring down a building and return what is left of its last supports, by their IDs."""
         building = self.structures.pop(number)
-        left = (self.obstacles[each] for each in building.supports if each in self.obstacles)
+        left = (
+            self.obstacles[each] for each in sorted(building.supports) if each in self.obstacles
+        )
         rubble = {obstacle.id: _rubble_of(obstacle, self.rules) for obstacle in left}
         above = {tile for tile in building.tiles if tile.level}
         self.tiles = {at: tile for at, tile in self.tiles.items() if at not in above}

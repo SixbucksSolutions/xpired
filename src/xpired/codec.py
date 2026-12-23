@@ -139,12 +139,22 @@ def _dataclass_reader(cls: Any) -> Reader:
 
 
 def to_lines(events: Iterable[Event]) -> str:
-    return "".join(json.dumps(encode(event), separators=(",", ":")) + "\n" for event in events)
+    """Write one line for each event. Text is not escaped, so that every engine writes the same."""
+
+    def line(event: Event) -> str:
+        return json.dumps(encode(event), separators=(",", ":"), ensure_ascii=False) + "\n"
+
+    return "".join(map(line, events))
+
+
+def lines_of(text: str) -> list[str]:
+    """Split a recording into its lines. A name can hold other marks that end a line elsewhere."""
+    return text.removesuffix("\n").split("\n") if text else []
 
 
 def from_lines(text: str) -> list[Event]:
     events: list[Event] = []
-    for number, line in enumerate(text.splitlines(), start=1):
+    for number, line in enumerate(lines_of(text), start=1):
         try:
             events.append(decode(Event, json.loads(line)))
         except ValueError as error:
