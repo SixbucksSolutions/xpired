@@ -58,7 +58,8 @@ class Grenade:
     """What a unit throws. The rules read these numbers and never the name.
 
     - `reach` is how many tiles away it can land.
-    - `blast` says who gets hurt: everybody whose squared distance from it is at most this.
+    - `blast` says who gets hurt: everybody whose squared distance from it is at most this, unless
+      something that still stands protects them.
     - `wall_blast` says the same for obstacles, which have to touch a tile that close.
     """
 

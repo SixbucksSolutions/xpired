@@ -68,7 +68,7 @@ class Rules:
     - `throw_height` is how high a grenade flies in an arc, counted from the higher one of the two
       tiles where it starts and lands.
     - `blast_height` limits an explosion. It reaches only tiles that are less than this much higher
-      or lower than the one it is on.
+      or lower than the one it is on, whatever level they are on.
     - `fall_damage` is what somebody loses for each `fall_height` of a fall, rounded down.
     - `collapse_damage` is what somebody loses when a floor or a roof comes down on them.
     - `rubble_height`, `rubble_hp` and `rubble_toughness` describe the rubble that is left. They

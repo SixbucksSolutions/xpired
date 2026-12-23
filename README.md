@@ -90,6 +90,9 @@ A grenade can land wherever somebody in the squad can see, as long as it has a w
 flies past a corner that the soldier can lean around, or over a wall or a low house, but not through
 a wall or a ceiling. If glass is in the way, it breaks.
 
+The explosion breaks walls first. After that, a high wall or a floor that still stands protects
+whoever is behind it. A low wall does not.
+
 Every soldier carries a different weapon:
 
 | Weapon | Best at | Drawback |

@@ -339,7 +339,7 @@ class Sight:
             key: tiles for key, tiles in self._visible.items() if far(key[0], key[1] + 2)
         }
 
-    def _clear_line(self, a: Position, b: Position) -> bool:
+    def clear_line(self, a: Position, b: Position) -> bool:
         """Say whether nothing is between the eyes of units in the middle of two tiles."""
         start, end = sorted((a, b))
         eyes = self._eyes[start]
@@ -486,13 +486,13 @@ class Sight:
         return lines if a <= b else tuple((end, start) for start, end in lines)
 
     def _find_sight_lines(self, a: Position, b: Position) -> Iterable[tuple[Position, Position]]:
-        if b in self._linked.get(a, ()) or self._clear_line(a, b):
+        if b in self._linked.get(a, ()) or self.clear_line(a, b):
             yield a, b
         for point in self.sight_points(a)[1:]:
-            if self._clear_line(point, b):
+            if self.clear_line(point, b):
                 yield point, b
         for point in self.sight_points(b)[1:]:
-            if self._clear_line(a, point):
+            if self.clear_line(a, point):
                 yield a, point
 
     def shattered_by(

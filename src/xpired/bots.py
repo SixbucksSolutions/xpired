@@ -12,9 +12,9 @@ from xpired.battle import (
     Battle,
     ShotOdds,
     Unit,
-    blast_tiles,
     can_throw,
     has_shot,
+    hurt_by,
     shot_odds,
 )
 from xpired.battle_map import BattleMap
@@ -204,10 +204,11 @@ class Bot:
                 continue
             if not can_throw(view.map, unit.position, at):
                 continue
-            blast = blast_tiles(view.map, at, grenade.blast)
-            if friends & blast:
+            enemies = {other.position for other in view.enemies}
+            hurt = hurt_by(view.map, at, grenade, friends | enemies)
+            if friends & hurt:
                 continue
-            caught = [other for other in view.enemies if other.position in blast]
+            caught = [other for other in view.enemies if other.position in hurt]
             kills = sum(other.hp <= grenade.damage for other in caught)
             value = len(caught) + kills
             if (value >= WORTH_A_GRENADE or chance < POOR_SHOT) and (

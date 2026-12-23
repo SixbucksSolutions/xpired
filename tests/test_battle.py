@@ -563,15 +563,16 @@ def test_nobody_wins_when_one_grenade_kills_the_last_unit_of_both_sides() -> Non
 
 @pytest.mark.parametrize("hp", [5, 3])
 def test_a_side_does_not_learn_that_its_grenade_hurt_somebody_unseen(hp: int) -> None:
-    walls = [wall(y + 1, Edge(6, y, 0, WEST_EDGE), HIGH, 0, UNBREAKABLE) for y in range(12)]
+    # The grenade explodes right past the end of a wall, where nobody sees who is around the corner.
+    walls = [wall(y + 1, Edge(6, y, 0, WEST_EDGE), HIGH, 0, UNBREAKABLE) for y in range(5)]
 
     def learned(hidden: Position) -> tuple[int, list[Event]]:
         others = alien(*hidden[:2], hp=hp), alien(11, 0, 3)
-        fight = battle(field(*walls), soldier(2, 5), *others)
-        fight.submit(ThrowGrenade(1, ground(5, 5)))
+        fight = battle(field(*walls), soldier(2, 3), *others)
+        fight.submit(ThrowGrenade(1, ground(6, 5)))
         return fight.units[2].hp, fight.known["soldiers"]
 
-    (hurt, after_a_hit), (unhurt, after_a_miss) = learned(ground(6, 5)), learned(ground(11, 11))
+    (hurt, after_a_hit), (unhurt, after_a_miss) = learned(ground(7, 4)), learned(ground(11, 11))
     assert (hurt, unhurt) == (hp - 3, hp)
     assert after_a_hit == after_a_miss
 

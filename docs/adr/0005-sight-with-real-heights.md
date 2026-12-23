@@ -64,6 +64,25 @@ A grenade needs an open way to a tile that somebody on its side sees:
   of sight come first, in the order above, and the arc comes last.
 - Both sides know the whole map, so the reason for refusing a throw gives nothing away.
 
+An explosion happens in this order:
+
+1. Obstacles take their damage, in the order of their IDs and not of the map's list. Those are the
+   ones that touch a tile within `wall_blast` that is less than `blast_height` higher or lower than
+   the middle. A tile on another level counts only if there is a line of sight to it. A wall in front
+   of an obstacle does not protect it.
+2. People within `blast` are hurt, in the order of their IDs. The height of their tile decides if they
+   are in reach, by the same `blast_height`, and its level does not matter.
+
+What still stands after the first step protects people. The line from the middle of the blast to
+somebody runs between two pairs of eyes, like every line, but nobody leans. If it is blocked, that
+person is safe. A low wall on level ground does not block it, and neither does a slope or a step
+within `blast_height`, up to 2 tiles away. A low wall on top of a step can protect whoever is on the other side, because
+seen from there it is a high one. Everything breaks before anybody is hurt, so a wall that this blast
+destroys protects nobody. Whoever stands on the tile in the middle is always hurt.
+
+A bot expects the same, for the people its side knows about. Both sides know how much damage every
+obstacle can still take, so a bot counts somebody behind a wall that would break as hurt.
+
 Sight MUST be mutual and MUST use whole numbers only. `visible_from` and `sight_lines` MUST
 agree. A level number MUST NOT be used to work out a height.
 

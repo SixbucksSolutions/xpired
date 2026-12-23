@@ -4,7 +4,7 @@ The same setup and orders always produce the same events. Nothing here draws
 anything or decides what a unit should do.
 """
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, replace
 from math import isqrt
 
@@ -172,11 +172,8 @@ def critical_chance(rules: Rules, shooter: UnitSetup, odds: ShotOdds) -> int:
     return shooter.weapon.critical + (rules.flank_critical_bonus if odds.flanked else 0)
 
 
-def blast_tiles(battle_map: BattleMap, center: Position, limit: int) -> set[Position]:
-    """List the tiles an explosion reaches, which are all at about the same height.
-
-    It gets to another level only in a straight line, such as down some stairs.
-    """
+def _tiles_in_reach(battle_map: BattleMap, center: Position, limit: int) -> set[Position]:
+    """List the tiles close enough to an explosion and at about its height, on any level."""
     reach = isqrt(limit)
     tiles = battle_map.tiles
     height, reach_up = tiles[center].middle, battle_map.rules.blast_height
@@ -188,8 +185,58 @@ def blast_tiles(battle_map: BattleMap, center: Position, limit: int) -> set[Posi
         for level in range(battle_map.levels)
         if (tile := Position(center.x + dx, center.y + dy, level)) in tiles
         and abs(tiles[tile].middle - height) < reach_up
-        and (level == center.level or battle_map.sight.can_see(center, tile))
     }
+
+
+def blast_tiles(battle_map: BattleMap, center: Position, limit: int) -> set[Position]:
+    """List the tiles where an explosion hurts people.
+
+    Whatever would block a line of sight from there protects them, and nobody can lean away from it.
+    """
+    return {
+        tile
+        for tile in _tiles_in_reach(battle_map, center, limit)
+        if battle_map.sight.clear_line(center, tile)
+    }
+
+
+def obstacles_in_blast(battle_map: BattleMap, center: Position, grenade: Grenade) -> list[int]:
+    """List the IDs of the obstacles that an explosion damages, from the lowest to the highest."""
+    tiles = {
+        tile
+        for tile in _tiles_in_reach(battle_map, center, grenade.wall_blast)
+        if tile.level == center.level or battle_map.sight.can_see(center, tile)
+    }
+
+    def touches(x: int, y: int, level: int) -> bool:
+        return Position(x, y, level) in tiles
+
+    return sorted(
+        obstacle.id
+        for obstacle in battle_map.obstacles.values()
+        if obstacle.toughness <= EXPLOSIONS
+        and any(
+            touches(edge.x, edge.y, edge.level)
+            or touches(edge.x - (edge.axis == 0), edge.y - (edge.axis == 1), edge.level)
+            for edge in battle_map.edges_of[obstacle.id]
+        )
+    )
+
+
+def hurt_by(
+    battle_map: BattleMap, center: Position, grenade: Grenade, people: Collection[Position]
+) -> set[Position]:
+    """Return who a grenade would hurt, after it has broken what it can."""
+    near = _tiles_in_reach(battle_map, center, grenade.blast).intersection(people)
+    hurt = near & blast_tiles(battle_map, center, grenade.blast)
+    broken = [
+        obstacle
+        for obstacle in obstacles_in_blast(battle_map, center, grenade)
+        if battle_map.obstacle_hp[obstacle] <= grenade.wall_damage
+    ]
+    if hurt == near or not broken:
+        return hurt
+    return near & blast_tiles(battle_map.without(broken), center, grenade.blast)
 
 
 def landing(battle_map: BattleMap, start: Position, taken: frozenset[Position]) -> Position:
@@ -490,27 +537,13 @@ class Battle:
         grenade, unit.grenades = unit.grenades[0], unit.grenades[1:]
         self._shatter(glass_in_the_way(self.map, unit.position, at), unit)
         self._record(GrenadeExploded(unit.id, at, grenade.blast))
+        # Only what is still there after that protects anybody.
+        obstacles = obstacles_in_blast(self.map, at, grenade)
+        self._damage_obstacles(obstacles, grenade.wall_damage, EXPLOSIONS, unit)
         blast = blast_tiles(self.map, at, grenade.blast)
-        victims = [u for u in self.units.values() if u.alive and u.position in blast]
-        inner = blast_tiles(self.map, at, grenade.wall_blast)
-        self._damage_obstacles(self._obstacles_beside(inner), grenade.wall_damage, EXPLOSIONS, unit)
-        for victim in victims:
+        for victim in [u for u in self.units.values() if u.alive and u.position in blast]:
             self._hurt(victim, grenade.damage, unit)
         self._after_losses()
-
-    def _obstacles_beside(self, tiles: set[Position]) -> list[int]:
-        def touches(x: int, y: int, level: int) -> bool:
-            return Position(x, y, level) in tiles
-
-        return [
-            obstacle.id
-            for obstacle in self.map.obstacles.values()
-            if any(
-                touches(edge.x, edge.y, edge.level)
-                or touches(edge.x - (edge.axis == 0), edge.y - (edge.axis == 1), edge.level)
-                for edge in self.map.edges_of[obstacle.id]
-            )
-        ]
 
     def _damage_obstacles(
         self, obstacles: Iterable[int], amount: int, breaks: int, by: Unit
