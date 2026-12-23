@@ -24,10 +24,12 @@ from xpired.map_data import (
     Slope,
     edge_beside,
 )
-from xpired.paths import DIAGONAL_COST, STEP_COST, VAULT_COST
 from xpired.places.countryside import HILLOCK
+from xpired.rules import RULES
 from xpired.terrain import Terrain, generate, problem_with
 from xpired.weapons import AUTOCANNON, FRAG
+
+STEP_COST, DIAGONAL_COST, VAULT_COST = RULES.step_cost, RULES.diagonal_cost, RULES.vault_cost
 
 
 def land(relief: Sequence[str], marks: Sequence[str] = ()) -> BattleMap:

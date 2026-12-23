@@ -9,7 +9,6 @@ from fractions import Fraction
 from xpired.grid import Grid, Tile
 from xpired.map_data import (
     DIRECTIONS,
-    HIGH,
     WEST_EDGE,
     Edge,
     Position,
@@ -78,8 +77,8 @@ def crossings(dx: int, dy: int) -> list[Fraction]:
 def clear(grid: Grid, a: Position, b: Position) -> bool:
     """Follow a line between the eyes of two units, from tile to tile."""
     dx, dy = b.x - a.x, b.y - a.y
-    eyes = grid.tiles[a].middle + 6
-    rise = grid.tiles[b].middle + 6 - eyes
+    eyes = grid.tiles[a].middle + grid.rules.eye_height
+    rise = grid.tiles[b].middle - grid.tiles[a].middle
     x, y, entered, point = a.x, a.y, Fraction(eyes), MIDDLE
     # The line was above (1) or below (-1) these surfaces before it touched the end of them.
     came_from: set[int] = set()
@@ -125,8 +124,8 @@ def ways(x: int, y: int, out: _Point) -> Iterator[list[Edge]]:
 def shattered(grid: Grid, a: Position, b: Position) -> list[set[int]]:
     """List what a shot along a clear line shatters, each time it gets to the next tile."""
     dx, dy = b.x - a.x, b.y - a.y
-    eyes = grid.tiles[a].middle + 6
-    rise = grid.tiles[b].middle + 6 - eyes
+    eyes = grid.tiles[a].middle + grid.rules.eye_height
+    rise = grid.tiles[b].middle - grid.tiles[a].middle
     x, y = a.x, a.y
     found: list[set[int]] = []
     for time in crossings(dx, dy):
@@ -149,12 +148,12 @@ def shattered(grid: Grid, a: Position, b: Position) -> list[set[int]]:
 
 
 def _panes(grid: Grid, edge: Edge, height: Fraction) -> Iterator[int]:
-    """List what shatters on an edge, which reaches from the surface up to 8 above it."""
+    """List what shatters on an edge, which reaches from the surface up to `glass_height`."""
     for obstacle in grid.obstacles.values():
         for own in grid.edges_of[obstacle.id]:
             if obstacle.glass and obstacle.height == 0 and own._replace(level=0) == edge:
                 bottom = grid.surface_at(own)
-                if bottom is not None and bottom <= height < bottom + 8:
+                if bottom is not None and bottom <= height < bottom + grid.rules.glass_height:
                     yield obstacle.id
 
 
@@ -181,7 +180,8 @@ def points(grid: Grid, tile: Position) -> list[Position]:
         # It has to be a step along high cover, so that is to the left or right of the step.
         covered = [height_beside(grid, tile, side) for side in ((dy, dx), (-dy, -dx))]
         here, there = grid.tiles[tile], grid.tiles[beside]
-        if max(covered) >= HIGH and abs(surface(here, (dx, dy)) - surface(there, (-dx, -dy))) <= 2:
+        step = abs(surface(here, (dx, dy)) - surface(there, (-dx, -dy)))
+        if max(covered) >= grid.rules.lean_height and step <= grid.rules.easy_step:
             found.append(beside)
     return found
 

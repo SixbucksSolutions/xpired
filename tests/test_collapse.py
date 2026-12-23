@@ -13,7 +13,7 @@ import slow_sight
 from helpers import battle, ground, unit
 from landscapes import with_floors, with_hills
 from xpired import codec
-from xpired.battle import COLLAPSE_DAMAGE, FALL_DAMAGE, Battle, landing, replay
+from xpired.battle import Battle, landing, replay
 from xpired.battle_map import BattleMap
 from xpired.bots import CAREFUL, HUNTER, Bot, Temper, view_for
 from xpired.drawing import DOORS, GRASS, NOTHING, ROOF, Building, to_map
@@ -47,8 +47,11 @@ from xpired.map_data import (
     Position,
     distance_squared,
 )
+from xpired.rules import RULES
 from xpired.terrain import generate
 from xpired.weapons import AUTOCANNON
+
+COLLAPSE_DAMAGE, FALL_DAMAGE = RULES.collapse_damage, RULES.fall_damage
 
 WIDTH = 17
 HEIGHT = 14

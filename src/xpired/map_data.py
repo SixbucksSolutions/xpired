@@ -21,7 +21,7 @@ HIGH = 8
 # From one floor of a building to the next.
 STOREY = 8
 
-# What cover takes off the chance to hit somebody behind it.
+# What the cover of an obstacle takes off the chance to hit somebody behind it.
 POOR_COVER = 10
 LOW_COVER = 20
 HIGH_COVER = 40

@@ -3,12 +3,8 @@
 import heapq
 from collections.abc import Iterable
 
-from xpired.grid import HIGHEST_STEP, Grid
+from xpired.grid import Grid
 from xpired.map_data import DIAGONALS, DIRECTIONS, Edge, Position, edge_beside
-
-STEP_COST = 2
-DIAGONAL_COST = 3
-VAULT_COST = 3
 
 
 class Paths:
@@ -44,7 +40,7 @@ class Paths:
         for dx, dy in DIAGONALS:
             target = Position(tile.x + dx, tile.y + dy, tile.level)
             if grid.standable(target) and self._open_corner(tile, dx, dy):
-                yield target, DIAGONAL_COST + self._extra(tile, target)
+                yield target, grid.rules.diagonal_cost + self._extra(tile, target)
         for target, cost in self._links.get(tile, ()):
             if grid.standable(target):
                 yield target, cost + self._extra(tile, target)
@@ -54,13 +50,14 @@ class Paths:
 
         A low wall and a step in the ground on the same edge are too high together.
         """
+        rules = self._grid.rules
         barrier = self._grid.barriers.get(edge)
         step = abs(self._grid.steps.get(edge, 0))
         if barrier is None:
-            if step > HIGHEST_STEP:
+            if step > rules.highest_step:
                 return None
-            return VAULT_COST if step else STEP_COST
-        return VAULT_COST if barrier.crossable and not step else None
+            return rules.vault_cost if step else rules.step_cost
+        return rules.vault_cost if barrier.crossable and not step else None
 
     def _extra(self, a: Position, b: Position) -> int:
         """Return what the ground adds to a step, which is the same in both directions."""

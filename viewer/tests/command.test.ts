@@ -11,6 +11,7 @@ import type {
   Weapon,
 } from "../src/events.ts";
 import type { BattleState, Obstacle } from "../src/state.ts";
+import { RULES } from "./rules.ts";
 
 const HOME: Position = [0, 0, 0];
 
@@ -80,6 +81,7 @@ const state: BattleState = {
     structures: [],
   },
   obstacles: new Map(),
+  rules: RULES,
   side: "soldiers",
   sight: {
     aliens: { explored: new Set(), spotted: new Set(), tiles: new Set() },

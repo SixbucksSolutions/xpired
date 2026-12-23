@@ -8,19 +8,16 @@ from collections.abc import Iterable
 from functools import cache
 from typing import NamedTuple
 
-from xpired.grid import EASY_STEP, Grid, Tile
+from xpired.grid import Grid, Tile
 from xpired.map_data import (
     DIAGONALS,
     DIRECTIONS,
-    HIGH,
     NORTH_EDGE,
     WEST_EDGE,
     Edge,
     Position,
     edge_beside,
 )
-
-EYE_HEIGHT = 6
 
 # A slice is one number that says what blocks sight at one whole height, or just above it, on
 # the whole map. Every tile has a bit in it for its west edge, its north edge and its floor.
@@ -219,7 +216,7 @@ class Sight:
         for link in grid.links:
             self._linked.setdefault(link.a, set()).add(link.b)
             self._linked.setdefault(link.b, set()).add(link.a)
-        self._eyes = {at: tile.middle + EYE_HEIGHT for at, tile in grid.tiles.items()}
+        self._eyes = {at: tile.middle + grid.rules.eye_height for at, tile in grid.tiles.items()}
         self._columns: dict[tuple[int, int], list[tuple[Position, int]]] = {}
         for at in sorted(self._in_view):
             self._columns.setdefault((at.x, at.y), []).append((at, self._eyes[at]))
@@ -377,8 +374,9 @@ class Sight:
 
     def _find_sight_points(self) -> None:
         """Work out where units can lean, except on tiles where that is known already."""
+        lean_height = self._grid.rules.lean_height
         for (x, y, level, axis), barrier in self._grid.barriers.items():
-            if barrier.height >= HIGH:
+            if barrier.height >= lean_height:
                 beside = Position(x - (axis == WEST_EDGE), y - (axis == NORTH_EDGE), level)
                 for tile in (Position(x, y, level), beside):
                     if tile in self._in_view and tile not in self._sight_points:
@@ -389,9 +387,10 @@ class Sight:
                 self._leaning_into.setdefault(point, []).append(tile)
 
     def _leans(self, tile: Position) -> list[Position]:
+        rules = self._grid.rules
         points: list[Position] = []
         for dx, dy in DIRECTIONS:
-            if self._grid.edge_height(edge_beside(tile, dx, dy)) < HIGH:
+            if self._grid.edge_height(edge_beside(tile, dx, dy)) < rules.lean_height:
                 continue
             for side_x, side_y in ((dy, dx), (-dy, -dx)):
                 lean = Position(tile.x + side_x, tile.y + side_y, tile.level)
@@ -399,7 +398,7 @@ class Sight:
                 if (
                     clear
                     and self._grid.standable(lean)
-                    and abs(self._grid.step_between(tile, lean)) <= EASY_STEP
+                    and abs(self._grid.step_between(tile, lean)) <= rules.easy_step
                     and lean not in points
                 ):
                     points.append(lean)
@@ -458,12 +457,13 @@ class Sight:
         return bool(self._slices.get(height, 0) >> bit & 1)
 
     def _shattering_on(self, edge: Edge, height: int) -> Iterable[int]:
-        """List the glass walls on an edge at a height. They are as tall as a high wall."""
+        """List the glass walls on an edge at a height. They all have the same height."""
+        glass_height = self._grid.rules.glass_height
         for level in range(self._grid.levels):
             there = edge._replace(level=level)
             barrier = self._grid.barriers.get(there)
             surface = self._grid.surface_at(there) if barrier else None
-            if barrier and surface is not None and surface <= height < surface + HIGH:
+            if barrier and surface is not None and surface <= height < surface + glass_height:
                 owners = (self._grid.obstacles[owner] for owner in barrier.owners)
                 yield from (one.id for one in owners if one.glass and not one.height)
 
