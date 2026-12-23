@@ -277,6 +277,10 @@ impl<'battle> View<'battle> {
 
 /// List what is in one sorted list and not in another one.
 fn missing_from(other: &[Position], tiles: &[Position]) -> Vec<Position> {
-    let is_missing = |tile: &&Position| other.binary_search(tile).is_err();
+    let mut others = other.iter().peekable();
+    let is_missing = |tile: &&Position| {
+        while others.next_if(|known| known < tile).is_some() {}
+        others.next_if_eq(tile).is_none()
+    };
     tiles.iter().filter(is_missing).copied().collect()
 }
