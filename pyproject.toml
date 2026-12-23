@@ -53,7 +53,7 @@ ignore = [
 convention = "pep257"
 
 [tool.pyright]
-include = ["src", "tests"]
+include = ["src", "tests", "check.py"]
 pythonVersion = "3.15"
 typeCheckingMode = "strict"
 venvPath = "."

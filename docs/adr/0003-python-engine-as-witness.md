@@ -16,7 +16,7 @@ has to come out the same.
 - Given the same setup and orders, both engines MUST produce the same events, in the same
   order and with the same numbers.
 - A change to the rules MUST reach both engines in the same commit.
-- `./check.ps1` MUST compare the two engines, and MUST fail when they disagree.
+- `check.py` MUST compare the two engines, and MUST fail when they disagree.
 - A difference MUST be fixed or explained before a push. Neither engine is right by
   default: the written rules decide, and the wrong engine is fixed.
 - The faster engine MAY add things that do not change an event, such as other ways to

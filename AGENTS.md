@@ -22,7 +22,7 @@ folder keeps its older name, `XSpired`.
 - Cards MUST be worked in the board's triage order, which `localswim card
   triage-order` prints. A card moves to In Progress when someone starts it, and
   to Ready For Review when Terry can try it.
-- `./check.ps1` runs every linter, type checker and test. It MUST pass before
+- `uv run check.py` runs every linter, type checker and test. It MUST pass before
   a push. [ADR0001](docs/adr/0001-strict-sane-linting.md) sets how strict the
   tools are.
 - `./play.ps1` serves a finished build of the viewer, so that work in progress
@@ -55,7 +55,7 @@ folder keeps its older name, `XSpired`.
 - The Python engine MUST stay up to date after the faster wave 2 engine arrives, as
   a witness. Both engines MUST produce the same events from the same setup and
   orders. A change to the rules MUST reach both in the same commit, and
-  `./check.ps1` MUST fail when they disagree
+  `check.py` MUST fail when they disagree
   ([ADR0003](docs/adr/0003-python-engine-as-witness.md)).
 - A computer-controlled squad MUST use only what its own side knows.
 - What a person is sent MUST come from `Battle.known`, which holds only what
