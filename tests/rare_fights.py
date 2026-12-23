@@ -3,13 +3,15 @@
 from collections.abc import Iterator, Sequence
 from dataclasses import replace
 
-from helpers import crate, door, field, ground, pane, unit, wall
+from helpers import crate, door, field, ground, pane, unit, wall, with_tiles
 from landscapes import with_floors
 from test_collapse import TARGET, THROWER, alien, roof, soldier, village
 from test_doors import DOOR, EAST, FAR_EAST, WEST, divided
 from test_floors import FLAT_HOUSE, FOOT, LOWER, STAIRS_UP_AND_UP, TOP, UPPER, around
 from test_heights import land_data
 from test_memory import WALL
+from xpired.dice import Dice
+from xpired.drawing import ROOF
 from xpired.events import (
     FORMAT,
     BattleStarted,
@@ -30,17 +32,22 @@ from xpired.map_data import (
     HIGH,
     LOW,
     NORTH_EDGE,
+    STOREY,
     UNBREAKABLE,
     WEST_EDGE,
     Edge,
     MapData,
     ObstacleData,
     Position,
+    Structure,
+    Tile,
 )
 from xpired.rules import RULES, Rules
 from xpired.weapons import AUTOCANNON, FRAG, SNIPER_RIFLE
 
 type RareFight = tuple[str, BattleStarted, Sequence[Order]]
+
+SEED = 1
 
 # Every shot hits, also on overwatch.
 SURE = replace(RULES, lowest_chance=100, highest_chance=100)
@@ -53,7 +60,7 @@ def _setup(
     data: MapData, *units: UnitSetup, max_turns: int = 6, rules: Rules = RULES
 ) -> BattleStarted:
     return BattleStarted(
-        format=FORMAT, seed=1, max_turns=max_turns, rules=rules, map=data, units=units
+        format=FORMAT, seed=SEED, max_turns=max_turns, rules=rules, map=data, units=units
     )
 
 
@@ -61,6 +68,7 @@ def rare_fights() -> Iterator[RareFight]:
     """List battles, each with a name and the orders it starts with. All of them are allowed."""
     yield from _doors()
     yield from _collapses()
+    yield from _landings()
     yield from _cover()
     yield from _glass()
     yield from _explosions()
@@ -179,6 +187,45 @@ def _collapses() -> Iterator[RareFight]:
     )
 
 
+def _landings() -> Iterator[RareFight]:
+    # Only the top floor falls. Its people stay on the floor below it, however far the free tile is,
+    # and do not drop to the ground right under them.
+    terrace = tuple(Position(x, y, 1) for x in (6, 7, 8) for y in (4, 5))
+    data = field(wall(1, Edge(6, 5, 0, WEST_EDGE), HIGH), roof=terrace)
+    top = Tile(7, 5, 2, ROOF, 2 * STOREY)
+    building = Structure(
+        name="Hut on a terrace",
+        tiles=(top.position,),
+        obstacles=(),
+        links=(),
+        supports=(1,),
+        needs=1,
+    )
+    data = replace(data, tiles=(*data.tiles, top), structures=(building,))
+    yield (
+        "somebody lands beside a tile that is taken",
+        _setup(data, THROWER, alien(top.position, hp=9), alien(roof(7, 5), 8, hp=9)),
+        [ThrowGrenade(1, ground(5, 5)), EndTurn(), EndTurn()],
+    )
+    # Nobody sees that the one on the roof cannot land right below, because somebody is there.
+    yield (
+        "somebody falls out of sight onto a tile that is taken",
+        _setup(
+            village(4),
+            replace(THROWER, sight=5),
+            replace(soldier(ground(14, 5), 2), sight=5),
+            alien(roof(10, 5), hp=9),
+            alien(ground(10, 5), 8, hp=9),
+        ),
+        [
+            ThrowGrenade(1, TARGET),
+            Move(2, tuple(ground(14, y) for y in (6, 7, 8, 9, 10))),
+            EndTurn(),
+            EndTurn(),
+        ],
+    )
+
+
 def _cover() -> Iterator[RareFight]:
     """Let shots stop in every kind of cover, by chance and because a weapon tears it down."""
     beside = Edge(6, 5, 0, WEST_EDGE)
@@ -201,6 +248,23 @@ def _cover() -> Iterator[RareFight]:
         )
         poor = _setup(field(replace(obstacle, cover=10)), gunner, rifleman, target, rules=SURE)
         yield f"poor cover behind {name}", poor, [Shoot(1, 9), Shoot(2, 9)]
+    # The first roll is exactly the last one that hits the cover.
+    exact = replace(crate(1, 5, 5, LOW, hp=9), cover=Dice(SEED).roll(1, 100))
+    yield (
+        "a shot that just hits the cover",
+        _setup(field(exact), gunner, target, rules=UNSURE),
+        [Shoot(1, 9)],
+    )
+    # Two crates protect equally well, and the one in the north comes first.
+    corner = field(crate(2, 6, 4, LOW, hp=30), crate(1, 7, 5, LOW, hp=30))
+    northeast = replace(gunner, position=ground(10, 1))
+    yield "two equal crates", _setup(corner, northeast, target), [Shoot(1, 9)]
+    # A step in the ground protects as well as the bars on top of it, and it comes first.
+    bars = field(wall(1, Edge(6, 5, 0, WEST_EDGE), 0, hp=30))
+    ledge = with_tiles(bars, lambda tile: tile._replace(height=4 if tile.x > 5 else 0))
+    above = replace(gunner, position=ground(9, 5))
+    below = alien(ground(5, 5), hp=30)
+    yield "bars on a ledge", _setup(ledge, above, below), [Shoot(1, 9)]
     blank = " " * 11
     ditch = land_data(["++-++"], [blank, "     C     ", blank])
     yield (
@@ -327,6 +391,14 @@ def _land() -> Iterator[RareFight]:
     yield (
         "a target that only a teammate sees",
         _setup(field(), sniper, soldier(ground(9, 11), 2), alien(ground(10, 10), hp=30)),
+        [Shoot(1, 9)],
+    )
+
+    # The target is exactly as far away as the weapon reaches.
+    just = replace(sniper, weapon=replace(SNIPER_RIFLE, reach=10))
+    yield (
+        "a target at the end of the reach",
+        _setup(field(), just, soldier(ground(8, 9), 2), alien(ground(8, 6), hp=30)),
         [Shoot(1, 9)],
     )
 
