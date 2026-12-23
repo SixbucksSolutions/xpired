@@ -298,9 +298,18 @@ class Bot:
             )
             return nearest, "Heading for an enemy's last known position"
         search = [_open_tile_near(view.map, tile) for tile in self._search]
-        unseen = [tile for tile in search if tile not in view.sight]
-        # Start with places nobody has looked at, then the ones seen longest ago.
-        goal = min(unseen, key=lambda tile: view.last_seen.get(tile, -1), default=search[0])
+        known = view.sight | view.last_seen.keys()
+        goal = next((tile for tile in search if tile not in known), None)
+        if goal is None:
+            # Whoever is left hides somewhere else, maybe upstairs. Start with places nobody has
+            # looked at, then the ones seen longest ago, and take the closest of them.
+            ways = view.map.paths.reach(unit.position)
+            unseen = (tile for tile in ways if tile not in view.sight)
+            goal = min(
+                unseen,
+                key=lambda tile: (view.last_seen.get(tile, -1), ways[tile][0], tile),
+                default=search[0],
+            )
         return goal, "Searching for the enemy"
 
 
