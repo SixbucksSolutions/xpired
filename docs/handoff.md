@@ -15,8 +15,8 @@ Delete this file when what it says is done or has moved to a better place.
 Terry has approved stairs (#53), the five fixes to shots, grenades and memory (#67), and Rust for the
 next engine (#22). "Rust Engine Feature-Complete" (#71) is in Ready For Review. The Rust engine makes
 every map, plays by every rule and has the bots, and `check.py` compares all of it with the Python
-engine. What it does not have is a server for the browser viewer, and saving and loading files. There
-is no card for those yet. The only other branch is `p2/shards`, described under Paused.
+engine. What it does not have is a server for the browser viewer, and saving and loading files. That
+is #74, in Backlog. The only other branch is `p2/shards`, described under Paused.
 
 Recordings are in format 14, and new battles start with version 3 of the rules.
 
@@ -24,6 +24,9 @@ Recordings are in format 14, and new battles start with version 3 of the rules.
 
 Nothing starts until Terry says so.
 
+- **Pick up here:** Terry was asked what comes after the Rust engine, and has not chosen yet. The two
+  suggestions are playing in the browser with the Rust engine (#74, P3) and better maps (#73, P2).
+  No work is in progress.
 - The cards in Ready For Work are his preparation. An architect MUST NOT start one because it is
   there. #64, #65, #66 and #72 are about speed, and the Rust engine is ready for them now.
 - When the two engines differ by a single byte, stop, find out which one is right, and make both
@@ -134,6 +137,8 @@ What the cards and decisions already say is not repeated here.
 - Both engines share a small mistake. When a wall that has no ground on either side is destroyed,
   its edge still blocks sight as if ground were there. `tests/slow_sight.py` has it right. None of
   1,500 generated maps has such a wall, so it matters only once places have holes in the ground.
+- In Rust, working out the view from every tile takes about 42 ms. It took about 36 ms before thrown
+  arcs were added. Nobody has looked into why, and it belongs with #65.
 - Woods in the outback never get the name "among the gum trees", because that takes two of them and
   the theme allows one.
 - Bots know how to use stairs but seldom do. In 600 battles they climbed or went down 7 times.
