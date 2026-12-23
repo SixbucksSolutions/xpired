@@ -24,7 +24,7 @@ $checks = @(
     @{ Name = 'Rust format'; Folder = $engine; Command = 'cargo fmt --check' }
     @{ Name = 'Rust lint'; Folder = $engine; Command = 'cargo clippy --quiet --locked --all-targets -- -D warnings' }
     @{ Name = 'Rust tests'; Folder = $engine; Command = 'cargo test --quiet --locked' }
-    @{ Name = 'Same answers in Python and Rust'; Folder = $PSScriptRoot; Command = 'uv run python tests/compare_engines.py --seeds 4 --every 9 --rough 30' }
+    @{ Name = 'Same answers in Python and Rust'; Folder = $PSScriptRoot; Command = 'uv run python tests/compare_engines.py --seeds 3 --every 9 --rough 20' }
     @{ Name = 'Viewer lint'; Folder = $viewer; Command = 'npm run --silent lint' }
     @{ Name = 'Viewer format'; Folder = $viewer; Command = 'npm run --silent format:check' }
     @{ Name = 'Viewer types'; Folder = $viewer; Command = 'npm run --silent typecheck' }

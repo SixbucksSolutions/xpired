@@ -36,7 +36,9 @@ from xpired.dice import MAX_SEED, Dice
 from xpired.map_data import (
     DIRECTIONS,
     LOW,
+    NORTH_EDGE,
     UNBREAKABLE,
+    WEST_EDGE,
     Edge,
     MapData,
     Position,
@@ -133,8 +135,12 @@ class Judge:
     def ask_everything(self, dice: Dice, every: int = 1, radius: int = SIGHT) -> None:
         """Ask about each tile somebody can stand on, or only about some of them."""
         paths, sight = self.map.paths, self.map.sight
+        self._count_floors()
         everywhere = sorted(self.map.tiles)
-        starts = [tile for tile in everywhere if self.map.standable(tile)][::every]
+        starts = [tile for tile in everywhere if self.map.standable(tile)]
+        # Stairs and ladders are rare, so both of their ends are always asked about.
+        ends = {end for link in self.map.links for end in (link.a, link.b)}
+        starts = [at for number, at in enumerate(starts) if number % every == 0 or at in ends]
 
         def pick(tiles: list[Position]) -> Position:
             return tiles[dice.roll(0, len(tiles) - 1)]
@@ -157,12 +163,29 @@ class Judge:
         for pair, line in zip(pairs, lines, strict=True):
             self._count_leaning(pair, line)
 
+    def _count_floors(self) -> None:
+        grid = self.map
+        above = range(2, grid.levels)
+        COVERED["A map had floors on level 2"] += grid.levels > 2
+        COVERED["A map had floors on level 3 or higher"] += grid.levels > 3
+        for edge in grid.barriers:
+            beside = Position(edge.x, edge.y, edge.level)
+            before = beside._replace(
+                x=edge.x - (edge.axis == WEST_EDGE), y=edge.y - (edge.axis == NORTH_EDGE)
+            )
+            if beside not in grid.tiles and before not in grid.tiles:
+                COVERED["A wall stood beside a hole"] += 1
+                COVERED["A wall stood beside a hole on level 2 or higher"] += edge.level in above
+
     def _count_steps(self, start: Position, neighbors: list[Position]) -> None:
         grid = self.map
         COVERED["Somebody stood on a slope"] += grid.tiles[start].rise > 0
         COVERED["Somebody stood on level 1"] += start.level == 1
         COVERED["Somebody stood on level 2 or higher"] += start.level > 1
-        COVERED["A link was a step"] += any(start in (link.a, link.b) for link in grid.links)
+        for link in grid.links:
+            if start in (link.a, link.b):
+                is_stairs = any(grid.tiles[end].rise for end in (link.a, link.b))
+                COVERED["Stairs led to a floor" if is_stairs else "A ladder was a step"] += 1
         for tile in neighbors:
             dx, dy = tile.x - start.x, tile.y - start.y
             if tile.level == start.level and abs(dx) + abs(dy) == 1:
@@ -222,7 +245,12 @@ COVERED = dict.fromkeys(
         "Somebody stood on a slope",
         "Somebody stood on level 1",
         "Somebody stood on level 2 or higher",
-        "A link was a step",
+        "A map had floors on level 2",
+        "A map had floors on level 3 or higher",
+        "A wall stood beside a hole",
+        "A wall stood beside a hole on level 2 or higher",
+        "A ladder was a step",
+        "Stairs led to a floor",
         "A step went over an obstacle",
         "A step went over rubble",
         "A step went up or down a ledge",

@@ -95,11 +95,12 @@ impl Spot {
     }
 }
 
-/// What is on an edge of one level, where at least one of the two tiles exists.
+/// What is on an edge of one level, where there is a tile beside it or a wall beside a hole.
 #[derive(Clone, Copy, Debug)]
 pub struct Side {
     pub level: i32,
-    /// How high the ground or floor is there: the higher of its two sides.
+    /// How high the ground or floor is there: the higher of its two sides. Beside a hole, this is
+    /// how high the wall stands.
     pub surface: i32,
     /// How far apart the two surfaces are, and 0 when there is only one.
     pub step: i32,
@@ -288,7 +289,7 @@ impl Grid {
         &sides.items[sides.range(edge.x, edge.y)]
     }
 
-    /// Return what is on an edge, or None when there is no tile beside it.
+    /// Return what is on an edge, or None when there is neither a tile nor a wall.
     #[must_use]
     pub fn side(&self, edge: Edge) -> Option<Side> {
         self.sides(edge)
@@ -383,7 +384,46 @@ impl Grid {
                 add(after, spot.toward((dx, dy)), None);
             }
         }
+        found.extend(self.find_walls_beside_holes(axis));
         Columns::new(self.width + 1, self.height + 1, found)
+    }
+
+    /// List the edges that have a wall and no tile on either side, such as those above stairs.
+    ///
+    /// A wall there stands at the height of the nearest tile of its level that does not slope. Of
+    /// two that are equally near, the one whose position comes first counts.
+    fn find_walls_beside_holes(&self, axis: usize) -> Vec<(Position, Side)> {
+        let edges: BTreeSet<Position> = self
+            .obstacles
+            .values()
+            .flat_map(|obstacle| &obstacle.edges)
+            .filter(|(edge, foot)| edge.axis == axis && foot.is_none())
+            .map(|&(edge, _)| Position {
+                x: edge.x,
+                y: edge.y,
+                level: edge.level,
+            })
+            .collect();
+        let (dx, dy) = if axis == WEST_EDGE { (1, 0) } else { (0, 1) };
+        edges
+            .into_iter()
+            .filter(|&at| self.spot(at).is_none() && self.spot(at.beside(-dx, -dy)).is_none())
+            .filter_map(|at| {
+                let nearest = self
+                    .spots()
+                    .iter()
+                    .map(|spot| &spot.tile)
+                    .filter(|tile| tile.at.level == at.level && tile.rise == 0)
+                    .min_by_key(|tile| (tile.at.x - at.x).pow(2) + (tile.at.y - at.y).pow(2))?;
+                let side = Side {
+                    level: at.level,
+                    surface: nearest.height,
+                    step: 0,
+                    barrier: None,
+                };
+                Some((at, side))
+            })
+            .collect()
     }
 
     fn connect_links(&mut self) {

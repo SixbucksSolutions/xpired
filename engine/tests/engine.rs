@@ -242,6 +242,33 @@ fn a_building_that_falls_takes_its_roof_and_its_ladder_along() {
 }
 
 #[test]
+fn a_wall_beside_a_hole_is_as_high_as_the_nearest_level_tile() {
+    // The wall is on the edge between two holes. The nearest tile slopes, so the next one counts.
+    let high_wall = obstacle(1, HIGH, ("edge", json!([3, 0, 1, WEST_EDGE])));
+    let mut map = field(6, 1, &[high_wall]);
+    if let Some(tiles) = map["tiles"].as_array_mut() {
+        tiles.push(json!([0, 0, 1, ".", 12, 0, 0]));
+        tiles.push(json!([1, 0, 1, ".", 8, 1, 4]));
+        tiles.push(json!([5, 0, 1, ".", 10, 0, 0]));
+    }
+    let edge = Edge {
+        x: 3,
+        y: 0,
+        level: 1,
+        axis: WEST_EDGE,
+    };
+    let mut house = grid(map);
+    let surface = |built: &Grid| built.side(edge).map(|side| side.surface);
+    assert_eq!(surface(&house), Some(10));
+    let upstairs = |x| Position { x, y: 0, level: 1 };
+    // The wall is in the way upstairs, and not for people below it.
+    assert!(!sees(&house, upstairs(0), upstairs(5)));
+    assert!(sees(&house, at(0, 0), at(5, 0)));
+    assert!(house.destroy(1));
+    assert!(sees(&house, upstairs(0), upstairs(5)));
+}
+
+#[test]
 fn a_bad_map_is_an_error_that_says_what_is_wrong() {
     type Change = fn(&mut Value);
     let changes: [(Change, &str); 9] = [
