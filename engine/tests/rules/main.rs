@@ -7,6 +7,7 @@
     reason = "A test reads best with plain names, and has to stop when its own setup is wrong"
 )]
 
+mod bots;
 mod choices;
 mod collapse;
 mod cover;

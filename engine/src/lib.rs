@@ -7,6 +7,7 @@
 //! [`rules`] keep every later sum far from overflowing.
 
 pub mod battle;
+pub mod bots;
 pub mod choices;
 pub mod cover;
 pub mod data;

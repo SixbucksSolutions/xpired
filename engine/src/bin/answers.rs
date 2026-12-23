@@ -10,6 +10,7 @@ use std::io::{self, BufRead as _, Write as _};
 
 use serde::{Deserialize, Serialize};
 use xpired_engine::battle::Battle;
+use xpired_engine::bots::{CAREFUL, HUNTER, next_order, play};
 use xpired_engine::choices::{Blast, UnitChoices};
 use xpired_engine::dice::Dice;
 use xpired_engine::events::{Event, Order, Side};
@@ -75,10 +76,23 @@ enum Question {
     },
     /// What is everything like now?
     State,
+    /// What would a bot order the active side to do now?
+    BotOrder {
+        temper: TemperName,
+    },
+    /// Let two bots play the battle to its end. What happened from the start on?
+    Play,
     /// How does the battle for this seed start?
     NewBattle {
         seed: u32,
     },
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum TemperName {
+    Careful,
+    Hunter,
 }
 
 #[derive(Serialize)]
@@ -95,6 +109,7 @@ enum Answer {
     Choices(Vec<UnitChoices>),
     Blast(Blast),
     State(Box<State>),
+    BotOrder { order: Order, why: String },
     Setup(Event),
     Error { error: String },
 }
@@ -237,6 +252,20 @@ fn answer(loaded: &mut Loaded, line: &str) -> Result<Answer, Box<dyn Error>> {
             }
         }
         Question::State => Answer::State(Box::new(state_of(loaded.battle()?))),
+        Question::BotOrder { temper } => {
+            let battle = loaded.battle()?;
+            let temper = match temper {
+                TemperName::Careful => CAREFUL,
+                TemperName::Hunter => HUNTER,
+            };
+            let (order, why) = next_order(&battle.view(battle.active()), &temper);
+            Answer::BotOrder { order, why }
+        }
+        Question::Play => {
+            let battle = loaded.battle()?;
+            play(battle)?;
+            Answer::Learned(learned_since(battle, [0; 3]))
+        }
         Question::NewBattle { seed } => Answer::Setup(new_battle(seed)?.into()),
     })
 }

@@ -164,8 +164,8 @@ Wave 2 is a rules engine in Rust
 ([ADR0007](docs/adr/0007-rust-for-the-wave-2-engine.md)). The proposal for wave 3
 is to draw the battle with Unreal Engine 5. Unreal would only send orders and show events, as
 the browser viewer does now, and the browser viewer stays. The rules of a battle
-exist in Rust already, in `engine`, and give the same events as the Python
-engine.
+and the computer-controlled squads exist in Rust already, in `engine`, and give the
+same events and orders as the Python engine.
 
 ## Design
 
