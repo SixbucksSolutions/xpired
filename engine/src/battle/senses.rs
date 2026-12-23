@@ -10,7 +10,7 @@ impl Referee<'_> {
     /// Work out what every team sees now, and tell it what changed.
     pub(super) fn refresh_sight(&mut self) {
         for team in self.battle.teams() {
-            let now = self.battle.state.battlefield.seen_by(team);
+            let now = self.battlefield().seen_by(team);
             self.change_sight(team, now);
             self.update_spotted(team);
         }
@@ -18,7 +18,7 @@ impl Referee<'_> {
 
     fn change_sight(&mut self, team: TeamId, now: Vec<Position>) {
         let time = self.battle.state.event_count;
-        let known = self.battle.state.battlefield.knowledge_mut(team);
+        let known = self.battlefield().knowledge_mut(team);
         let [gained, lost] = known.look(now, time);
         if !gained.is_empty() || !lost.is_empty() {
             self.record(Event::SightChanged {
@@ -30,12 +30,13 @@ impl Referee<'_> {
     }
 
     fn update_spotted(&mut self, team: TeamId) {
-        let enemies = self.battle.state.battlefield.enemy_units(team).into_iter();
+        let enemies = self.battle.state.battlefield.enemy_units(team);
         let enemies: Vec<(u32, Position)> = enemies
+            .into_iter()
             .map(|enemy| (enemy.id(), enemy.position()))
             .collect();
         for (unit, position) in enemies {
-            let known = self.battle.state.battlefield.knowledge_mut(team);
+            let known = self.battlefield().knowledge_mut(team);
             let news = if known.sees(position) {
                 known.locate(unit, position);
                 let is_new = known.spot(unit);
@@ -56,7 +57,7 @@ impl Referee<'_> {
             return;
         };
         for team in self.enemies_of(unit) {
-            let known = self.battle.state.battlefield.knowledge_mut(team);
+            let known = self.battlefield().knowledge_mut(team);
             if !known.spotted().contains(&unit) {
                 known.locate(unit, at);
                 self.record(Event::UnitRevealed { team, unit, at });
@@ -144,6 +145,7 @@ impl Referee<'_> {
         numbers.sort_unstable();
         numbers
     }
+
     /// Describe an enemy as it is when a team spots it.
     fn sighting(&self, team: TeamId, enemy: &Unit) -> Event {
         let mut setup = enemy.setup().clone();

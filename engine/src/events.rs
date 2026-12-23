@@ -1,6 +1,6 @@
 //! The orders that go into a battle and the events that come out.
 //!
-//! Their JSON is the one that the Python engine has, apart from what `recordings` adds to it.
+//! Their JSON is the one that the Python sim engine has, apart from what `recordings` adds to it.
 //! `src/xpired/events.py` has the same types, and says "side" where a team is meant here.
 
 use std::collections::BTreeMap;
@@ -83,7 +83,7 @@ pub struct UnitSetup {
 
 /// Everything a battle starts with.
 ///
-/// The first event of a battle holds it, and the Python engine calls it `BattleStarted` too.
+/// The first event of a battle holds it, and the Python sim engine calls it `BattleStarted` too.
 /// `Event::from` makes that event.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -230,7 +230,7 @@ pub enum Event {
     /// A building lost too many of its supports, so it is about to collapse.
     ///
     /// `building` is its number, counted from 0 in the map's list. It comes down at the end of the
-    /// next turn of `team`, which is the team that did not cause it.
+    /// next turn of `team`, which is the last one before the team that caused it has another turn.
     BuildingWeakened {
         building: usize,
         #[serde(rename = "side")]

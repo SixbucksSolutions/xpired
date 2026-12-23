@@ -3,6 +3,7 @@
 use crate::events::{EndReason, Event, Order, Outcome, TeamId};
 
 use super::Battle;
+use super::battlefield::Battlefield;
 use super::battlefield::unit::Unit;
 
 /// Whoever changes a battle, and writes down everything that comes of one order.
@@ -38,6 +39,10 @@ impl<'battle> Referee<'battle> {
         self.outcome
     }
 
+    pub(super) const fn battlefield(&mut self) -> &mut Battlefield {
+        &mut self.battle.state.battlefield
+    }
+
     fn start_turn(&mut self) {
         let team = self.battle.team_moving();
         self.record(Event::TurnStarted {
@@ -45,13 +50,13 @@ impl<'battle> Referee<'battle> {
             team,
         });
         let actions = self.battle.grid().rules().actions_per_turn;
-        let battlefield = &mut self.battle.state.battlefield;
+        let battlefield = self.battlefield();
         battlefield.change_all(team, |unit| unit.start_turn(actions));
     }
 
     pub(super) fn end_turn(&mut self) {
         let team = self.battle.team_moving();
-        let battlefield = &mut self.battle.state.battlefield;
+        let battlefield = self.battlefield();
         battlefield.change_all(team, Unit::use_all_actions);
         let (next, first) = (battlefield.team_after(team), battlefield.first_team());
         self.collapse_buildings();

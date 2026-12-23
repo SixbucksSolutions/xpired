@@ -66,7 +66,7 @@ impl fmt::Debug for Enemy<'_> {
 /// Everything that one team can base a decision on.
 ///
 /// A bot gets this and nothing else. It holds the team's own units and the enemies in view, and
-/// nothing in it leads to anybody else. Both teams know the map and which buildings are about to
+/// nothing in it leads to anybody else. All teams know the map and which buildings are about to
 /// fall. This does not compile, because the battle and its units are out of reach:
 ///
 /// ```compile_fail,E0616

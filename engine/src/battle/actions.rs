@@ -14,39 +14,30 @@ impl Referee<'_> {
     pub(super) fn carry_out(&mut self, order: Order) {
         match order {
             Order::Move { unit, path } => {
-                self.battle
-                    .state
-                    .battlefield
-                    .change(unit, Unit::use_one_action);
+                self.battlefield().change(unit, Unit::use_one_action);
                 self.walk(unit, &path);
             }
             Order::Shoot { unit, target } => {
-                self.battle
-                    .state
-                    .battlefield
-                    .change(unit, Unit::use_all_actions);
+                self.battlefield().change(unit, Unit::use_all_actions);
                 self.fire(unit, target, false);
             }
             Order::ThrowGrenade { unit, at } => self.throw(unit, at),
             Order::Overwatch { unit } => {
-                self.battle.state.battlefield.change(unit, |unit| {
+                self.battlefield().change(unit, |unit| {
                     unit.use_all_actions();
                     unit.go_on_overwatch();
                 });
                 self.record(Event::OverwatchSet { unit });
             }
             Order::Reload { unit } => {
-                self.battle.state.battlefield.change(unit, |unit| {
+                self.battlefield().change(unit, |unit| {
                     unit.use_one_action();
                     unit.reload();
                 });
                 self.record(Event::Reloaded { unit });
             }
             Order::UseDoor { unit, door } => {
-                self.battle
-                    .state
-                    .battlefield
-                    .change(unit, Unit::use_one_action);
+                self.battlefield().change(unit, Unit::use_one_action);
                 self.use_door(unit, door);
             }
             Order::EndTurn {} => self.end_turn(),
@@ -69,11 +60,11 @@ impl Referee<'_> {
                 return;
             }
             // Somebody unseen can be in the way.
-            if !self.battle.state.battlefield.move_unit(unit, step) {
+            if !self.battlefield().move_unit(unit, step) {
                 return;
             }
             for enemy in self.enemies_of(unit) {
-                let known = self.battle.state.battlefield.knowledge_mut(enemy);
+                let known = self.battlefield().knowledge_mut(enemy);
                 if known.spotted().contains(&unit) {
                     // Whoever watches this step knows where it leads, even if that is out of sight.
                     known.locate(unit, step);
@@ -99,7 +90,7 @@ impl Referee<'_> {
             .collect();
         for watcher in watchers {
             if self.battle.can_target(watcher, unit) {
-                let battlefield = &mut self.battle.state.battlefield;
+                let battlefield = self.battlefield();
                 battlefield.change(watcher, Unit::end_overwatch);
                 self.fire(watcher, unit, true);
                 if self.battle.unit(unit).is_none() {
@@ -121,7 +112,7 @@ impl Referee<'_> {
             .collect();
         let is_taken = |space| others.iter().any(|&(_, position)| position == space);
         if self.battle.grid().can_swing(door, is_taken)
-            && let Some(is_open) = self.battle.state.battlefield.use_door(door)
+            && let Some(is_open) = self.battlefield().use_door(door)
         {
             self.record(Event::DoorUsed {
                 unit,
@@ -148,7 +139,7 @@ impl Referee<'_> {
     ///
     /// A shot on overwatch is never critical and does not roll for that.
     fn fire(&mut self, unit: u32, target: u32, is_reaction: bool) {
-        let battlefield = &mut self.battle.state.battlefield;
+        let battlefield = self.battlefield();
         battlefield.change(unit, Unit::use_one_shot);
         let (Some(shooter), Some(enemy)) = (self.battle.unit(unit), self.battle.unit(target))
         else {
@@ -217,7 +208,7 @@ impl Referee<'_> {
             return;
         };
         let glass = glass_in_the_way(self.battle.grid(), thrower.position(), at);
-        self.battle.state.battlefield.change(unit, |unit| {
+        self.battlefield().change(unit, |unit| {
             unit.use_all_actions();
             unit.use_one_grenade();
         });

@@ -1,9 +1,9 @@
-//! The recordings of the Python engine, one event in JSON on each line.
+//! The recordings of the Python sim engine, one event in JSON on each line.
 //!
 //! The first event holds the whole setup, and every order is recorded too, so a recording is enough
 //! to run the battle again. `src/xpired/events.py` has the same types. Two events have something in
-//! them that the ones of this engine do not: the first one starts with the format, and each order
-//! comes with the reason that a bot had for it.
+//! them that the ones here do not: the first one starts with the format, and each order comes with
+//! the reason that a bot had for it.
 
 use std::borrow::Cow;
 
@@ -14,7 +14,7 @@ use crate::events::{BattleSetup, Event, Order, Outcome, TeamId, UnitSetup};
 use crate::map_data::MapData;
 use crate::rules::Rules;
 
-/// The version of the recordings that this engine reads and writes.
+/// The version of the recordings that this sim engine reads and writes.
 pub const FORMAT: u32 = 14;
 
 /// What it takes to run a recorded battle again.
@@ -29,7 +29,7 @@ pub struct Recording {
 /// What came of an order, and why it was given. The start of a battle has no reason.
 pub type Step = (Outcome, String);
 
-/// An event as the Python engine writes it.
+/// An event as the Python sim engine writes it.
 #[derive(Clone, Debug)]
 pub struct RecordedEvent<'event> {
     pub event: Cow<'event, Event>,

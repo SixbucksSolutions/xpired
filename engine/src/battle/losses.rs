@@ -1,11 +1,11 @@
 //! What breaks, what falls down and who gets hurt.
 
-use super::terrain_grid::{Building, Obstacle, PendingCollapse};
 use crate::events::{EndReason, Event};
 use crate::map_data::UNBREAKABLE;
 
 use super::battlefield::Landing;
 use super::referee::Referee;
+use super::terrain_grid::{Building, Obstacle, PendingCollapse};
 
 /// What damage did to one obstacle.
 pub(super) struct Damage {
@@ -23,7 +23,7 @@ impl Referee<'_> {
         for &obstacle in obstacles {
             let there = self.battle.grid().obstacle(obstacle);
             if there.is_some_and(|there| there.data().toughness <= breaks)
-                && let Some(hp) = self.battle.state.battlefield.damage(obstacle, amount)
+                && let Some(hp) = self.battlefield().damage(obstacle, amount)
             {
                 damage.push(Damage {
                     obstacle,
@@ -64,7 +64,7 @@ impl Referee<'_> {
     }
 
     fn warn_of_collapse(&mut self, by: u32) {
-        let battlefield = &mut self.battle.state.battlefield;
+        let battlefield = self.battlefield();
         let Some(cause) = battlefield.team_of(by) else {
             return;
         };
@@ -98,7 +98,7 @@ impl Referee<'_> {
     /// Bring down one building. People on its upper floors fall, and then those who had a floor or
     /// a roof above them are hurt by it.
     fn collapse(&mut self, building: usize) {
-        let Some(collapse) = self.battle.state.battlefield.collapse(building) else {
+        let Some(collapse) = self.battlefield().collapse(building) else {
             return;
         };
         let (rubble, by) = (collapse.rubble, collapse.caused_by);
@@ -120,18 +120,14 @@ impl Referee<'_> {
     /// Take health from a unit, unless it is dead already. Once it dies, its enemies forget where it
     /// was.
     pub(super) fn hurt(&mut self, unit: u32, amount: i32, by: u32) {
-        let Some(hp) = self.battle.state.battlefield.hurt(unit, amount) else {
+        let Some(hp) = self.battlefield().hurt(unit, amount) else {
             return;
         };
         self.record(Event::UnitDamaged { unit, amount, hp });
         if hp == 0 {
             self.record(Event::UnitKilled { unit, by });
             for enemy in self.enemies_of(unit) {
-                self.battle
-                    .state
-                    .battlefield
-                    .knowledge_mut(enemy)
-                    .forget(unit);
+                self.battlefield().knowledge_mut(enemy).forget(unit);
             }
         }
     }
@@ -139,11 +135,11 @@ impl Referee<'_> {
     /// End the battle if fewer than two teams have somebody left. Otherwise, see what the dead no
     /// longer see.
     pub(super) fn after_losses(&mut self) {
-        if let [_, _, ..] = self.battle.teams_left().as_slice() {
-            self.refresh_sight();
+        let left = self.battle.teams_left();
+        if left.len() < 2 {
+            self.end(left.first().copied(), EndReason::Eliminated);
         } else {
-            let winner = self.battle.teams_left().first().copied();
-            self.end(winner, EndReason::Eliminated);
+            self.refresh_sight();
         }
     }
 }

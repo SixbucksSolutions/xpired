@@ -134,7 +134,7 @@ impl Battle {
     /// Run a battle again from its setup and orders.
     ///
     /// It returns what happened at the start and after each order, one after the other. That is what
-    /// this engine makes of them. Whether it is the same as before is for the caller to compare.
+    /// this sim engine makes of them. The caller can compare it with what happened before.
     ///
     /// # Errors
     ///

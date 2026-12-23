@@ -1,7 +1,7 @@
 //! Where a battle happens: the ground, and everybody on it.
 //!
-//! Every unit is alive and on exactly one tile. Only the code in here can move one or take its health,
-//! so nothing else can break that.
+//! Every unit is alive and on exactly one tile. Only the code in here can move one or take its
+//! health, so nothing else can break that.
 
 mod team;
 pub mod unit;

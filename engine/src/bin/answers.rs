@@ -340,7 +340,7 @@ fn state_of(battle: &Battle) -> State {
         }
     };
     State {
-        // The Python engine leaves the number as it is when time has run out.
+        // The Python sim engine leaves the number as it is when time has run out.
         turn: battle.turn().min(battle.setup().max_turns),
         active: battle.team_moving(),
         units,
