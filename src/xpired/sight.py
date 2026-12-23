@@ -255,11 +255,14 @@ class Sight:
         around = ((0, 0), *DIRECTIONS, *DIAGONALS)
         for at, tile in tiles.items():
             x, y, level = at
-            # Ground counts only next to a floor, where a line could slip through between them.
+            # Ground counts only next to a floor or a slope, where a line could slip through between
+            # the two.
             if not level and not any(
                 (x + dx, y + dy, on) in tiles for dx, dy in around for on in upper
             ):
-                continue
+                near = (tiles.get(Position(x + dx, y + dy, 0)) for dx, dy in around)
+                if not any(ground and ground.rise for ground in near):
+                    continue
             if tile.rise:
                 self._slopes.setdefault((x, y), []).append((level, tile))
             slices = self._slope_slices if tile.rise else self._slices

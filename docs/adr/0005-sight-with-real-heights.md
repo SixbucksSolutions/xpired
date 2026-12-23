@@ -22,6 +22,8 @@ The heights in this section are those of the first set of rules. Each battle sav
   they meet.
 - **Floors** above the ground are thin. A line is blocked when it goes through one, and also
   when it goes through exactly where two surfaces of the same height meet.
+- A line that goes exactly through the point where two **slopes** meet is blocked when it is above one
+  of them and below the other. That goes for the ground too.
 - **Obstacles** block a line up to their top. One on an edge stands on the higher of the two
   surfaces of its level. Beside a hole in a floor, such as the one above some stairs, there is none.
   Then it is as high as the wall next to it: it stands at the height of the nearest tile of its level
