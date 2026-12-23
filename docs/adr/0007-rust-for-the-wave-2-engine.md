@@ -10,8 +10,8 @@ Which language should the engine of wave 2 be written in, and which parts of it 
 
 ## Decision
 
-Rust. One library in [`engine`](../../engine) holds all the rules. Unreal calls it through a thin C++
-layer, and a small server gives the browser viewer the same messages.
+Rust. One library in [`engine`](../../engine) holds all the rules. Unreal calls it through a thin
+C++ layer, and a small server gives the browser viewer the same messages.
 
 - The library MUST NOT open files, read a clock, use a network or draw anything. Programs around it
   do that.
@@ -23,8 +23,8 @@ layer, and a small server gives the browser viewer the same messages.
 - Only the engine's own functions MUST be able to change the state of a battle.
 - The engine SHOULD work an answer out again instead of remembering it. Where a measurement shows
   that it has to remember one, a test MUST compare every remembered answer with a fresh one.
-- Before writing a part, look for a crate, and add it to the table below with the reason for
-  taking it or not.
+- Before writing a part, look for a crate, and add it to the table below with the reason for taking
+  it or not.
 
 ## What was tested
 
@@ -34,6 +34,12 @@ follows each line of sight from tile to tile, as the rules in
 engine. [`compare_engines.py`](../../tests/compare_engines.py) asks both engines the same questions.
 
 @@RESULT@@
+
+The first mistake it found is one in the Python engine. In [one small
+map](../../engine/tests/saved/line-between-two-slopes.json), a line goes into a slope, under its
+high corner, and comes out exactly where the next slope begins. The Python engine lets people see
+along it. `tests/slow_sight.py` and the Rust engine do not, and the ground is solid. It happened on
+some maps with hills, and not on the maps that are generated today.
 
 These are the fastest of five runs in Rust and the first run in Python, in milliseconds, while the
 computer was also busy with other work.
@@ -46,13 +52,13 @@ computer was also busy with other work.
 | Where people can go, from every tile | 43 | 274 | 4,850 | 39,950 |
 | What people see, from every tile | 26 | 176 | 408 | 2,440 |
 
-The strip follows a river that bends, and about half of the rectangle around it is empty. One
-look around takes as long there as on a small map, about 0.05 to 0.1 milliseconds. Going everywhere
-takes longer because there is more to walk to.
+The strip follows a river that bends, and about half of the rectangle around it is empty. One look
+around takes as long there as on a small map, about 0.05 to 0.1 milliseconds. Going everywhere takes
+longer because there is more to walk to.
 
 Each tile takes about 110 bytes with its edges, and each place in the rectangle around the map 24,
-even where there is no tile. That is about 1 MB for the strip. With 75 maps in a row, which is 43,098 tiles,
-the map still loads in 48 milliseconds, so there is no reason to make tiles smaller.
+even where there is no tile. That is about 1 MB for the strip. With 75 maps in a row, which is
+43,098 tiles, the map still loads in 48 milliseconds, so there is no reason to make tiles smaller.
 
 ### What this means for loading a battle
 
@@ -66,10 +72,11 @@ engine got the same questions as the three longest test battles, and remembered 
 | The same, and a building falls | 523 ms | 65 ms |
 
 About 16 milliseconds of each are for starting the program and loading the map. The first column
-breaks the limit of half a second, or leaves too little room for everything else. In the second one, nobody looks again before they move or
-something on the map changes. That is enough, and it is simple: any change to the map throws all
-views away, so nothing has to work out which ones are still right. The battle in Rust has to do this.
-These numbers do not include the rest of the rules, which are not written yet.
+breaks the limit of half a second, or leaves too little room for everything else. In the second one,
+nobody looks again before they move or something on the map changes. That is enough, and it is
+simple: any change to the map throws all views away, so nothing has to work out which ones are still
+right. The battle in Rust has to do this. These numbers do not include the rest of the rules, which
+are not written yet.
 
 ## Crates
 
@@ -96,8 +103,8 @@ those of December 2026.
 | Calling Rust from Python | [pyo3](https://crates.io/crates/pyo3) 0.30.1 | MIT or Apache-2.0 | Not yet. It supports Python 3.15. For the comparison, one line of JSON for each question is simpler, and most of the time goes to the Python engine anyway. |
 | Calling Rust from C++ | [cbindgen](https://crates.io/crates/cbindgen) 0.29.4, [cxx](https://crates.io/crates/cxx) 1.0.206 | MPL-2.0; MIT or Apache-2.0 | Decide in the graphics test. cbindgen writes a header while building and does not become part of the game, so its license is fine. |
 
-The engine and its programs use 2 crates directly and 11 with everything those need. 5 of the 11 only
-run while it is being compiled.
+The engine and its programs use 2 crates directly and 11 with everything those need. 5 of the 11
+only run while it is being compiled.
 
 ## Why
 
@@ -112,8 +119,8 @@ to lead to the same battle for years, on every computer, and that mistakes show 
   [ADR0001](0001-strict-sane-linting.md).
 - The library has no runtime of its own, so it can go into Unreal, a server or a browser.
 
-The price is a second language next to C++ for Unreal, a thin layer between the two that somebody has
-to write and maintain, and a compiler that is stricter than the others.
+The price is a second language next to C++ for Unreal, a thin layer between the two that somebody
+has to write and maintain, and a compiler that is stricter than the others.
 
 | Option | Why not |
 | --- | --- |
@@ -133,8 +140,8 @@ engines, as [ADR0003](0003-python-engine-as-witness.md) asks.
 - Battles between bots are not enough. In 40 of them, no building collapsed and no unit used a door
   from beside it. The comparison MUST also use random legal orders, and maps made for rare things.
 - It MUST count what came up, and fail when something that matters did not. The comparison of maps
-  does that already. While it was being written, it showed that no door had ever been closed and that
-  no low wall had stood on a ledge.
+  does that already. While it was being written, it showed that no door had ever been closed and
+  that no low wall had stood on a ledge.
 - A test SHOULD be able to say what the dice roll, and MUST then fail when some of those rolls are
   left over.
 - What a side knows SHOULD be a type of its own, and a bot SHOULD get nothing else. Then a bot that
