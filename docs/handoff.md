@@ -24,10 +24,12 @@ Recordings are in format 14, and new battles start with version 3 of the rules.
 
 Nothing starts until Terry says so.
 
-- **Pick up here:** the speed of both engines is measured (#64), and the profile (#65) and the
-  compiler options (#66) are done. The results are in [speed.md](speed.md). No work is in progress.
+- **Pick up here:** no work is in progress. The speed of both engines (#64), the profile (#65) and the
+  compiler options (#66) wait for Terry's review, and their results are in [speed.md](speed.md). Next
+  in the triage order is #75, in which Terry gets to know the Rust engine. After it come three cards
+  that clean up documents, tests and comments (#76 to #78), then tech debt (#79) and planning (#80).
 - The cards in Ready For Work are his preparation. An architect MUST NOT start one because it is
-  there. #74 moves the browser game over to the Rust engine.
+  there. Moving the browser game to the Rust engine (#74) is his favorite for the planning in #80.
 - When the two engines differ by a single byte, stop, find out which one is right, and make both
   agree. That is Terry's rule. A new rule also has to come up in `tests/compare_fights.py`, which
   counts what it has seen and fails when something that matters is missing.
@@ -46,7 +48,15 @@ Nothing starts until Terry says so.
 
 `play.ps1` is for Windows. The README says how to play on other systems. The limit of half a second
 for loading is meant for a player's computer, so a result from a busy or a much faster one says
-little. The slowest test battle takes about 0.41 seconds to load on Terry's laptop.
+little. The slowest test battle takes about 0.41 seconds to load on Terry's laptop, with the Python
+engine.
+
+`check.py` takes about 2 minutes on a host with 4 processors, and 1.6 with 8. Terry offered a larger
+host if work needs one. The keeper does everything about the lease, and `ListAgents` shows its name.
+
+Measurements run on the host. For one on Terry's laptop, an architect MUST ask first: Terry, and the
+architect of any other project that is using it. Then the keeper runs it, and whoever made room hears
+as soon as it ends.
 
 ## How work gets done
 
@@ -62,6 +72,10 @@ The architect plans, reviews and merges, and other agents build. Terry asked for
 5. Merge into `main` with `--no-ff`, check the language of the changes, and push.
 6. Move the card to Ready For Review, and write on it what the next reader needs to know. Only
    Terry moves a card to Completed.
+
+To see whether a test notices mistakes, make some on purpose in a copy. Each one MUST still compile
+and MUST change what the code does, and an unchanged copy has to pass. One test here once turned a
+rule into a syntax error, and passed because an engine that stops also gives a different answer.
 
 A change to the rules or to bots also needs `tests/compare_battles.py`, before and after. No battle
 may end without a winner, and soldiers should win between half and two thirds of them. A change
