@@ -9,13 +9,46 @@ use xpired_engine::events::{
 };
 use xpired_engine::grid::{Grid, Obstacle};
 use xpired_engine::map_data::{
-    ANYTHING, Edge, HIGH, HIGH_COVER, LOW_COVER, Link, MapData, ObstacleData, Position, Structure,
-    TerrainType, Tile,
+    ANYTHING, EXPLOSIONS, Edge, HIGH, HIGH_COVER, LOW, LOW_COVER, Link, MapData, ObstacleData,
+    Position, STOREY, Structure, TerrainType, Tile,
 };
-use xpired_engine::rules::{self, Rules};
+use xpired_engine::rules::Rules;
 
 /// The rules of every test that does not change them.
-pub(crate) const RULES: Rules = rules::RULES;
+///
+/// New battles may start with others. These stay as they are, so that a change to the balance of the
+/// game breaks none of these tests.
+pub(crate) const RULES: Rules = Rules {
+    version: 3,
+    actions_per_turn: 2,
+    close_range: 5,
+    height_bonus: 20,
+    bonus_height: STOREY,
+    reaction_percent: 70,
+    lowest_chance: 5,
+    highest_chance: 95,
+    flank_critical_bonus: 50,
+    critical_damage: 2,
+    low_cover: LOW_COVER,
+    high_cover: HIGH_COVER,
+    cliff_height: HIGH,
+    step_cost: 2,
+    diagonal_cost: 3,
+    vault_cost: 3,
+    easy_step: 2,
+    highest_step: LOW,
+    eye_height: 6,
+    lean_height: HIGH,
+    glass_height: HIGH,
+    throw_height: 3 * STOREY,
+    blast_height: STOREY,
+    fall_damage: 2,
+    fall_height: STOREY,
+    collapse_damage: 3,
+    rubble_height: LOW,
+    rubble_hp: 6,
+    rubble_toughness: EXPLOSIONS,
+};
 
 pub(crate) const fn at(x: i32, y: i32) -> Position {
     upstairs(x, y, 0)

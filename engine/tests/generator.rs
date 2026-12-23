@@ -14,7 +14,6 @@ use xpired_engine::dice::Dice;
 use xpired_engine::drawing::{Drawing, Square, WAYS, Way};
 use xpired_engine::land::{Area, cheapest_way, pick, shuffled};
 use xpired_engine::map_data::{Edge, MapData, NORTH_EDGE, Position, WEST_EDGE};
-use xpired_engine::rules::RULES;
 use xpired_engine::scenario::{battle_from, new_battle, usual_rules};
 use xpired_engine::terrain::{Problem, Terrain, problem_with};
 use xpired_engine::to_map::{Building, LEVEL, Plan, to_map};
@@ -606,10 +605,8 @@ fn a_map_is_thrown_away_when_it_would_play_badly() -> Outcome {
 
 #[test]
 fn a_new_battle_starts_with_the_usual_rules() -> Outcome {
-    // `rules::RULES` has the same numbers a second time for now.
-    assert_eq!(usual_rules()?, RULES);
     let setup = new_battle(1)?;
-    assert_eq!(setup.rules, RULES);
+    assert_eq!(setup.rules, usual_rules()?);
     let starts: BTreeSet<Position> = setup.units.iter().map(|unit| unit.position).collect();
     assert_eq!((setup.seed, setup.units.len(), starts.len()), (1, 9, 9));
     assert_eq!(new_battle(1)?, setup);

@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::errors::{BadMapError, check};
-use crate::map_data::{EXPLOSIONS, HIGH, HIGH_COVER, LOW, LOW_COVER, STOREY, UNBREAKABLE};
+use crate::map_data::UNBREAKABLE;
 
 // These limits are far beyond any battle we want. They keep every sum in the engine inside its
 // type.
@@ -15,7 +15,7 @@ pub(crate) const HIGHEST_HP: i32 = 1_000_000;
 /// A set of rules. Everything in it is the same for the whole battle.
 ///
 /// `src/xpired/rules.py` explains every number. `version` is a name for people, and nothing here
-/// decides anything by it.
+/// decides anything by it. `scenario::usual_rules` returns the set that a new battle starts with.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rules {
@@ -75,39 +75,6 @@ pub struct Rules {
     pub rubble_hp: i32,
     pub rubble_toughness: i32,
 }
-
-/// What a new battle starts with.
-pub const RULES: Rules = Rules {
-    version: 3,
-    actions_per_turn: 2,
-    close_range: 5,
-    height_bonus: 20,
-    bonus_height: STOREY,
-    reaction_percent: 70,
-    lowest_chance: 5,
-    highest_chance: 95,
-    flank_critical_bonus: 50,
-    critical_damage: 2,
-    low_cover: LOW_COVER,
-    high_cover: HIGH_COVER,
-    cliff_height: HIGH,
-    step_cost: 2,
-    diagonal_cost: 3,
-    vault_cost: 3,
-    easy_step: 2,
-    highest_step: LOW,
-    eye_height: 6,
-    lean_height: HIGH,
-    glass_height: HIGH,
-    throw_height: 3 * STOREY,
-    blast_height: STOREY,
-    fall_damage: 2,
-    fall_height: STOREY,
-    collapse_damage: 3,
-    rubble_height: LOW,
-    rubble_hp: 6,
-    rubble_toughness: EXPLOSIONS,
-};
 
 /// Say what is wrong with a set of rules that makes no sense or has huge numbers.
 pub(crate) fn check_rules(rules: &Rules) -> Result<(), BadMapError> {
