@@ -13,7 +13,7 @@ Delete this file when what it says is done or has moved to a better place.
 ## Where things stand
 
 Terry has approved stairs (#53), the five fixes to shots, grenades and memory (#67), and Rust for the
-next engine (#22). "Rust Engine Feature-Complete" (#71) is in Ready For Review. The Rust engine makes
+next engine (#22). He has also moved "Rust Engine Feature-Complete" (#71) to Completed. That engine makes
 every map, plays by every rule and has the bots, and `check.py` compares all of it with the Python
 engine. What it does not have is a server for the browser viewer, and saving and loading files. That
 is #74, in Backlog. The only other branch is `p2/shards`, described under Paused.
