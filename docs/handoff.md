@@ -68,6 +68,11 @@ A change to the rules or to bots also needs `tests/compare_battles.py`, before a
 may end without a winner, and soldiers should win between half and two thirds of them. A change
 that is only about speed or structure MUST NOT change a single battle.
 
+For a change about speed, run `uv run python tests/compare_speed.py --save before.json` and the same
+with `after.json` after it, on the same computer with nothing else running. `--compare before.json
+after.json` prints the difference. It takes about 2 minutes, and `--seeds 600 --processes 4` measures
+more battles.
+
 ### What every agent is told
 
 - Stay in your worktree. Commit in small steps to your own branch, and do not push, merge or

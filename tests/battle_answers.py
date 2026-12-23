@@ -164,7 +164,7 @@ def answer_line(answers: BattleAnswers, question: dict[str, Any]) -> str:
         return text(cast("object", {"error": str(error)}))
 
 
-def python_program(module: str, right: str, wrong: str) -> Program:
+def python_program(module: str, right: str, wrong: str, program: Path = Path(__file__)) -> Program:
     """Start a copy of the Python engine in which one piece of code is replaced by another."""
     code = (SOURCE / module).read_text(encoding="utf-8")
     if code.count(right) != 1:
@@ -175,7 +175,7 @@ def python_program(module: str, right: str, wrong: str) -> Program:
     folder = Path(mkdtemp(prefix="xpired-mistake-"))
     shutil.copytree(SOURCE, folder / SOURCE.name)
     (folder / SOURCE.name / module).write_text(changed, encoding="utf-8")
-    return Program([sys.executable, __file__], os.environ | {"PYTHONPATH": str(folder)}, folder)
+    return Program([sys.executable, program], os.environ | {"PYTHONPATH": str(folder)}, folder)
 
 
 def main() -> None:
