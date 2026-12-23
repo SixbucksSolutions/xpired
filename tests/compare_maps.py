@@ -2,11 +2,11 @@
 
     uv run python tests/compare_maps.py --first 0 --seeds 5000 --processes 3
 
-A seed takes about 0.1 seconds, and nearly all of that is Python. A few seeds from all over the
+A seed takes about 0.02 to 0.1 seconds, and nearly all of that is Python. A few seeds from all over the
 range are always part of it, and so are some that both engines have to refuse.
 
 The comparison counts what came up, and fails when something that matters never did. Everything
-takes about 5,000 seeds. `--partly` asks for less, for a short run.
+takes about 3,000 seeds. `--partly` asks for less, for a short run.
 """
 
 import argparse

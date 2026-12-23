@@ -286,6 +286,28 @@ fn stairs_climb_to_the_floor_above() -> Outcome {
 }
 
 #[test]
+fn a_roof_has_no_low_wall_where_stairs_come_up_or_a_wall_stands() -> Outcome {
+    let mut terrace = house()?;
+    for building in &mut terrace.buildings {
+        // The stairs lead out to a roof, which has a railing to the east.
+        building.roof = draw(&["_OO^"])?;
+        for storey in &mut building.upper {
+            storey.marks = draw(&["         ", "        i", "         "])?;
+            storey.roof = draw(&["^   "])?;
+        }
+    }
+    let map = to_map(game()?, &terrace)?;
+    let around = |tile, sides: &[(i32, i32)]| -> Vec<Edge> {
+        let beside = |&(dx, dy): &(i32, i32)| Edge::beside(tile, dx, dy);
+        sides.iter().map(beside).collect()
+    };
+    let mut expected = around(at(0, 0, 2), &[(0, -1), (1, 0), (0, 1), (-1, 0)]);
+    expected.extend(around(at(3, 0, 1), &[(0, -1), (0, 1)]));
+    assert_eq!(edges(&map, "parapet"), expected);
+    Ok(())
+}
+
+#[test]
 fn a_door_swings_into_the_smaller_room() -> Outcome {
     // Everything but the first and the last tile is indoors.
     for (marks, expected) in [
@@ -475,6 +497,37 @@ fn picking_and_shuffling_follow_the_dice() -> Outcome {
     }
     assert_eq!(mixed, expected);
     assert_eq!(dice.roll(1, 1_000_000), same.roll(1, 1_000_000));
+    Ok(())
+}
+
+#[test]
+fn nothing_is_parked_on_a_floor_made_like_the_street() -> Outcome {
+    let mut data = game()?.clone();
+    // The second theme is a town. Its only main place is a garage with a floor of asphalt.
+    data.themes = data.themes.iter().skip(1).take(1).cloned().collect();
+    for theme in &mut data.themes {
+        theme.main = vec!["public/Fire station".to_owned()];
+        theme.parked = "9".to_owned().into();
+    }
+    for place in data.places.values_mut() {
+        for (x, y) in place.ground.places() {
+            if place.ground.get(x, y) == '_' {
+                place.ground.set(x, y, '+');
+            }
+        }
+    }
+    for seed in 0..20 {
+        let map = battle_from(&data, seed)?.map;
+        let inside: BTreeSet<u32> = map
+            .structures
+            .iter()
+            .flat_map(|each| each.obstacles.iter().copied())
+            .collect();
+        let scooters = map.obstacles.iter().filter(|each| each.kind == "scooter");
+        let numbers: Vec<u32> = scooters.map(|each| each.id).collect();
+        assert!(!numbers.is_empty(), "Seed {seed}");
+        assert!(numbers.iter().all(|id| !inside.contains(id)), "Seed {seed}");
+    }
     Ok(())
 }
 
