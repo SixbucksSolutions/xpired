@@ -18,6 +18,7 @@ from xpired.drawing import (
     JOINT,
     LADDER,
     LEVEL,
+    NOTHING,
     PARAPET,
     ROOF,
     SAND,
@@ -29,7 +30,7 @@ from xpired.drawing import (
     turn,
     turn_relief,
 )
-from xpired.map_data import DIRECTIONS, NORTH_EDGE, NOTHING, UNBREAKABLE, WEST_EDGE, Position
+from xpired.map_data import DIRECTIONS, NORTH_EDGE, UNBREAKABLE, WEST_EDGE, Position
 from xpired.places.place import LONGEST, SAME, Place, draw
 from xpired.themes import THEMES
 

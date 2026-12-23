@@ -29,9 +29,6 @@ HIGH_COVER = 40
 WEST_EDGE = 0
 NORTH_EDGE = 1
 
-# A letter in the rows of a level where there is no tile at all.
-NOTHING = " "
-
 # What it takes to break an obstacle.
 ANYTHING = 0
 EXPLOSIONS = 1
@@ -73,7 +70,7 @@ def distance_squared(a: Position, b: Position) -> int:
 class TerrainType:
     """What a tile is made of. The rules read the answers and never the name or the letter.
 
-    - `letter` stands for this terrain in the rows of a level.
+    - `letter` stands for this terrain in every tile made of it.
     - `passable` says whether anybody can stand on it.
     - `cost` is added to the cost of a step. The harder of the two tiles counts.
     """
@@ -84,27 +81,36 @@ class TerrainType:
     cost: int
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Level:
-    """One surface of a map: the ground, or a floor or roof above it.
+class Tile(NamedTuple):
+    """One place to stand on or look at, and everything about it.
 
-    `ground` has a letter for each tile, or a space where there is none. `heights` has the
-    height of each tile, which is that of its low side if it slopes, and 0 where there is none.
-    A ditch is below 0.
+    - `terrain` is the letter of what it is made of.
+    - `height` is that of its low side. A ditch is below 0.
+    - `rise` says how much higher its other side is, toward the direction `up`, as in
+      `DIRECTIONS`. It is an even number, and 0 for a level tile, whose `up` means nothing.
     """
-
-    ground: tuple[str, ...]
-    heights: tuple[tuple[int, ...], ...]
-
-
-class Slope(NamedTuple):
-    """A tile that rises by an even number toward the direction `up`, as in `DIRECTIONS`."""
 
     x: int
     y: int
     level: int
-    up: int
-    rise: int
+    terrain: str
+    height: int
+    up: int = 0
+    rise: int = 0
+
+    @property
+    def position(self) -> Position:
+        return Position(self.x, self.y, self.level)
+
+    @property
+    def middle(self) -> int:
+        """How high somebody on this tile stands."""
+        return self.height + self.rise // 2
+
+    def toward(self, dx: int, dy: int) -> int:
+        """Return how high the surface is at a side or a corner, named by the way to it."""
+        up_x, up_y = DIRECTIONS[self.up]
+        return self.middle + self.rise // 2 * (dx * up_x + dy * up_y)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -181,20 +187,13 @@ class Structure:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class MapData:
+    """A whole map. `tiles` has no entry for a place where there is nothing, such as open air."""
+
     name: str
     width: int
     height: int
     terrain: tuple[TerrainType, ...]
-    levels: tuple[Level, ...]
-    slopes: tuple[Slope, ...]
+    tiles: tuple[Tile, ...]
     obstacles: tuple[ObstacleData, ...]
     links: tuple[Link, ...]
     structures: tuple[Structure, ...]
-
-
-def positions(level: Level, number: int) -> Iterator[tuple[Position, str]]:
-    """List the tiles that exist on a level, each with the letter of its terrain."""
-    for y, row in enumerate(level.ground):
-        for x, letter in enumerate(row):
-            if letter != NOTHING:
-                yield Position(x, y, number), letter

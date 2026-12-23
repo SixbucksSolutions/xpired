@@ -1,7 +1,8 @@
 /** Says how high the ground is, and shows its steps and cliffs. */
 
-import type { MapData, Position, Slope } from "./events.ts";
+import type { MapData, Position } from "./events.ts";
 import { COLORS, TILE } from "./paint.ts";
+import { HEIGHT, RISE, UP, tileAt, tilesOn } from "./tiles.ts";
 
 /** Nobody can climb a step that is higher than this. */
 const HIGHEST_STEP = 4;
@@ -22,29 +23,32 @@ export interface Step {
   readonly rise: number;
 }
 
-export function slopeAt({ slopes }: MapData, [x, y, level]: Position): Slope | undefined {
-  return slopes.find((slope) => slope[0] === x && slope[1] === y && slope[2] === level);
+/** How a tile that is not level rises. */
+export interface Slope {
+  readonly up: (typeof WAYS_UP)[number];
+  /** The height of its low side. */
+  readonly low: number;
+  readonly rise: number;
 }
 
-/** Return the direction in which a tile rises, or undefined if it is level. */
-export function wayUp(map: MapData, tile: Position): (typeof WAYS_UP)[number] | undefined {
-  return WAYS_UP[slopeAt(map, tile)?.[3] ?? -1];
+/** Return how a tile rises, or undefined if it is level or there is none. */
+export function slopeAt(map: MapData, position: Position): Slope | undefined {
+  const tile = tileAt(map, position);
+  const up = WAYS_UP[tile?.[UP] ?? -1];
+  if (tile === undefined || up === undefined || tile[RISE] === 0) {
+    return undefined;
+  }
+  return { low: tile[HEIGHT], rise: tile[RISE], up };
 }
 
 /** Return how high a tile is at a side or a corner, or in the middle when both numbers are 0. */
 export function heightToward(map: MapData, tile: Position, dx: number, dy: number): number | null {
-  const [x, y, level] = tile;
-  const surface = map.levels[level];
-  if (surface === undefined || (surface.ground[y]?.[x] ?? " ") === " ") {
-    return null;
-  }
-  const low = surface.heights[y]?.[x] ?? 0;
   const slope = slopeAt(map, tile);
-  const up = wayUp(map, tile);
-  if (slope === undefined || up === undefined) {
-    return low;
+  if (slope === undefined) {
+    return tileAt(map, tile)?.[HEIGHT] ?? null;
   }
-  return low + (slope[4] / 2) * (1 + dx * up.dx + dy * up.dy);
+  const { low, rise, up } = slope;
+  return low + (rise / 2) * (1 + dx * up.dx + dy * up.dy);
 }
 
 /** Return how high somebody on a tile stands, or 0 where there is no tile. */
@@ -55,7 +59,7 @@ export function heightOf(map: MapData, tile: Position): number {
 /** Say how high a tile is and which way it slopes, or return nothing for level ground at 0. */
 export function describeHeight(map: MapData, tile: Position): string {
   const height = heightOf(map, tile);
-  const up = wayUp(map, tile);
+  const up = slopeAt(map, tile)?.up;
   const slope = up === undefined ? "" : `, slopes up to the ${up.name}`;
   if (height === 0 && slope === "") {
     return "";
@@ -66,16 +70,14 @@ export function describeHeight(map: MapData, tile: Position): string {
 /** List every edge on a level where the two tiles do not meet at the same height. */
 export function stepsOn(map: MapData, level: number): readonly Step[] {
   const steps: Step[] = [];
-  for (let y = 0; y < map.height; y += 1) {
-    for (let x = 0; x < map.width; x += 1) {
-      const tile: Position = [x, y, level];
-      for (const axis of [0, 1] as const) {
-        const [dx, dy] = axis === 0 ? [-1, 0] : [0, -1];
-        const here = heightToward(map, tile, dx, dy);
-        const there = heightToward(map, [x + dx, y + dy, level], -dx, -dy);
-        if (here !== null && there !== null && here !== there) {
-          steps.push({ axis, rise: here - there, tile });
-        }
+  for (const tile of tilesOn(map, level)) {
+    const [x, y] = tile;
+    for (const axis of [0, 1] as const) {
+      const [dx, dy] = axis === 0 ? [-1, 0] : [0, -1];
+      const here = heightToward(map, tile, dx, dy);
+      const there = heightToward(map, [x + dx, y + dy, level], -dx, -dy);
+      if (here !== null && there !== null && here !== there) {
+        steps.push({ axis, rise: here - there, tile });
       }
     }
   }

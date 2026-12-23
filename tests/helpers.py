@@ -1,5 +1,6 @@
 """Small battles for testing one rule at a time."""
 
+from collections.abc import Callable
 from dataclasses import replace
 
 from xpired.battle import Battle
@@ -10,14 +11,13 @@ from xpired.map_data import (
     HIGH,
     HIGH_COVER,
     LOW_COVER,
-    NOTHING,
     STOREY,
     Edge,
-    Level,
     Link,
     MapData,
     ObstacleData,
     Position,
+    Tile,
 )
 from xpired.weapons import FRAG, RIFLE
 
@@ -86,31 +86,25 @@ def field(
     roof: tuple[Position, ...] = (),
     links: tuple[Link, ...] = (),
 ) -> MapData:
-    def upstairs(x: int, y: int) -> bool:
-        return Position(x, y, 1) in roof
-
-    columns, rows = range(width), range(height)
+    places = [(x, y) for y in range(height) for x in range(width)]
     return MapData(
         name="Test field",
         width=width,
         height=height,
         terrain=(TERRAIN[GRASS], TERRAIN[ROOF]),
-        levels=(
-            Level(ground=(GRASS * width,) * height, heights=((0,) * width,) * height),
-            Level(
-                ground=tuple(
-                    "".join(ROOF if upstairs(x, y) else NOTHING for x in columns) for y in rows
-                ),
-                heights=tuple(
-                    tuple(STOREY if upstairs(x, y) else 0 for x in columns) for y in rows
-                ),
-            ),
+        tiles=(
+            *(Tile(x, y, 0, GRASS, 0) for x, y in places),
+            *(Tile(x, y, 1, ROOF, STOREY) for x, y in places if Position(x, y, 1) in roof),
         ),
-        slopes=(),
         obstacles=obstacles,
         links=links,
         structures=(),
     )
+
+
+def with_tiles(data: MapData, change: Callable[[Tile], Tile]) -> MapData:
+    """Change every tile of a map."""
+    return replace(data, tiles=tuple(map(change, data.tiles)))
 
 
 def unit(

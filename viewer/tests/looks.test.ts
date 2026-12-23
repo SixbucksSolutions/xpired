@@ -44,8 +44,11 @@ void test("pointing at a tile names its terrain and what it does", () => {
       { letter: "~", name: "water", passable: false, cost: 0 },
       { letter: "%", name: "deep snow", passable: true, cost: 1 },
     ],
-    levels: [{ ground: [".~% "], heights: [[0, 0, 0, 0]] }],
-    slopes: [],
+    tiles: [
+      [0, 0, 0, ".", 0, 0, 0],
+      [1, 0, 0, "~", 0, 0, 0],
+      [2, 0, 0, "%", 0, 0, 0],
+    ],
     obstacles: [],
     links: [],
     structures: [],

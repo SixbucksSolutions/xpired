@@ -23,6 +23,7 @@ from xpired.drawing import (
     JOINT,
     LADDER,
     LEVEL,
+    NOTHING,
     SIDEWAYS,
     SOLDIER,
     WALLS,
@@ -34,7 +35,7 @@ from xpired.drawing import (
     turn,
     turn_relief,
 )
-from xpired.map_data import DIRECTIONS, NOTHING, MapData, Position, distance_squared
+from xpired.map_data import DIRECTIONS, MapData, Position, distance_squared
 from xpired.places.place import SAME, Place
 from xpired.places.theme import Theme
 from xpired.themes import THEMES
