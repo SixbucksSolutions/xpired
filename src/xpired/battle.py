@@ -9,6 +9,7 @@ from dataclasses import dataclass, replace
 from math import isqrt
 
 from xpired.battle_map import BattleMap
+from xpired.checks import check_unit
 from xpired.dice import Dice
 from xpired.events import (
     FORMAT,
@@ -58,7 +59,7 @@ from xpired.map_data import (
     Position,
     distance_squared,
 )
-from xpired.rules import Rules, check_rules
+from xpired.rules import LARGEST_NUMBER, Rules, check_rules
 
 
 class IllegalOrderError(ValueError):
@@ -174,7 +175,8 @@ def critical_chance(rules: Rules, shooter: UnitSetup, odds: ShotOdds) -> int:
 
 def _tiles_in_reach(battle_map: BattleMap, center: Position, limit: int) -> set[Position]:
     """List the tiles close enough to an explosion and at about its height, on any level."""
-    reach = isqrt(limit)
+    # A blast can be far larger than the map.
+    reach = min(isqrt(limit), max(battle_map.width, battle_map.height))
     tiles = battle_map.tiles
     height, reach_up = tiles[center].middle, battle_map.rules.blast_height
     return {
@@ -283,13 +285,10 @@ class Battle:
         positions = [unit.position for unit in self.units.values()]
         if len(self.units) != len(self.setup.units) or len(set(positions)) != len(positions):
             raise ValueError("Every unit needs its own ID and its own tile.")
-        if UNKNOWN_UNIT in self.units:
-            raise ValueError(f"A unit cannot have the ID {UNKNOWN_UNIT}.")
-        if self.setup.max_turns < 1:
-            raise ValueError("A battle needs at least one turn.")
+        if not 1 <= self.setup.max_turns <= LARGEST_NUMBER:
+            raise ValueError(f"A battle cannot last {self.setup.max_turns} turns.")
         for unit in self.units.values():
-            if not unit.alive:
-                raise ValueError(f"{unit.setup.name} cannot start with {unit.hp} hp.")
+            check_unit(unit.setup)
             if not self.map.standable(unit.position):
                 raise ValueError(f"{unit.setup.name} cannot stand at {tuple(unit.position)}.")
         if {unit.side for unit in self.units.values()} != set(SIDES):

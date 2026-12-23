@@ -6,6 +6,9 @@ use crate::map_data::Position;
 use crate::rules::{HIGHEST_CHANCE, HIGHEST_HP};
 use crate::shots::Shooter;
 
+/// This is far beyond any sight we want. Finding out what somebody sees takes long beyond it.
+const FARTHEST_SIGHT: u32 = 100;
+
 /// A unit as it is now. Only the battle can change it.
 #[derive(Clone, Debug)]
 pub struct Unit {
@@ -175,6 +178,9 @@ fn check_unit(unit: &UnitSetup) -> Result<(), BadSetupError> {
             ),
         ]
     });
+    if unit.sight > FARTHEST_SIGHT {
+        return Err(format!("{} cannot have {} as its sight.", unit.name, unit.sight).into());
+    }
     for (name, value, allowed) in of_the_unit.into_iter().chain(of_its_grenades) {
         if !allowed.contains(&value) {
             return Err(format!("{} cannot have {value} as its {name}.", unit.name).into());

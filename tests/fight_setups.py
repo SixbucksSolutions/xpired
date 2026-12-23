@@ -1,12 +1,12 @@
 """Setups for battles that compare engines: changed generated ones, small random ones, bad ones."""
 
 from collections.abc import Iterator, Sequence
-from dataclasses import fields, replace
+from dataclasses import replace
 from itertools import count, product
 
 from compare_engines import with_terraces
 from fight_orders import chance, pick, shuffled
-from helpers import field, ground, unit, with_tiles
+from helpers import ground, unit
 from landscapes import with_floors, with_hills
 from xpired.battle_map import BattleMap
 from xpired.dice import Dice
@@ -25,7 +25,6 @@ from xpired.drawing import (
 from xpired.events import FORMAT, SIDES, BattleStarted, Grenade, Side, UnitSetup, Weapon
 from xpired.map_data import (
     DIRECTIONS,
-    LOW,
     NORTH_EDGE,
     STOREY,
     UNBREAKABLE,
@@ -231,7 +230,8 @@ class _Site:
         if is_edge and kind.starts_open is not None:
             x, y, level, axis = place
             before = Position(x - (axis == WEST_EDGE), y - (axis == NORTH_EDGE), level)
-            swings_into = pick(dice, (Position(x, y, level), before))
+            sides = [tile for tile in (Position(x, y, level), before) if tile in self.tiles]
+            swings_into = pick(dice, sides) if sides else None
         hp = kind.hp if chance(dice, 50) or not kind.hp else dice.roll(1, 12)
         # Hardly anything that shots break carries a building, and no glass is tough.
         toughness = dice.roll(0, UNBREAKABLE) if hp and chance(dice, 20) else kind.toughness
@@ -245,7 +245,8 @@ class _Site:
                 hp=hp,
                 toughness=toughness,
                 glass=kind.glass,
-                starts_open=kind.starts_open,
+                # Without a tile to swing into, a door is only a wall.
+                starts_open=kind.starts_open if swings_into else None,
                 swings_into=swings_into,
                 tiles=() if is_edge else place,
                 edge=place if is_edge else None,
@@ -406,83 +407,3 @@ def rough_setup(dice: Dice) -> BattleStarted:
         map=data,
         units=tuple(units),
     )
-
-
-# Setups that no engine may accept
-
-
-def bad_setups() -> Iterator[tuple[str, BattleStarted]]:
-    """List setups that make no sense, each with what is wrong with it."""
-    soldier, alien = unit(1, "soldiers", ground(1, 1)), unit(2, "aliens", ground(5, 1))
-    good = BattleStarted(
-        format=FORMAT, seed=1, max_turns=3, rules=RULES, map=field(), units=(soldier, alien)
-    )
-    yield "an older format", replace(good, format=FORMAT - 1)
-    yield "two units with the same ID", replace(good, units=(soldier, replace(alien, id=1)))
-    together = replace(alien, position=soldier.position)
-    yield "two units on the same tile", replace(good, units=(soldier, together))
-    yield "a unit with the ID 0", replace(good, units=(soldier, replace(alien, id=0)))
-    outside = replace(alien, position=ground(99, 1))
-    yield "a unit outside the map", replace(good, units=(soldier, outside))
-    crate = replace(field(), obstacles=(_rock(5, 1),))
-    yield "a unit inside an obstacle", replace(good, map=crate)
-    yield "only soldiers", replace(good, units=(soldier,))
-    yield "only aliens", replace(good, units=(alien,))
-    yield "nobody", replace(good, units=())
-    yield "no turns", replace(good, max_turns=0)
-    yield "a unit that is dead already", replace(good, units=(soldier, replace(alien, hp=0)))
-    upstairs = replace(alien, position=alien.position._replace(level=1))
-    crowded = replace(good, map=_crowded(soldier.position), units=(soldier, upstairs))
-    yield "no room below a building", crowded
-    tiles = good.map.tiles
-    for what, wrong in (
-        ("a tile that is there twice", tiles[0]),
-        ("a tile outside the map", tiles[0]._replace(x=good.map.width)),
-        ("a tile of unknown ground", tiles[0]._replace(level=1, terrain="?")),
-    ):
-        yield what, replace(good, map=replace(good.map, tiles=(*tiles, wrong)))
-    for what, rules in _bad_rules():
-        yield what, replace(good, rules=rules)
-
-
-def _crowded(only: Position) -> MapData:
-    """Return a map with a building above water, where only one tile of ground has room."""
-    data = field(roof=(Position(5, 1, 1),))
-    hut = Structure(
-        name="Hut", tiles=(Position(5, 1, 1),), obstacles=(), links=(), supports=(), needs=0
-    )
-
-    def flooded(tile: Tile) -> Tile:
-        dry = tile.level or tile.position == only
-        return tile if dry else tile._replace(terrain=WATER)
-
-    wet = with_tiles(data, flooded)
-    return replace(wet, terrain=(*wet.terrain, TERRAIN[WATER]), structures=(hut,))
-
-
-def _rock(x: int, y: int) -> ObstacleData:
-    return ObstacleData(
-        id=1,
-        kind="rock",
-        height=LOW,
-        crossable=True,
-        cover=0,
-        hp=1,
-        toughness=0,
-        glass=False,
-        starts_open=None,
-        swings_into=None,
-        tiles=(ground(x, y),),
-        edge=None,
-    )
-
-
-def _bad_rules() -> Iterator[tuple[str, Rules]]:
-    """Set every number to 0 and to more than 100, and list what the rules refuse."""
-    for each in fields(Rules):
-        for value in (0, 101):
-            rules = replace(RULES, **{each.name: value})
-            try:
-                check_rules(rules)
-            except ValueError:
-                yield f"{each.name} of {value}", rules

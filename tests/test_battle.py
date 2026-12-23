@@ -731,9 +731,9 @@ def test_cover_that_was_glass_on_the_way_breaks_only_once() -> None:
 
 
 def test_a_setup_that_cannot_be_played_is_an_error() -> None:
-    with pytest.raises(ValueError, match="at least one turn"):
+    with pytest.raises(ValueError, match="cannot last 0 turns"):
         battle(field(), soldier(2, 5), alien(8, 5), max_turns=0)
-    with pytest.raises(ValueError, match="cannot start with 0 hp"):
+    with pytest.raises(ValueError, match="cannot have 0 as its hp"):
         battle(field(), soldier(2, 5), alien(8, 5, hp=0))
 
 

@@ -8,6 +8,7 @@ from collections.abc import Collection, Iterable
 from dataclasses import replace
 from typing import NamedTuple
 
+from xpired.checks import check_map
 from xpired.map_data import (
     DIRECTIONS,
     WEST_EDGE,
@@ -16,7 +17,6 @@ from xpired.map_data import (
     ObstacleData,
     Position,
     TerrainType,
-    Tile,
     distance_squared,
     edge_beside,
     edges_of,
@@ -39,12 +39,13 @@ class Grid:
     """The current state of a map. Doors move, obstacles break and buildings can collapse."""
 
     def __init__(self, data: MapData, rules: Rules) -> None:
+        check_map(data)
         self.rules = rules
         self.width = data.width
         self.height = data.height
         self.links = data.links
         self.terrain = {kind.letter: kind for kind in data.terrain}
-        self.tiles = _tiles_of(data)
+        self.tiles = {tile.position: tile for tile in data.tiles}
         self.levels = 1 + max((at.level for at in self.tiles), default=0)
         # The buildings that still stand, by their number in the map's list.
         self.structures = dict(enumerate(data.structures))
@@ -298,19 +299,3 @@ def _with(barrier: Barrier | None, obstacle: ObstacleData, height: int) -> Barri
         barrier.crossable and obstacle.crossable,
         (*barrier.owners, obstacle.id),
     )
-
-
-def _tiles_of(data: MapData) -> dict[Position, Tile]:
-    """Return the tiles by position, or raise an error if one of them cannot be there."""
-    letters = {kind.letter for kind in data.terrain}
-    tiles: dict[Position, Tile] = {}
-    for tile in data.tiles:
-        at = tile.position
-        if at in tiles:
-            raise ValueError(f"The map has two tiles at {tuple(at)}.")
-        if not (0 <= at.x < data.width and 0 <= at.y < data.height and at.level >= 0):
-            raise ValueError(f"The tile at {tuple(at)} is outside the map.")
-        if tile.terrain not in letters:
-            raise ValueError(f"The tile at {tuple(at)} has the unknown terrain {tile.terrain!r}.")
-        tiles[at] = tile
-    return tiles

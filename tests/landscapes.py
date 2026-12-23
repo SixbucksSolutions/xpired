@@ -10,8 +10,10 @@ from xpired.map_data import (
     DIRECTIONS,
     HIGH,
     STOREY,
+    WEST_EDGE,
     Link,
     MapData,
+    ObstacleData,
     Position,
     Structure,
     Tile,
@@ -46,6 +48,16 @@ def _is_tall(building: Structure) -> bool:
     return any(tile.level > 1 for tile in building.tiles)
 
 
+def _raised(copy: ObstacleData, tiles: set[Position]) -> ObstacleData:
+    """Let a door on an upper floor swing there too. Without a floor beside it, it is a wall."""
+    if copy.swings_into is None or copy.edge is None:
+        return copy
+    x, y, level, axis = copy.edge
+    sides = Position(x, y, level), Position(x - (axis == WEST_EDGE), y - (axis != WEST_EDGE), level)
+    space = next((tile for tile in sides if tile in tiles), None)
+    return replace(copy, swings_into=space, starts_open=copy.starts_open if space else None)
+
+
 def with_floors(data: MapData, extra: int = 2, seed: int = 1) -> MapData:
     """Build more floors on every roof, with the walls of the ground floor, holes and ladders.
 
@@ -72,8 +84,9 @@ def with_floors(data: MapData, extra: int = 2, seed: int = 1) -> MapData:
     ]
     first = max(obstacle.id for obstacle in data.obstacles) + 1
     # Each new wall, with the ID of the one below it on the ground floor.
+    solid = {tile.position for tile in floors} | set(inside)
     copies = [
-        (wall.id, replace(wall, id=number, edge=edge._replace(level=level)))
+        (wall.id, _raised(replace(wall, id=number, edge=edge._replace(level=level)), solid))
         for number, (level, (wall, edge)) in enumerate(product(range(1, extra + 1), walls), first)
     ]
     ladders = [
