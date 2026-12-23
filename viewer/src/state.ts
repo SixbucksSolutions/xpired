@@ -1,5 +1,5 @@
 import { collapse } from "./collapse.ts";
-import type { Event, MapData, ObstacleData, Position, Side, UnitSetup } from "./events.ts";
+import type { Event, MapData, ObstacleData, Position, Rules, Side, UnitSetup } from "./events.ts";
 import type { Recording } from "./recording.ts";
 
 export interface Unit {
@@ -26,6 +26,7 @@ export interface Sight {
 }
 
 export interface BattleState {
+  readonly rules: Rules;
   /** The map without the buildings that have collapsed. */
   map: MapData;
   /** The buildings about to collapse, each with the side at the end of whose turn that happens. */
@@ -65,6 +66,7 @@ function startState({ setup }: Recording): BattleState {
         { data, hp: data.hp, isOpen: data.starts_open === true },
       ]),
     ),
+    rules: setup.rules,
     side: "soldiers",
     sight: { aliens: newSight(), soldiers: newSight() },
     turn: 1,

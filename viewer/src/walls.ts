@@ -1,11 +1,10 @@
 /** Draws walls, fences and doors, which stand on the edge between two tiles. */
 
-import type { Edge, ObstacleData } from "./events.ts";
+import type { Edge, ObstacleData, Rules } from "./events.ts";
 import { WALLS } from "./looks.ts";
 import { COLORS, TILE } from "./paint.ts";
 import type { Obstacle } from "./state.ts";
 
-const HIGH = 8;
 export const WEST_EDGE = 0;
 
 /** Return the direction a door swings to when it opens, or null for everything else. */
@@ -40,9 +39,10 @@ export function drawWall(
   context: CanvasRenderingContext2D,
   { data, isOpen }: Obstacle,
   edge: Edge,
+  rules: Rules,
 ): void {
   const [x, y, , axis] = edge;
-  const high = data.height === HIGH;
+  const high = data.cover >= rules.high_cover;
   const [color, width] = WALLS.get(data.kind) ?? (high ? [COLORS.wall, 5] : [COLORS.low, 3]);
   context.strokeStyle = color;
   context.lineWidth = width;

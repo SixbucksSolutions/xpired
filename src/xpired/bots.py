@@ -9,7 +9,6 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 
 from xpired.battle import (
-    ACTIONS_PER_TURN,
     Battle,
     ShotOdds,
     Unit,
@@ -30,7 +29,7 @@ from xpired.events import (
     ThrowGrenade,
     UnitSetup,
 )
-from xpired.map_data import HIGH_COVER, LOW_COVER, Position, distance_squared
+from xpired.map_data import Position, distance_squared
 
 # A grenade is worth it for two hits, one kill, or when no shot is any good.
 WORTH_A_GRENADE = 2
@@ -159,15 +158,16 @@ class Bot:
         grenade = self._grenade(unit, view, chance)
         if grenade:
             return grenade
+        all_actions = view.map.rules.actions_per_turn
         # A sniper who moves cannot fire, so it stays until somebody can shoot back.
-        settled = unit.setup.weapon.actions == ACTIONS_PER_TURN and (
+        settled = unit.setup.weapon.actions == all_actions and (
             chance >= self.temper.lowest_shot
             or not any(
                 has_shot(view.map, enemy.setup, enemy.position, unit.position)
                 for enemy in view.enemies
             )
         )
-        if unit.actions == ACTIONS_PER_TURN and not settled:
+        if unit.actions == all_actions and not settled:
             move = self._better_tile(unit, view)
             if move:
                 return move
@@ -242,16 +242,18 @@ class Bot:
             if has_shot(view.map, enemy.setup, enemy.position, tile):
                 odds = shot_odds(view.map, enemy.setup, enemy.position, tile)
                 danger = max(danger, worth(enemy.setup, odds))
-        if tile != unit.position and unit.setup.weapon.actions == ACTIONS_PER_TURN:
+        all_actions = view.map.rules.actions_per_turn
+        if tile != unit.position and unit.setup.weapon.actions == all_actions:
             # Moving means firing next turn instead of now, if the target is still there.
             shot //= 2
         return shot - danger * self.temper.caution // 100, chance
 
     def _advance(self, unit: Unit, view: View) -> tuple[Order, str] | None:
-        slow = unit.setup.weapon.actions == ACTIONS_PER_TURN
+        rules = view.map.rules
+        slow = unit.setup.weapon.actions == rules.actions_per_turn
         if slow and self._keeps_up(unit, view):
             return self._wait(unit, "Covering the others from behind")
-        if self.temper.creeps and unit.actions == 1 and not slow:
+        if self.temper.creeps and unit.actions < rules.actions_per_turn and not slow:
             return self._wait(unit, "Covering the others")
         goal, why = self._goal(unit, view)
         to_goal = view.map.paths.reach(goal)
@@ -262,7 +264,8 @@ class Bot:
             # Whoever hides behind a closed door still has to go through it. If it counted as much
             # as a wall, the bot would wait there forever.
             lasting = owner is None or not view.map.obstacles[owner].crossable
-            worth = 3 if cover >= HIGH_COVER and lasting else 2 if cover >= LOW_COVER else 0
+            high = cover >= rules.high_cover and lasting
+            worth = 3 if high else 2 if cover >= rules.low_cover else 0
             return to_goal[tile][0] - worth, tile
 
         best = min(
@@ -277,7 +280,7 @@ class Bot:
         if before:
             return Move(unit.id, before), why
         # Whoever held the door may have left without anybody noticing.
-        if unit.actions == ACTIONS_PER_TURN:
+        if unit.actions == rules.actions_per_turn:
             return Move(unit.id, path[:1]), "Trying the door"
         return self._wait(unit, "Waiting for whoever holds the door")
 
@@ -285,7 +288,7 @@ class Bot:
     def _keeps_up(unit: Unit, view: View) -> bool:
         """Say whether a sniper is close enough to somebody who scouts ahead."""
         return any(
-            friend.setup.weapon.actions < ACTIONS_PER_TURN
+            friend.setup.weapon.actions < view.map.rules.actions_per_turn
             and distance_squared(unit.position, friend.position) <= SNIPER_GAP**2
             for friend in view.units
         )

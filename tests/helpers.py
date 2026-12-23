@@ -19,6 +19,7 @@ from xpired.map_data import (
     Position,
     Tile,
 )
+from xpired.rules import RULES, Rules
 from xpired.weapons import FRAG, RIFLE
 
 
@@ -131,7 +132,15 @@ def unit(
     )
 
 
-def battle(map_data: MapData, *units: UnitSetup, seed: int = 1, max_turns: int = 10) -> Battle:
+def battle(
+    map_data: MapData,
+    *units: UnitSetup,
+    seed: int = 1,
+    max_turns: int = 10,
+    rules: Rules = RULES,
+) -> Battle:
     return Battle(
-        BattleStarted(format=FORMAT, seed=seed, max_turns=max_turns, map=map_data, units=units)
+        BattleStarted(
+            format=FORMAT, seed=seed, max_turns=max_turns, rules=rules, map=map_data, units=units
+        )
     )

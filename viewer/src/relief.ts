@@ -1,11 +1,8 @@
 /** Says how high the ground is, and shows its steps and cliffs. */
 
-import type { MapData, Position } from "./events.ts";
+import type { MapData, Position, Rules } from "./events.ts";
 import { COLORS, TILE } from "./paint.ts";
 import { HEIGHT, RISE, UP, tileAt, tilesOn } from "./tiles.ts";
-
-/** Nobody can climb a step that is higher than this. */
-const HIGHEST_STEP = 4;
 
 /** Which way is up on a slope, in the order the engine counts directions. */
 const WAYS_UP = [
@@ -85,9 +82,14 @@ export function stepsOn(map: MapData, level: number): readonly Step[] {
 }
 
 /** Draw a line where the height changes, thick and with ticks on the low side for a cliff. */
-function drawStep(context: CanvasRenderingContext2D, { axis, rise, tile: [x, y] }: Step): void {
+function drawStep(
+  context: CanvasRenderingContext2D,
+  { axis, rise, tile: [x, y] }: Step,
+  rules: Rules,
+): void {
   const [left, top] = [x * TILE, y * TILE];
-  const cliff = Math.abs(rise) > HIGHEST_STEP;
+  // Nobody can climb it.
+  const cliff = Math.abs(rise) > rules.highest_step;
   context.lineWidth = cliff ? 3 : 1;
   context.beginPath();
   context.moveTo(left, top);
@@ -106,11 +108,16 @@ function drawStep(context: CanvasRenderingContext2D, { axis, rise, tile: [x, y] 
   }
 }
 
-export function drawRelief(context: CanvasRenderingContext2D, map: MapData, level: number): void {
+export function drawRelief(
+  context: CanvasRenderingContext2D,
+  map: MapData,
+  level: number,
+  rules: Rules,
+): void {
   context.strokeStyle = COLORS.relief;
   context.lineCap = "butt";
   context.lineJoin = "miter";
   for (const step of stepsOn(map, level)) {
-    drawStep(context, step);
+    drawStep(context, step, rules);
   }
 }
