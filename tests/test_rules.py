@@ -12,7 +12,8 @@ from helpers import battle, crate, field, ground, pane, unit, wall
 from test_collapse import TARGET, village
 from xpired import codec
 from xpired.battle import Battle, blast_tiles, first_difference, replay, shot_odds
-from xpired.bots import play
+from xpired.battle_map import BattleMap
+from xpired.bots import CAREFUL, Bot, play, view_for
 from xpired.drawing import (
     BLOCKS,
     FEWEST_SUPPORTS,
@@ -28,6 +29,8 @@ from xpired.events import (
     BattleStarted,
     BuildingCollapsed,
     EndTurn,
+    Move,
+    Overwatch,
     Shoot,
     ThrowGrenade,
     UnitDamaged,
@@ -45,7 +48,7 @@ from xpired.map_data import (
 )
 from xpired.rules import RULES, Rules
 from xpired.scenario import MAX_TURNS, new_battle
-from xpired.weapons import RIFLE
+from xpired.weapons import RIFLE, SHOTGUN, SNIPER_RIFLE
 
 # Everything in this set differs from what a new battle gets.
 OTHER = Rules(
@@ -119,6 +122,12 @@ def chance(rules: Rules, *, distance: int = 7, aim: int = 70, reaction: bool = F
     return odds.chance
 
 
+def chance_from_far_away(rules: Rules) -> int:
+    fight = duel(rules)
+    shooter = replace(fight.units[1].setup, weapon=SHOTGUN)
+    return shot_odds(fight.map, shooter, ground(1, 5), ground(8, 5)).chance
+
+
 def on_land(rules: Rules, relief: str) -> Battle:
     """Put two enemies at the two ends of one row of tiles."""
     wide = len(relief)
@@ -134,6 +143,12 @@ def chance_downhill(rules: Rules) -> int:
 
 def cover_below(height: int) -> Callable[[Rules], int]:
     return lambda rules: on_land(rules, f"+{height}").map.cover_around(ground(0, 0))[1]
+
+
+def cover_from_a_ditch(rules: Rules) -> int:
+    """Return the cover behind something 7 high that stands in a ditch 4 deep."""
+    data = replace(on_land(rules, "+-+").setup.map, obstacles=(crate(1, 1, 0, 7),))
+    return BattleMap(data, rules).cover_around(ground(0, 0))[1]
 
 
 def cost_up(height: int) -> Callable[[Rules], int | None]:
@@ -165,8 +180,9 @@ def sees_over_a_high_wall(rules: Rules) -> bool:
     return duel(rules, *row).map.sight.can_see(ground(1, 5), ground(8, 5))
 
 
-def sees_around_a_crate(rules: Rules) -> bool:
-    return duel(rules, crate(1, 2, 5, HIGH)).map.sight.can_see(ground(1, 5), ground(8, 5))
+def sees_around(height: int) -> Callable[[Rules], bool]:
+    in_the_way = crate(1, 2, 5, height)
+    return lambda rules: duel(rules, in_the_way).map.sight.can_see(ground(1, 5), ground(8, 5))
 
 
 def shattered(rules: Rules) -> tuple[int, ...]:
@@ -203,6 +219,7 @@ COLLAPSED = (7, 6, LOW, 6, EXPLOSIONS, 20)
 EFFECTS: list[tuple[str, int, Question, object, object]] = [
     ("actions_per_turn", 3, lambda r: duel(r).units[1].actions, 2, 3),
     ("close_range", 8, lambda r: chance(r, distance=4), 76, 94),
+    ("close_range", 6, chance_from_far_away, 50, 60),
     ("height_bonus", 10, chance_downhill, 90, 80),
     ("bonus_height", 9, chance_downhill, 90, 70),
     ("reaction_percent", 50, lambda r: chance(r, reaction=True), 49, 35),
@@ -227,9 +244,11 @@ EFFECTS: list[tuple[str, int, Question, object, object]] = [
     ("vault_cost", 6, cost_up(4), 3, 6),
     ("easy_step", 3, cost_up(3), 3, 2),
     ("easy_step", 3, cover_below(3), 20, 0),
+    ("easy_step", 3, cover_from_a_ditch, 20, 0),
     ("highest_step", 6, cost_up(5), None, 3),
     ("eye_height", 9, sees_over_a_high_wall, False, True),
-    ("lean_height", 9, sees_around_a_crate, True, False),
+    ("lean_height", 9, sees_around(HIGH), True, False),
+    ("lean_height", 7, sees_around(7), False, True),
     ("glass_height", 5, shattered, (1,), ()),
     ("blast_height", 3, tiles_in_a_blast, 2, 1),
     ("fall_damage", 3, after_a_collapse, COLLAPSED, (6, *COLLAPSED[1:])),
@@ -270,6 +289,28 @@ def test_a_battle_with_other_rules_continues_under_them(tmp_path: Path, seed: in
         assert isinstance(start, BattleStarted)
         assert start.rules == OTHER
     assert Games(tmp_path).load(1).over
+
+
+def test_bots_count_on_the_actions_of_the_battle() -> None:
+    def orders(rules: Rules) -> list[type]:
+        rifle, sniper = (
+            unit(number, "soldiers", ground(1, 4 + number), weapon, speed=8)
+            for number, weapon in ((1, RIFLE), (2, SNIPER_RIFLE))
+        )
+        fight = battle(
+            field(width=30), rifle, sniper, unit(3, "aliens", ground(28, 5)), rules=rules
+        )
+        bot = Bot(fight.setup, "soldiers", CAREFUL)
+        given: list[type] = []
+        for _ in range(3):
+            order, _ = bot.next_order(view_for(fight, "soldiers"))
+            fight.submit(order)
+            given.append(type(order))
+        return given
+
+    assert orders(RULES) == [Move, Overwatch, Overwatch]
+    # With one more action, the sniper can move and still fire.
+    assert orders(replace(RULES, actions_per_turn=3)) == [Move, Overwatch, Move]
 
 
 def test_nothing_reads_the_version() -> None:
