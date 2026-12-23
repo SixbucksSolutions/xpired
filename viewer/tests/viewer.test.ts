@@ -9,6 +9,7 @@ import { parseRecording } from "../src/recording.ts";
 import { known, stateAfter } from "../src/state.ts";
 import { describePlace } from "../src/terrain.ts";
 import { currentAttack, findMoments, writeLog } from "../src/timeline.ts";
+import { describeHit } from "../src/words.ts";
 
 const TEXT = readFileSync(new URL("battle.jsonl", import.meta.url), "utf8");
 const recording = parseRecording(TEXT);
@@ -103,6 +104,21 @@ void test("An unseen enemy on overwatch can fire without being named", () => {
 void test("An explosion is drawn as wide as its blast", () => {
   assert.equal(blastRadius(4), 2.3);
   assert.equal(blastRadius(9), 3.3);
+});
+
+void test("The log and the aim say how much of the damage is glass", () => {
+  const { setup, events } = recording;
+  const lost = [
+    [3, 0, "loses 3 health", "-3"],
+    [5, 2, "loses 5 health, 2 of it to flying glass", "-5 with glass"],
+    [2, 2, "loses 2 health to flying glass", "-2, only glass"],
+  ] as const;
+  for (const [amount, glass, text, short] of lost) {
+    const hurt: Event = { type: "unit_damaged", unit: 1, amount, hp: 1, glass };
+    const lines = writeLog({ events: [...events, hurt], setup });
+    assert.equal(lines.at(-1)?.text, `Vega ${text}`);
+    assert.equal(describeHit({ unit: 1, damage: amount, glass }), short);
+  }
 });
 
 void test("Pointing at a tile names what stands on it and its building", () => {
