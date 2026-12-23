@@ -17,6 +17,10 @@ is a slope and points up. It rises evenly from the tile behind it to the one ahe
 several arrows in a row. This is a hill 8 high with a slope on its left and a cliff on its right:
 
     +>>88+
+
+Stairs are arrows too. The ground, or the floor, is made of `STAIRS` there. Two of them in a row
+climb a storey, from the tile behind them to the floor above the tile ahead, and there is a `HOLE`
+in the floor above them.
 """
 
 from collections.abc import Iterable, Iterator, Sequence
@@ -64,8 +68,13 @@ SNOW = "*"
 MUD = "m"
 DEEP_SNOW = "%"
 ROOF = "^"
+STEEP_ROOF = "A"
+STAIRS = "/"
 # Where there is no tile at all.
 NOTHING = " "
+# In a drawing of what is above a floor, a tile with a roof somewhere above it but nothing right
+# above it, such as stairs.
+HOLE = "O"
 
 # What each letter means to the rules: whether anybody can stand there, and what a step costs.
 TERRAIN = {
@@ -88,6 +97,8 @@ TERRAIN = {
         TerrainType(letter=MUD, name="mud", passable=True, cost=1),
         TerrainType(letter=DEEP_SNOW, name="deep snow", passable=True, cost=1),
         TerrainType(letter=ROOF, name="roof", passable=True, cost=0),
+        TerrainType(letter=STEEP_ROOF, name="steep roof", passable=False, cost=0),
+        TerrainType(letter=STAIRS, name="stairs", passable=True, cost=0),
     )
 }
 
@@ -98,8 +109,10 @@ HEIGHTS = {LEVEL: 0, DITCH: -LOW} | {str(height): height for height in range(1, 
 # Slopes, by which way is up, in the order of `DIRECTIONS`.
 ARROWS = "^>v<"
 
-# What it costs to climb a ladder up or down.
+# What it costs to climb a ladder up or down, for each storey.
 LADDER_COST = 4
+# The same as a step on level ground.
+STAIRS_COST = 2
 
 LADDER = "L"
 SOLDIER = "S"
@@ -234,11 +247,27 @@ PARAPET = Kind("parapet", LOW, 6, EXPLOSIONS)
 FEWEST_SUPPORTS = 4
 
 
+class Storey(NamedTuple):
+    """One floor of a building above the ground floor, in drawings as large as the whole map.
+
+    `marks` is what stands on it, `relief` has the arrows of its stairs and `roof` is what is
+    above it.
+    """
+
+    marks: Sequence[str]
+    relief: Sequence[str]
+    roof: Sequence[str]
+
+
 class Building(NamedTuple):
-    """The name of a building and a drawing of its roof, as large as the whole map."""
+    """The name of a building and a drawing of what is above its ground floor.
+
+    That is a roof, or the first of the `upper` floors. The drawing is as large as the whole map.
+    """
 
     name: str
     roof: Sequence[str]
+    upper: Sequence[Storey] = ()
 
 
 def turn(rows: Sequence[str], way: int) -> list[str]:
@@ -253,6 +282,11 @@ def turn_relief(rows: Sequence[str], way: int) -> list[str]:
     """Turn or mirror a relief like `turn` does, with its arrows."""
     arrows = str.maketrans({arrow: _turned_arrow(arrow, way) for arrow in ARROWS})
     return [row.translate(arrows) for row in turn(rows, way)]
+
+
+def turn_storey(storey: Storey, way: int) -> Storey:
+    marks, relief, roof = storey
+    return Storey(turn(marks, way), turn_relief(relief, way), turn(roof, way))
 
 
 def _turned_arrow(arrow: str, way: int) -> str:
@@ -283,19 +317,30 @@ def to_map(
 
     The ground is level without a relief.
     """
-    roof = [tile for building in buildings for tile in _roof_of(building)]
-    on_roof = {tile.position for tile in roof}
-    tiles = [*_ground(ground, relief), *roof]
+    above = [tile for building in buildings for tile in _tiles_above(building)]
+    tiles = [*_ground(ground, relief), *above]
     used = {tile.terrain for tile in tiles}
+    flat = {tile.position for tile in above if tile.terrain == ROOF}
+    upper = [
+        (level, storey.marks)
+        for building in buildings
+        for level, storey in enumerate(building.upper, start=1)
+    ]
+    stairs = tuple(_stairs(tiles))
+    drawn = [found for level, page in ((0, marks), *upper) for found in _obstacles(page, level)]
+    walls = {place for _, place in drawn if isinstance(place, Edge)}
+    parapets = _parapets(flat, {tile.position for tile in above}, walls, stairs)
     obstacles = tuple(
-        _obstacle(number, found)
-        for number, found in enumerate([*_obstacles(marks), *_parapets(on_roof)], start=1)
+        _obstacle(number, found) for number, found in enumerate([*drawn, *parapets], start=1)
     )
-    obstacles = tuple(_with_swings(obstacles, on_roof))
-    links = tuple(
-        Link(a=foot, b=next(_roof_beside(foot, on_roof)), kind="ladder", cost=LADDER_COST)
-        for foot in places(marks, LADDER)
+    indoors = {at for building in buildings for at in _indoors(building)}
+    obstacles = tuple(_with_swings(obstacles, indoors & {tile.position for tile in tiles}))
+    ladders = (
+        _ladder(foot._replace(level=level), flat)
+        for level, page in ((0, marks), *upper)
+        for foot in places(page, LADDER)
     )
+    links = (*ladders, *stairs)
     return MapData(
         name=name,
         width=len(ground[0]),
@@ -312,7 +357,9 @@ def to_map(
 def _ground(ground: Sequence[str], relief: Sequence[str]) -> Iterator[Tile]:
     for y, row in enumerate(ground):
         for x, letter in enumerate(row):
-            if letter != NOTHING:
+            if letter == STAIRS:
+                yield Tile(x, y, 0, letter, *_stair(ground, relief, x, y))
+            elif letter != NOTHING:
                 height, up, rise = _surface(relief, x, y) if relief else (0, 0, 0)
                 yield Tile(x, y, 0, letter, height, up, rise)
 
@@ -347,11 +394,76 @@ def _end_of_slope(relief: Sequence[str], x: int, y: int, dx: int, dy: int) -> tu
         steps += 1
 
 
-def _roof_of(building: Building) -> Iterator[Tile]:
-    for y, row in enumerate(building.roof):
-        for x, letter in enumerate(row):
-            if letter != NOTHING:
-                yield Tile(x, y, 1, letter, STOREY)
+def _stair(letters: Sequence[str], relief: Sequence[str], x: int, y: int) -> tuple[int, int, int]:
+    """Return the same as `_surface` for one of two stairs in a row, counted from their floor."""
+    arrow = relief[y][x]
+    up = ARROWS.index(arrow)
+
+    def goes_on(way: int) -> bool:
+        column, row = x + way * DIRECTIONS[up][0], y + way * DIRECTIONS[up][1]
+        inside = 0 <= row < len(letters) and 0 <= column < len(letters[row])
+        return inside and (letters[row][column], relief[row][column]) == (STAIRS, arrow)
+
+    if goes_on(1) == goes_on(-1):
+        raise ValueError(f"The stairs at {x}, {y} are not two tiles long.")
+    half = STOREY // 2
+    return (0 if goes_on(1) else half), up, half
+
+
+def _stairs(tiles: Sequence[Tile]) -> Iterator[Link]:
+    """Lead every upper stair to the floor above."""
+    at = {tile.position: tile for tile in tiles}
+    for tile in tiles:
+        if tile.terrain == STAIRS:
+            x, y, level = tile.position
+            dx, dy = DIRECTIONS[tile.up]
+            if Position(x, y, level + 1) in at:
+                raise ValueError(f"The stairs at {x}, {y} on level {level} have no hole above.")
+            top = Position(x + dx, y + dy, level + 1)
+            if tile.height % STOREY:
+                if top not in at or at[top].rise or not TERRAIN[at[top].terrain].passable:
+                    raise ValueError(f"The stairs at {x}, {y} on level {level} lead nowhere.")
+                yield Link(a=tile.position, b=top, kind="stairs", cost=STAIRS_COST)
+
+
+def _ladder(foot: Position, roof: set[Position]) -> Link:
+    """Lean a ladder against the building beside its foot, up to the roof there."""
+    top = next(
+        tile
+        for dx, dy in DIRECTIONS
+        for tile in sorted(roof)
+        if tile[:2] == (foot.x + dx, foot.y + dy) and tile.level > foot.level
+    )
+    return Link(a=foot, b=top, kind="ladder", cost=LADDER_COST * (top.level - foot.level))
+
+
+def _roofs(building: Building) -> Iterator[tuple[int, Sequence[str]]]:
+    """List the drawings of what is above each floor, each with the level that puts it on."""
+    yield 1, building.roof
+    for level, storey in enumerate(building.upper, start=2):
+        yield level, storey.roof
+
+
+def _tiles_above(building: Building) -> Iterator[Tile]:
+    """List the tiles of a building above its ground floor, with those of its roof."""
+    for level, letters in _roofs(building):
+        for y, row in enumerate(letters):
+            for x, letter in enumerate(row):
+                if letter == STAIRS:
+                    relief = building.upper[level - 1].relief
+                    low, up, rise = _stair(letters, relief, x, y)
+                    yield Tile(x, y, level, letter, STOREY * level + low, up, rise)
+                elif letter not in (NOTHING, HOLE):
+                    yield Tile(x, y, level, letter, STOREY * level)
+
+
+def _indoors(building: Building) -> Iterator[Position]:
+    """List every place under the roof of a building, even where a floor has a hole."""
+    for level, letters in _roofs(building):
+        for y, row in enumerate(letters):
+            for x, letter in enumerate(row):
+                if letter != NOTHING:
+                    yield Position(x, y, level - 1)
 
 
 def _structures(
@@ -363,21 +475,23 @@ def _structures(
     """Work out what belongs to each building. A wall that two of them share goes to the first."""
     taken: set[int] = set()
     for building in buildings:
-        roof = [tile.position for tile in _roof_of(building)]
-        floors = [Position(x, y, 0) for x, y, _ in roof if ground[y][x] != NOTHING]
-        tiles = {*floors, *roof}
+        above = [tile.position for tile in _tiles_above(building)]
+        inside = list(_indoors(building))
+        floors = [at for at in inside if not at.level and ground[at.y][at.x] != NOTHING]
+        # A wall beside a hole in a floor belongs to the building too.
+        own = {*floors, *above, *(at for at in inside if at.level)}
         parts = [
             obstacle
             for obstacle in obstacles
-            if obstacle.id not in taken and not tiles.isdisjoint(_tiles_at(obstacle))
+            if obstacle.id not in taken and not own.isdisjoint(_tiles_at(obstacle))
         ]
         taken.update(part.id for part in parts)
         supports = tuple(part.id for part in parts if _is_support(part))
         yield Structure(
             name=building.name,
-            tiles=(*floors, *roof),
+            tiles=(*floors, *above),
             obstacles=tuple(part.id for part in parts),
-            links=tuple(number for number, link in enumerate(links) if link.b in tiles),
+            links=tuple(number for number, link in enumerate(links) if link.b in own),
             supports=supports,
             # It comes down when more than half of them are gone.
             needs=(len(supports) + 1) // 2 if len(supports) >= FEWEST_SUPPORTS else 0,
@@ -396,7 +510,9 @@ def _is_support(obstacle: ObstacleData) -> bool:
     return obstacle.height >= (HIGH if obstacle.edge is None else LOW)
 
 
-def _with_swings(obstacles: Sequence[ObstacleData], roof: set[Position]) -> Iterator[ObstacleData]:
+def _with_swings(
+    obstacles: Sequence[ObstacleData], indoors: set[Position]
+) -> Iterator[ObstacleData]:
     """Let every door swing into the smaller of the two rooms it is between.
 
     Outdoors counts as larger than any room, so a door in an outer wall swings into the building.
@@ -407,27 +523,23 @@ def _with_swings(obstacles: Sequence[ObstacleData], roof: set[Position]) -> Iter
         if obstacle.starts_open is None:
             yield obstacle
         else:
-            space = min(_tiles_at(obstacle), key=lambda tile: _room_size(tile, walls, roof))
+            space = min(_tiles_at(obstacle), key=lambda tile: _room_size(tile, walls, indoors))
             yield replace(obstacle, swings_into=space)
 
 
-def _room_size(tile: Position, walls: set[Edge], roof: set[Position]) -> int:
+def _room_size(tile: Position, walls: set[Edge], indoors: set[Position]) -> int:
     """Count the tiles somebody under a roof can get to without crossing an edge with a wall.
 
     Outdoors, return more than any room can have.
     """
-
-    def is_indoors(at: Position) -> bool:
-        return at._replace(level=1) in roof
-
-    if not is_indoors(tile):
-        return len(roof) + 1
+    if tile not in indoors:
+        return len(indoors) + 1
     found, queue = {tile}, [tile]
     while queue:
         here = queue.pop()
         for dx, dy in DIRECTIONS:
             beside = Position(here.x + dx, here.y + dy, here.level)
-            is_open = is_indoors(beside) and edge_beside(here, dx, dy) not in walls
+            is_open = beside in indoors and edge_beside(here, dx, dy) not in walls
             if is_open and beside not in found:
                 found.add(beside)
                 queue.append(beside)
@@ -464,7 +576,7 @@ def _obstacle(number: int, found: _Found) -> ObstacleData:
     )
 
 
-def _obstacles(marks: Sequence[str]) -> Iterable[_Found]:
+def _obstacles(marks: Sequence[str], level: int) -> Iterable[_Found]:
     """List what a drawing has on tiles and edges, each at its first tile in reading order."""
     _check_joints(marks)
     joined: set[Position] = set()
@@ -473,12 +585,12 @@ def _obstacles(marks: Sequence[str]) -> Iterable[_Found]:
             x, y = column // 2, row // 2
             on_column, on_row = column % 2 == 1, row % 2 == 1
             if on_column and on_row:
-                if mark in BLOCKS and Position(x, y, 0) not in joined:
-                    tiles = _tiles_joined_to(Position(x, y, 0), marks)
+                if mark in BLOCKS and Position(x, y, level) not in joined:
+                    tiles = _tiles_joined_to(Position(x, y, level), marks)
                     joined.update(tiles)
                     yield BLOCKS[mark], tiles
             elif on_column != on_row and mark in WALLS:
-                yield WALLS[mark], Edge(x, y, 0, NORTH_EDGE if on_column else WEST_EDGE)
+                yield WALLS[mark], Edge(x, y, level, NORTH_EDGE if on_column else WEST_EDGE)
 
 
 def _tiles_joined_to(first: Position, marks: Sequence[str]) -> tuple[Position, ...]:
@@ -512,13 +624,14 @@ def _check_joints(marks: Sequence[str]) -> None:
                     )
 
 
-def _parapets(roof: set[Position]) -> Iterable[_Found]:
+def _parapets(
+    roof: set[Position], tiles: set[Position], walls: set[Edge], stairs: Iterable[Link]
+) -> Iterable[_Found]:
+    """Put a low wall around flat roofs, except where there is a wall or where stairs come up."""
+    ways_up = {(link.a[:2], link.b) for link in stairs}
     for tile in sorted(roof):
         for dx, dy in DIRECTIONS:
-            if Position(tile.x + dx, tile.y + dy, 1) not in roof:
-                yield PARAPET, edge_beside(tile, dx, dy)
-
-
-def _roof_beside(foot: Position, roof: set[Position]) -> Iterator[Position]:
-    beside = (Position(foot.x + dx, foot.y + dy, 1) for dx, dy in DIRECTIONS)
-    return (tile for tile in beside if tile in roof)
+            beside = Position(tile.x + dx, tile.y + dy, tile.level)
+            edge = edge_beside(tile, dx, dy)
+            if beside not in tiles and edge not in walls and (beside[:2], tile) not in ways_up:
+                yield PARAPET, edge

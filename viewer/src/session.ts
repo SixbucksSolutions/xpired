@@ -4,11 +4,11 @@ import { showNote, showOrders } from "./bar.ts";
 import type { SimpleOrder } from "./command.ts";
 import { nextUnit, orderAt, sameTile, simpleOrder } from "./command.ts";
 import type { Perspective } from "./draw.ts";
-import { draw, prepareCanvas } from "./draw.ts";
+import { canSee, draw, prepareCanvas } from "./draw.ts";
 import { gameRecording, giveOrder, listGames } from "./engine.ts";
 import type { Order, PlayerUpdate, Position, UnitChoices } from "./events.ts";
 import { attempt, page, say } from "./page.ts";
-import { showLog, showSaves, showSquad } from "./panels.ts";
+import { listFloors, showLog, showSaves, showSquad } from "./panels.ts";
 import { Playback } from "./playback.ts";
 import type { Recording } from "./recording.ts";
 import { parseRecording, recordingOf } from "./recording.ts";
@@ -110,11 +110,18 @@ export function show(): void {
   page.seeAs.hidden = shown.update !== null || !page.fog.checked;
 }
 
+/** Return whom to follow from floor to floor: who is selected, or who acts and can be seen. */
+function followed(): Position | undefined {
+  const unit = state?.units.get(selection()?.unit ?? state.acting ?? 0);
+  return state && unit && canSee(state, perspective(), unit) ? unit.position : undefined;
+}
+
 function changed(): void {
   show();
-  const position = state?.units.get(selection()?.unit ?? 0)?.position;
+  const position = followed();
   if (position !== undefined) {
-    showLevel(position[2]);
+    page.level.value = String(position[2]);
+    paint();
   }
   const update = shown?.update;
   if (update?.over === true && playback.atEnd && !playback.playing) {
@@ -122,11 +129,6 @@ function changed(): void {
       await review(update.game);
     });
   }
-}
-
-export function showLevel(level: number): void {
-  page.level.value = String(level);
-  paint();
 }
 
 export function skip(): void {
@@ -160,6 +162,7 @@ function open(recording: Recording, game: number | null, update: PlayerUpdate | 
     game,
     update,
   };
+  listFloors(page.level, map);
   page.heading.textContent = `${map.name}, seed ${seed}`;
   say("");
 }

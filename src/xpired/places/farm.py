@@ -6,19 +6,33 @@ from xpired.places.place import draw
 FARMHOUSE = draw(
     "Farmhouse",
     """
-  +-+w+-+-+-+w+-+
- .|     |       |
+  +-+w+-+->->-+-+
+ .|     |  U U  |
   +     +       +
  .w     |    d  |
   +     +       +
  .|     (       (
   +     +       +
- L|  d  |       w
+ .|  d  |       w
   +     +       +
  .|     |       |
   +-+w+-+(+-+-+w+
 """,
+    """
+  +-+w+-+-+-+-+-+
+ .|u    |  : :  |
+  +     +       +
+ .w     (       w
+  +     +-+(+-+-+
+ .|x    |      u|
+  +-+(+-+       +
+ .|     (       w
+  +     +       +
+ .|n   u|  Q   x|
+  +-+w+-+-+w+-+-+
+""",
     roof=True,
+    steep=True,
 )
 
 COTTAGE = draw(
@@ -29,30 +43,45 @@ COTTAGE = draw(
   +         +
  .w      d  (
   +         +
- L|  d      |
+ .|  d      |
   +         +
  .|         w
   +-+(+-+w+-+
 """,
     roof=True,
+    steep=True,
 )
 
 BARN = draw(
     "Barn",
     """
-  +-+-+-+w+-+-+
- .|h         h|
+  +-+->->-+-+-+
+ .|h   U U   h|
   +           +
  .
   +           +
  .       T
   +           +
- L|h          |
+ .|h          |
   +           +
  .|h h       h|
   +-+-+w+-+-+-+
 """,
+    """
+  +-+-+-+-+-+-+
+ .|: : : :   h|
+  +       +   +
+ .|: : : :i   |
+  +       +   +
+ .|: : : :i  hw
+  +       +   +
+ .|: : : :i   |
+  +       +   +
+ .|: : : :ih h|
+  +-+-+-+-+-+w+
+""",
     roof=True,
+    steep=True,
 )
 
 STABLE = draw(
@@ -61,12 +90,13 @@ STABLE = draw(
   +-+w+-+w+-+w+-+
  .|h  f   f    h|
   +   +   +     +
- L|   f   f     |
+ .|   f   f     |
   +   +   +     +
  .)             )
   +-+(+-+-+(+-+-+
 """,
     roof=True,
+    steep=True,
 )
 
 CHAPEL = draw(
@@ -81,7 +111,7 @@ CHAPEL = draw(
   +       +
  .wp p   pw
   +       +
- L|       |
+ .|       |
   +       +
  .wp p   pw
   +       +
@@ -89,6 +119,7 @@ CHAPEL = draw(
   +-+-+(+-+
 """,
     roof=True,
+    steep=True,
 )
 
 RUIN = draw(

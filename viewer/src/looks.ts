@@ -21,6 +21,8 @@ export const GROUND: ReadonlyMap<string, string> = new Map([
   ["m", "#392a1c"],
   ["%", "#8494a1"],
   ["^", COLORS.roof],
+  ["A", "#5a3a35"],
+  ["/", "#4a4238"],
 ]);
 
 interface Look {

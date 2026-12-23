@@ -112,7 +112,7 @@ class Rules:
 
 # What a new battle starts with.
 RULES = Rules(
-    version=1,
+    version=2,
     actions_per_turn=2,
     close_range=5,
     height_bonus=20,

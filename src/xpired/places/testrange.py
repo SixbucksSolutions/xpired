@@ -38,7 +38,7 @@ COVERED_HANGAR = draw(
   +   +       +   +
  .    {    X.X{  G|
   +   + +{+{+{+   +
- L|               |
+ .|               |
   +               +
  .w  B         R  w
   +               +
@@ -46,6 +46,7 @@ COVERED_HANGAR = draw(
   +-+ + + + + + +-+
 """,
     roof=True,
+    steep=True,
     yard=PAVEMENT,
 )
 
@@ -53,7 +54,7 @@ WRECKAGE_HANGAR = draw(
     "Wreckage hangar",
     """
 +-+-+ + + + +-+-+ +
-|d             d|L
+|d             d|.
 +               + +
 |      X r      |.
 +               + +
@@ -69,6 +70,7 @@ w    r     X     .
 +-+-+ + + + +-+-+ +
 """,
     roof=True,
+    steep=True,
     yard=PAVEMENT,
 )
 
@@ -140,12 +142,13 @@ yu   u   u  yo  y
 +           +   +
 (           (   (
 +           +y+y+
-w           w. L
+w           w. .
 +           . + +
 yu   u   x  yj .
 +y+(+y+w+y+(+ + +
 """,
     roof=True,
+    steep=True,
 )
 
 RANGE_GATE = draw(
@@ -241,8 +244,47 @@ CRASH_SCAR = draw(
     yard=DIRT,
 )
 
+CONTROL_TOWER = draw(
+    "Control tower",
+    """
+  +-+->->-+-+
+ .|x   U U  |
+  +         +
+ L}         w
+  +         +
+ .|G   n    |
+  +         +
+ .|q       B|
+  +-+w+-+(+-+
+""",
+    """
+  +-+w+-+-+-+
+ .|d   : :  |
+  +         +
+ .w    d    w
+  +         +
+ .|x        |
+  +   < <   +
+ .|    U U  |
+  +-+w+-+-+-+
+""",
+    """
+  +w+w+w+w+w+
+ .w  n n n  w
+  +         +
+ .w         w
+  +         +
+ .w         w
+  +         +
+ .w    : :  w
+  +w+w+w+w+w+
+""",
+    roof=True,
+)
+
 THEME = Theme(
     main=(
+        CONTROL_TOWER,
         COLD_LABORATORY,
         COVERED_HANGAR,
         WRECKAGE_HANGAR,
@@ -250,6 +292,7 @@ THEME = Theme(
         ENGINE_TEST_STAND,
     ),
     others=(
+        CONTROL_TOWER,
         CONTROL_BUNKER,
         RADAR_STATION,
         DECONTAMINATION_BLOCK,

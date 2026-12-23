@@ -20,6 +20,7 @@ from xpired.drawing import (
     GRASS,
     LADDER_COST,
     PARAPET,
+    STAIRS_COST,
     TERRAIN,
     WALLS,
     to_map,
@@ -84,8 +85,8 @@ OTHER = Rules(
 
 # Raise the version in `rules.py` whenever something about the balance changes, and then record
 # both of these again.
-VERSION = 1
-FINGERPRINT = "2afd0825204ea7ee"
+VERSION = 2
+FINGERPRINT = "ab38cb34784e7709"
 
 
 def test_the_version_goes_up_when_the_balance_changes() -> None:
@@ -100,6 +101,7 @@ def test_the_version_goes_up_when_the_balance_changes() -> None:
         PARAPET,
         FEWEST_SUPPORTS,
         LADDER_COST,
+        STAIRS_COST,
     )
     found = sha256(json.dumps(codec.encode(balance)).encode()).hexdigest()[:16]
     assert (RULES.version, found) == (VERSION, FINGERPRINT), (

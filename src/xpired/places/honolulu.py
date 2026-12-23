@@ -18,10 +18,11 @@ iQ       d  i
 +           +
 i  j
 +i+i+ +i+i.i+
-sL . . . . bs
+s. . . . . bs
 +s+s+s+ +s+s+
 """,
     roof=True,
+    steep=True,
 )
 
 CARPORT_HOUSE = draw(
@@ -51,8 +52,8 @@ COURTYARD_WALK_UP = draw(
 |u   n|u   x|n   u|
 +     +     +     +
 w     |           w
-+-+(+-+w+(+-+w+(+-+
-                  i
++-+(+-+w+(>->-+(+-+
+           U U    i
 +-+-+i+i+ +i.i+-+-+
 |n  |. . . . J|  u|
 +   +         +   +
@@ -62,6 +63,23 @@ w   (. ~ ~ ~ .(   w
 +   +       . +   +
 |u  |L . . . J|  x|
 +-+w+s+s+ +s+s+w+-+
+""",
+    """
++-+w+-+-+w+-+-+w+-+
+|u   x|u   n|    u|
++     +     +     +
+w     |     (    nw
++-+(+-+w+(+-+-+(+-+
+i          : :    i
++ + +i+i+i+i+i+ + +
+ L . . . . . . . .
++ + + + + + + + + +
+ . . . . . . . . .
++ + + + + + + + + +
+ . . . . . . . . .
++ + + + + + + + + +
+ . . . . . . . . .
++ + + + + + + + + +
 """,
     roof=True,
 )
@@ -88,7 +106,7 @@ SURF_SHACK = draw(
     "Surf shack",
     """
 +y+y+y+
-yx   xyL
+yx   xy.
 +     + +
 w      .
 +     +f+
@@ -98,6 +116,7 @@ yn n  y.
 + + + + +
 """,
     roof=True,
+    steep=True,
     yard=SAND,
 )
 
@@ -113,12 +132,13 @@ w  n|
 +   +           +
 |        d   d  s
 .-+-+           +
- J L   I       I
+ J .   I       I
 + + + + +s.s+ . +
  . . . . . J . &
 + + + + + + + + +
 """,
     roof=True,
+    steep=True,
     yard=SAND,
 )
 
@@ -253,6 +273,7 @@ THEME = Theme(
         BOAT_RAMP,
     ),
     others=(
+        COURTYARD_WALK_UP,
         PLANTATION_COTTAGE,
         CARPORT_HOUSE,
         SURF_SHACK,

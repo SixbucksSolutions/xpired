@@ -408,7 +408,8 @@ def test_people_on_different_floors_do_not_see_each_other(
 
 def test_every_step_leads_to_a_tile_in_view_except_through_a_closed_door() -> None:
     steps: Counter[str] = Counter()
-    for seed in range(2):
+    # Together, these maps have every kind of step.
+    for seed in (0, 7):
         flat = generate(seed).map
         for data in (flat, with_floors(flat)):
             battle_map = BattleMap(data)

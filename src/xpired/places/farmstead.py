@@ -14,10 +14,11 @@ w    q
 +         +
 |  P      |
 +-+     +w+
- L|     |.
+ .|     |.
   +-+ +-+
 """,
     roof=True,
+    steep=True,
 )
 
 DAIRY = draw(
@@ -46,12 +47,13 @@ yh   xy.f
 +     + +
        .f
 +y+y+y+ +
-f. L . .f
+f. . . .f
 +       +
 f. . . .
 +f+ +f+f+
 """,
     roof=True,
+    steep=True,
 )
 
 GRANARY = draw(
@@ -86,10 +88,11 @@ SMITHY = draw(
 +   +       +
     |  d
 +-+-+       +
- . L I     I
+ . . I     I
     + + + + +
 """,
     roof=True,
+    steep=True,
 )
 
 CIDER_HOUSE = draw(
@@ -144,8 +147,9 @@ yu   u   u  y  x  y
 +           +     +
 y  u       uyn    y
 +y+y+w+ +w+y+y+y+ +
- I j       I . L .
+ I j       I . . .
 +i+i+i+ +i+i+
 """,
     roof=True,
+    steep=True,
 )
