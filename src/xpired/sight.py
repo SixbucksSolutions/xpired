@@ -217,6 +217,7 @@ class Sight:
         # What a unit can see, if nothing is in the way.
         self._in_view = grid.tiles
         self._eyes = {at: tile.middle + EYE_HEIGHT for at, tile in grid.tiles.items()}
+        self._lowest = min(self._eyes.values(), default=0)
         self._columns: dict[tuple[int, int], list[tuple[Position, int]]] = {}
         for at in sorted(self._in_view):
             self._columns.setdefault((at.x, at.y), []).append((at, self._eyes[at]))
@@ -271,14 +272,13 @@ class Sight:
 
         Obstacles that are `gone` do not count.
         """
-        lowest = min(self._eyes.values(), default=0)
         for x, y, axis in edges:
             for level in range(self._grid.levels):
                 edge = Edge(x, y, level, axis)
                 surface = self._grid.surface_at(edge)
                 if surface is not None:
                     # The ground is solid, but no line goes below the lowest eyes.
-                    bottom = surface if level else min(lowest, surface)
+                    bottom = surface if level else min(self._lowest, surface)
                     top = surface + self._grid.edge_height(edge, gone)
                     _fill(self._slices, bottom, top, _bit(x, y, axis, self._rows))
         self._moved_slices = {height: {} for height in self._slices}
@@ -442,19 +442,28 @@ class Sight:
         """
         return self._glass_between(start, end, lambda one: not one.height)
 
-    def through_glass(
-        self, start: Position, tiles: Iterable[Position], panes: Collection[int]
-    ) -> set[Position]:
-        """List the tiles at the end of a clear line that goes through some of these panes.
+    def through_glass(self, start: Position, radius: int, panes: Collection[int]) -> set[Position]:
+        """List the tiles on the same level to which a clear line goes through one of these panes.
 
         At a corner, flying glass goes the same way as a shot. It misses everybody to whom there is
         an open way around the end of a pane.
         """
+        x, y, level = start
+        glass = {edge for pane in panes for edge in self._grid.edges_of[pane]}
+        bits = sum({1 << _bit(edge.x, edge.y, edge.axis, self._rows) for edge in glass})
+        near = _moved(bits, x - radius, y, self._rows)
+        # Most lines do not even come past the glass, so ask that first.
+        ends = (
+            Position(x + ray.dx, y + ray.dy, level)
+            for ray in _rays(radius, self._rows)
+            if ray.touched & near
+        )
         return {
             tile
-            for tile in tiles
-            if self._glass_between(start, tile, lambda one: one.id in panes)
+            for tile in ends
+            if tile in self._eyes
             and self._clear_line(start, tile)
+            and self._glass_between(start, tile, lambda one: one.id in panes)
         }
 
     def without(self, gone: Collection[int]) -> Sight:

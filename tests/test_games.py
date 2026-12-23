@@ -5,7 +5,7 @@ from time import process_time
 
 import pytest
 
-from helpers import battle, crate, field, ground, unit
+from helpers import battle, crate, field, ground, pane, unit
 from landscapes import with_floors, with_hills
 from xpired import codec
 from xpired.battle import Battle, IllegalOrderError
@@ -32,11 +32,13 @@ from xpired.events import (
     UnitMoved,
 )
 from xpired.games import GameError, Games, PlayerUpdate, UnitChoices, choices_for
-from xpired.map_data import HIGH, MapData, Position
+from xpired.map_data import HIGH, WEST_EDGE, Edge, MapData, Position
 from xpired.scenario import new_battle
 from xpired.weapons import FRAG
 
 LOAD_LIMIT_SECONDS = 0.5
+# Loading a battle also works out what every soldier can do next.
+CHOICES_LIMIT_SECONDS = 0.15
 
 
 def path_to(choices: UnitChoices, tile: Position) -> tuple[Position, ...]:
@@ -231,6 +233,16 @@ def test_loading_and_starting_stay_under_the_limit(
     codec.save(tmp_path / "1.jsonl", longest.events)
     assert fastest(lambda: Games(tmp_path).load(1)) < LOAD_LIMIT_SECONDS
     assert fastest(lambda: Games(tmp_path).start(1)) < LOAD_LIMIT_SECONDS
+
+
+@pytest.mark.timing
+def test_choices_in_a_street_full_of_glass_stay_quick() -> None:
+    glass = [pane(24 * x + y, Edge(x, y, 0, WEST_EDGE)) for x in range(3, 24, 3) for y in range(24)]
+    squad = [unit(1 + i, "soldiers", ground(8 + i, 12)) for i in range(4)]
+    fight = battle(field(*glass, width=24, height=24), *squad, unit(9, "aliens", ground(16, 12)))
+    assert sum(bool(throw.glass) for throw in choices_for(fight, fight.units[1]).throws) > 100
+    everybody = fight.living("soldiers")
+    assert fastest(lambda: [choices_for(fight, one) for one in everybody]) < CHOICES_LIMIT_SECONDS
 
 
 def test_choices_follow_the_grenade_that_would_be_thrown() -> None:

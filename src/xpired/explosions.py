@@ -82,8 +82,8 @@ def glass_tiles(
     if not panes:
         return set()
     gone = {obstacle for obstacle in damaged if battle_map.obstacle_hp[obstacle] <= amount}
-    near = blast_tiles(battle_map, center, limit)
-    return battle_map.sight.without(gone).through_glass(center, near, panes)
+    after = battle_map.sight.without(gone)
+    return after.through_glass(center, isqrt(limit), panes) & blast_tiles(battle_map, center, limit)
 
 
 def _breakable_beside(battle_map: BattleMap, tiles: set[Position]) -> list[int]:
