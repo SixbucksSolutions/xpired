@@ -110,7 +110,7 @@ SAWMILL = draw(
     "Sawmill",
     """
 + + + + + + + + + +
- . . . . L . . . .
+ . . . . . . . . .
 +y+ +y+y+y+y+w+ +y+
                   y
 +                 +
@@ -122,6 +122,7 @@ y  E E       P    y
 +y+y+y+w+ +y+y+w+y+
 """,
     roof=True,
+    steep=True,
 )
 
 COLD_STORE = draw(

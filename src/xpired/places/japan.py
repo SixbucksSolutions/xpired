@@ -14,7 +14,7 @@ w      dw
 + +/+ ./+
 y  . . 7y
 + + . + +
-y  L 1 .y
+y  . 1 .y
 + +/+/+ +
 y  ?/x  y
 + + + + +
@@ -26,6 +26,7 @@ y  n n  y
 + +:+:+ +
 """,
     roof=True,
+    steep=True,
     yard=GRASS,
 )
 
@@ -33,7 +34,7 @@ BATHHOUSE = draw(
     "Bathhouse",
     """
     +y+y+(+y+
- . L|@     E|. .
+ . .|@     E|. .
 +-+w+-+ + +-+w+-+
 |~ ~    y    ~ ~|
 + + + + + + + + +
@@ -47,13 +48,14 @@ wx j    y    j xw
 + + + + + + + + +
 """,
     roof=True,
+    steep=True,
 )
 
 TEA_HOUSE = draw(
     "Tea house",
     """
 +:+:+/+y+/+
-:. L/     y
+:. ./     y
 + + + + + +
  . .   d  /
 + . +/+ +/+
@@ -65,6 +67,7 @@ e. . . k .:
 +:+:+ +:+:+
 """,
     roof=True,
+    steep=True,
     yard=GRASS,
 )
 
@@ -92,7 +95,7 @@ CLAY_STOREHOUSE = draw(
     "Clay storehouse",
     """
 +#+#+w+#+ +
-#c c   B#L
+#c c   B#.
 + + + + + +
 w       (.
 + + + + + +
@@ -102,6 +105,7 @@ w       (.
 +#+(+w+#+ +
 """,
     roof=True,
+    steep=True,
 )
 
 INN = draw(
@@ -116,7 +120,7 @@ w     /     /     w
 + + +i+i+ +i+i+ + +
 w   /. ~ ~ . b . .
 + + + + + . + + + +
-y   /. ~ . 1 . . L
+y   /. ~ . 1 . . .
 + + +y+/+ +/+y+ +y+
 y  n      /  ?   xy
 + + + + + + + + + +
@@ -124,6 +128,7 @@ yx           d   0y
 +y+:+(+:+y+/+w+(+y+
 """,
     roof=True,
+    steep=True,
     yard=GRASS,
 )
 
@@ -133,7 +138,7 @@ NEIGHBORHOOD_SHRINE = draw(
 + . + . + . + +
  . t . 8 . t .
 + +y+ +/+/+y+ +
- Ly    a    y.
+ .y    a    y.
 + + + + + + + +
  .w         w.
 + +i. + . +i+ +
@@ -151,6 +156,7 @@ st . 1 . 1 . ts
 + + + + + + + +
 """,
     roof=True,
+    steep=True,
     yard=SAND,
 )
 

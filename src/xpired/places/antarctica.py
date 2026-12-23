@@ -96,7 +96,7 @@ SNOW_VEHICLE_SHED = draw(
   +       +y+(+y+
  .}             }
   +             +
- L|    T     T  |
+ .|    T     T  |
   +    .     .  +
  .|q   T     T B|
   +-+ + +-+ + +-+
@@ -106,6 +106,7 @@ SNOW_VEHICLE_SHED = draw(
   + + + + + + + +
 """,
     roof=True,
+    steep=True,
 )
 
 STATION_HUB = draw(

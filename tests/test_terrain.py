@@ -165,7 +165,7 @@ def test_buildings_that_touch_stay_apart(way: int) -> None:
     ]
     stable = Building("Stable", ["      ", " ^^   ", "      "])
     house = Building("House", ["      ", "   ^^ ", "      "])
-    buildings = [Building(name, turn(roof, way)) for name, roof in (stable, house)]
+    buildings = [Building(each.name, turn(each.roof, way)) for each in (stable, house)]
     map_data = to_map("Test", turn(ground, way), turn(marks, way), buildings)
     assert COBBLES in {kind.letter for kind in map_data.terrain}
     assert structures_of(map_data) == {
@@ -187,9 +187,10 @@ def test_every_part_of_a_building_belongs_to_exactly_one() -> None:
         parts = Counter(number for structure in structures for number in structure.obstacles)
         links = Counter(number for structure in structures for number in structure.links)
         floors = BattleMap(map_data).floors
+        above = {tile.position for tile in map_data.tiles if tile.level}
         assert all(structure.name for structure in structures), seed
         assert {*tiles.values(), *parts.values(), *links.values()} <= {1}, seed
-        assert {tile for tile in tiles if tile.level} == {t for t in floors if t.level}, seed
+        assert {tile for tile in tiles if tile.level} == above, seed
         assert {tile for tile in tiles if not tile.level} <= floors, seed
         assert parts.keys() <= obstacles.keys(), seed
         assert {n for n, found in obstacles.items() if found.kind == "parapet"} <= parts.keys()

@@ -18,7 +18,7 @@ COURTYARD_HOUSE = draw(
 +   +       +   +
 |n  w. . . .(   (
 +   + .     +-.-+
-|x  |L Z . . . 0|
+|x  |. Z . . . 0|
 + +-+-+w+(+/+(+-+
 |    d      |  K|
 +           +   +
@@ -26,6 +26,7 @@ COURTYARD_HOUSE = draw(
 +-+-+-+-+-+-+(+-+
 """,
     roof=True,
+    steep=True,
     yard=COBBLES,
 )
 
@@ -41,7 +42,7 @@ wu            w
 +   +   . +   +
 |n  (. . t/   (
 +   +     +   +
-|x  |L . .(   |
+|x  |. . .(   |
 + +-+-+ +-+-.-+
 | i. . . . . 0|
 + + + .     +-+
@@ -53,6 +54,7 @@ wu            w
 +-+w+(+w+-+-+(+
 """,
     roof=True,
+    steep=True,
     yard=COBBLES,
 )
 
@@ -68,12 +70,13 @@ w    d     d/. t .s
 +           +     +
        I     . . .
 +           + .   +
-w  d     d  |L d .s
+w  d     d  |. d .s
 +/+w+ + +w+/+     +
 iI         I . . .s
 +i+i+ + +i+i+s+ +s+
 """,
     roof=True,
+    steep=True,
     yard=COBBLES,
 )
 
@@ -146,7 +149,7 @@ LANE_GATE = draw(
     "Lane gate",
     """
 + + + . + . + + + +
- . . L M . M . . .
+ . . . M . M . . .
     +-+-+ +-+-+
  . .|u  / /  n|. .
 +-+-+   + +   +-+-+
@@ -156,6 +159,7 @@ LANE_GATE = draw(
 + + + + + + + + + +
 """,
     roof=True,
+    steep=True,
 )
 
 VINEGAR_YARD = draw(

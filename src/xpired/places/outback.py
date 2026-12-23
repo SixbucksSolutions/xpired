@@ -20,10 +20,11 @@ i |     ( |
 + +     + +     + +
 i w  d  | (  u  w i
 + +-+w+-+<+w+-+-+i+
-i    j     d    iL
+i    j     d    i.
 +i+i+i+i+ +i+i+i+ +
 """,
     roof=True,
+    steep=True,
 )
 
 SHEARING_SHED = draw(
@@ -40,12 +41,13 @@ w                qy
 +                 +
      B       P
 + +w+ +w+ +w+y+ +y+
-i. .i. .i. .i. . L
+i. .i. .i. .i. . .
 +   +   +   +
 i. . . .i. . . . .
 +i+i+ +i+i+ +
 """,
     roof=True,
+    steep=True,
 )
 
 MACHINERY_SHED = draw(
@@ -76,12 +78,13 @@ y   y   y   y  d  w
 +(+w+(+w+w+(+     +
    j     j     d  y
 +i+i+ +i+i+i+     +
- . . . . . Ly     (
+ . . . . . .y     (
 + . . . + + +y.w+y+
  . l & l . .   o .
 + + + + + + + + + +
 """,
     roof=True,
+    steep=True,
 )
 
 MEAT_HOUSE = draw(
@@ -94,10 +97,11 @@ yx    y. .i
 +     +   +
 w    B . .i
 +y+w+y+ +i+
- . . L . .
+ . . . . .
 + + + + + +
 """,
     roof=True,
+    steep=True,
 )
 
 AIRSTRIP_HANGAR = draw(
@@ -106,7 +110,7 @@ AIRSTRIP_HANGAR = draw(
 +y+y+w+y+w+y+y+ +
 yn n   X      y.
 +      .      +
-y      X     xyL
+y      X     xy.
 +      .      +
 w    X.X.X    w.
 +      .      +
@@ -118,6 +122,7 @@ yB           Py.
 + + + + + + + + +
 """,
     roof=True,
+    steep=True,
 )
 
 CATTLE_YARD = draw(

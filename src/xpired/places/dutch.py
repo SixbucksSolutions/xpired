@@ -8,7 +8,7 @@ POLDER_MILL = draw(
     "Polder mill",
     """
   +-+w+-+     .
- L|     |. . . t
+ .|     |. . . t
 +-+     + +
    d      |. . .
 +         +i+ +i+
@@ -24,13 +24,14 @@ w    I q q|~i.i~
       +e+e+ +e+e+
 """,
     roof=True,
+    steep=True,
 )
 
 FRISIAN_FARMHOUSE = draw(
     "Frisian farmhouse",
     """
   .     +-+-+w+-+-+
- . t . L|h h     h|
+ . t . .|h h     h|
 +w+-+w+-+         +
 w   |n  |h
 +   +   +         +
@@ -44,6 +45,7 @@ w   |n  |h
         +-+w+-+w+-+
 """,
     roof=True,
+    steep=True,
 )
 
 STOLP_FARMHOUSE = draw(
@@ -62,19 +64,20 @@ w     |u  (   w
 +     +   +   +
 |  d      |   |
 +w+ .w+w.-+-+-+
- . . j . t . L
+ . . j . t . .
     + +
  ~ ~i.i~ ~ ~ ~
     + +
 """,
     roof=True,
+    steep=True,
 )
 
 CANAL_HOUSES = draw(
     "Canal houses",
     """
     +-+w+ .
- . L|n  |. K .f. .
+ . .|n  |. K .f. .
 + +-+   +(+-+(.
 |n  |   | |x  |D .
 +   +-+ + +   +-+(+
@@ -90,6 +93,7 @@ w   |     |   |   w
         + +
 """,
     roof=True,
+    steep=True,
     yard=COBBLES,
 )
 
@@ -109,10 +113,11 @@ w      d   d      w
 +   +     .   +-+-+
 w   |.e. . te.(   (
 +   + +e+ +e+ +   +
-|  d . . . . L|x u|
+|  d . . . . .|x u|
 +-+w+s+s+ +s+s+w+-+
 """,
     roof=True,
+    steep=True,
 )
 
 BULB_NURSERY = draw(

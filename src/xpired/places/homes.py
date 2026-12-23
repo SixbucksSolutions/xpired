@@ -12,10 +12,11 @@ w   (      n|
 +   +       +
 |x  |Q      w
 +-+w+-+(+-+w+
- L .i. . . .i
+ . .i. . . .i
     +i+i+ +i+
 """,
     roof=True,
+    steep=True,
 )
 
 DUPLEX = draw(
@@ -30,10 +31,11 @@ w     |     w
 +     +     +
 |     |x    |
 +w+(+-+-+(+w+
-f. . Lf. . .f
+f. . .f. . .f
 +f+ +f+f+ +f+
 """,
     roof=True,
+    steep=True,
 )
 
 CORNER_HOUSE = draw(
@@ -62,7 +64,7 @@ FAMILY_HOME = draw(
 +   +   +
 w   |   (. .
 +-+ +   +
-|       |. L
+|       |. .
 +       +-+-+
 w  Q    (  x|
 +       +   +
@@ -72,6 +74,7 @@ e. . . .|   |
 +e+e+ +e+   +
 """,
     roof=True,
+    steep=True,
 )
 
 TRAILER_HOME = draw(
