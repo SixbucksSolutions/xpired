@@ -171,6 +171,25 @@ fn a_refused_order_changes_nothing() -> Tested {
     Ok(())
 }
 
+#[test]
+fn a_refusal_does_not_say_who_is_out_there() -> Tested {
+    let folder = Folder::new();
+    let mut mediator = mediator(&folder);
+    let mut hidden = doomed_hut();
+    for unit in &mut hidden.units {
+        unit.sight = 1;
+    }
+    let id = mediator.start_from(hidden, person_against_bot())?.battle_id;
+    // Units 2 and 3 are alive, and there is no unit 7.
+    for target in [2, 3, 7] {
+        let shot = mediator.order(id, SOLDIERS, Order::Shoot { unit: 1, target });
+        let message = shot.err().map(|problem| problem.message);
+        let expected = "Nobody on this team sees that target.";
+        assert_eq!(message.as_deref(), Some(expected));
+    }
+    Ok(())
+}
+
 /// What she gives out has to work for a browser and for C++.
 #[test]
 fn answers_can_be_written_as_json() -> Tested {

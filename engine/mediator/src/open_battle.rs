@@ -115,6 +115,12 @@ impl OpenBattle {
             if !battle.is_over() && battle.team_moving() != team {
                 return Err("It is not the turn of this team.".to_owned());
             }
+            // The sim engine would refuse this too, but its answer says who is alive and their name.
+            if let Order::Shoot { target, .. } = order
+                && !battle.known(team).spotted().contains(&target)
+            {
+                return Err("Nobody on this team sees that target.".to_owned());
+            }
             battle.submit(order).map_err(|error| error.to_string())
         })?;
         match result {
