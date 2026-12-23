@@ -4,6 +4,7 @@ import { sameTile } from "./command.ts";
 import { colorHeights, drawContours } from "./contours.ts";
 import type { Scene } from "./draw.ts";
 import type { MapData, ObstacleData, Position } from "./events.ts";
+import { drawStairs } from "./floors.ts";
 import { BLOCKS, GROUND, PLAIN_BLOCK } from "./looks.ts";
 import { COLORS, FULL_CIRCLE, TILE, center, fillTile, tileNumber } from "./paint.ts";
 import { describeHeight, drawRelief } from "./relief.ts";
@@ -89,6 +90,7 @@ export function drawTiles(context: CanvasRenderingContext2D, scene: Scene, level
     colorHeights(context, map, level);
     drawContours(context, map, level);
   }
+  drawStairs(context, map, level);
   drawRelief(context, map, level);
 }
 
@@ -110,7 +112,7 @@ export function drawFog(context: CanvasRenderingContext2D, scene: Scene, level: 
 export function drawLadders(context: CanvasRenderingContext2D, { map, level }: Scene): void {
   context.strokeStyle = COLORS.ladder;
   context.lineWidth = 2;
-  for (const link of map.links) {
+  for (const link of map.links.filter(({ kind }) => kind === "ladder")) {
     for (const end of [link.a, link.b]) {
       if (end[2] === level) {
         const [x, y] = center(end);
