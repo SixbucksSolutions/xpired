@@ -3,7 +3,7 @@
 from typing import override
 
 from xpired.grid import Grid
-from xpired.map_data import MapData
+from xpired.map_data import MapData, ObstacleData
 from xpired.paths import Paths
 from xpired.sight import Sight
 
@@ -23,3 +23,11 @@ class BattleMap(Grid):
             self.paths.forget()
             self.sight.forget_around(self.edges_of[obstacle_id])
         return left
+
+    @override
+    def collapse(self, number: int) -> tuple[ObstacleData, ...]:
+        rubble = super().collapse(number)
+        # A collapse is rare, so start over instead of working out what stays the same.
+        self.paths = Paths(self)
+        self.sight = Sight(self)
+        return rubble

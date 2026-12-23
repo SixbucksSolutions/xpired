@@ -71,6 +71,12 @@ window or a glass wall, the glass flies at whoever is behind it, one tile farthe
 explosion itself, and hardly anybody survives both. Before you throw, the map shows
 where the glass will fly and what everybody in view would lose, your own squad included.
 
+Blow away more than half of the outer and inner walls of a building's ground floor, and it is
+about to collapse. Both sides are told, and the map marks it in red. It comes down when the other
+side ends its next turn, so everybody has a chance to get out. Whoever is still inside loses 3
+health, and whoever is on the roof falls and loses 2. The walls that were left become rubble that
+people can climb over and hide behind.
+
 The ground has heights too. Somebody in a ditch is in low cover on every side and can still
 shoot over the rim, and the foot of a cliff is high cover. Soldiers climb a small step like a low
 wall, but need a slope or a ladder to get up a cliff. A shot from at least one storey

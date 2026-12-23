@@ -1,6 +1,7 @@
 """Generated maps with hills or more floors, until the map generator can make them itself."""
 
 from dataclasses import replace
+from itertools import product
 from math import isqrt
 
 from xpired.dice import Dice
@@ -14,6 +15,7 @@ from xpired.map_data import (
     MapData,
     Position,
     Slope,
+    Structure,
     positions,
 )
 
@@ -85,24 +87,41 @@ def with_floors(data: MapData, extra: int = 2, seed: int = 1) -> MapData:
         and obstacle.height == HIGH
         and Position(obstacle.edge.x, obstacle.edge.y, 1) in inside
     ]
-    copies = [
-        replace(wall, edge=edge._replace(level=level))
-        for level in range(1, extra + 1)
-        for wall, edge in walls
-    ]
     first = max(obstacle.id for obstacle in data.obstacles) + 1
+    # Each new wall, with the ID of the one below it on the ground floor.
+    copies = [
+        (wall.id, replace(wall, id=number, edge=edge._replace(level=level)))
+        for number, (level, (wall, edge)) in enumerate(product(range(1, extra + 1), walls), first)
+    ]
     ladders = [
         Link(a=at._replace(level=level), b=at._replace(level=level + 1), kind="ladder", cost=4)
         for level in range(1, extra + 1)
         for at in inside[level::12]
         if (at.x, at.y) not in holes
     ]
+
+    def taller(building: Structure) -> Structure:
+        above = [
+            at._replace(level=level)
+            for level in range(2, extra + 2)
+            for at in building.tiles
+            if at.level and (at.x, at.y) not in holes
+        ]
+        parts = [copy.id for below, copy in copies if below in building.obstacles]
+        links = [
+            number for number, link in enumerate(ladders, start=len(data.links)) if link.b in above
+        ]
+        return replace(
+            building,
+            tiles=(*building.tiles, *above),
+            obstacles=(*building.obstacles, *parts),
+            links=(*building.links, *links),
+        )
+
     return replace(
         data,
         levels=(ground, roof, *floors),
-        obstacles=(
-            *data.obstacles,
-            *(replace(copy, id=number) for number, copy in enumerate(copies, start=first)),
-        ),
+        obstacles=(*data.obstacles, *(copy for _, copy in copies)),
         links=(*data.links, *ladders),
+        structures=tuple(map(taller, data.structures)),
     )

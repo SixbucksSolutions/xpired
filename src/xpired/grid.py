@@ -5,10 +5,12 @@ edges around its tile, so walls and crates share one set of rules.
 """
 
 from collections.abc import Collection, Iterable
+from dataclasses import replace
 from typing import NamedTuple
 
 from xpired.map_data import (
     DIRECTIONS,
+    EXPLOSIONS,
     HIGH,
     HIGH_COVER,
     LOW,
@@ -28,6 +30,9 @@ from xpired.map_data import (
 EASY_STEP = 2
 # People climb a step up to this high like a low wall, and nobody gets over a higher one.
 HIGHEST_STEP = LOW
+
+# As tough as a plain wall.
+RUBBLE_HP = 6
 
 
 class Tile(NamedTuple):
@@ -64,7 +69,7 @@ class Barrier(NamedTuple):
 
 
 class Grid:
-    """The current state of a map. Obstacles can be damaged and destroyed."""
+    """The current state of a map. Obstacles can be destroyed, and buildings can collapse."""
 
     def __init__(self, data: MapData) -> None:
         self.width = data.width
@@ -72,20 +77,31 @@ class Grid:
         self.levels = len(data.levels)
         self.links = data.links
         self.tiles = _tiles_of(data)
-        self.floors = frozenset(at for at, tile in self.tiles.items() if tile.terrain.passable)
+        # The buildings that still stand, by their number in the map's list.
+        self.structures = dict(enumerate(data.structures))
         self.obstacles = {obstacle.id: obstacle for obstacle in data.obstacles}
         self.obstacle_hp = {obstacle.id: obstacle.hp for obstacle in data.obstacles}
         self.edges_of = {obstacle.id: tuple(edges_of(obstacle)) for obstacle in data.obstacles}
         self.blocked: set[Position] = set()
         self.barriers: dict[Edge, Barrier] = {}
+        self.floors: frozenset[Position] = frozenset()
         # Where two surfaces meet at heights too far apart to walk across: how much higher the one
-        # to the east or south of the edge is. The ground never changes, so this does not either.
+        # to the east or south of the edge is.
+        self.steps: dict[Edge, int] = {}
+        self._heights: dict[int, tuple[int, ...]] = {}
+        self._surfaces: dict[Edge, int | None] = {}
+        self._measure()
+
+    def _measure(self) -> None:
+        """Work out everything that follows from the tiles, and place the obstacles on them."""
+        self.floors = frozenset(at for at, tile in self.tiles.items() if tile.terrain.passable)
+        self._surfaces.clear()
         self.steps = dict(self._find_steps())
         self._heights = {
             obstacle.id: tuple(
                 self._height_on(edge, obstacle) for edge in self.edges_of[obstacle.id]
             )
-            for obstacle in data.obstacles
+            for obstacle in self.obstacles.values()
         }
         self._place_obstacles()
 
@@ -127,6 +143,31 @@ class Grid:
             self._place_obstacles()
         return left
 
+    def weakened(self) -> list[int]:
+        """List the buildings that have too few supports left to stand."""
+        return [
+            number
+            for number, building in self.structures.items()
+            if sum(support in self.obstacles for support in building.supports) < building.needs
+        ]
+
+    def collapse(self, number: int) -> tuple[ObstacleData, ...]:
+        """Bring down a building and return the rubble that its last supports leave behind."""
+        building = self.structures.pop(number)
+        left = (self.obstacles[each] for each in building.supports if each in self.obstacles)
+        rubble = {obstacle.id: _rubble_of(obstacle) for obstacle in left}
+        above = {tile for tile in building.tiles if tile.level}
+        self.tiles = {at: tile for at, tile in self.tiles.items() if at not in above}
+        self.links = tuple(link for link in self.links if above.isdisjoint((link.a, link.b)))
+        self.obstacles = {
+            each: rubble.get(each, obstacle)
+            for each, obstacle in self.obstacles.items()
+            if each in rubble or each not in building.obstacles
+        }
+        self.obstacle_hp.update(dict.fromkeys(rubble, RUBBLE_HP))
+        self._measure()
+        return tuple(rubble.values())
+
     def standable(self, tile: Position) -> bool:
         return tile in self.floors and tile not in self.blocked
 
@@ -142,7 +183,10 @@ class Grid:
 
     def surface_at(self, edge: Edge) -> int | None:
         """Return how high the ground or floor is at an edge: the higher of its two sides."""
-        return max((height for _, height in self._surfaces_at(edge)), default=None)
+        if edge not in self._surfaces:
+            heights = (height for _, height in self._surfaces_at(edge))
+            self._surfaces[edge] = max(heights, default=None)
+        return self._surfaces[edge]
 
     def _surfaces_at(self, edge: Edge) -> Iterable[tuple[Position, int]]:
         """List the tiles beside an edge, each with the height of its surface there."""
@@ -189,6 +233,20 @@ class Grid:
         # with something on it, so whatever has tiles is on the attacker's side.
         cover, _, owner = min((-_cover_of(each, step), not each.tiles, each.id) for each in owners)
         return (-cover, owner) if -cover > ground else (ground, None)
+
+
+def _rubble_of(support: ObstacleData) -> ObstacleData:
+    """Return what is left of a wall or a pillar after its building collapsed."""
+    return replace(
+        support,
+        kind="rubble",
+        height=LOW,
+        crossable=True,
+        cover=LOW_COVER,
+        hp=RUBBLE_HP,
+        toughness=EXPLOSIONS,
+        glass=False,
+    )
 
 
 def _cover_below(step: int) -> int:

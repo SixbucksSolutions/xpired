@@ -7,6 +7,7 @@ docs/adr/0005-sight-with-real-heights.md for the rules and for how a whole view 
 from collections.abc import Callable, Collection, Iterable
 from copy import copy
 from functools import cache
+from math import isqrt
 from typing import NamedTuple
 
 from xpired.grid import EASY_STEP, Grid, Tile
@@ -442,13 +443,17 @@ class Sight:
         """
         return self._glass_between(start, end, lambda one: not one.height)
 
-    def through_glass(self, start: Position, radius: int, panes: Collection[int]) -> set[Position]:
+    def through_glass(self, start: Position, limit: int, panes: Collection[int]) -> set[Position]:
         """List the tiles on the same level to which a clear line goes through one of these panes.
+
+        This finds every one up to a squared distance, and maybe some that are a little farther.
 
         At a corner, flying glass goes the same way as a shot. It misses everybody to whom there is
         an open way around the end of a pane.
         """
         x, y, level = start
+        radius = isqrt(limit)
+        radius += radius * radius < limit
         glass = {edge for pane in panes for edge in self._grid.edges_of[pane]}
         bits = sum({1 << _bit(edge.x, edge.y, edge.axis, self._rows) for edge in glass})
         near = _moved(bits, x - radius, y, self._rows)

@@ -278,6 +278,15 @@ canvas {
   background: #77694c;
 }
 
+.legend .rubble {
+  height: 6px;
+  background: #736a5a;
+}
+
+.legend .weakened {
+  background: repeating-linear-gradient(135deg, #ff6f4d 0 2px, transparent 2px 6px);
+}
+
 .legend .step {
   height: 0;
   border-top: 1px solid #e8d6aa;

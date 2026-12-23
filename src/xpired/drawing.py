@@ -222,6 +222,9 @@ BLOCKS = {
 }
 PARAPET = Kind("parapet", LOW, 6, EXPLOSIONS)
 
+# A building with fewer supports, such as a tea house with paper walls, never collapses.
+FEWEST_SUPPORTS = 4
+
 
 class Building(NamedTuple):
     """The name of a building and a drawing of its roof, as large as the whole map."""
@@ -358,19 +361,31 @@ def _structures(
         floors = [Position(x, y, 0) for x, y, _ in roof if ground[y][x] != NOTHING]
         tiles = {*floors, *roof}
         parts = [
-            obstacle.id
+            obstacle
             for obstacle in obstacles
             if obstacle.id not in taken and not tiles.isdisjoint(_tiles_at(obstacle))
         ]
-        taken.update(parts)
+        taken.update(part.id for part in parts)
+        supports = tuple(part.id for part in parts if _is_support(part))
         yield Structure(
             name=building.name,
             tiles=(*floors, *roof),
-            obstacles=tuple(parts),
+            obstacles=tuple(part.id for part in parts),
             links=tuple(number for number, link in enumerate(links) if link.b in tiles),
-            supports=(),
-            needs=0,
+            supports=supports,
+            # It comes down when more than half of them are gone.
+            needs=(len(supports) + 1) // 2 if len(supports) >= FEWEST_SUPPORTS else 0,
         )
+
+
+def _is_support(obstacle: ObstacleData) -> bool:
+    """Say whether part of a building carries it: a solid wall, a window in one, or a pillar.
+
+    Only the ground floor counts, because everything above it stands on that.
+    """
+    if obstacle.toughness != EXPLOSIONS or any(tile.level for tile in _tiles_at(obstacle)):
+        return False
+    return obstacle.height >= (HIGH if obstacle.edge is None else LOW)
 
 
 def _tiles_at(obstacle: ObstacleData) -> tuple[Position, ...]:

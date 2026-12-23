@@ -60,6 +60,17 @@ function unitAt(id: number, position: Position): BattleState["units"] {
 
 const state: BattleState = {
   acting: null,
+  map: {
+    name: "Test",
+    width: 0,
+    height: 0,
+    terrain: [],
+    levels: [],
+    slopes: [],
+    obstacles: [],
+    links: [],
+    structures: [],
+  },
   obstacles: new Map(),
   side: "soldiers",
   sight: {
@@ -68,6 +79,7 @@ const state: BattleState = {
   },
   turn: 1,
   units: unitAt(5, [5, 0, 1]),
+  weakened: new Map(),
 };
 
 void test("A path lists every step in order, across floors", () => {
