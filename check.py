@@ -44,6 +44,11 @@ CHECKS = (
         ROOT,
         "uv run python tests/compare_engines.py --seeds 3 --every 9 --rough 20",
     ),
+    Check(
+        "Same battles in Python and Rust",
+        ROOT,
+        "uv run python tests/compare_fights.py --seeds 2 --rough 120",
+    ),
     Check("Viewer lint", VIEWER, "npm run --silent lint"),
     Check("Viewer format", VIEWER, "npm run --silent format:check"),
     Check("Viewer types", VIEWER, "npm run --silent typecheck"),

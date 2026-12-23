@@ -6,7 +6,7 @@ from itertools import count, product
 
 from compare_engines import with_terraces
 from fight_orders import chance, pick, shuffled
-from helpers import field, ground, unit
+from helpers import field, ground, unit, with_tiles
 from landscapes import with_floors, with_hills
 from xpired.battle_map import BattleMap
 from xpired.dice import Dice
@@ -428,6 +428,11 @@ def bad_setups() -> Iterator[tuple[str, BattleStarted]]:
     yield "only soldiers", replace(good, units=(soldier,))
     yield "only aliens", replace(good, units=(alien,))
     yield "nobody", replace(good, units=())
+    yield "no turns", replace(good, max_turns=0)
+    yield "a unit that is dead already", replace(good, units=(soldier, replace(alien, hp=0)))
+    upstairs = replace(alien, position=alien.position._replace(level=1))
+    crowded = replace(good, map=_crowded(soldier.position), units=(soldier, upstairs))
+    yield "no room below a building", crowded
     tiles = good.map.tiles
     for what, wrong in (
         ("a tile that is there twice", tiles[0]),
@@ -437,6 +442,21 @@ def bad_setups() -> Iterator[tuple[str, BattleStarted]]:
         yield what, replace(good, map=replace(good.map, tiles=(*tiles, wrong)))
     for what, rules in _bad_rules():
         yield what, replace(good, rules=rules)
+
+
+def _crowded(only: Position) -> MapData:
+    """Return a map with a building above water, where only one tile of ground has room."""
+    data = field(roof=(Position(5, 1, 1),))
+    hut = Structure(
+        name="Hut", tiles=(Position(5, 1, 1),), obstacles=(), links=(), supports=(), needs=0
+    )
+
+    def flooded(tile: Tile) -> Tile:
+        dry = tile.level or tile.position == only
+        return tile if dry else tile._replace(terrain=WATER)
+
+    wet = with_tiles(data, flooded)
+    return replace(wet, terrain=(*wet.terrain, TERRAIN[WATER]), structures=(hut,))
 
 
 def _rock(x: int, y: int) -> ObstacleData:

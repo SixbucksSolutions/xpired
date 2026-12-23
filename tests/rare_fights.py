@@ -287,6 +287,9 @@ def _cover() -> Iterator[RareFight]:
     above = replace(gunner, position=ground(9, 5))
     below = alien(ground(5, 5), hp=30)
     yield "bars on a ledge", _setup(ledge, above, below), [Shoot(1, 9)]
+    # The shot shatters the glass before it could damage it as cover.
+    glass = replace(pane(1, beside), cover=40)
+    yield "cover that shatters", _setup(field(glass), gunner, target), [Shoot(1, 9)]
     blank = " " * 11
     ditch = land_data(["++-++"], [blank, "     C     ", blank])
     yield (
