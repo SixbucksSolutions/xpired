@@ -5,6 +5,7 @@ from dataclasses import replace
 import pytest
 
 from helpers import battle, crate, door, field, ground, pane, unit, wall, with_tiles
+from test_floors import FOOT, HOUSE, LOWER, TOP, around, at
 from xpired.battle import blast_tiles, hurt_by, obstacles_in_blast
 from xpired.battle_map import BattleMap
 from xpired.bots import HUNTER, Bot, view_for
@@ -170,3 +171,46 @@ def test_a_low_wall_on_top_of_a_step_is_a_high_one_from_below() -> None:
             field(*obstacles), lambda tile: tile._replace(height=4 if tile.x > 5 else 0)
         )
         assert (ground(7, 5) in blast_tiles(BattleMap(step), CENTER, FRAG.blast)) == hurt
+
+
+ROOF_EDGE, HILLSIDE = Position(5, 5, 1), ground(6, 5)
+
+
+def roof_beside_a_hill() -> BattleMap:
+    """Raise the ground from column 6 on to the height of a roof that ends in column 5."""
+    roof = tuple(Position(x, y, 1) for x in range(3, 6) for y in range(3, 8))
+    data = field(roof=roof)
+    return BattleMap(
+        with_tiles(data, lambda tile: tile._replace(height=8 if tile.level or tile.x > 5 else 0))
+    )
+
+
+@pytest.mark.parametrize(
+    ("center", "other"), [(ROOF_EDGE, HILLSIDE), (HILLSIDE, ROOF_EDGE)], ids=["roof", "hill"]
+)
+def test_a_blast_reaches_a_roof_and_a_hill_of_the_same_height(
+    center: Position, other: Position
+) -> None:
+    reached = blast_tiles(roof_beside_a_hill(), center, FRAG.blast)
+    assert other in reached
+    # Nobody under the roof is hurt.
+    assert not any(tile.level == 0 and tile.x < 6 for tile in reached)
+
+
+def test_height_and_not_the_level_says_who_is_in_reach() -> None:
+    # The same surface is on level 0 in one half of the map and on level 1 in the other.
+    battle_map = roof_beside_a_hill()
+    flat = blast_tiles(BattleMap(field()), ground(5, 5), FRAG.blast)
+    reached = blast_tiles(battle_map, ROOF_EDGE, FRAG.blast)
+    assert {tile[:2] for tile in reached} == {tile[:2] for tile in flat}
+
+
+def test_a_blast_goes_through_a_stairwell_and_not_through_the_floor_beside_it() -> None:
+    battle_map = BattleMap(around(HOUSE))
+    # From the upper end, the lower stair is 6 below and the tile in front of it 8 below.
+    from_above = blast_tiles(battle_map, TOP, FRAG.blast)
+    assert LOWER in from_above
+    assert not {FOOT, at(3, 0), at(3, 1)} & from_above
+    # The way back up is as open as the way down.
+    assert TOP in blast_tiles(battle_map, LOWER, FRAG.blast)
+    assert at(3, 1, 1) not in blast_tiles(battle_map, at(3, 1), FRAG.blast)
