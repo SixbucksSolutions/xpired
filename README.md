@@ -153,18 +153,19 @@ before the next one starts.
 | Wave | Goal | Question it answers |
 | --- | --- | --- |
 | 1 | A working game engine in Python, with a simple 2D viewer | Are the rules fun, and is the design sound? |
-| 2 | A cleanroom rewrite of the engine in a language chosen for the long term | Can it be fast and well structured? |
+| 2 | A cleanroom rewrite of the engine in Rust, made for the long term | Can it be fast and well structured? |
 | 3 | A full graphics engine on top | Can it look and feel like a finished game? |
 
 Wave 1 favors speed of change over speed of execution. Its code is meant to be
 replaced. What carries forward is what it teaches us, along with the recorded
 battles that the next engine is tested against.
 
-The likely path after wave 1 is a rules engine in Rust, with Unreal Engine 5
-drawing the battle. Unreal would only send orders and show events, as the
-browser viewer does now, and the browser viewer stays. The first step is to play
-one recorded battle in Unreal, which needs no new engine. The language is chosen
-after that.
+The proposal for wave 2 is a rules engine in Rust
+([ADR0007](docs/adr/0007-rust-for-the-wave-2-engine.md)), with Unreal Engine 5
+drawing the battle in wave 3. Unreal would only send orders and show events, as
+the browser viewer does now, and the browser viewer stays. Dice, movement and
+sight exist in Rust already, in `engine`, and give the same answers as the Python
+engine. The rest of the rules come next.
 
 ## Design
 

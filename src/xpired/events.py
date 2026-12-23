@@ -11,7 +11,7 @@ from typing import ClassVar, Literal
 from xpired.map_data import MapData, ObstacleData, Position
 from xpired.rules import Rules
 
-FORMAT = 13
+FORMAT = 14
 
 # Stands for a unit in what a side knows, when the side has not seen which one it was.
 UNKNOWN_UNIT = 0
