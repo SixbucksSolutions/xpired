@@ -3,12 +3,25 @@
 //! The Python engine in `src/xpired` answers the same questions, and `tests/compare_engines.py`
 //! checks that both give the same answers. The written rules in `docs/adr` decide who is right.
 //!
-//! Everything uses whole numbers. A map is checked when it is loaded, and the limits in [`grid`]
-//! keep every later sum far from overflowing.
+//! Everything uses whole numbers. A map is checked when it is loaded, and the limits in [`grid`] and
+//! [`rules`] keep every later sum far from overflowing.
 
+pub mod battle;
+pub mod choices;
+pub mod cover;
+pub mod data;
 pub mod dice;
+pub mod drawing;
+pub mod errors;
+pub mod events;
+pub mod explosions;
 pub mod grid;
+pub mod land;
 pub mod map_data;
 pub mod paths;
 pub mod rules;
+pub mod scenario;
+pub mod shots;
 pub mod sight;
+pub mod terrain;
+pub mod to_map;

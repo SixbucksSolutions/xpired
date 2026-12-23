@@ -285,11 +285,19 @@ class Battle:
             raise ValueError("Every unit needs its own ID and its own tile.")
         if UNKNOWN_UNIT in self.units:
             raise ValueError(f"A unit cannot have the ID {UNKNOWN_UNIT}.")
+        if self.setup.max_turns < 1:
+            raise ValueError("A battle needs at least one turn.")
         for unit in self.units.values():
+            if not unit.alive:
+                raise ValueError(f"{unit.setup.name} cannot start with {unit.hp} hp.")
             if not self.map.standable(unit.position):
                 raise ValueError(f"{unit.setup.name} cannot stand at {tuple(unit.position)}.")
         if {unit.side for unit in self.units.values()} != set(SIDES):
             raise ValueError("Both sides need at least one unit.")
+        # The ground never loses any room, so there will always be a tile left to land on.
+        room = sum(tile.level == 0 and self.map.standable(tile) for tile in self.map.floors)
+        if self.map.structures and room < len(self.units):
+            raise ValueError("The ground needs room for everybody, in case a building falls.")
 
     # Questions
 
@@ -556,11 +564,11 @@ class Battle:
         self._report(self._damage(obstacles, amount, breaks), by)
 
     def _damage(self, obstacles: Iterable[int], amount: int, breaks: int) -> list[ObstacleDamaged]:
-        """Damage every obstacle that is no tougher than what `breaks` can break."""
+        """Damage every obstacle that is still there and no tougher than what `breaks` can break."""
         return [
             ObstacleDamaged(obstacle, amount, self.map.damage(obstacle, amount))
             for obstacle in obstacles
-            if self.map.obstacles[obstacle].toughness <= breaks
+            if obstacle in self.map.obstacles and self.map.obstacles[obstacle].toughness <= breaks
         ]
 
     def _report(self, damage: Iterable[ObstacleDamaged], by: Unit) -> None:

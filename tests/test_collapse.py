@@ -629,3 +629,13 @@ def test_a_battle_saved_in_the_middle_of_everything_continues_exactly() -> None:
     assert [shot.reaction for shot in all_of(later, ShotFired)] == [True, False]
     assert all_of(later, BuildingCollapsed)
     assert ObstacleDamaged(100, 6, 8) in later
+
+
+def test_rubble_is_listed_by_its_ids_whatever_the_order_of_the_supports() -> None:
+    data = village(3)
+    turned = replace(data.structures[0], supports=data.structures[0].supports[::-1])
+    for structure in (data.structures[0], turned):
+        rubble = BattleMap(replace(data, structures=(structure,)), RULES).collapse(0)
+        ids = [part.id for part in rubble]
+        assert len(ids) > 1
+        assert ids == sorted(ids)

@@ -1,4 +1,4 @@
-//! The rules on small maps that a person can check, and maps that no person would make.
+//! Dice, movement and sight, also on maps that no person would make.
 //!
 //! `tests/compare_engines.py` compares whole maps with the Python engine.
 #![expect(
@@ -12,24 +12,14 @@ use proptest::collection::vec;
 use proptest::prelude::*;
 use serde_json::{Value, json};
 use xpired_engine::dice::Dice;
-use xpired_engine::grid::{BadMapError, Grid, Spot};
-use xpired_engine::map_data::{Edge, MapData, NORTH_EDGE, Position, WEST_EDGE};
+use xpired_engine::errors::BadMapError;
+use xpired_engine::grid::{Grid, Spot};
+use xpired_engine::map_data::{Edge, HIGH, LOW, MapData, NORTH_EDGE, Position, WEST_EDGE};
 use xpired_engine::paths::{Stop, neighbors, reach};
-use xpired_engine::rules::Rules;
-use xpired_engine::sight::{sight_lines, visible_from};
+use xpired_engine::sight::{Flight, is_open, sight_lines, visible_from};
 
-const RULES: Rules = Rules {
-    step_cost: 2,
-    diagonal_cost: 3,
-    vault_cost: 3,
-    easy_step: 2,
-    highest_step: 4,
-    eye_height: 6,
-    lean_height: 8,
-    rubble_height: 4,
-};
-const LOW: i32 = 4;
-const HIGH: i32 = 8;
+use crate::helpers::RULES;
+
 const SIZE: i32 = 5;
 
 const fn at(x: i32, y: i32) -> Position {
@@ -233,8 +223,10 @@ fn a_building_that_falls_takes_its_roof_and_its_ladder_along() {
     assert_eq!(cost(&hut, at(0, 0), roof), Some(4));
     assert!(sees(&hut, at(0, 0), roof));
     assert!(!sees(&hut, at(0, 0), at(2, 0)));
-    assert!(hut.collapse(0));
-    assert!(!hut.collapse(0));
+    let rubble = hut.collapse(0).unwrap_or_default();
+    let ids: Vec<u32> = rubble.iter().map(|each| each.id).collect();
+    assert_eq!(ids, [1, 2]);
+    assert_eq!(hut.collapse(0), None);
     assert_eq!(hut.spot(roof).map(Spot::position), None);
     // The walls are rubble now, which people can climb and look over.
     assert_eq!(cost(&hut, at(0, 0), at(1, 0)), Some(3));
@@ -375,6 +367,19 @@ proptest! {
             let (dx, dy) = (other.x - tile.x, other.y - tile.y);
             prop_assert_eq!(seen.contains(&other), sees(&rough, tile, other) && dx * dx + dy * dy <= 16);
             prop_assert_eq!(seen.contains(&other), visible_from(&rough, other, 4).contains(&tile));
+        }
+    }
+
+    #[test]
+    fn an_arc_is_as_good_in_the_other_direction(map in rough_maps(), start in 0..SIZE, row in 0..SIZE) {
+        let rough = grid(map);
+        let tile = at(start, row);
+        for spot in rough.spots() {
+            let other = spot.position();
+            prop_assert_eq!(
+                is_open(&rough, tile, other, Flight::Arc),
+                is_open(&rough, other, tile, Flight::Arc)
+            );
         }
     }
 

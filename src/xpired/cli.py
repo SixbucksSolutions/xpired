@@ -6,7 +6,7 @@ from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from xpired import codec, server, typescript
+from xpired import codec, game_data, server, typescript
 from xpired.battle import first_difference, replay
 from xpired.bots import play
 from xpired.dice import MAX_SEED
@@ -16,6 +16,7 @@ from xpired.scenario import new_battle
 RECORDINGS = Path("recordings")
 SAVES = Path("saves")
 VIEWER_TYPES = Path("viewer/src/events.ts")
+ENGINE_DATA = Path("engine/data/game.json")
 
 
 def describe(ended: BattleEnded) -> str:
@@ -69,6 +70,13 @@ def verify(path: Path) -> int:
     return 0
 
 
+def write(path: Path, text: str) -> int:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8", newline="\n")
+    print(f"Wrote {path}")
+    return 0
+
+
 def seed_argument(text: str) -> int:
     seed = int(text)
     if not 0 <= seed <= MAX_SEED:
@@ -105,6 +113,9 @@ def main() -> int:
     types = commands.add_parser("types", help="Write the viewer's TypeScript types")
     types.add_argument("--out", type=Path, default=VIEWER_TYPES)
 
+    data = commands.add_parser("data", help="Write the maps and squads for the Rust engine")
+    data.add_argument("--out", type=Path, default=ENGINE_DATA)
+
     arguments = parser.parse_args()
     match arguments.command:
         case "battle":
@@ -115,7 +126,7 @@ def main() -> int:
             return verify(arguments.recording)
         case "serve":
             return server.serve(arguments.port, arguments.saves)
+        case "types":
+            return write(arguments.out, typescript.generate())
         case _:
-            arguments.out.write_text(typescript.generate(), encoding="utf-8", newline="\n")
-            print(f"Wrote {arguments.out}")
-            return 0
+            return write(arguments.out, game_data.generate())

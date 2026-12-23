@@ -58,8 +58,12 @@ where two slopes meet, under the first one and above the second. The Python engi
 along it, although the ground is solid. `tests/slow_sight.py` and the Rust engine did not. 12 of the
 first 1,000 generated maps had such a line. It is fixed, and the tests have that map now.
 
-The comparison does not cover the arcs in which grenades fly, which glass a shot shatters, or how
-much cover somebody has. Those rules are only in the Python engine so far.
+That comparison came before the rest of the rules, so it does not cover the arcs in which grenades
+fly, which glass a shot shatters, or how much cover somebody has. Whole battles do. Both engines
+played 300 battles between bots and 410 with random orders, most of those with other numbers in the
+rules or on maps with hills and more floors. After each order they had the same events, the same
+knowledge on each side, the same state and the same choices, and they refused the same orders with
+the same words.
 
 These are the fastest of five runs in Rust and the first run in Python, in milliseconds. The
 computer was a laptop with an Intel Core i7-13700H, 64 GB of memory and Windows 11, and little else
@@ -96,8 +100,12 @@ About 16 milliseconds of each are for starting the program and loading the map. 
 breaks the limit of half a second, or leaves too little room for everything else. In the second one,
 nobody looks again before they move or something on the map changes. That is enough, and it is
 simple: any change to the map throws all views away, so nothing has to work out which ones are still
-right. The battle in Rust has to do this. These numbers do not include the rest of the rules, which
-are not written yet.
+right. The battle in Rust does this. These numbers do not include the rest of the rules.
+
+With all rules, reading the setup and every order of a battle over 20 turns, playing it and writing
+all events takes 51 to 69 milliseconds in Rust. The Python engine needs 106 to 362 to replay the
+same battles. Both were measured on a busy cloud computer with 8 Arm Neoverse-V3 processors, on the
+six battles of `test_loading_and_starting_stay_under_the_limit`.
 
 Threads would not help here. Apart from the 16 milliseconds, eight of them could at best bring the
 first column down to 38, 74 and 79 milliseconds, and not asking again is faster than that. One look

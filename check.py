@@ -49,6 +49,13 @@ CHECKS = (
         ROOT,
         "uv run python tests/compare_fights.py --seeds 2 --rough 120",
     ),
+    # Some places and some reasons to throw a layout away take thousands of seeds to come up. This
+    # short run asks only for what is common.
+    Check(
+        "Same maps in Python and Rust",
+        ROOT,
+        "uv run python tests/compare_maps.py --seeds 300 --partly",
+    ),
     Check("Viewer lint", VIEWER, "npm run --silent lint"),
     Check("Viewer format", VIEWER, "npm run --silent format:check"),
     Check("Viewer types", VIEWER, "npm run --silent typecheck"),

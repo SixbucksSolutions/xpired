@@ -1,0 +1,303 @@
+//! A map while it is being laid out, with the tools for that.
+//!
+//! Everything is laid out with the soldiers at the bottom and the aliens at the top. The finished
+//! map is turned afterwards.
+
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
+use std::iter::successors;
+
+use crate::data::{Game, GeneratorError, Place, Theme};
+use crate::dice::Dice;
+use crate::drawing::{Drawing, NOTHING, Square, is_odd};
+use crate::map_data::DIRECTIONS;
+use crate::to_map::{JOINT, LADDER, LEVEL};
+
+pub const CROPS: char = ',';
+pub const WATER: char = '~';
+/// In the ground of a place, a tile that keeps the ground of the land.
+const SAME: char = ' ';
+
+/// A rectangle of tiles. The right and bottom ones are still part of it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Area {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+impl Area {
+    /// Return how many tiles are between two areas. It is below 0 when they overlap.
+    #[must_use]
+    pub fn gap(self, other: Self) -> i32 {
+        let across = (self.left - other.right).max(other.left - self.right);
+        let down = (self.top - other.bottom).max(other.top - self.bottom);
+        across.max(down) - 1
+    }
+
+    #[must_use]
+    pub fn contains(self, (x, y): Square) -> bool {
+        (self.left..=self.right).contains(&x) && (self.top..=self.bottom).contains(&y)
+    }
+
+    /// Return this area with a border around it.
+    #[must_use]
+    pub const fn grown(self, border: i32) -> Self {
+        Self {
+            left: self.left - border,
+            top: self.top - border,
+            right: self.right + border,
+            bottom: self.bottom + border,
+        }
+    }
+
+    /// List the tiles inside, row by row.
+    pub fn tiles(self) -> impl Iterator<Item = Square> {
+        (self.top..=self.bottom).flat_map(move |y| (self.left..=self.right).map(move |x| (x, y)))
+    }
+}
+
+/// A place that stands on the land.
+#[derive(Clone, Debug)]
+pub struct Site<'data> {
+    /// The key of the place in the data.
+    pub key: &'data str,
+    /// The place, turned the way it faces.
+    pub place: Place,
+    pub area: Area,
+}
+
+impl Site<'_> {
+    /// Return the tiles under its roof.
+    #[must_use]
+    pub fn covered(&self) -> BTreeSet<Square> {
+        let (left, top) = (self.area.left, self.area.top);
+        self.place
+            .roof
+            .letters()
+            .filter(|&(_, letter)| letter != NOTHING)
+            .map(|((x, y), _)| (left + x, top + y))
+            .collect()
+    }
+}
+
+/// The land so far.
+#[derive(Debug)]
+pub struct Land<'data> {
+    pub data: &'data Game,
+    pub theme: &'data Theme,
+    pub dice: &'data mut Dice,
+    pub ground: Drawing,
+    pub relief: Drawing,
+    /// What stands on the land, with edges.
+    pub marks: Drawing,
+    /// Tiles that must stay open, such as the ones around a building.
+    pub kept: BTreeSet<Square>,
+    pub sites: Vec<Site<'data>>,
+    /// Straight streets, with the pavement on both sides.
+    pub streets: Vec<Area>,
+}
+
+impl<'data> Land<'data> {
+    pub fn new(
+        data: &'data Game,
+        theme: &'data Theme,
+        dice: &'data mut Dice,
+        (width, height): (i32, i32),
+    ) -> Self {
+        Self {
+            data,
+            theme,
+            dice,
+            ground: Drawing::blank(width, height, theme.ground),
+            relief: Drawing::blank(width, height, LEVEL),
+            marks: Drawing::blank(2 * width + 1, 2 * height + 1, NOTHING),
+            kept: BTreeSet::new(),
+            sites: Vec::new(),
+            streets: Vec::new(),
+        }
+    }
+
+    #[must_use]
+    pub const fn width(&self) -> i32 {
+        self.ground.width()
+    }
+
+    #[must_use]
+    pub const fn height(&self) -> i32 {
+        self.ground.height()
+    }
+
+    /// List every tile, row by row.
+    pub fn tiles(&self) -> impl Iterator<Item = Square> + use<> {
+        self.ground.places()
+    }
+
+    #[must_use]
+    pub fn is_inside(&self, (x, y): Square) -> bool {
+        (0..self.width()).contains(&x) && (0..self.height()).contains(&y)
+    }
+
+    #[must_use]
+    pub fn ground_at(&self, (x, y): Square) -> char {
+        self.ground.get(x, y)
+    }
+
+    pub fn pave(&mut self, (x, y): Square, letter: char) {
+        self.ground.set(x, y, letter);
+    }
+
+    /// Return what stands on a tile.
+    #[must_use]
+    pub fn mark_at(&self, (x, y): Square) -> char {
+        self.marks.get(2 * x + 1, 2 * y + 1)
+    }
+
+    pub fn put(&mut self, (x, y): Square, mark: char) {
+        self.marks.set(2 * x + 1, 2 * y + 1, mark);
+    }
+
+    /// Return what stands on one side of a tile.
+    #[must_use]
+    pub fn mark_beside(&self, (x, y): Square, (dx, dy): (i32, i32)) -> char {
+        self.marks.get(2 * x + 1 + dx, 2 * y + 1 + dy)
+    }
+
+    pub fn put_beside(&mut self, (x, y): Square, (dx, dy): (i32, i32), mark: char) {
+        self.marks.set(2 * x + 1 + dx, 2 * y + 1 + dy, mark);
+    }
+
+    /// Say whether something solid may be put on a tile.
+    #[must_use]
+    pub fn is_free(&self, tile: Square) -> bool {
+        let ground = self.ground_at(tile);
+        self.is_inside(tile)
+            && !self.kept.contains(&tile)
+            && (ground == self.theme.ground || ground == CROPS)
+            && self.mark_at(tile) == NOTHING
+    }
+
+    /// Say whether a tile is part of a straight street, including its pavement.
+    #[must_use]
+    pub fn is_on_street(&self, tile: Square) -> bool {
+        self.streets.iter().any(|street| street.contains(tile))
+    }
+
+    /// Set up a place on the land, and keep the tiles around it open.
+    pub fn build(&mut self, site: Site<'data>) {
+        let (place, area) = (&site.place, site.area);
+        self.kept.extend(area.grown(1).tiles());
+        for ((x, y), letter) in place.ground.letters() {
+            if letter != SAME {
+                self.ground.set(area.left + x, area.top + y, letter);
+            }
+        }
+        self.relief.stamp(area.left, area.top, &place.relief);
+        for ((column, row), mark) in place.rows.letters() {
+            let is_edge = is_odd(column) != is_odd(row);
+            let is_corner = !is_odd(column) && !is_odd(row);
+            let is_thing = self.data.is_solid(mark) || mark == LADDER;
+            // Letters on corners are about the drawing, and so are most dots.
+            if (is_edge && mark == JOINT) || (!is_corner && is_thing) {
+                self.marks
+                    .set(2 * area.left + column, 2 * area.top + row, mark);
+            }
+        }
+        self.sites.push(site);
+    }
+
+    pub fn chance(&mut self, percent: i32) -> bool {
+        self.dice.roll(1, 100) <= percent
+    }
+
+    /// Pick one of the letters in a text.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when there are none.
+    pub fn pick(&mut self, letters: &[char]) -> Result<char, GeneratorError> {
+        pick(self.dice, letters).copied()
+    }
+
+    /// Say how hard it is to cross each tile, so that a way over them winds.
+    pub fn roughness(&mut self) -> BTreeMap<Square, i32> {
+        self.tiles()
+            .map(|tile| (tile, self.dice.roll(1, 9)))
+            .collect()
+    }
+
+    /// Say that every tile is as hard to cross as an average one.
+    #[must_use]
+    pub fn even_ground(&self) -> BTreeMap<Square, i32> {
+        self.tiles().map(|tile| (tile, 5)).collect()
+    }
+}
+
+/// Pick one of several things. All are equally likely.
+///
+/// # Errors
+///
+/// Returns an error when there are none.
+pub fn pick<'list, T>(dice: &mut Dice, options: &'list [T]) -> Result<&'list T, GeneratorError> {
+    let last = i32::try_from(options.len()).unwrap_or(i32::MAX) - 1;
+    usize::try_from(dice.roll(0, last))
+        .ok()
+        .and_then(|number| options.get(number))
+        .ok_or_else(|| GeneratorError::new("There is nothing to pick from.".to_owned()))
+}
+
+/// Put things in a random order.
+#[must_use]
+pub fn shuffled<T>(dice: &mut Dice, items: Vec<T>) -> Vec<T> {
+    let mut order = items;
+    // From the last place to the second, each gets one of the things that have no place yet.
+    for last in (1..order.len()).rev() {
+        let limit = i32::try_from(last).unwrap_or(i32::MAX);
+        order.swap(last, usize::try_from(dice.roll(0, limit)).unwrap_or(last));
+    }
+    order
+}
+
+/// Find the cheapest way from one of several tiles to another. It is listed from its end.
+///
+/// - `prices` says what each tile of the land costs.
+/// - `extra` adds to the price of a tile, or rules it out by returning None.
+///
+/// Of ways that cost the same, the one wins whose last tile comes first by X and then Y. The same
+/// goes for the tile before each tile. There may be no way, and then the answer is empty.
+pub fn cheapest_way<Extra>(
+    prices: &BTreeMap<Square, i32>,
+    starts: &[Square],
+    ends: &BTreeSet<Square>,
+    extra: Extra,
+) -> Vec<Square>
+where
+    Extra: Fn(Square) -> Option<i32>,
+{
+    let mut came_from: BTreeMap<Square, Option<Square>> = BTreeMap::new();
+    let mut queue: BinaryHeap<_> = starts
+        .iter()
+        .filter(|&&tile| extra(tile).is_some())
+        .map(|&tile| Reverse((0, tile, None)))
+        .collect();
+    while let Some(Reverse((total, tile, before))) = queue.pop() {
+        if came_from.contains_key(&tile) {
+            continue;
+        }
+        came_from.insert(tile, before);
+        if ends.contains(&tile) {
+            return successors(Some(tile), |step| came_from.get(step).copied().flatten()).collect();
+        }
+        for (dx, dy) in DIRECTIONS {
+            let beside = (tile.0 + dx, tile.1 + dy);
+            if let Some(price) = prices.get(&beside)
+                && !came_from.contains_key(&beside)
+                && let Some(more) = extra(beside)
+            {
+                queue.push(Reverse((total + price + more, beside, Some(tile))));
+            }
+        }
+    }
+    Vec::new()
+}

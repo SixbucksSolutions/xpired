@@ -1,0 +1,24 @@
+//! Every rule of a battle, on small maps that a person can check.
+
+#![expect(
+    clippy::indexing_slicing,
+    clippy::shadow_unrelated,
+    clippy::unreachable,
+    reason = "A test reads best with plain names, and has to stop when its own setup is wrong"
+)]
+
+mod choices;
+mod collapse;
+mod cover;
+mod doors;
+mod glass;
+mod grenades;
+mod helpers;
+mod knowledge;
+mod maps;
+mod overwatch;
+mod recordings;
+mod setups;
+mod shots;
+mod turns;
+mod views;

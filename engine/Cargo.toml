@@ -12,7 +12,12 @@ publish = false
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 
+[features]
+# Lets a test say what the dice roll. Nothing else turns it on.
+loaded-dice = []
+
 [dev-dependencies]
+xpired-engine = { path = ".", features = ["loaded-dice"] }
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 
 [profile.release]
@@ -30,7 +35,9 @@ blanket_clippy_restriction_lints = "allow"
 
 # These ask for the opposite of another rule that is on.
 implicit_return = "allow"           # `needless_return` keeps the usual style
+pub_with_shorthand = "allow"        # `pub_without_shorthand` asks for it, and so does rustfmt
 question_mark_used = "allow"        # `question_mark` asks for it
+self_named_module_files = "allow"   # `mod_module_files` asks for it
 separated_literal_suffix = "allow"  # `unseparated_literal_suffix` asks for it
 
 # These protect against something that is taken care of in another way.
@@ -51,7 +58,9 @@ std_instead_of_core = "allow"
 arbitrary_source_item_ordering = "allow"  # What belongs together is not in alphabetical order
 min_ident_chars = "allow"           # X, Y, A and B are good names on a map
 missing_docs_in_private_items = "allow"  # A clear name often says enough
+multiple_inherent_impl = "allow"    # The rules of a battle are too many for one file
 pattern_type_mismatch = "allow"     # It asks for a `&` or `ref` that the compiler does not need
+rest_pattern_accessible_field = "allow"  # Ten ignored names hide the one that matters
 shadow_reuse = "allow"              # A new name for the same thing says less
 single_call_fn = "allow"            # A part with a name is easier to follow
 tests_outside_test_module = "allow"  # The files in `tests` hold nothing else
