@@ -18,7 +18,8 @@ pub struct Stop {
 /// List the tiles one step away, each with its movement cost.
 ///
 /// They come in this order: north, east, south, west, northeast, southeast, southwest, northwest
-/// and then ladders and stairs in the order of the map's list. A ladder can lead to a tile that is also a plain step away, and then that tile is listed twice.
+/// and then ladders and stairs in the order of the map's list. A ladder can lead to a tile that
+/// is also a plain step away, and then that tile is listed twice.
 #[must_use]
 pub fn neighbors(grid: &Grid, tile: Position) -> Vec<(Position, u32)> {
     grid.index_of(tile).map_or_else(Vec::new, |start| {
