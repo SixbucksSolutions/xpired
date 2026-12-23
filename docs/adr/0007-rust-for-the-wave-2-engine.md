@@ -20,6 +20,12 @@ C++ layer, and a small server gives the browser viewer the same messages.
 - Rules MUST use whole numbers only, and a bad map or battle MUST be an error and not a crash.
 - An answer MUST NOT depend on the order of a hash map. Where two choices are equally good, the
   documentation of the function MUST say which one wins.
+- One battle MUST run on one thread, because every order and every roll of the dice depends on those
+  before it. Separate battles MAY run at the same time, and threads MAY share work that only reads a
+  battle.
+- Work that is shared between threads MUST always give exactly the same output, however many threads
+  there are and whichever of them is first. Wherever threads are used, a test MUST compare the
+  output with that of a single thread.
 - Only the engine's own functions MUST be able to change the state of a battle.
 - The engine SHOULD work an answer out again instead of remembering it. Where a measurement shows
   that it has to remember one, a test MUST compare every remembered answer with a fresh one.
@@ -33,24 +39,39 @@ follows each line of sight from tile to tile, as the rules in
 [ADR0005](0005-sight-with-real-heights.md) describe it, and does not copy the slices of the Python
 engine. [`compare_engines.py`](../../tests/compare_engines.py) asks both engines the same questions.
 
-@@RESULT@@
+They agree everywhere. The comparison covered these maps:
 
-The first mistake it found is one in the Python engine. In [one small
-map](../../engine/tests/saved/line-between-two-slopes.json), a line goes into a slope, under its
-high corner, and comes out exactly where the next slope begins. The Python engine lets people see
-along it. `tests/slow_sight.py` and the Rust engine do not, and the ground is solid. It happened on
-some maps with hills, and not on the maps that are generated today.
+- The generated maps for the first 1,000 seeds. Each came a second time with hills and terraces, two
+  more floors or both, and with other numbers in its rules. All of them were asked about as they
+  were made, after doors were used, after obstacles were destroyed and after a building fell.
+- 1,500 small random maps, and the strip described below.
 
-These are the fastest of five runs in Rust and the first run in Python, in milliseconds, while the
-computer was also busy with other work.
+Both engines said the same about every tile that people can stand on: each step, everywhere they can
+go and at what cost, and everything they see. They also gave the same clear lines for 20.7 million
+pairs of tiles. On the strip, this was asked about every 60th tile. Stairs were a step 6,774 times,
+7,402 walls stood beside a hole in a floor, counted again after every change, and 1,758 buildings
+left rubble.
+
+The first mistake it found was one in the Python engine. In [one small
+map](../../engine/tests/saved/line-between-two-slopes.json), a line goes exactly through the corner
+where two slopes meet, under the first one and above the second. The Python engine let people see
+along it, although the ground is solid. `tests/slow_sight.py` and the Rust engine did not. 12 of the
+first 1,000 generated maps had such a line. It is fixed, and the tests have that map now.
+
+The comparison does not cover the arcs in which grenades fly, which glass a shot shatters, or how
+much cover somebody has. Those rules are only in the Python engine so far.
+
+These are the fastest of five runs in Rust and the first run in Python, in milliseconds. The
+computer was a laptop with an Intel Core i7-13700H, 64 GB of memory and Windows 11, and little else
+was running. All other times in this document are from the same one, while it was busier.
 
 | | One map: Rust | Python | Ten maps in a strip: Rust | Python |
 | --- | --- | --- | --- | --- |
-| Tiles | 605 | 605 | 6,020 | 6,020 |
-| Load the map | 0.3 | 11 | 5 | 175 |
-| Destroy an obstacle | 0.01 | not measured | 0.08 | not measured |
-| Where people can go, from every tile | 43 | 274 | 4,850 | 39,950 |
-| What people see, from every tile | 26 | 176 | 408 | 2,440 |
+| Tiles | 695 | 695 | 6,150 | 6,150 |
+| Load the map | 0.4 | 14 | 4 | 194 |
+| Destroy an obstacle | 0.005 | not measured | 0.06 | not measured |
+| Where people can go, from every tile | 44 | 221 | 4,083 | 25,787 |
+| What people see, from every tile | 31 | 158 | 304 | 1,708 |
 
 The strip follows a river that bends, and about half of the rectangle around it is empty. One look
 around takes as long there as on a small map, about 0.05 to 0.1 milliseconds. Going everywhere takes
@@ -78,6 +99,10 @@ simple: any change to the map throws all views away, so nothing has to work out 
 right. The battle in Rust has to do this. These numbers do not include the rest of the rules, which
 are not written yet.
 
+Threads would not help here. Apart from the 16 milliseconds, eight of them could at best bring the
+first column down to 38, 74 and 79 milliseconds, and not asking again is faster than that. One look
+around takes only 0.05 to 0.1 milliseconds, which is too little to hand to another thread.
+
 ## Crates
 
 All licenses here allow use in an MIT project, unless the table says otherwise. The versions are
@@ -86,7 +111,7 @@ those of December 2026.
 | For | Crate | License | Take it? |
 | --- | --- | --- | --- |
 | Reading and writing JSON | [serde](https://crates.io/crates/serde) 1.0.230 and [serde_json](https://crates.io/crates/serde_json) 1.0.157 | MIT or Apache-2.0 | **Yes.** They read the format of the Python engine as it is, and refuse unknown fields. |
-| JSON | [simd-json](https://crates.io/crates/simd-json), [sonic-rs](https://crates.io/crates/sonic-rs) | Apache-2.0, the first one also MIT | No. They are faster, but loading a map takes 0.3 ms already. |
+| JSON | [simd-json](https://crates.io/crates/simd-json), [sonic-rs](https://crates.io/crates/sonic-rs) | Apache-2.0, the first one also MIT | No. They are faster, but loading a map takes 0.4 ms already. |
 | JSON | [miniserde](https://crates.io/crates/miniserde), [nanoserde](https://crates.io/crates/nanoserde) | MIT or Apache-2.0 | No. They are smaller, but do less to check what they read. |
 | Tests with random input | [proptest](https://crates.io/crates/proptest) 1.12.0 | MIT or Apache-2.0 | **Yes**, for tests only. It makes a failing map as simple as it can. |
 | Tests with random input | [hegeltest](https://crates.io/crates/hegeltest) 0.54.8 | MIT | Not yet. It is built on Hypothesis, which the Python tests use, but it is a beta that still changes. |
@@ -128,7 +153,7 @@ has to write and maintain, and a compiler that is stricter than the others.
 | Zig | It is simple and works well with C. It has no version 1.0 yet, so the language still changes under a project that is meant to last, and it has fewer libraries. |
 | Go | It has a runtime that cleans up memory on its own schedule, and that would have to run inside Unreal. Calling it from C++ is possible but clumsy. |
 | C# | It is comfortable and fast enough, but it also brings a runtime that cleans up memory. It would fit Unity or Godot better than Unreal. |
-| Stay with Python | It is good enough for today's maps. On the strip, one search for where a unit can go takes about 8 milliseconds, and a bot asks for many. It also cannot easily be part of a finished game. |
+| Stay with Python | It is good enough for today's maps. On the strip, one search for where a unit can go takes about 5 milliseconds, and a bot asks for many. It also cannot easily be part of a finished game. |
 
 These reasons come from what is known about the languages. Only Rust was tested.
 
