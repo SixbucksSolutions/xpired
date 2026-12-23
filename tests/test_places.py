@@ -136,6 +136,26 @@ def test_every_door_is_in_a_wall_and_leads_somewhere(place: Place) -> None:
 
 
 @drawn
+def test_no_door_leads_to_a_single_tile(place: Place) -> None:
+    ground, marks, building, relief = _with_a_border(place)
+    data = to_map("Test", ground, marks, [building], relief)
+    paths = BattleMap(data).paths
+    for door in data.obstacles:
+        if door.starts_open is None:
+            continue
+        assert door.edge is not None
+        x, y, level, axis = door.edge
+        sides = (
+            Position(x, y, level),
+            Position(x - (axis == WEST_EDGE), y - (axis == NORTH_EDGE), level),
+        )
+        for here, behind in (sides, sides[::-1]):
+            # Furniture must leave room to go somewhere without using the door again.
+            room = paths.reach(here, avoid=frozenset({behind}))
+            assert len(room) > 1, f"{here}, counted with a tile around the place"
+
+
+@drawn
 def test_every_door_of_a_turned_place_swings_into_the_building(place: Place) -> None:
     ground, marks, building, relief = _with_a_border(place)
     for way in range(WAYS):

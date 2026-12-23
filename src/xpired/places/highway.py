@@ -35,9 +35,9 @@ MOTEL_ROW = draw(
     "Motel row",
     """
 +-+w+-+w+(+-+w+w+-+
-|u  yu  | |u  y  u|
+|u dyu  | |u  y  u|
 +   +   + +   +   +
-|  dy   | |d     d|
+|   y   | |d     d|
 +(+w+(+w+(+w+ + +w+
 |                 |
 + +i+ +i+ +i+ +i+ +

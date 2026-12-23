@@ -70,9 +70,9 @@ SHEARERS_QUARTERS = draw(
     "Shearers' quarters",
     """
 +y+w+y+w+y+w+y+w+y+
-yu  yu  yu  yx   ?y
+yu  yu uyu  yx   ?y
 +   +   +   +     +
-y   y  uy   y  d  w
+y   y   y   y  d  w
 +(+w+(+w+w+(+     +
    j     j     d  y
 +i+i+ +i+i+i+     +
