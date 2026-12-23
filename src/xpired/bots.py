@@ -43,7 +43,7 @@ SNIPER_GAP = 5
 
 # After this many turns, a unit without a good shot at the enemies in view moves closer. Before that
 # it waits for one, and two squads that both wait would never finish.
-PATIENCE = 8
+PATIENCE = 15
 
 
 @dataclass(frozen=True, slots=True)
