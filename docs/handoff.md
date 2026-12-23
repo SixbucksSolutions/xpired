@@ -24,11 +24,10 @@ Recordings are in format 14, and new battles start with version 3 of the rules.
 
 Nothing starts until Terry says so.
 
-- **Pick up here:** the speed of both engines is measured (#64), with the results in
-  [speed.md](speed.md). The profile (#65) SHOULD start with replaying a battle with many units, where
-  Rust loses most of its lead. No work is in progress.
+- **Pick up here:** the speed of both engines is measured (#64), and the profile (#65) and the
+  compiler options (#66) are done. The results are in [speed.md](speed.md). No work is in progress.
 - The cards in Ready For Work are his preparation. An architect MUST NOT start one because it is
-  there. #65, #66 and #72 are about speed, and the Rust engine is ready for them now.
+  there. #74 moves the browser game over to the Rust engine, and #72 is about loading faster.
 - When the two engines differ by a single byte, stop, find out which one is right, and make both
   agree. That is Terry's rule. A new rule also has to come up in `tests/compare_fights.py`, which
   counts what it has seen and fails when something that matters is missing.
@@ -142,8 +141,6 @@ What the cards and decisions already say is not repeated here.
 - Both engines share a small mistake. When a wall that has no ground on either side is destroyed,
   its edge still blocks sight as if ground were there. `tests/slow_sight.py` has it right. None of
   1,500 generated maps has such a wall, so it matters only once places have holes in the ground.
-- In Rust, working out the view from every tile takes about 42 ms. It took about 36 ms before thrown
-  arcs were added. Nobody has looked into why, and it belongs with #65.
 - Woods in the outback never get the name "among the gum trees", because that takes two of them and
   the theme allows one.
 - Bots know how to use stairs but seldom do. In 600 battles they climbed or went down 7 times.
