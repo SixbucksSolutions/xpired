@@ -1,17 +1,19 @@
 //! Everything that one team can base a decision on.
 
 use std::collections::BTreeSet;
+use std::fmt;
 
-use crate::events::{TeamId, Weapon};
+use crate::events::{BattleSetup, TeamId, UnitSetup, Weapon};
 use crate::map_data::Position;
 use crate::shots::Shooter;
 
+use super::battlefield::Battlefield;
+use super::battlefield::unit::Unit;
 use super::battlefield_knowledge::BattlefieldKnowledge;
 use super::terrain_grid::TerrainGrid;
-use super::unit::Unit;
 
 /// An enemy that somebody sees. Its ammunition and what it has thrown are not to be seen.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy)]
 pub struct Enemy<'battle> {
     unit: &'battle Unit,
 }
@@ -48,6 +50,19 @@ impl<'battle> Enemy<'battle> {
     }
 }
 
+/// This shows only what everybody may ask an enemy for.
+impl fmt::Debug for Enemy<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Enemy")
+            .field("id", &self.id())
+            .field("position", &self.position())
+            .field("hp", &self.hp())
+            .field("is_on_overwatch", &self.is_on_overwatch())
+            .field("shooter", &self.shooter())
+            .finish_non_exhaustive()
+    }
+}
+
 /// Everything that one team can base a decision on.
 ///
 /// A bot gets this and nothing else. It holds the team's own units and the enemies in view, and
@@ -59,7 +74,15 @@ impl<'battle> Enemy<'battle> {
 ///     view.enemies()[0].unit.ammo() as usize
 /// }
 /// ```
-#[derive(Clone, Debug)]
+///
+/// This is the same with something that everybody can see, and it does compile:
+///
+/// ```
+/// fn look(view: &xpired_engine::battle::team_view::TeamView<'_>) -> i32 {
+///     view.enemies()[0].hp()
+/// }
+/// ```
+#[derive(Clone)]
 pub struct TeamView<'battle> {
     team: TeamId,
     turn: u32,
@@ -71,37 +94,46 @@ pub struct TeamView<'battle> {
     starts: Vec<Position>,
 }
 
+/// This shows only what the methods give, and leaves out the map, which is long.
+impl fmt::Debug for TeamView<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("TeamView")
+            .field("team", &self.team)
+            .field("turn", &self.turn)
+            .field("knowledge", &self.knowledge)
+            .field("squad", &self.squad)
+            .field("enemies", &self.enemies)
+            .field("unsafe_tiles", &self.unsafe_tiles)
+            .field("starts", &self.starts)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<'battle> TeamView<'battle> {
-    /// Pick what a team knows from all the units, which come in the order of their IDs.
-    pub(super) fn new<Units>(
+    /// Pick what a team knows from everything there is.
+    pub(super) fn new(
         team: TeamId,
         turn: u32,
-        grid: &'battle TerrainGrid,
-        knowledge: &'battle BattlefieldKnowledge,
-        units: Units,
-        unsafe_tiles: BTreeSet<Position>,
-    ) -> Self
-    where
-        Units: Iterator<Item = &'battle Unit>,
-    {
-        let (mut own, others): (Vec<&Unit>, Vec<&Unit>) =
-            units.partition(|unit| unit.team() == team);
-        let starts = own.iter().map(|unit| unit.setup().position).collect();
-        own.retain(|unit| unit.is_alive());
-        let in_view = |unit: &&Unit| unit.is_alive() && knowledge.spotted().contains(&unit.id());
+        battlefield: &'battle Battlefield,
+        setup: &BattleSetup,
+    ) -> Self {
+        let knowledge = battlefield.knowledge(team);
+        let in_view = knowledge.spotted().iter();
+        let mut own: Vec<&UnitSetup> = setup.units.iter().collect();
+        own.retain(|unit| unit.team == team);
+        own.sort_unstable_by_key(|unit| unit.id);
         Self {
             team,
             turn,
-            grid,
+            grid: battlefield.grid(),
             knowledge,
-            squad: own,
-            enemies: others
-                .into_iter()
-                .filter(in_view)
+            squad: battlefield.units_of(team).collect(),
+            enemies: in_view
+                .filter_map(|&enemy| battlefield.unit(enemy))
                 .map(|unit| Enemy { unit })
                 .collect(),
-            unsafe_tiles,
-            starts,
+            unsafe_tiles: battlefield.grid().unsafe_tiles(),
+            starts: own.iter().map(|unit| unit.position).collect(),
         }
     }
 

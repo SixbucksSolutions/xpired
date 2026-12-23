@@ -7,37 +7,37 @@ use crate::shots::{critical_chance, has_shot, shot_odds};
 use crate::sight::{self, Flight};
 
 use super::Battle;
-use super::unit::Unit;
+use super::battlefield::unit::Unit;
 
 impl Battle {
     /// Do what a legal order says.
     pub(super) fn carry_out(&mut self, order: Order) {
         match order {
             Order::Move { unit, path } => {
-                self.change(unit, Unit::use_one_action);
+                self.state.battlefield.change(unit, Unit::use_one_action);
                 self.walk(unit, &path);
             }
             Order::Shoot { unit, target } => {
-                self.change(unit, Unit::use_all_actions);
+                self.state.battlefield.change(unit, Unit::use_all_actions);
                 self.fire(unit, target, false);
             }
             Order::ThrowGrenade { unit, at } => self.throw(unit, at),
             Order::Overwatch { unit } => {
-                self.change(unit, |unit| {
+                self.state.battlefield.change(unit, |unit| {
                     unit.use_all_actions();
                     unit.go_on_overwatch();
                 });
                 self.record(Event::OverwatchSet { unit });
             }
             Order::Reload { unit } => {
-                self.change(unit, |unit| {
+                self.state.battlefield.change(unit, |unit| {
                     unit.use_one_action();
                     unit.reload();
                 });
                 self.record(Event::Reloaded { unit });
             }
             Order::UseDoor { unit, door } => {
-                self.change(unit, Unit::use_one_action);
+                self.state.battlefield.change(unit, Unit::use_one_action);
                 self.use_door(unit, door);
             }
             Order::EndTurn {} => self.end_turn(),
@@ -45,13 +45,17 @@ impl Battle {
     }
 
     /// Say whether a unit has a line of fire to an enemy its team can see.
-    pub(super) fn can_target(&self, unit: &Unit, target: &Unit) -> bool {
-        self.known(unit.team()).spotted().contains(&target.id())
+    pub(super) fn can_target(&self, unit: u32, target: u32) -> bool {
+        let is_in_view = |team| self.known(team).spotted().contains(&target);
+        let (Some(shooter), Some(enemy)) = (self.unit(unit), self.unit(target)) else {
+            return false;
+        };
+        self.team_of(unit).is_some_and(is_in_view)
             && has_shot(
                 self.grid(),
-                unit.shooter(),
-                unit.position(),
-                target.position(),
+                shooter.shooter(),
+                shooter.position(),
+                enemy.position(),
             )
     }
 
@@ -60,7 +64,9 @@ impl Battle {
     /// Enemies on overwatch look twice at a step through a door: when it opens, and after the step.
     fn walk(&mut self, unit: u32, path: &[Position]) {
         for &step in path {
-            let from = self.who(unit).position();
+            let Some(from) = self.unit(unit).map(Unit::position) else {
+                return;
+            };
             let doors = self.grid().closed_doors_between(from, step);
             if !doors.iter().all(|&door| self.use_door(unit, door)) {
                 return;
@@ -68,18 +74,16 @@ impl Battle {
             if !doors.is_empty() && !self.survives_overwatch(unit) {
                 return;
             }
-            if self
-                .units()
-                .any(|other| other.is_alive() && other.position() == step)
-            {
+            // Somebody unseen can be in the way.
+            if !self.state.battlefield.move_unit(unit, step) {
                 return;
             }
-            self.change(unit, |unit| unit.move_to(step));
-            let team = self.who(unit).team().other();
-            let enemies = self.known.of_mut(team);
-            if enemies.spotted().contains(&unit) {
-                // Whoever watches this step knows where it leads, even if that is out of sight.
-                enemies.locate(unit, step);
+            for enemy in self.enemies_of(unit) {
+                let known = self.state.battlefield.knowledge_mut(enemy);
+                if known.spotted().contains(&unit) {
+                    // Whoever watches this step knows where it leads, even if that is out of sight.
+                    known.locate(unit, step);
+                }
             }
             self.record(Event::UnitMoved { unit, to: step });
             self.refresh_sight();
@@ -91,16 +95,20 @@ impl Battle {
 
     /// Let every enemy on overwatch that sees a moving unit fire, and say whether it lives.
     fn survives_overwatch(&mut self, unit: u32) -> bool {
-        let enemies = self.living(self.who(unit).team().other());
+        let team = self.team_of(unit);
+        let enemies = team.map(|team| self.state.battlefield.enemy_units(team));
         let watchers: Vec<u32> = enemies
+            .into_iter()
+            .flatten()
             .filter(|enemy| enemy.is_on_overwatch())
             .map(Unit::id)
             .collect();
         for watcher in watchers {
-            if self.can_target(self.who(watcher), self.who(unit)) {
-                self.change(watcher, Unit::end_overwatch);
+            if self.can_target(watcher, unit) {
+                let battlefield = &mut self.state.battlefield;
+                battlefield.change(watcher, Unit::end_overwatch);
                 self.fire(watcher, unit, true);
-                if self.is_over || !self.who(unit).is_alive() {
+                if self.unit(unit).is_none() {
                     return false;
                 }
             }
@@ -112,12 +120,13 @@ impl Battle {
     fn use_door(&mut self, unit: u32, door: u32) -> bool {
         let others: Vec<(u32, Position)> = self
             .units()
-            .filter(|other| other.is_alive() && other.id() != unit)
+            .into_iter()
+            .filter(|other| other.id() != unit)
             .map(|other| (other.id(), other.position()))
             .collect();
         let is_taken = |space| others.iter().any(|&(_, position)| position == space);
         if self.grid().can_swing(door, is_taken)
-            && let Some(is_open) = self.field.use_door(door)
+            && let Some(is_open) = self.state.battlefield.use_door(door)
         {
             self.record(Event::DoorUsed {
                 unit,
@@ -144,8 +153,11 @@ impl Battle {
     ///
     /// A shot on overwatch is never critical and does not roll for that.
     fn fire(&mut self, unit: u32, target: u32, is_reaction: bool) {
-        self.change(unit, Unit::use_one_shot);
-        let (shooter, enemy) = (self.who(unit), self.who(target));
+        let battlefield = &mut self.state.battlefield;
+        battlefield.change(unit, Unit::use_one_shot);
+        let (Some(shooter), Some(enemy)) = (self.unit(unit), self.unit(target)) else {
+            return;
+        };
         let odds = shot_odds(
             self.grid(),
             shooter.shooter(),
@@ -158,9 +170,9 @@ impl Battle {
         let (cover_damage, tears) = (weapon.cover_damage, weapon.tears);
         let (damage_low, damage_high) = (weapon.damage_low, weapon.damage_high);
 
-        let roll = self.random.roll(1, 100);
+        let roll = self.state.random.roll(1, 100);
         let result = if roll <= odds.chance {
-            if !is_reaction && self.random.roll(1, 100) <= critical {
+            if !is_reaction && self.state.random.roll(1, 100) <= critical {
                 ShotResult::Critical
             } else {
                 ShotResult::Hit
@@ -196,18 +208,20 @@ impl Battle {
             ShotResult::Hit => 0,
             ShotResult::Critical => self.grid().rules().critical_damage,
         };
-        let damage = self.random.roll(damage_low, damage_high) + extra;
+        let damage = self.state.random.roll(damage_low, damage_high) + extra;
         self.hurt(target, damage, unit);
         self.after_losses();
     }
 
     fn throw(&mut self, unit: u32, at: Position) {
-        let thrower = self.who(unit);
+        let Some(thrower) = self.unit(unit) else {
+            return;
+        };
         let Some(grenade) = thrower.grenades().first().cloned() else {
             return;
         };
         let glass = glass_in_the_way(self.grid(), thrower.position(), at);
-        self.change(unit, |unit| {
+        self.state.battlefield.change(unit, |unit| {
             unit.use_all_actions();
             unit.use_one_grenade();
         });
@@ -218,7 +232,8 @@ impl Battle {
         let tiles = blast_tiles(self.grid(), at, grenade.blast);
         let victims: Vec<u32> = self
             .units()
-            .filter(|person| person.is_alive() && tiles.contains(&person.position()))
+            .into_iter()
+            .filter(|person| tiles.contains(&person.position()))
             .map(Unit::id)
             .collect();
         self.record(Event::GrenadeExploded { unit, at, tiles });

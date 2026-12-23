@@ -4,8 +4,8 @@
 
 use serde::Serialize;
 
+use crate::battle::battlefield::unit::Unit;
 use crate::battle::team_view::{Enemy, TeamView};
-use crate::battle::unit::Unit;
 use crate::cover::cover_around;
 use crate::events::Grenade;
 use crate::explosions::{can_throw, danger_zone};

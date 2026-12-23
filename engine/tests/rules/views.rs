@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use xpired_engine::battle::Battle;
-use xpired_engine::battle::unit::Unit;
+use xpired_engine::battle::battlefield::unit::Unit;
 use xpired_engine::events::{BattleSetup, Order, TeamId};
 use xpired_engine::map_data::{HIGH, LOW, NORTH_EDGE, Position, WEST_EDGE};
 use xpired_engine::seeded_random::SeededRandom;
@@ -91,16 +91,14 @@ fn every_remembered_view_is_what_a_fresh_look_shows() {
                     compared += 1;
                 }
                 let [soldiers, aliens] = &mut seen;
-                let team = if unit.team() == TeamId::Soldiers {
+                let team = if battle.team_of(unit.id()) == Some(TeamId::Soldiers) {
                     soldiers
                 } else {
                     aliens
                 };
-                if unit.is_alive() {
-                    team.extend(fresh(unit.position()));
-                }
+                team.extend(fresh(unit.position()));
             }
-            for (team, tiles) in TeamId::BOTH.into_iter().zip(seen) {
+            for (team, tiles) in battle.teams().into_iter().zip(seen) {
                 if !battle.is_over() {
                     assert!(tiles.iter().eq(battle.known(team).sight()));
                 }

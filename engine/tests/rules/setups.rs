@@ -27,7 +27,7 @@ fn a_bad_setup_is_an_error_that_says_what_is_wrong() {
         (|_| (), "It is fine."),
         (|setup| setup.format = 13, "reads format 14, not 13"),
         (|setup| setup.max_turns = 0, "at least one turn"),
-        (|setup| setup.units.truncate(1), "Both teams need"),
+        (|setup| setup.units.truncate(1), "At least two teams need"),
         (|setup| setup.units[1].id = 1, "its own ID"),
         (|setup| setup.units[1].id = 0, "cannot have the ID 0"),
         (|setup| setup.units[1].position = at(0, 0), "its own tile"),

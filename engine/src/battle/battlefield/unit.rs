@@ -1,7 +1,7 @@
 //! Somebody who fights.
 
 use crate::errors::BadSetupError;
-use crate::events::{Grenade, TeamId, UnitSetup};
+use crate::events::{Grenade, UnitSetup};
 use crate::map_data::Position;
 use crate::rules::{HIGHEST_CHANCE, HIGHEST_HP};
 use crate::shots::Shooter;
@@ -9,10 +9,10 @@ use crate::shots::Shooter;
 /// This is far beyond any sight we want. Finding out what somebody sees takes long beyond it.
 const FARTHEST_SIGHT: u32 = 100;
 
-/// A unit as it is now. Only the battle can change it.
+/// Somebody alive, as they are now. Only the battle can change them.
 #[derive(Clone, Debug)]
 pub struct Unit {
-    /// What it was at the start. Its position there is where it started.
+    /// What it was at the start. Its position and its team there are those where it started.
     setup: UnitSetup,
     position: Position,
     hp: i32,
@@ -49,11 +49,6 @@ impl Unit {
     }
 
     #[must_use]
-    pub const fn team(&self) -> TeamId {
-        self.setup.team
-    }
-
-    #[must_use]
     pub const fn position(&self) -> Position {
         self.position
     }
@@ -86,11 +81,6 @@ impl Unit {
     }
 
     #[must_use]
-    pub const fn is_alive(&self) -> bool {
-        self.hp > 0
-    }
-
-    #[must_use]
     pub const fn can_fire(&self) -> bool {
         self.ammo > 0 && self.actions >= self.setup.weapon.actions
     }
@@ -105,16 +95,16 @@ impl Unit {
     }
 
     /// Get ready for a turn of its team. Overwatch ends here if nobody came along.
-    pub(super) const fn start_turn(&mut self, actions: u32) {
+    pub(in crate::battle) const fn start_turn(&mut self, actions: u32) {
         self.actions = actions;
         self.is_on_overwatch = false;
     }
 
-    pub(super) const fn use_one_action(&mut self) {
+    pub(in crate::battle) const fn use_one_action(&mut self) {
         self.actions = self.actions.saturating_sub(1);
     }
 
-    pub(super) const fn use_all_actions(&mut self) {
+    pub(in crate::battle) const fn use_all_actions(&mut self) {
         self.actions = 0;
     }
 
@@ -122,33 +112,72 @@ impl Unit {
         self.position = tile;
     }
 
-    pub(super) const fn go_on_overwatch(&mut self) {
+    pub(in crate::battle) const fn go_on_overwatch(&mut self) {
         self.is_on_overwatch = true;
     }
 
-    pub(super) const fn end_overwatch(&mut self) {
+    pub(in crate::battle) const fn end_overwatch(&mut self) {
         self.is_on_overwatch = false;
     }
 
-    pub(super) const fn use_one_shot(&mut self) {
+    pub(in crate::battle) const fn use_one_shot(&mut self) {
         self.ammo = self.ammo.saturating_sub(1);
     }
 
-    pub(super) const fn reload(&mut self) {
+    pub(in crate::battle) const fn reload(&mut self) {
         self.ammo = self.setup.weapon.clip;
     }
 
-    pub(super) const fn use_one_grenade(&mut self) {
+    pub(in crate::battle) const fn use_one_grenade(&mut self) {
         self.thrown += 1;
     }
 
-    /// Lose health. Whoever has none left is dead and does nothing any more.
+    /// Lose health. Whoever has none left does not stay a unit.
     pub(super) fn lose_hp(&mut self, amount: i32) {
         self.hp = (self.hp - amount).max(0);
-        if self.hp == 0 {
-            self.use_all_actions();
-            self.end_overwatch();
+    }
+}
+
+/// Somebody who died.
+#[derive(Clone, Copy, Debug)]
+pub struct Fallen {
+    id: u32,
+    position: Position,
+    ammo: u32,
+    grenades: usize,
+}
+
+impl Fallen {
+    pub(super) fn new(unit: &Unit) -> Self {
+        Self {
+            id: unit.id(),
+            position: unit.position,
+            ammo: unit.ammo,
+            grenades: unit.grenades().len(),
         }
+    }
+
+    #[must_use]
+    pub const fn id(&self) -> u32 {
+        self.id
+    }
+
+    /// Return where it happened. That tile can be gone by now.
+    #[must_use]
+    pub const fn position(&self) -> Position {
+        self.position
+    }
+
+    /// Return how many shots were left in the weapon.
+    #[must_use]
+    pub const fn ammo(&self) -> u32 {
+        self.ammo
+    }
+
+    /// Return how many grenades were left.
+    #[must_use]
+    pub const fn grenades(&self) -> usize {
+        self.grenades
     }
 }
 

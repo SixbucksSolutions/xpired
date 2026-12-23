@@ -291,7 +291,7 @@ fn learned_since(battle: &Battle, [all, soldiers, aliens]: [usize; 3]) -> Learne
 }
 
 fn state_of(battle: &Battle) -> State {
-    let units = battle.units().map(|unit| {
+    let living = battle.units().into_iter().map(|unit| {
         (
             unit.id(),
             unit.position(),
@@ -302,6 +302,12 @@ fn state_of(battle: &Battle) -> State {
             unit.is_on_overwatch(),
         )
     });
+    let fallen = battle.fallen().map(|unit| {
+        let (id, position) = (unit.id(), unit.position());
+        (id, position, 0, unit.ammo(), unit.grenades(), 0, false)
+    });
+    let mut units: Vec<UnitState> = living.chain(fallen).collect();
+    units.sort_unstable_by_key(|&(id, ..)| id);
     let obstacles = || battle.grid().obstacles();
     let open_doors = obstacles().filter(|obstacle| obstacle.is_open() == Some(true));
     let team = |team| {
@@ -323,9 +329,10 @@ fn state_of(battle: &Battle) -> State {
         }
     };
     State {
-        turn: battle.turn(),
+        // The Python engine leaves the number as it is when time has run out.
+        turn: battle.turn().min(battle.setup().max_turns),
         active: battle.team_moving(),
-        units: units.collect(),
+        units,
         obstacles: obstacles()
             .map(|each| (each.data().id, each.hp()))
             .collect(),

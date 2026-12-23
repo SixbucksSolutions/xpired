@@ -1,7 +1,7 @@
 //! Turns, moves, reloading and the end of a battle.
 
 use xpired_engine::battle::Battle;
-use xpired_engine::battle::unit::Unit;
+use xpired_engine::battle::battlefield::unit::Unit;
 use xpired_engine::events::{EndReason, Event, Order, TeamId};
 use xpired_engine::map_data::{LOW, WEST_EDGE};
 

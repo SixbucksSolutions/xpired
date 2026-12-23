@@ -3,8 +3,8 @@
 use std::thread;
 
 use xpired_engine::battle::Battle;
+use xpired_engine::battle::battlefield::unit::{Fallen, Unit};
 use xpired_engine::battle::terrain_grid::{Obstacle, TerrainGrid};
-use xpired_engine::battle::unit::Unit;
 use xpired_engine::events::{
     BattleSetup, Event, FORMAT, Grenade, Order, ShotResult, TeamId, UnitSetup, Weapon,
 };
@@ -319,8 +319,11 @@ impl Fight {
         self.0.unit(unit).map_or(0, Unit::hp)
     }
 
+    /// Return where somebody is, or where they died.
     pub(crate) fn position(&self, unit: u32) -> Option<Position> {
-        self.0.unit(unit).map(Unit::position)
+        let mut fallen = self.0.fallen();
+        let died = fallen.find(|each| each.id() == unit).map(Fallen::position);
+        self.0.unit(unit).map(Unit::position).or(died)
     }
 
     /// Return what an obstacle can still take, or None when it is gone.

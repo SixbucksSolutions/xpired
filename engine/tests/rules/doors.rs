@@ -1,7 +1,7 @@
 //! Doors: who can use them, and what is in their way.
 
+use xpired_engine::battle::battlefield::unit::Unit;
 use xpired_engine::battle::terrain_grid::Obstacle;
-use xpired_engine::battle::unit::Unit;
 use xpired_engine::events::{Event, Order, TeamId, UNKNOWN_UNIT};
 use xpired_engine::map_data::{HIGH, NORTH_EDGE, ObstacleData, WEST_EDGE};
 

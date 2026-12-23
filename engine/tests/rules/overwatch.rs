@@ -1,6 +1,6 @@
 //! Who fires at somebody that moves, and when.
 
-use xpired_engine::battle::unit::Unit;
+use xpired_engine::battle::battlefield::unit::Unit;
 use xpired_engine::events::{Event, Order, ShotResult, TeamId};
 use xpired_engine::map_data::{HIGH, WEST_EDGE};
 

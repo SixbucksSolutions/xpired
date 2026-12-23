@@ -15,24 +15,12 @@ pub const FORMAT: u32 = 14;
 /// Stands for a unit in what a team knows, when the team has not seen which one it was.
 pub const UNKNOWN_UNIT: u32 = 0;
 
+/// The teams, in the order in which they take their turns.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TeamId {
     Soldiers,
     Aliens,
-}
-
-impl TeamId {
-    /// Both teams, in the order in which they take their turns.
-    pub const BOTH: [Self; 2] = [Self::Soldiers, Self::Aliens];
-
-    #[must_use]
-    pub const fn other(self) -> Self {
-        match self {
-            Self::Soldiers => Self::Aliens,
-            Self::Aliens => Self::Soldiers,
-        }
-    }
 }
 
 /// What a unit fires. The rules read these numbers and never the name.

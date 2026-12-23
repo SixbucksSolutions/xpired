@@ -1,6 +1,6 @@
 //! Grenades: where they can fly, what they break and whom they hurt.
 
-use xpired_engine::battle::unit::Unit;
+use xpired_engine::battle::battlefield::unit::Unit;
 use xpired_engine::events::{Event, Order};
 use xpired_engine::explosions::can_throw;
 use xpired_engine::map_data::{EXPLOSIONS, Edge, HIGH, LOW, MapData, UNBREAKABLE, WEST_EDGE};

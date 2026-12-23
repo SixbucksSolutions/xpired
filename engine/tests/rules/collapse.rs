@@ -32,7 +32,7 @@ fn a_weakened_building_falls_at_the_end_of_the_other_teams_turn() {
         building: 0,
         team: TeamId::Aliens,
     };
-    for team in TeamId::BOTH {
+    for team in fight.0.teams() {
         assert!(fight.0.known(team).events().contains(&warning));
         assert_eq!(fight.0.view(team).unsafe_tiles().len(), 8);
     }

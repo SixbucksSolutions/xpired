@@ -10,9 +10,9 @@
 use std::cmp::Reverse;
 
 use crate::battle::Battle;
+use crate::battle::battlefield::unit::Unit;
 use crate::battle::team_view::{Enemy, TeamView};
 use crate::battle::terrain_grid::{Spot, TerrainGrid};
-use crate::battle::unit::Unit;
 use crate::cover::cover_against;
 use crate::errors::IllegalOrderError;
 use crate::events::{Order, TeamId};
