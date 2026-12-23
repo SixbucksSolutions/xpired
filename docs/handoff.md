@@ -1,6 +1,6 @@
 # Handoff
 
-**December 22, 2026**
+**December 23, 2026**
 
 > The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in [BCP 14](https://www.rfc-editor.org/bcp/bcp14) [[RFC2119](https://www.rfc-editor.org/info/rfc2119/)] [[RFC8174](https://www.rfc-editor.org/info/rfc8174/)] when, and only when, they appear in all capitals, as shown here.
 
@@ -13,21 +13,25 @@ Delete this file when what it says is done or has moved to a better place.
 ## Where things stand
 
 Terry has approved stairs (#53), the five fixes to shots, grenades and memory (#67), and Rust for the
-next engine (#22). "Rust Engine Feature-Complete" (#71) is in progress. The only other branch from
-before that is `p2/shards`, described under Paused.
+next engine (#22). "Rust Engine Feature-Complete" (#71) is in Ready For Review. The Rust engine makes
+every map, plays by every rule and has the bots, and `check.py` compares all of it with the Python
+engine. What it does not have is a server for the browser viewer, and saving and loading files. There
+is no card for those yet. The only other branch is `p2/shards`, described under Paused.
 
 Recordings are in format 14, and new battles start with version 3 of the rules.
 
 ## What comes next
 
-Terry approved the start of #71 on December 22, 2026. Nothing else starts until he says so.
+Nothing starts until Terry says so.
 
 - The cards in Ready For Work are his preparation. An architect MUST NOT start one because it is
-  there, not even a P2.
-- The order for #71 is a comparison of whole battles together with the battle rules, then the bots,
-  then the map generator. Terry's rule for it: when the two engines differ by a single byte, stop,
-  find out which one is right, and make both agree. What that comparison has to cover is in
-  [ADR0007](adr/0007-rust-for-the-wave-2-engine.md).
+  there. #64, #65, #66 and #72 are about speed, and the Rust engine is ready for them now.
+- When the two engines differ by a single byte, stop, find out which one is right, and make both
+  agree. That is Terry's rule. A new rule also has to come up in `tests/compare_fights.py`, which
+  counts what it has seen and fails when something that matters is missing.
+- Places, themes, squads, weapons and the usual rules are written in Python only. `uv run xpired data`
+  puts them into the file that Rust reads. A mistake in there is in both engines, so no comparison
+  finds it.
 - Rust comes before Unreal. A fast and correct engine matters more to Terry than graphics.
 
 ## First steps in a new place
@@ -128,8 +132,10 @@ What the cards and decisions already say is not repeated here.
 - `viewer/src/session.ts` is two lines short of the most that the linter allows. The next change
   there has to move something out first.
 - Both engines share a small mistake. When a wall that has no ground on either side is destroyed,
-  its edge still blocks sight as if ground were there. `tests/slow_sight.py` has it right. Nobody
-  has checked whether a generated map can have such a wall.
+  its edge still blocks sight as if ground were there. `tests/slow_sight.py` has it right. None of
+  1,500 generated maps has such a wall, so it matters only once places have holes in the ground.
+- Woods in the outback never get the name "among the gum trees", because that takes two of them and
+  the theme allows one.
 - Bots know how to use stairs but seldom do. In 600 battles they climbed or went down 7 times.
 
 ## Paused

@@ -112,11 +112,12 @@ simple: any change to the map throws all views away, so nothing has to work out 
 right. The battle in Rust does this. These numbers do not include the rest of the rules.
 
 With all rules, reading the setup and every order of a battle over 20 turns, playing it and writing
-all events takes 51 to 69 milliseconds in Rust. The Python engine needs 106 to 362 to replay the
-same battles. Both were measured on a busy cloud computer with 8 Arm Neoverse-V3 processors, on the
-six battles of `test_loading_and_starting_stay_under_the_limit`.
+all events takes 49 to 67 milliseconds in Rust. The Python engine needs 116 to 376 to replay the
+same battles. They are the six of `test_loading_and_starting_stay_under_the_limit`. On a map with
+hills everywhere and two more floors on every roof, it is 108 against 332. All of these were measured
+on a cloud computer with 8 Arm Neoverse-V3 processors and nothing else to do.
 
-Bots remember nothing in Rust, because they do not have to. On the same computer, two of them play
+Bots remember nothing in Rust, because they do not have to. On the same computer while it was busy, two of them play
 an average battle of 51 orders in 21 milliseconds, against 135 in Python. The six long battles take
 75 to 94, against 488 to 1,992. The slowest single order took 0.8 milliseconds, against 170.
 
@@ -178,10 +179,11 @@ has to write and maintain, and a compiler that is stricter than the others.
 
 These reasons come from what is known about the languages. Only Rust was tested.
 
-## What comes after this test
+## How the rest was compared
 
-The next step is the rest of the rules, compared as whole battles with the same orders in both
-engines, as [ADR0003](0003-python-engine-as-witness.md) asks.
+After this test came the rest of the rules, compared as whole battles with the same orders in both
+engines, as [ADR0003](0003-python-engine-as-witness.md) asks. These rules still hold for whatever is
+added later:
 
 - Battles between bots are not enough. In 40 of them, no building collapsed and no unit used a door
   from beside it. The comparison MUST also use random legal orders, and maps made for rare things.
