@@ -1,4 +1,4 @@
-//! The rules on small maps that a person can check, and maps that no person would make.
+//! Dice, movement and sight, also on maps that no person would make.
 //!
 //! `tests/compare_engines.py` compares whole maps with the Python engine.
 #![expect(
@@ -16,8 +16,9 @@ use xpired_engine::errors::BadMapError;
 use xpired_engine::grid::{Grid, Spot};
 use xpired_engine::map_data::{Edge, HIGH, LOW, MapData, NORTH_EDGE, Position, WEST_EDGE};
 use xpired_engine::paths::{Stop, neighbors, reach};
-use xpired_engine::rules::RULES;
-use xpired_engine::sight::{sight_lines, visible_from};
+use xpired_engine::sight::{Flight, is_open, sight_lines, visible_from};
+
+use crate::helpers::RULES;
 
 const SIZE: i32 = 5;
 
@@ -366,6 +367,19 @@ proptest! {
             let (dx, dy) = (other.x - tile.x, other.y - tile.y);
             prop_assert_eq!(seen.contains(&other), sees(&rough, tile, other) && dx * dx + dy * dy <= 16);
             prop_assert_eq!(seen.contains(&other), visible_from(&rough, other, 4).contains(&tile));
+        }
+    }
+
+    #[test]
+    fn an_arc_is_as_good_in_the_other_direction(map in rough_maps(), start in 0..SIZE, row in 0..SIZE) {
+        let rough = grid(map);
+        let tile = at(start, row);
+        for spot in rough.spots() {
+            let other = spot.position();
+            prop_assert_eq!(
+                is_open(&rough, tile, other, Flight::Arc),
+                is_open(&rough, other, tile, Flight::Arc)
+            );
         }
     }
 
