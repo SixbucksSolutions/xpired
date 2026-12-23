@@ -38,6 +38,10 @@ The same 600 battles, in milliseconds.
 | Load a battle before its last order | 48 | 96 | 7.3 | 15 |
 | An order, and the choices after it | 1.8 | 43 | 0.17 | 2.7 |
 
+The hardest battles to load that we know are the seven that the tests and the
+[handoff](handoff.md) mention: 20 turns in which nobody can die, on hills, on ruins or with more
+floors. They take 20 to 58 milliseconds in Rust, and 117 to 369 in Python.
+
 An order that ends the turn does not include the turn of the aliens, which is not measured by itself.
 
 The first battle in a new Python process takes longer to start (26 instead of 13) and to load (77
@@ -116,6 +120,13 @@ The options do not change what a profile says about large parts: with each of fo
 95 to 97% of a replay was working out what both sides see. They do change what it says about single
 functions. The same one had 1% or 68%, because the compiler had put it into others. So a profile of
 this engine is only good for large parts, and for counting how often something happens.
+
+### How to make a profile
+
+A host may not allow `perf`. A small program outside this repository works everywhere on Linux: it
+uses the engine as a library, replays a recording for a few seconds, and samples itself with the crate
+[pprof](https://crates.io/crates/pprof). It needs `debug = 1` in its release profile, which changes
+nothing about the code that runs. Count the samples in which a function is anywhere on the stack.
 
 ## When these lists go out of date
 
