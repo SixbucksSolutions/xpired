@@ -21,14 +21,14 @@ import sys
 import time
 from collections.abc import Callable
 from dataclasses import replace
-from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 from hypothesis import HealthCheck, Phase, given, settings
 from hypothesis import strategies as st
 
 from helpers import wall, with_tiles
 from landscapes import with_floors, with_hills
+from rust_engine import ENGINE, DisagreementError, RustEngine, only_in, save, text
 from test_sight import rough_maps
 from xpired import codec
 from xpired.battle_map import BattleMap
@@ -49,39 +49,8 @@ from xpired.map_data import (
 from xpired.rules import RULES, Rules, check_rules
 from xpired.terrain import generate
 
-ENGINE = Path(__file__).parent.parent / "engine"
-DISAGREEMENTS = ENGINE / "target" / "disagreements"
-
 SIGHT = 11
 MAPS_IN_STRIP = 10
-
-
-class DisagreementError(AssertionError):
-    """The two engines gave different answers."""
-
-
-class RustEngine:
-    """The Rust program, which answers one line of JSON with another."""
-
-    def __init__(self) -> None:
-        build = ["cargo", "build", "--quiet", "--release", "--locked"]
-        subprocess.run(build, cwd=ENGINE, check=True)  # noqa: S603  Nothing here comes from outside
-        name = "answers.exe" if sys.platform == "win32" else "answers"
-        self._process = subprocess.Popen(  # noqa: S603  This is the program built above
-            [ENGINE / "target" / "release" / name],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            encoding="utf-8",
-        )
-
-    def ask(self, question: dict[str, Any]) -> str:
-        """Return the answer as text, because comparing text is much faster than reading it."""
-        questions, answers = self._process.stdin, self._process.stdout
-        if questions is None or answers is None:
-            raise RuntimeError("The Rust engine has no input or output.")
-        questions.write(_text(question) + "\n")
-        questions.flush()
-        return answers.readline().rstrip("\n")
 
 
 class Judge:
@@ -98,18 +67,15 @@ class Judge:
     def compare(self, ask: str, expected: object, **details: Any) -> None:  # noqa: ANN401
         question = {"ask": ask, **details}
         found = self._rust.ask(question)
-        if found == _text(expected):
+        if found == text(expected):
             return
-        python, rust = json.loads(_text(expected)), json.loads(found)
-        DISAGREEMENTS.mkdir(parents=True, exist_ok=True)
-        file = DISAGREEMENTS / f"{self.name.split(',')[0].lower().replace(' ', '-')}.json"
-        saved = {"questions": [*self._so_far, question], "expected": python, "rust": rust}
-        file.write_text(_text(saved) + "\n", encoding="utf-8", newline="\n")
+        python, rust = json.loads(text(expected)), json.loads(found)
+        file = save(self.name.split(",")[0], [*self._so_far, question], python, rust)
         details.pop("map", None)
         raise DisagreementError(
-            f"{self.name}: the engines disagree.\n  Question: {ask} {_text(details):.2000}\n"
-            f"  Only Python: {_text(_only_in(python, rust)):.2000}\n"
-            f"  Only Rust:   {_text(_only_in(rust, python)):.2000}\n  Saved in {file}"
+            f"{self.name}: the engines disagree.\n  Question: {ask} {text(details):.2000}\n"
+            f"  Only Python: {text(only_in(python, rust)):.2000}\n"
+            f"  Only Rust:   {text(only_in(rust, python)):.2000}\n  Saved in {file}"
         )
 
     def _change(self, ask: str, *, answer: bool, **details: Any) -> None:  # noqa: ANN401
@@ -264,18 +230,6 @@ COVERED = dict.fromkeys(
     ),
     0,
 )
-
-
-def _only_in(answer: object, other: object) -> object:
-    """Leave out what is in both of two lists, because that is most of a long answer."""
-    if not isinstance(answer, list) or not isinstance(other, list):
-        return cast("object", answer)
-    known = cast("list[object]", other)
-    return [item for item in cast("list[object]", answer) if item not in known]
-
-
-def _text(value: object) -> str:
-    return json.dumps(value, separators=(",", ":"), ensure_ascii=False)
 
 
 def _stops(
@@ -454,14 +408,14 @@ def measure_speed() -> None:
 
 def _measure_map(name: str, data: MapData) -> None:
     print(f"{name}: {len(data.tiles)} tiles in {data.width} by {data.height}")
-    text = _text({"map": codec.encode(data), "rules": codec.encode(RULES)})
+    question = text({"map": codec.encode(data), "rules": codec.encode(RULES)})
     speed = ["cargo", "run", "--quiet", "--release", "--locked", "--example", "speed"]
     rust = subprocess.run(  # noqa: S603  Nothing here comes from outside
-        speed, cwd=ENGINE, input=text, capture_output=True, check=True, encoding="utf-8"
+        speed, cwd=ENGINE, input=question, capture_output=True, check=True, encoding="utf-8"
     )
     print("  Rust\n    " + rust.stdout.strip().replace("\n", "\n    ") + "\n  Python")
     grid = _measure(
-        "Load the map", lambda: BattleMap(codec.decode(MapData, json.loads(text)["map"]))
+        "Load the map", lambda: BattleMap(codec.decode(MapData, json.loads(question)["map"]))
     )
     tiles = [tile for tile in grid.tiles if grid.standable(tile)]
     _measure("Reach from every tile", lambda: [grid.paths.reach(tile) for tile in tiles])

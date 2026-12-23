@@ -1,0 +1,91 @@
+"""The Rust engine as a program that answers questions, and what to do when it disagrees."""
+
+import json
+import subprocess
+import sys
+from collections.abc import Sequence
+from dataclasses import fields, is_dataclass
+from pathlib import Path
+from typing import Any, cast
+
+ENGINE = Path(__file__).parent.parent / "engine"
+DISAGREEMENTS = ENGINE / "target" / "disagreements"
+
+
+class DisagreementError(AssertionError):
+    """The two engines gave different answers."""
+
+
+class Program:
+    """A program that answers each line of JSON with another."""
+
+    def __init__(self, command: Sequence[str | Path]) -> None:
+        self._command = command
+        self._process = self._start()
+
+    def _start(self) -> subprocess.Popen[str]:
+        return subprocess.Popen(  # noqa: S603  Only programs of this repository get here
+            self._command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, encoding="utf-8"
+        )
+
+    def ask(self, question: dict[str, Any]) -> str:
+        """Return the answer as text, because comparing text is much faster than reading it.
+
+        A program that stops instead of answering has made a mistake too. It is started again, so
+        that the next battle can still be compared.
+        """
+        questions, answers = self._process.stdin, self._process.stdout
+        if questions is None or answers is None:
+            raise RuntimeError("The program has no input or output.")
+        questions.write(text(question) + "\n")
+        questions.flush()
+        answer = answers.readline().rstrip("\n")
+        if answer:
+            return answer
+        self.stop()
+        self._process = self._start()
+        return text("The program stopped without an answer.")
+
+    def stop(self) -> None:
+        """Let the program end, and wait for it."""
+        self._process.communicate()
+
+
+class RustEngine(Program):
+    """The Rust program, built from the code as it is now."""
+
+    def __init__(self) -> None:
+        build = ["cargo", "build", "--quiet", "--release", "--locked"]
+        subprocess.run(build, cwd=ENGINE, check=True)  # noqa: S603  Nothing here comes from outside
+        name = "answers.exe" if sys.platform == "win32" else "answers"
+        super().__init__([ENGINE / "target" / "release" / name])
+
+
+def text(value: object) -> str:
+    """Write a value as JSON, exactly like `codec.encode` and much faster for a long one."""
+    return json.dumps(value, separators=(",", ":"), ensure_ascii=False, default=_fields_of)
+
+
+def _fields_of(value: object) -> dict[str, Any]:
+    if not is_dataclass(value) or isinstance(value, type):
+        raise TypeError(f"There is no JSON for {value!r:.80}.")
+    tag = getattr(value, "tag", None)
+    start = {"type": tag} if tag else {}
+    return start | {field.name: getattr(value, field.name) for field in fields(value)}
+
+
+def only_in(answer: object, other: object) -> object:
+    """Leave out what is in both of two lists, because that is most of a long answer."""
+    if not isinstance(answer, list) or not isinstance(other, list):
+        return cast("object", answer)
+    known = cast("list[object]", other)
+    return [item for item in cast("list[object]", answer) if item not in known]
+
+
+def save(name: str, questions: Sequence[object], python: object, rust: object) -> Path:
+    """Save questions in the format of engine/tests/saved, with both answers to the last one."""
+    DISAGREEMENTS.mkdir(parents=True, exist_ok=True)
+    file = DISAGREEMENTS / f"{name.lower().replace(' ', '-')}.json"
+    saved = {"questions": questions, "expected": python, "rust": rust}
+    file.write_text(text(saved) + "\n", encoding="utf-8", newline="\n")
+    return file
