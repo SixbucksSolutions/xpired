@@ -1,12 +1,13 @@
 from collections import Counter, defaultdict
 from collections.abc import Callable
 from dataclasses import replace
+from itertools import product
 from pathlib import Path
 from time import process_time
 
 import pytest
 
-from helpers import battle, crate, field, ground, unit
+from helpers import battle, crate, field, ground, unit, wall
 from landscapes import with_floors, with_hills
 from xpired import codec
 from xpired.battle import Battle, IllegalOrderError
@@ -16,6 +17,7 @@ from xpired.dice import Dice
 from xpired.events import (
     SIDES,
     UNKNOWN_UNIT,
+    BattleEnded,
     BattleStarted,
     BuildingCollapsed,
     DoorBlocked,
@@ -30,15 +32,17 @@ from xpired.events import (
     Reload,
     Shoot,
     ShotFired,
+    Side,
     SightChanged,
     ThrowGrenade,
     UnitDamaged,
+    UnitKilled,
     UnitLost,
     UnitMoved,
     UseDoor,
 )
-from xpired.games import GameError, Games, PlayerUpdate, Step, UnitChoices, choices_for
-from xpired.map_data import HIGH, MapData, Position
+from xpired.games import Game, GameError, Games, PlayerUpdate, Step, UnitChoices, choices_for
+from xpired.map_data import HIGH, WEST_EDGE, Edge, MapData, Position
 from xpired.paths import VAULT_COST
 from xpired.scenario import new_battle
 from xpired.weapons import FRAG
@@ -332,3 +336,101 @@ def test_the_cover_shown_for_a_tile_is_the_cover_it_gives() -> None:
             fight.submit(EndTurn())
             fight.submit(EndTurn())
     assert min(arrived[part] for part in ("climb", "door", "vault", "walk")) >= 5
+
+
+def test_a_battle_ends_when_the_last_alien_dies_on_its_way() -> None:
+    for seed in range(20):
+        fight = battle(
+            field(),
+            unit(1, "soldiers", ground(0, 5), aim=200, sight=8),
+            unit(2, "aliens", ground(11, 5), hp=1, sight=2),
+            seed=seed,
+        )
+        game = Game(1, fight)
+        game.give(Overwatch(1))
+        # The game asks its bot for orders until the aliens' turn is over.
+        update = game.give(EndTurn())
+        if UnitKilled(2, 1) in fight.events:
+            break
+    else:
+        pytest.fail("The soldier never hit.")
+    assert update.over
+    assert fight.events[-2:] == [UnitKilled(2, 1), BattleEnded("soldiers", "eliminated", 1)]
+    given = [event.order for event in fight.events if isinstance(event, OrderGiven)]
+    assert isinstance(given[-1], Move)
+    steps = tuple(event.to for event in fight.events if isinstance(event, UnitMoved))
+    assert steps == given[-1].path[: len(steps)]
+    assert len(steps) < len(given[-1].path)
+    assert fight.active == "aliens"
+
+
+def replay_with_questions(fight: Battle) -> Battle:
+    """Give the same orders again, but ask before each one what everybody could do."""
+    again = Battle(fight.setup)
+    for event in fight.events:
+        if isinstance(event, OrderGiven):
+            for each in again.units.values():
+                choices_for(again, each)
+            for side, temper in product(SIDES, (CAREFUL, HUNTER)):
+                Bot(again.setup, side, temper).next_order(view_for(again, side))
+            again.submit(event.order, event.why)
+    return again
+
+
+def test_asking_what_could_be_done_changes_nothing() -> None:
+    fight = play(new_battle(2))
+    assert replay_with_questions(fight).events == fight.events
+
+
+def test_asking_does_not_keep_an_old_view_from_before_a_wall_broke() -> None:
+    # With an enemy in view, a bot looks at the map from every tile it could walk to.
+    walls = [wall(y + 1, Edge(5, y, 0, WEST_EDGE), HIGH) for y in range(12)]
+    fight = battle(
+        field(*walls),
+        replace(unit(1, "soldiers", ground(2, 5)), grenades=()),
+        unit(2, "soldiers", ground(0, 9)),
+        unit(3, "aliens", ground(1, 0)),
+        unit(4, "aliens", ground(9, 6)),
+    )
+    fight.submit(ThrowGrenade(2, ground(4, 6)))
+    fight.submit(Move(1, (ground(3, 6),)))
+    assert replay_with_questions(fight).events == fight.events
+
+
+@pytest.mark.parametrize("side", SIDES)
+@pytest.mark.parametrize("seed", range(3))
+def test_what_a_side_is_told_is_enough_to_follow_the_battle(seed: int, side: Side) -> None:
+    fight = Battle(new_battle(seed))
+    tempers = {"soldiers": CAREFUL, "aliens": HUNTER}
+    bots = {each: Bot(fight.setup, each, tempers[each]) for each in SIDES}
+    # Where the units are that the side knows about, and what health they have.
+    places: dict[int, Position] = {}
+    health: dict[int, int] = {}
+    read = seen = 0
+    while True:
+        for event in fight.known[side][read:]:
+            match event:
+                case BattleStarted():
+                    places = {each.id: each.position for each in event.units}
+                    health = {each.id: each.hp for each in event.units}
+                case EnemySighted():
+                    places[event.unit.id] = event.unit.position
+                    health[event.unit.id] = event.hp
+                case UnitMoved():
+                    places[event.unit] = event.to
+                case UnitDamaged():
+                    health[event.unit] = event.hp
+                case UnitLost() | UnitKilled():
+                    del places[event.unit], health[event.unit]
+                case _:
+                    pass
+        read = len(fight.known[side])
+        in_view = [fight.units[enemy] for enemy in fight.spotted[side]]
+        there = [*fight.living(side), *in_view]
+        assert places == {each.id: each.position for each in there}
+        assert health == {each.id: each.hp for each in there}
+        seen += len(in_view)
+        if fight.ended:
+            break
+        bots[fight.active].give_order(fight)
+    assert seen

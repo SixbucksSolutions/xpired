@@ -686,3 +686,25 @@ def test_a_bot_throws_no_grenade_at_its_own_squad(temper: Temper) -> None:
         fight = battle(field(), *squad, alien(8, 5), alien(9, 5, 3))
         order, _ = Bot(fight.setup, "soldiers", temper).next_order(view_for(fight, "soldiers"))
         assert isinstance(order, ThrowGrenade) == throws
+
+
+def test_nobody_orders_the_dead_or_the_other_side_around() -> None:
+    fight = battle(field(), soldier(5, 5, hp=3), soldier(0, 0, 3), alien(8, 5, hp=99))
+    fight.submit(Shoot(1, 2))
+    fight.submit(EndTurn())
+    assert UnitKilled(1, 2) in fight.submit(ThrowGrenade(2, ground(5, 5)))
+    fight.submit(EndTurn())
+    before, units = list(fight.events), [replace(each) for each in fight.units.values()]
+    for order in (
+        Move(1, (ground(5, 6),)),
+        Shoot(1, 2),
+        Overwatch(1),
+        Reload(1),
+        Move(2, (ground(8, 6),)),
+        Shoot(2, 3),
+        Overwatch(2),
+    ):
+        with pytest.raises(IllegalOrderError, match="cannot take orders now"):
+            fight.submit(order)
+    assert fight.events == before
+    assert list(fight.units.values()) == units

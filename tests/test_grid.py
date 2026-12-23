@@ -5,6 +5,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from helpers import crate, field, ground, ladder, wall
+from landscapes import with_floors
 from xpired.battle_map import BattleMap
 from xpired.bots import play
 from xpired.drawing import DEEP_SNOW, GRASS, LADDER_COST, MUD, WATER, Building, to_map
@@ -15,6 +16,7 @@ from xpired.map_data import (
     LOW_COVER,
     WEST_EDGE,
     Edge,
+    MapData,
     Position,
     Tile,
 )
@@ -163,3 +165,30 @@ def test_the_cheapest_way_wins_and_not_the_shortest(walls: int, *, straight: boo
     # Going around takes one more step at each end.
     around = (walls + 2) * STEP_COST
     assert reach[end][0] == (walls * VAULT_COST if straight else around)
+
+
+def with_links_reversed(data: MapData) -> MapData:
+    """List the links backward. A building names its links by their place in that list."""
+    last = len(data.links) - 1
+    buildings = (
+        replace(each, links=tuple(last - number for number in each.links))
+        for each in data.structures
+    )
+    return replace(data, links=data.links[::-1], structures=tuple(buildings))
+
+
+def test_the_order_of_units_and_links_changes_nothing_about_a_battle() -> None:
+    for seed in range(2):
+        setup = new_battle(seed)
+        backward = replace(setup, map=with_links_reversed(setup.map), units=setup.units[::-1])
+        assert play(backward).events[1:] == play(setup).events[1:]
+
+
+def test_the_order_of_links_changes_nothing_about_paths_and_sight() -> None:
+    data = with_floors(generate(0).map)
+    assert len(data.links) > 1
+    battle_map, backward = BattleMap(data), BattleMap(with_links_reversed(data))
+    for link in data.links:
+        for end in (link.a, link.b):
+            assert battle_map.paths.reach(end) == backward.paths.reach(end)
+            assert battle_map.sight.visible_from(end, 9) == backward.sight.visible_from(end, 9)
