@@ -39,9 +39,13 @@ from xpired.scenario import new_battle
 from xpired.terrain import NEIGHBORS, TRIES
 from xpired.themes import THEMES
 
-# Seeds that a mistake with large numbers would get wrong. For one of them, the dice for the map
-# start at 0.
-SPECIAL = (0, 2**16, 2**31 - 1, 2**31, 0x4D415053, MAX_SEED - 1, MAX_SEED)
+# Seeds that are always compared.
+SPECIAL = (
+    # A mistake with large numbers would get these wrong. For one of them, the dice start at 0.
+    *(0, 2**16, 2**31 - 1, 2**31, 0x4D415053, MAX_SEED - 1, MAX_SEED),
+    # The way to the enemy was too long in its first layout. That happens once in 10,000 seeds.
+    5754,
+)
 REFUSED = (-1, MAX_SEED + 1, 2**64)
 
 COMPASS = ("north", "east", "south", "west")
@@ -279,8 +283,11 @@ def count_map(data: MapData) -> None:
         count("A slope led out of a ditch", when=tile.height == -LOW)
 
 
+# Only maps with at least two woods are named after them, and some themes never have that many.
 SPECIAL_NAMES = sorted(
-    {name for theme in THEMES for name in (theme.by_stream, theme.by_creek, theme.in_woods) if name}
+    {theme.by_stream for theme in THEMES if theme.by_stream}
+    | {theme.by_creek for theme in THEMES if theme.by_creek}
+    | {theme.in_woods for theme in THEMES if theme.in_woods and theme.woods[1] > 1}
 )
 
 # What has to come up in every run.
@@ -336,8 +343,8 @@ SELDOM = (
     "Way up from upstairs: ladder",
     "Way up from upstairs: stairs",
     "A ladder was two storeys high",
-    "A layout was thrown away because somebody has no place to start",
-    "A layout was thrown away because the squads start too close together",
+    # The other two reasons cannot happen, because every layout has room for both squads at opposite
+    # ends. `engine/tests/generator.rs` checks them.
     "A layout was thrown away because part of the map cannot be reached",
     "A layout was thrown away because the way to the enemy is too long",
     "A layout was thrown away because there is no cover along the way",
@@ -399,7 +406,8 @@ def main() -> None:
     for result in results:
         came_up.update(result.came_up)
         differences += result.differences
-    print(*differences, sep="\n")
+    for found in differences:
+        print(found)
     needed = OFTEN if options.partly else (*OFTEN, *SELDOM)
     for what in needed:
         print(f"{what}: {came_up[what]}")
