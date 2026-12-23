@@ -1,31 +1,41 @@
+from collections.abc import Iterator
 from dataclasses import replace
 
 import pytest
 
 from helpers import battle, crate, field, ground, pane, unit, wall
-from xpired.battle import IllegalOrderError, blast_tiles, replay, shot_odds
+from xpired.battle import Battle, IllegalOrderError, blast_tiles, has_shot, replay, shot_odds
 from xpired.battle_map import BattleMap
-from xpired.bots import HUNTER, Bot, view_for
+from xpired.bots import CAREFUL, HUNTER, Bot, Temper, play, view_for
+from xpired.dice import Dice
 from xpired.drawing import to_map
 from xpired.events import (
+    BattleEnded,
     EndTurn,
     Event,
     Grenade,
     GrenadeExploded,
     Move,
     ObstacleDamaged,
+    Order,
+    OrderGiven,
     Overwatch,
     Reload,
     Shoot,
     ShotFired,
     ThrowGrenade,
     UnitDamaged,
+    UnitKilled,
+    UnitLost,
     UnitMoved,
     UnitRevealed,
     UnitSetup,
     UnitSpotted,
+    UseDoor,
     Weapon,
+    other_side,
 )
+from xpired.games import choices_for
 from xpired.map_data import (
     ANYTHING,
     EXPLOSIONS,
@@ -40,6 +50,7 @@ from xpired.map_data import (
     ObstacleData,
     Position,
 )
+from xpired.scenario import new_battle
 from xpired.weapons import AUTOCANNON, FRAG, RIFLE, SHARD_GUN, SHOTGUN, SNIPER_RIFLE
 
 
@@ -423,3 +434,277 @@ def test_a_bot_walks_through_glass_that_somebody_broke() -> None:
     assert all(tile.x < 6 for tile in next_path())
     fight.map.damage(6, 1)
     assert next_path()[-1].x >= 6
+
+
+def watch(fight: Battle, *watchers: int) -> None:
+    """Put soldiers on overwatch and give the turn to the aliens."""
+    for watcher in watchers:
+        fight.submit(Overwatch(watcher))
+    fight.submit(EndTurn())
+
+
+def test_nobody_else_fires_at_a_target_that_the_first_watcher_killed() -> None:
+    for seed in range(20):
+        watchers = soldier(0, 5, aim=200), soldier(0, 7, 3, aim=200)
+        fight = battle(field(), *watchers, alien(9, 5, hp=1), alien(11, 11, 4), seed=seed)
+        watch(fight, 1, 3)
+        events = fight.submit(Move(2, (ground(8, 5), ground(7, 5))))
+        if UnitKilled(2, 1) in events:
+            break
+    else:
+        pytest.fail("The first watcher never hit.")
+    assert [shot.unit for shot in shots(events)] == [1]
+    assert fight.units[3].ammo == 4
+    assert fight.units[3].overwatch
+    assert fight.units[2].position == ground(8, 5)
+    assert [event.to for event in events if isinstance(event, UnitMoved)] == [ground(8, 5)]
+
+
+@pytest.mark.parametrize("order", [(1, 3), (3, 1)])
+def test_watchers_fire_once_each_and_in_the_order_of_their_ids(order: tuple[int, ...]) -> None:
+    watchers = (soldier(0, 4 + number, number) for number in order)
+    fight = battle(field(), *watchers, alien(9, 5, hp=99))
+    watch(fight, *order)
+    path = ground(8, 5), ground(7, 5), ground(6, 5)
+    events = fight.submit(Move(2, path))
+    happened = [
+        event.unit if isinstance(event, ShotFired) else event.to
+        for event in events
+        if isinstance(event, ShotFired | UnitMoved)
+    ]
+    assert happened == [path[0], 1, 3, *path[1:]]
+
+
+def test_a_watcher_fires_at_somebody_who_dashes_past_a_gap() -> None:
+    walls = [wall(y + 1, Edge(5, y, 0, WEST_EDGE), HIGH) for y in range(12) if y != 5]
+    fight = battle(field(*walls), soldier(2, 5), alien(6, 2, hp=99))
+    watch(fight, 1)
+    assert not fight.spotted["soldiers"]
+    events = fight.submit(Move(2, tuple(ground(6, y) for y in range(3, 9))))
+    (shot,) = shots(events)
+    expected = [
+        UnitMoved(2, ground(6, 5)),
+        UnitSpotted("soldiers", 2),
+        shot,
+        UnitMoved(2, ground(6, 6)),
+        UnitLost("soldiers", 2),
+        UnitMoved(2, ground(6, 8)),
+    ]
+    assert [event for event in events if event in expected] == expected
+
+
+def test_nobody_fires_at_somebody_whose_first_step_leads_out_of_view() -> None:
+    walls = [wall(y, Edge(7, y, 0, WEST_EDGE), HIGH) for y in range(6, 12)]
+    fight = battle(field(*walls), soldier(2, 5), alien(8, 5))
+    watch(fight, 1)
+    assert fight.can_target(fight.units[1], fight.units[2])
+    events = fight.submit(Move(2, (ground(8, 6),)))
+    assert UnitLost("soldiers", 2) in events
+    assert not shots(events)
+    assert fight.units[1].overwatch
+
+
+def test_a_dead_watcher_does_not_fire() -> None:
+    fight = battle(
+        field(),
+        soldier(2, 5, hp=3),
+        soldier(0, 6, 3),
+        alien(7, 5, hp=99),
+        alien(9, 5, 4, hp=99),
+    )
+    watch(fight, 1)
+    assert UnitKilled(1, 2) in fight.submit(ThrowGrenade(2, ground(2, 5)))
+    # The other soldier still sees the alien, so only the death keeps the first from firing.
+    assert 4 in fight.spotted["soldiers"]
+    assert not shots(fight.submit(Move(4, (ground(8, 5),))))
+
+
+def test_what_only_a_dead_soldier_saw_is_out_of_view_at_once() -> None:
+    fight = battle(
+        field(width=24),
+        soldier(0, 5, weapon=SNIPER_RIFLE, sight=5),
+        soldier(10, 5, 3, hp=3),
+        alien(15, 5),
+    )
+    assert fight.can_target(fight.units[1], fight.units[2])
+    fight.submit(EndTurn())
+    events = fight.submit(ThrowGrenade(2, ground(10, 5)))
+    assert UnitKilled(3, 2) in events
+    assert UnitLost("soldiers", 2) in events
+    assert fight.sight["soldiers"] == fight.map.sight.visible_from(ground(0, 5), 5)
+    assert fight.last_known["soldiers"] == {2: ground(15, 5)}
+    fight.submit(EndTurn())
+    with pytest.raises(IllegalOrderError, match="no shot"):
+        fight.submit(Shoot(1, 2))
+
+
+def test_somebody_can_walk_over_the_dead_in_a_gap() -> None:
+    walls = [
+        wall(y + 1, Edge(5, y, 0, WEST_EDGE), HIGH, toughness=UNBREAKABLE)
+        for y in range(12)
+        if y != 5
+    ]
+    fight = battle(
+        field(*walls), soldier(2, 4), soldier(2, 5, 3), alien(5, 5, hp=3), alien(11, 11, 4)
+    )
+    assert UnitKilled(2, 1) in fight.submit(ThrowGrenade(1, ground(5, 5)))
+    fight.submit(Move(3, tuple(ground(x, 5) for x in range(3, 7))))
+    assert fight.units[3].position == ground(6, 5)
+
+
+def test_nobody_wins_when_one_grenade_kills_the_last_unit_of_both_sides() -> None:
+    fight = battle(field(), soldier(5, 5, hp=3), alien(6, 5, hp=3))
+    events = fight.submit(ThrowGrenade(1, ground(6, 5)))
+    assert [event for event in events if isinstance(event, BattleEnded)] == [
+        BattleEnded(None, "eliminated", 1)
+    ]
+    assert events[-1] == fight.ended
+
+
+@pytest.mark.parametrize("hp", [5, 3])
+def test_a_side_does_not_learn_that_its_grenade_hurt_somebody_unseen(hp: int) -> None:
+    walls = [wall(y + 1, Edge(6, y, 0, WEST_EDGE), HIGH, 0, UNBREAKABLE) for y in range(12)]
+
+    def learned(hidden: Position) -> tuple[int, list[Event]]:
+        others = alien(*hidden[:2], hp=hp), alien(11, 0, 3)
+        fight = battle(field(*walls), soldier(2, 5), *others)
+        fight.submit(ThrowGrenade(1, ground(5, 5)))
+        return fight.units[2].hp, fight.known["soldiers"]
+
+    (hurt, after_a_hit), (unhurt, after_a_miss) = learned(ground(6, 5)), learned(ground(11, 11))
+    assert (hurt, unhurt) == (hp - 3, hp)
+    assert after_a_hit == after_a_miss
+
+
+def test_an_alien_uncovered_by_a_grenade_that_kills_the_only_witness_is_not_in_view() -> None:
+    walls = [wall(y + 1, Edge(5, y, 0, WEST_EDGE), HIGH) for y in range(12)]
+    sniper = soldier(0, 5, 3, SNIPER_RIFLE, sight=2)
+    fight = battle(field(*walls), soldier(3, 5, hp=3), sniper, alien(8, 5))
+    events = fight.submit(ThrowGrenade(1, ground(4, 5)))
+    seen, killed = events.index(UnitSpotted("soldiers", 2)), events.index(UnitKilled(1, 1))
+    assert seen < killed < events.index(UnitLost("soldiers", 2))
+    assert not fight.spotted["soldiers"]
+    # The sniper has a clear line through the hole, but nobody tells it where to aim.
+    assert has_shot(fight.map, sniper, ground(0, 5), ground(8, 5))
+    with pytest.raises(IllegalOrderError, match="no shot"):
+        fight.submit(Shoot(3, 2))
+
+
+def test_a_grenade_on_the_throwers_own_tile_hurts_the_thrower_too() -> None:
+    fight = battle(field(), soldier(5, 5, hp=3), soldier(6, 5, 3), alien(11, 11))
+    events = fight.submit(ThrowGrenade(1, ground(5, 5)))
+    assert [e for e in events if isinstance(e, UnitDamaged)] == [
+        UnitDamaged(1, 3, 0),
+        UnitDamaged(3, 3, 2),
+    ]
+    assert UnitKilled(1, 1) in events
+    assert [unit.id for unit in fight.living("soldiers")] == [3]
+
+
+@pytest.mark.parametrize(
+    ("height", "roll", "result"),
+    [
+        (0, 70, "hit"),
+        (0, 71, "miss"),
+        (HIGH, 30, "hit"),
+        (HIGH, 31, "cover"),
+        (HIGH, 70, "cover"),
+        (HIGH, 71, "miss"),
+    ],
+)
+def test_a_roll_right_at_a_limit_counts_as_the_better_result(
+    height: int, roll: int, result: str
+) -> None:
+    walls = [wall(1, Edge(9, 5, 0, WEST_EDGE), height)] if height else []
+    # The first roll of a battle decides whether its first shot hits.
+    seed = next(seed for seed in range(10_000) if Dice(seed).roll(1, 100) == roll)
+    fight = battle(field(*walls), soldier(3, 5), alien(9, 5, hp=99), seed=seed)
+    (shot,) = shots(fight.submit(Shoot(1, 2)))
+    assert shot.roll == roll
+    assert ("hit" if shot.result == "critical" else shot.result) == result
+
+
+def refused(fight: Battle) -> Iterator[Order]:
+    """List orders for the active side that the rules do not allow."""
+    enemies = fight.living(other_side(fight.active))
+    for each in fight.living(fight.active):
+        yield Move(each.id, ())
+        yield Shoot(each.id, each.id)
+        yield ThrowGrenade(each.id, ground(-1, -1))
+        yield UseDoor(each.id, -1)
+        yield from (Shoot(each.id, e.id) for e in enemies if not fight.can_target(each, e))
+    yield from (Overwatch(enemy.id) for enemy in enemies)
+
+
+def test_refused_orders_use_up_no_luck() -> None:
+    fight = play(new_battle(3))
+    assert shots(fight.events)
+    again = Battle(fight.setup)
+    for event in fight.events:
+        if isinstance(event, OrderGiven):
+            for order in refused(again):
+                with pytest.raises(IllegalOrderError):
+                    again.submit(order)
+            again.submit(event.order, event.why)
+    assert again.events == fight.events
+
+
+@pytest.mark.parametrize(
+    ("x", "y"), [(0, 0), (3, 0), (5, 0), (0, 3), (5, 3), (0, 5), (3, 5), (5, 5)]
+)
+def test_the_edge_of_the_map_is_a_place_like_any_other(x: int, y: int) -> None:
+    around = [
+        edge
+        for at in range(6)
+        for edge in (
+            Edge(at, 0, 0, NORTH_EDGE),
+            Edge(at, 6, 0, NORTH_EDGE),
+            Edge(0, at, 0, WEST_EDGE),
+            Edge(6, at, 0, WEST_EDGE),
+        )
+    ]
+    fence = (wall(number, edge, LOW) for number, edge in enumerate(around, start=1))
+    walker = soldier(x, y, hp=99, speed=30)
+    fight = battle(field(*fence, width=6, height=6), walker, alien(2, 2, hp=99))
+    here, tiles = ground(x, y), set(fight.map.tiles)
+    beside = [ground(x, y - 1), ground(x + 1, y), ground(x, y + 1), ground(x - 1, y)]
+    cover = tuple(0 if tile in tiles else LOW_COVER for tile in beside)
+    assert fight.map.cover_around(here) == cover
+    choices = choices_for(fight, fight.units[1])
+    assert {step.to for step in choices.steps} == tiles - {here, ground(2, 2)}
+    assert fight.sight["soldiers"] == tiles
+    assert here in choices.throws
+    events = fight.submit(ThrowGrenade(1, here))
+    assert UnitDamaged(1, 3, 96) in events
+    assert damaged(events)
+
+
+@pytest.mark.parametrize("temper", [CAREFUL, HUNTER])
+def test_a_bot_throws_no_grenade_at_its_own_squad(temper: Temper) -> None:
+    for friend, throws in ((ground(8, 6), False), (ground(3, 7), True)):
+        squad = soldier(3, 5), carrying(soldier(*friend[:2], 4))
+        fight = battle(field(), *squad, alien(8, 5), alien(9, 5, 3))
+        order, _ = Bot(fight.setup, "soldiers", temper).next_order(view_for(fight, "soldiers"))
+        assert isinstance(order, ThrowGrenade) == throws
+
+
+def test_nobody_orders_the_dead_or_the_other_side_around() -> None:
+    fight = battle(field(), soldier(5, 5, hp=3), soldier(0, 0, 3), alien(8, 5, hp=99))
+    fight.submit(Shoot(1, 2))
+    fight.submit(EndTurn())
+    assert UnitKilled(1, 2) in fight.submit(ThrowGrenade(2, ground(5, 5)))
+    fight.submit(EndTurn())
+    before, units = list(fight.events), [replace(each) for each in fight.units.values()]
+    for order in (
+        Move(1, (ground(5, 6),)),
+        Shoot(1, 2),
+        Overwatch(1),
+        Reload(1),
+        Move(2, (ground(8, 6),)),
+        Shoot(2, 3),
+        Overwatch(2),
+    ):
+        with pytest.raises(IllegalOrderError, match="cannot take orders now"):
+            fight.submit(order)
+    assert fight.events == before
+    assert list(fight.units.values()) == units

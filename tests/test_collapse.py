@@ -10,7 +10,7 @@ from dataclasses import replace
 import pytest
 
 import slow_sight
-from helpers import battle, ground, unit
+from helpers import battle, crate, ground, unit
 from landscapes import with_floors, with_hills
 from xpired import codec
 from xpired.battle import Battle, landing, replay
@@ -26,7 +26,9 @@ from xpired.events import (
     Event,
     Move,
     ObstacleDamaged,
+    Overwatch,
     Shoot,
+    ShotFired,
     Side,
     ThrowGrenade,
     UnitDamaged,
@@ -49,7 +51,7 @@ from xpired.map_data import (
 )
 from xpired.rules import RULES
 from xpired.terrain import generate
-from xpired.weapons import AUTOCANNON
+from xpired.weapons import AUTOCANNON, FRAG
 
 COLLAPSE_DAMAGE, FALL_DAMAGE = RULES.collapse_damage, RULES.fall_damage
 
@@ -587,3 +589,43 @@ def test_nobody_is_shut_in_after_a_collapse() -> None:
             battle_map.collapse(number)
             standable = {tile for tile in battle_map.floors if battle_map.standable(tile)}
             assert set(battle_map.paths.reach(min(standable))) == standable, seed
+
+
+def test_a_battle_saved_in_the_middle_of_everything_continues_exactly() -> None:
+    data = village(4, door="(")
+    data = replace(data, obstacles=(*data.obstacles, crate(100, 14, 12, LOW, hp=20)))
+    (door,) = [each.id for each in data.obstacles if each.starts_open is not None]
+    fight = battle(
+        data,
+        replace(THROWER, grenades=(FRAG, FRAG)),
+        soldier(ground(10, 6), 2),
+        replace(soldier(ground(8, 12), 3), weapon=AUTOCANNON),
+        alien(ground(15, 12), hp=99),
+        alien(ground(9, 5), 10, hp=99),
+    )
+    for order in (ThrowGrenade(1, TARGET), UseDoor(2, door), Overwatch(2), Shoot(3, 9)):
+        fight.submit(order)
+    loaded = replay(codec.from_lines(codec.to_lines(fight.events)))
+    for each in (fight, loaded):
+        assert each.units[1].grenades == (FRAG,)
+        assert each.units[2].overwatch
+        assert each.units[3].ammo == AUTOCANNON.clip - 1
+        assert each.map.open_doors == {door}
+        assert each.map.obstacle_hp[100] == 20 - AUTOCANNON.cover_damage
+        assert list(each.collapsing) == [0]
+    later: list[Event] = []
+    for order in (
+        EndTurn(),
+        Move(10, (ground(10, 5),)),
+        EndTurn(),
+        ThrowGrenade(1, ground(7, 5)),
+        Shoot(3, 9),
+        EndTurn(),
+    ):
+        events = fight.submit(order)
+        assert loaded.submit(order) == events
+        later += events
+    assert loaded.known == fight.known
+    assert [shot.reaction for shot in all_of(later, ShotFired)] == [True, False]
+    assert all_of(later, BuildingCollapsed)
+    assert ObstacleDamaged(100, 6, 8) in later
