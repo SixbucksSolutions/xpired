@@ -22,7 +22,7 @@ They keep working, from version 1.0 on.
   changes, weapons, cover and ladders included. A rule or a bot MUST NOT read it, and loading a
   battle MUST NOT use it to look anything up.
 - When the logic of a rule changes, the engine of the last release MUST be kept, and the game
-  MUST use it for the battles that started with it. A rule SHOULD NOT ask which version it is.
+  MUST use it for the battles that started with it.
 - `./check.ps1` MUST replay a saved battle from every version since 1.0.
 
 Before version 1.0 nothing is promised, even for versions that other people can already play.
@@ -42,8 +42,8 @@ The promise starts at version 1.0 because the game has to be free to change dire
 is being built. Carrying every experiment along would slow down all the work after it.
 
 Most changes to the balance only change a value in the set of rules, and those cost nothing once
-the set is in the save. Keeping an old engine is cheap too. It draws nothing and only exchanges messages
-with the viewer, so an old version is one more file to ship. Bots can change at any time,
+the set is in the save. Keeping an old engine is cheap too. It draws nothing and only exchanges
+messages with the viewer, so an old version is one more file to ship. Bots can change at any time,
 because a save holds the orders they gave and not how they chose them.
 
 | Option | Why not |
