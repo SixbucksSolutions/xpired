@@ -61,6 +61,12 @@ def test_a_seed_always_gives_the_same_map(seed: int) -> None:
     assert generate(seed) == generate(seed)
 
 
+def test_the_tiles_of_a_map_are_in_order() -> None:
+    for seed in range(20):
+        order = [(tile.level, tile.y, tile.x) for tile in generate(seed).map.tiles]
+        assert order == sorted(set(order)), seed
+
+
 def test_maps_differ() -> None:
     terrains = [generate(seed) for seed in range(100)]
     assert len({terrain.map.obstacles for terrain in terrains}) == 100

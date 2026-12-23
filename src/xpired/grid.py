@@ -16,33 +16,11 @@ from xpired.map_data import (
     ObstacleData,
     Position,
     TerrainType,
+    Tile,
     edge_beside,
     edges_of,
-    positions,
 )
 from xpired.rules import Rules
-
-
-class Tile(NamedTuple):
-    """Everything about one tile, put together from the separate lists of the map.
-
-    `height` is that of the low side. The tile rises by `rise` toward the direction `up`.
-    """
-
-    terrain: TerrainType
-    height: int
-    up: int
-    rise: int
-
-    @property
-    def middle(self) -> int:
-        """How high somebody on this tile stands."""
-        return self.height + self.rise // 2
-
-    def toward(self, dx: int, dy: int) -> int:
-        """Return how high the surface is at a side or a corner, named by the way to it."""
-        up_x, up_y = DIRECTIONS[self.up]
-        return self.middle + self.rise // 2 * (dx * up_x + dy * up_y)
 
 
 class Barrier(NamedTuple):
@@ -63,9 +41,10 @@ class Grid:
         self.rules = rules
         self.width = data.width
         self.height = data.height
-        self.levels = len(data.levels)
         self.links = data.links
+        self.terrain = {kind.letter: kind for kind in data.terrain}
         self.tiles = _tiles_of(data)
+        self.levels = 1 + max((at.level for at in self.tiles), default=0)
         # The buildings that still stand, by their number in the map's list.
         self.structures = dict(enumerate(data.structures))
         self.obstacles = {obstacle.id: obstacle for obstacle in data.obstacles}
@@ -83,7 +62,7 @@ class Grid:
 
     def _measure(self) -> None:
         """Work out everything that follows from the tiles, and place the obstacles on them."""
-        self.floors = frozenset(at for at, tile in self.tiles.items() if tile.terrain.passable)
+        self.floors = frozenset(at for at in self.tiles if self.terrain_at(at).passable)
         self.steps = dict(self._find_steps())
         self._heights = {
             obstacle.id: tuple(
@@ -189,6 +168,9 @@ class Grid:
         self._measure()
         return tuple(rubble.values())
 
+    def terrain_at(self, tile: Position) -> TerrainType:
+        return self.terrain[self.tiles[tile].terrain]
+
     def standable(self, tile: Position) -> bool:
         return tile in self.floors and tile not in self.blocked
 
@@ -292,15 +274,16 @@ def _with(barrier: Barrier | None, obstacle: ObstacleData, height: int) -> Barri
 
 
 def _tiles_of(data: MapData) -> dict[Position, Tile]:
-    terrain = {kind.letter: kind for kind in data.terrain}
-    slopes = {Position(x, y, level): (up, rise) for x, y, level, up, rise in data.slopes}
-    return dict(_tiles_on(data, terrain, slopes))
-
-
-def _tiles_on(
-    data: MapData, terrain: dict[str, TerrainType], slopes: dict[Position, tuple[int, int]]
-) -> Iterable[tuple[Position, Tile]]:
-    for number, level in enumerate(data.levels):
-        for at, letter in positions(level, number):
-            up, rise = slopes.get(at, (0, 0))
-            yield at, Tile(terrain[letter], level.heights[at.y][at.x], up, rise)
+    """Return the tiles by position, or raise an error if one of them cannot be there."""
+    letters = {kind.letter for kind in data.terrain}
+    tiles: dict[Position, Tile] = {}
+    for tile in data.tiles:
+        at = tile.position
+        if at in tiles:
+            raise ValueError(f"The map has two tiles at {tuple(at)}.")
+        if not (0 <= at.x < data.width and 0 <= at.y < data.height and at.level >= 0):
+            raise ValueError(f"The tile at {tuple(at)} is outside the map.")
+        if tile.terrain not in letters:
+            raise ValueError(f"The tile at {tuple(at)} has the unknown terrain {tile.terrain!r}.")
+        tiles[at] = tile
+    return tiles

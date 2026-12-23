@@ -2,7 +2,8 @@
 
 import type { MapData, Position } from "./events.ts";
 import { FULL_CIRCLE, TILE, center, fillTile } from "./paint.ts";
-import { heightToward, slopeAt, wayUp } from "./relief.ts";
+import { heightToward, slopeAt } from "./relief.ts";
+import { TERRAIN, tileAt, tilesOn } from "./tiles.ts";
 
 /** Lines are at odd heights, so that level ground, which is mostly even, never lies on one. */
 const INTERVAL = 2;
@@ -69,14 +70,13 @@ function partAt(line: number, here: Pair, there: Pair): Pair | null {
 /** List the lines across a slope. */
 function contoursAcross(map: MapData, tile: Position): readonly Contour[] {
   const slope = slopeAt(map, tile);
-  const up = wayUp(map, tile);
-  if (slope === undefined || up === undefined) {
+  if (slope === undefined) {
     return [];
   }
+  const { low, rise, up } = slope;
   const [x, y] = [tile[0] + 0.5, tile[1] + 0.5];
-  const low = heightToward(map, tile, -up.dx, -up.dy) ?? 0;
-  return linesBetween(low, low + slope[4]).map((height) => {
-    const ahead = (height - low) / slope[4] - 0.5;
+  return linesBetween(low, low + rise).map((height) => {
+    const ahead = (height - low) / rise - 0.5;
     const [middleX, middleY] = [x + up.dx * ahead, y + up.dy * ahead];
     return {
       from: [middleX - Math.abs(up.dy) / 2, middleY - Math.abs(up.dx) / 2],
@@ -110,15 +110,6 @@ function contoursAlong(map: MapData, tile: Position, axis: 0 | 1): readonly Cont
     const part = partAt(height, here, there);
     return part === null ? [] : [{ from: point(part[0]), height, to: point(part[1]) }];
   });
-}
-
-function tilesOn(map: MapData, level: number): readonly Position[] {
-  const rows = map.levels[level]?.ground ?? [];
-  return rows.flatMap((row, y) =>
-    Array.from(row, (_letter, x): Position => [x, y, level]).filter(
-      (tile) => heightToward(map, tile, 0, 0) !== null,
-    ),
-  );
 }
 
 export function contoursOn(map: MapData, level: number): readonly Contour[] {
@@ -193,18 +184,17 @@ function colorOf(height: number): string {
 /** Color a tile by its height, in bands between the lines when it slopes. */
 function colorTile(context: CanvasRenderingContext2D, map: MapData, tile: Position): void {
   const slope = slopeAt(map, tile);
-  const up = wayUp(map, tile);
-  if (slope === undefined || up === undefined) {
+  if (slope === undefined) {
     fillTile(context, tile, colorOf(heightToward(map, tile, 0, 0) ?? 0), STRENGTH);
     return;
   }
-  const low = heightToward(map, tile, -up.dx, -up.dy) ?? 0;
-  const high = low + slope[4];
+  const { low, rise, up } = slope;
+  const high = low + rise;
   const stops = [low, ...linesBetween(low, high), high];
   context.globalAlpha = STRENGTH;
   for (const [index, from] of stops.slice(0, -1).entries()) {
     const to = stops[index + 1] ?? high;
-    const [start, end] = [(from - low) / slope[4], (to - low) / slope[4]];
+    const [start, end] = [(from - low) / rise, (to - low) / rise];
     const long = (end - start) * TILE;
     const near = (up.dx + up.dy > 0 ? start : 1 - end) * TILE;
     const [left, top] = [tile[0] * TILE, tile[1] * TILE];
@@ -222,7 +212,7 @@ function colorTile(context: CanvasRenderingContext2D, map: MapData, tile: Positi
 export function colorHeights(context: CanvasRenderingContext2D, map: MapData, level: number): void {
   const passable = new Set(map.terrain.filter((kind) => kind.passable).map(({ letter }) => letter));
   for (const tile of tilesOn(map, level)) {
-    if (passable.has(map.levels[level]?.ground[tile[1]]?.[tile[0]] ?? "")) {
+    if (passable.has(tileAt(map, tile)?.[TERRAIN] ?? "")) {
       colorTile(context, map, tile);
     }
   }

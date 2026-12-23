@@ -6,7 +6,7 @@ from itertools import pairwise
 
 import pytest
 
-from helpers import battle, field, ground, ladder, unit
+from helpers import battle, field, ground, ladder, unit, with_tiles
 from landscapes import with_floors, with_hills
 from slow_sight import surface
 from xpired.battle import blast_tiles, shot_odds
@@ -18,10 +18,9 @@ from xpired.map_data import (
     DIRECTIONS,
     HIGH_COVER,
     LOW_COVER,
-    Level,
     MapData,
     Position,
-    Slope,
+    Tile,
     edge_beside,
 )
 from xpired.places.countryside import HILLOCK
@@ -45,9 +44,7 @@ def land_data(relief: Sequence[str], marks: Sequence[str] = ()) -> MapData:
 def at_height(*heights: int) -> BattleMap:
     """Lay out one row of level tiles."""
     data = field(width=len(heights), height=1)
-    return BattleMap(
-        replace(data, levels=(Level(ground=data.levels[0].ground, heights=(heights,)),))
-    )
+    return BattleMap(with_tiles(data, lambda tile: tile._replace(height=heights[tile.x])))
 
 
 @pytest.mark.parametrize(
@@ -155,15 +152,17 @@ def test_only_a_storey_of_height_gives_the_bonus() -> None:
     ]
     assert chances == [70, 70, 70, 90, 90, 70]
     # From a slope down into a ditch it is 4 + 4, which makes up for the cover down there.
-    slope = replace(land_data(["+-+++++"]), slopes=(Slope(6, 0, 0, 1, 8),))
+    slope = with_tiles(
+        land_data(["+-+++++"]),
+        lambda tile: tile._replace(up=1, rise=8) if tile.x == 6 else tile,
+    )
     assert shot_odds(BattleMap(slope), shooter, ground(6, 0), ground(1, 0)).chance == 70
 
 
 def test_the_number_of_a_level_says_nothing_about_its_height() -> None:
-    low_roof = field(roof=(Position(0, 0, 1),))
-    heights = ((4, *(0,) * 11), *((0,) * 12,) * 11)
-    low_roof = replace(
-        low_roof, levels=(low_roof.levels[0], replace(low_roof.levels[1], heights=heights))
+    low_roof = with_tiles(
+        field(roof=(Position(0, 0, 1),)),
+        lambda tile: tile._replace(height=4) if tile.level else tile,
     )
     shooter = unit(1, "soldiers", Position(0, 0, 1))
     assert shot_odds(BattleMap(low_roof), shooter, Position(0, 0, 1), ground(5, 0)).chance == 70
@@ -201,10 +200,14 @@ def test_a_shot_that_hits_the_ground_damages_nothing() -> None:
 
 
 def test_slopes_in_a_relief_rise_evenly() -> None:
-    data = land_data(["+>>8++++"])
-    assert data.levels[0].heights == ((0, 0, 4, 8, 0, 0, 0, 0),)
-    assert data.slopes == (Slope(1, 0, 0, 1, 4), Slope(2, 0, 0, 1, 4))
-    assert land_data([f"{DITCH}>+"]).levels[0].heights == ((-4, -4, 0),)
+    assert land_data(["+>>8+"]).tiles == (
+        Tile(0, 0, 0, GRASS, 0),
+        Tile(1, 0, 0, GRASS, 0, up=1, rise=4),
+        Tile(2, 0, 0, GRASS, 4, up=1, rise=4),
+        Tile(3, 0, 0, GRASS, 8),
+        Tile(4, 0, 0, GRASS, 0),
+    )
+    assert [tile.height for tile in land_data([f"{DITCH}>+"]).tiles] == [-4, -4, 0]
 
 
 @pytest.mark.parametrize("row", ["+>+", "+<4", "+>3", "+>>>8", "+>v4", ">4", "4<", "+>"])
@@ -241,25 +244,22 @@ def test_turning_a_hill_changes_nothing_about_how_it_plays(way: int) -> None:
 def test_a_pit_without_a_way_out_is_a_problem() -> None:
     terrain = generate(1)
     assert problem_with(terrain) is None
-    bottom, *upper = terrain.map.levels
     start = terrain.soldiers[0]
-    heights = [list(row) for row in bottom.heights]
-    heights[start.y][start.x] = -8
-    pit = replace(bottom, heights=tuple(map(tuple, heights)))
-    trapped = Terrain(replace(terrain.map, levels=(pit, *upper)), terrain.soldiers, terrain.aliens)
+    pit = with_tiles(
+        terrain.map,
+        lambda tile: tile._replace(height=-8) if tile.position == start else tile,
+    )
+    trapped = Terrain(pit, terrain.soldiers, terrain.aliens)
     assert problem_with(trapped) == "part of the map cannot be reached"
 
 
 def test_creeks_are_dips_without_banks() -> None:
     creeks = 0
     for seed in range(200):
-        data = generate(seed).map
-        bottom = data.levels[0]
-        for letters, heights in zip(bottom.ground, bottom.heights, strict=True):
-            for letter, height in zip(letters, heights, strict=True):
-                if letter == CREEK:
-                    creeks += 1
-                    assert height == -4, seed
+        for tile in generate(seed).map.tiles:
+            if tile.terrain == CREEK:
+                creeks += 1
+                assert tile.height == -4, seed
     assert creeks
 
 

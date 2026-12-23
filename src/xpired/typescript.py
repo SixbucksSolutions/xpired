@@ -45,7 +45,9 @@ def _reference(hint: Any, declarations: dict[str, str]) -> str:
     if isinstance(hint, types.UnionType) or origin is typing.Union:
         return " | ".join(_reference(choice, declarations) for choice in arguments)
     if is_named_tuple(hint):
-        fields = ", ".join(f"{name}: number" for name in hint._fields)
+        fields = ", ".join(
+            f"{name}: {_reference(kind, declarations)}" for name, kind in field_hints(hint).items()
+        )
         declarations[hint.__name__] = f"export type {hint.__name__} = readonly [{fields}];\n"
         return hint.__name__
     if dataclasses.is_dataclass(hint) and isinstance(hint, type):

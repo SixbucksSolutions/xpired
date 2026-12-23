@@ -48,8 +48,7 @@ export interface MapData {
   readonly width: number;
   readonly height: number;
   readonly terrain: readonly TerrainType[];
-  readonly levels: readonly Level[];
-  readonly slopes: readonly Slope[];
+  readonly tiles: readonly Tile[];
   readonly obstacles: readonly ObstacleData[];
   readonly links: readonly Link[];
   readonly structures: readonly Structure[];
@@ -62,12 +61,7 @@ export interface TerrainType {
   readonly cost: number;
 }
 
-export interface Level {
-  readonly ground: readonly string[];
-  readonly heights: readonly (readonly number[])[];
-}
-
-export type Slope = readonly [x: number, y: number, level: number, up: number, rise: number];
+export type Tile = readonly [x: number, y: number, level: number, terrain: string, height: number, up: number, rise: number];
 
 export interface ObstacleData {
   readonly id: number;

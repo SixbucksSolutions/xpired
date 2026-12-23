@@ -8,12 +8,12 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 import slow_sight
-from helpers import battle, crate, door, field, ground, pane, unit, wall
+from helpers import battle, crate, door, field, ground, pane, unit, wall, with_tiles
 from xpired import codec, terrain
 from xpired.battle import Battle, IllegalOrderError, first_difference, replay
 from xpired.battle_map import BattleMap
 from xpired.bots import CAREFUL, HUNTER, Bot, Temper, play, view_for
-from xpired.drawing import ROOF, WAYS, Building, to_map, turn
+from xpired.drawing import NOTHING, ROOF, WAYS, Building, to_map, turn
 from xpired.events import (
     UNKNOWN_UNIT,
     DoorBlocked,
@@ -42,7 +42,6 @@ from xpired.map_data import (
     LOW,
     LOW_COVER,
     NORTH_EDGE,
-    NOTHING,
     WEST_EDGE,
     Edge,
     MapData,
@@ -221,9 +220,8 @@ def test_a_shot_leaves_a_half_glass_door_and_breaks_the_glass_wall_behind_it(
 
 def test_a_closed_door_at_a_step_in_the_ground_is_too_high_to_go_through() -> None:
     data = divided()
-    rows = (((0,) * 5 + (LOW,) * (data.width - 5)),) * data.height
-    data = replace(data, levels=(replace(data.levels[0], heights=rows), *data.levels[1:]))
-    battle_map = BattleMap(data)
+    east_side = with_tiles(data, lambda at: at._replace(height=LOW if at.x >= 5 else 0))
+    battle_map = BattleMap(east_side)
     # Once somebody has opened it, only the step is left to climb.
     for cost in (None, VAULT_COST, None):
         assert battle_map.paths.step_cost(WEST, EAST) == cost
@@ -557,7 +555,8 @@ def test_a_path_leads_to_a_door(monkeypatch: pytest.MonkeyPatch) -> None:
         sides = {(x, y), (x - (axis == WEST_EDGE), y - (axis == NORTH_EDGE))}
         inside = {(at.x, at.y) for at in data.structures[0].tiles}
         ((outside_x, outside_y),) = sides - inside
-        assert data.levels[0].ground[outside_y][outside_x] in {FARM.path, FARM.road}, seed
+        outside = BattleMap(data).tiles[ground(outside_x, outside_y)]
+        assert outside.terrain in {FARM.path, FARM.road}, seed
 
 
 def test_a_saved_battle_with_doors_replays_exactly(tmp_path: Path) -> None:

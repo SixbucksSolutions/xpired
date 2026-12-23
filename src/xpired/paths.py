@@ -61,8 +61,7 @@ class Paths:
 
     def _extra(self, a: Position, b: Position) -> int:
         """Return what the ground adds to a step, which is the same in both directions."""
-        tiles = self._grid.tiles
-        return max(tiles[a].terrain.cost, tiles[b].terrain.cost)
+        return max(self._grid.terrain_at(a).cost, self._grid.terrain_at(b).cost)
 
     def _open_corner(self, tile: Position, dx: int, dy: int) -> bool:
         grid = self._grid

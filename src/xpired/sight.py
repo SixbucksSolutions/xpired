@@ -8,7 +8,7 @@ from collections.abc import Iterable
 from functools import cache
 from typing import NamedTuple
 
-from xpired.grid import Grid, Tile
+from xpired.grid import Grid
 from xpired.map_data import (
     DIAGONALS,
     DIRECTIONS,
@@ -16,6 +16,7 @@ from xpired.map_data import (
     WEST_EDGE,
     Edge,
     Position,
+    Tile,
     edge_beside,
 )
 

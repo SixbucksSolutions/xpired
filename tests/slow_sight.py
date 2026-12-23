@@ -6,12 +6,13 @@ This shares nothing with it but the grid. It uses fractions, so that nothing has
 from collections.abc import Iterator
 from fractions import Fraction
 
-from xpired.grid import Grid, Tile
+from xpired.grid import Grid
 from xpired.map_data import (
     DIRECTIONS,
     WEST_EDGE,
     Edge,
     Position,
+    Tile,
     edge_beside,
 )
 

@@ -8,14 +8,12 @@ import { BLOCKS, GROUND, PLAIN_BLOCK } from "./looks.ts";
 import { COLORS, FULL_CIRCLE, TILE, center, fillTile, tileNumber } from "./paint.ts";
 import { describeHeight, drawRelief } from "./relief.ts";
 import type { BattleState, Obstacle } from "./state.ts";
+import { TERRAIN, tileAt, tilesOn } from "./tiles.ts";
 import { WEST_EDGE, drawWall, swingOf } from "./walls.ts";
 import { buildingAt, describeCover, describeToughness } from "./words.ts";
 
 /** How close to a wall somebody has to point to mean the wall, in tiles. */
 const NEAR_WALL = 0.2;
-
-/** The letter of a place without a tile. */
-const NOTHING = " ";
 
 /** Tint a tile for each side that can see it. */
 function tintSight(context: CanvasRenderingContext2D, { map, state }: Scene, tile: Position): void {
@@ -68,17 +66,9 @@ function drawTexture(context: CanvasRenderingContext2D, [x, y]: Position, ground
   }
 }
 
-/** Return the letter of what a tile is made of. */
-function groundOf({ levels }: MapData, [x, y, level]: Position): string {
-  return levels[level]?.ground[y]?.[x] ?? NOTHING;
-}
-
-/** Return every tile to draw on a level. Water counts, though nobody can stand on it. */
-function tilesOn(map: MapData, level: number): readonly Position[] {
-  const rows = map.levels[level]?.ground ?? [];
-  return rows
-    .flatMap((row, y) => Array.from(row, (_letter, x): Position => [x, y, level]))
-    .filter((tile) => groundOf(map, tile) !== NOTHING);
+/** Return the letter of what a tile is made of, or nothing where there is no tile. */
+function groundOf(map: MapData, tile: Position): string {
+  return tileAt(map, tile)?.[TERRAIN] ?? "";
 }
 
 export function drawTiles(context: CanvasRenderingContext2D, scene: Scene, level: number): void {

@@ -5,12 +5,14 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from helpers import field
 from xpired import typescript
 from xpired.battle import first_difference, replay
 from xpired.battle_map import BattleMap
 from xpired.bots import CAREFUL, Bot, play, view_for
-from xpired.codec import BadRecordingError, from_lines, to_lines
+from xpired.codec import BadRecordingError, decode, encode, from_lines, to_lines
 from xpired.dice import MAX_SEED, Dice
+from xpired.drawing import GRASS
 from xpired.events import (
     BattleEnded,
     BattleStarted,
@@ -20,6 +22,7 @@ from xpired.events import (
     UnitKilled,
     UnitMoved,
 )
+from xpired.map_data import MapData
 from xpired.scenario import new_battle
 from xpired.terrain import ALIENS
 
@@ -103,6 +106,16 @@ def test_changed_recording_is_caught() -> None:
 def test_broken_recordings_are_refused(line: str) -> None:
     with pytest.raises(BadRecordingError, match="Line 1"):
         from_lines(line)
+
+
+def test_a_tile_is_saved_as_a_short_row() -> None:
+    data = field(width=1, height=1)
+    saved = encode(data)
+    assert saved["tiles"] == [[0, 0, 0, GRASS, 0, 0, 0]]
+    assert decode(MapData, saved) == data
+    for row in ([0, 0, 0, GRASS, 0, 0], [0, 0, 0, 1, 0, 0, 0], [0, 0, 0, GRASS, GRASS, 0, 0]):
+        with pytest.raises(BadRecordingError):
+            decode(MapData, saved | {"tiles": [row]})
 
 
 def test_bot_does_not_use_what_its_side_cannot_see() -> None:

@@ -7,7 +7,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 import slow_sight
-from helpers import crate, field, ground, ladder, pane, wall
+from helpers import crate, field, ground, ladder, pane, wall, with_tiles
 from landscapes import with_floors, with_hills
 from test_rules import OTHER
 from xpired.battle_map import BattleMap
@@ -16,14 +16,12 @@ from xpired.map_data import (
     HIGH,
     LOW,
     NORTH_EDGE,
-    NOTHING,
     WEST_EDGE,
     Edge,
-    Level,
     MapData,
     ObstacleData,
     Position,
-    Slope,
+    Tile,
     distance_squared,
 )
 from xpired.rules import RULES
@@ -144,26 +142,23 @@ def land(
     heights: list[int],
     *obstacles: ObstacleData,
     floor: dict[int, int] | None = None,
-    slopes: tuple[Slope, ...] = (),
+    ramps: dict[tuple[int, int], int] | None = None,
 ) -> BattleMap:
     """Build a map that looks the same in every row: ground, and maybe a floor above it.
 
-    The floor has a height for every column where there is one.
+    The floor has a height for every column where there is one. The ramps say how much a column
+    of a level rises to the east.
     """
-    above = floor or {}
-    columns = range(len(heights))
-    data = replace(
-        field(*obstacles, width=len(heights), height=SIZE),
-        levels=(
-            Level(ground=(GRASS * len(heights),) * SIZE, heights=(tuple(heights),) * SIZE),
-            Level(
-                ground=("".join(ROOF if x in above else NOTHING for x in columns),) * SIZE,
-                heights=(tuple(above.get(x, 0) for x in columns),) * SIZE,
-            ),
-        ),
-        slopes=slopes,
+    surfaces = [
+        *((x, 0, GRASS, height) for x, height in enumerate(heights)),
+        *((x, 1, ROOF, height) for x, height in (floor or {}).items()),
+    ]
+    tiles = tuple(
+        Tile(x, y, level, letter, height, EAST, (ramps or {}).get((x, level), 0))
+        for x, level, letter, height in surfaces
+        for y in range(SIZE)
     )
-    return BattleMap(data)
+    return BattleMap(replace(field(*obstacles, width=len(heights), height=SIZE), tiles=tiles))
 
 
 def upstairs(x: int, y: int) -> Position:
@@ -221,19 +216,18 @@ def test_line_passes_freely_above_and_below_a_floor() -> None:
 
 def test_sloping_floor_blocks_a_line_that_goes_through_it() -> None:
     a, b = ground(1, 3), ground(8, 3)
-    ramps = tuple(Slope(4, y, 1, EAST, 4) for y in range(SIZE))
+    ramps = {(4, 1): 4}
     # Both have their eyes at 10. The floor is 8 high in the west and 12 in the east.
     level = [4] * 10
-    assert not land(level, floor={4: 8}, slopes=ramps).sight.can_see(a, b)
-    assert land(level, floor={4: 10}, slopes=ramps).sight.can_see(a, b)
-    assert land(level, floor={4: 6}, slopes=ramps).sight.can_see(a, b)
+    assert not land(level, floor={4: 8}, ramps=ramps).sight.can_see(a, b)
+    assert land(level, floor={4: 10}, ramps=ramps).sight.can_see(a, b)
+    assert land(level, floor={4: 6}, ramps=ramps).sight.can_see(a, b)
 
 
 def test_slope_blocks_with_its_high_side() -> None:
     a, b = ground(1, 3), ground(8, 3)
     for rise, seen in ((6, True), (8, False)):
-        slopes = tuple(Slope(4, y, 0, EAST, rise) for y in range(SIZE))
-        assert land([0] * 10, slopes=slopes).sight.can_see(a, b) is seen
+        assert land([0] * 10, ramps={(4, 0): rise}).sight.can_see(a, b) is seen
 
 
 def test_wall_stands_on_the_higher_side() -> None:
@@ -292,20 +286,15 @@ def test_a_shot_shatters_only_glass_at_its_own_height() -> None:
 @pytest.mark.parametrize(("height", "leans"), [(2, True), (3, False), (-2, True), (-3, False)])
 def test_unit_leans_only_where_it_could_walk(height: int, *, leans: bool) -> None:
     flat = field(crate(1, 5, 3, HIGH), width=12, height=SIZE)
-    rows = tuple(tuple(height if x == 4 and y != 3 else 0 for x in range(12)) for y in range(SIZE))
-    data = replace(flat, levels=(replace(flat.levels[0], heights=rows), flat.levels[1]))
+    data = with_tiles(
+        flat, lambda tile: tile._replace(height=height if tile.x == 4 and tile.y != 3 else 0)
+    )
     assert BattleMap(data).sight.can_see(ground(4, 3), ground(9, 3)) is leans
 
 
 def test_flat_map_does_not_depend_on_its_height() -> None:
     data = generate(3).map
-    raised = replace(
-        data,
-        levels=tuple(
-            replace(level, heights=tuple(tuple(h + 5 for h in row) for row in level.heights))
-            for level in data.levels
-        ),
-    )
+    raised = with_tiles(data, lambda tile: tile._replace(height=tile.height + 5))
     low, high = BattleMap(data), BattleMap(raised)
     for tile in sorted(low.floors)[::40]:
         assert low.sight.visible_from(tile, 11) == high.sight.visible_from(tile, 11)
@@ -317,8 +306,8 @@ def rough_maps(draw: st.DrawFn) -> MapData:
     size = range(SIZE)
     grounds = st.sampled_from([0, 0, 0, 0, 2, 4, 8, -4, 1, 11])
     under = [[draw(grounds) for _ in size] for _ in size]
-    levels = [Level(ground=(GRASS * SIZE,) * SIZE, heights=tuple(map(tuple, under)))]
-    slopes: list[Slope] = []
+    here = [[True for _ in size] for _ in size]
+    tiles: list[Tile] = []
     number = draw(st.integers(1, 4))
     for level in range(number):
         if level:
@@ -332,23 +321,11 @@ def rough_maps(draw: st.DrawFn) -> MapData:
                 [(under[y][x] if base is None else base) + gap + draw(uneven) for x in size]
                 for y in size
             ]
-            levels.append(
-                Level(
-                    ground=tuple(
-                        "".join(ROOF if there else NOTHING for there in row) for row in here
-                    ),
-                    heights=tuple(
-                        tuple(h if there else 0 for h, there in zip(*row, strict=True))
-                        for row in zip(under, here, strict=True)
-                    ),
-                )
-            )
-        slopes += [
-            Slope(x, y, level, draw(st.integers(0, 3)), draw(st.sampled_from([2, 4])))
-            for y in size
-            for x in size
-            if levels[level].ground[y][x] != NOTHING and draw(st.integers(0, 5)) == 0
-        ]
+        for x, y in ((x, y) for y in size for x in size if here[y][x]):
+            up, rise = 0, 0
+            if draw(st.integers(0, 5)) == 0:
+                up, rise = draw(st.integers(0, 3)), draw(st.sampled_from([2, 4]))
+            tiles.append(Tile(x, y, level, ROOF if level else GRASS, under[y][x], up, rise))
     anywhere = st.builds(
         Edge,
         st.integers(0, SIZE),
@@ -368,8 +345,7 @@ def rough_maps(draw: st.DrawFn) -> MapData:
             width=SIZE,
             height=SIZE,
         ),
-        levels=tuple(levels),
-        slopes=tuple(slopes),
+        tiles=tuple(tiles),
     )
 
 
