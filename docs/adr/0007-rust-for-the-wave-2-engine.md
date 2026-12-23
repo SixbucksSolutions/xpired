@@ -65,14 +65,13 @@ small random ones, and battles written by hand for what is rare. After each orde
 events, what each side learned and what can be done next, and it also gives orders that are not
 allowed. The engines agreed on 180 battles on generated maps and 2,400 small ones.
 
-The comparison was tested too. It found all of 123 mistakes made on purpose in a copy of the Python
-engine. Of 24 in the Rust engine it found 23, and the last one cannot change a battle.
+The bots came last, and the same program asks them for orders in every kind of battle, whoever plays
+it. No difference came up there either.
 
-The bots came last. They were asked for an order in both tempers before every order of 300 battles
-between bots, 300 random ones as above and 2,450 on small random maps with doors, glass and a
-second floor. Both engines gave the same order for the same reason every time.
+The comparison was tested too. It found all of 236 mistakes made on purpose in a copy of the Python
+engine. Of 42 in the Rust engine it found 41, and the last one cannot change a battle.
 
-After that, each engine made and played 3,000 battles between bots on its own, starting from nothing
+Each engine also made and played 3,000 battles between bots on its own, starting from nothing
 but the seed. More than a million events, and what each side knew of them, were the same to the byte.
 
 These are the fastest of five runs in Rust and the first run in Python, in milliseconds. The
