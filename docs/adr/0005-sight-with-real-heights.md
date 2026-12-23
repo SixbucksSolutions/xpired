@@ -76,9 +76,10 @@ An explosion happens in this order:
 What still stands after the first step protects people. The line from the middle of the blast to
 somebody runs between two pairs of eyes, like every line, but nobody leans. If it is blocked, that
 person is safe. A low wall on level ground does not block it, and neither does a slope or a step
-within `blast_height`, up to 2 tiles away. A low wall on top of a step can protect whoever is on the other side, because
-seen from there it is a high one. Everything breaks before anybody is hurt, so a wall that this blast
-destroys protects nobody. Whoever stands on the tile in the middle is always hurt.
+within `blast_height`, up to 2 tiles away. A low wall on top of a step can protect whoever is on
+the other side, because seen from there it is a high one. Everything breaks before anybody is hurt,
+so a wall that this blast destroys protects nobody. Whoever stands on the tile in the middle is
+always hurt.
 
 A bot expects the same, for the people its side knows about. Both sides know how much damage every
 obstacle can still take, so a bot counts somebody behind a wall that would break as hurt.
