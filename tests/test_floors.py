@@ -9,13 +9,14 @@ from dataclasses import replace
 import pytest
 
 from helpers import battle, unit
-from xpired.battle import COLLAPSE_DAMAGE, FALL_DAMAGE, blast_tiles, has_shot
+from xpired.battle import blast_tiles, has_shot
 from xpired.battle_map import BattleMap
 from xpired.bots import CAREFUL, HUNTER, Bot, Temper, play
 from xpired.drawing import GRASS, LADDER_COST, LEVEL, NOTHING, ROOF, Building, Storey, to_map
 from xpired.events import SIDES, EndTurn, Shoot, ShotFired, Side, ThrowGrenade, UnitSetup
 from xpired.map_data import EXPLOSIONS, LOW, NORTH_EDGE, WEST_EDGE, Edge, MapData, Position
 from xpired.places.place import Place, draw
+from xpired.rules import RULES
 from xpired.weapons import FRAG, SHOTGUN
 
 # How much grass there is around the house.
@@ -209,10 +210,10 @@ def test_both_floors_of_a_building_come_down() -> None:
     # Each lands right below, and the higher they were, the more it hurts.
     assert [each.position for each in fallen] == [at(4, 0), at(3, 1), UPPER, at(3, 2)]
     assert [9 - each.hp for each in fallen] == [
-        2 * FALL_DAMAGE,
-        FALL_DAMAGE + COLLAPSE_DAMAGE,
-        COLLAPSE_DAMAGE,
-        COLLAPSE_DAMAGE,
+        2 * RULES.fall_damage,
+        RULES.fall_damage + RULES.collapse_damage,
+        RULES.collapse_damage,
+        RULES.collapse_damage,
     ]
 
 
