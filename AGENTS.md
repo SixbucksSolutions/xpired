@@ -44,9 +44,10 @@ folder keeps its older name, `XSpired`.
 - `./play.ps1` serves a finished build of the viewer, so that work in progress
   never changes a game somebody is playing. Use `npm run dev` in `viewer` to see
   changes as you make them.
-- A PDF made for Terry MUST be committed and pushed, in `docs/posters`. Its name and every page carry
-  the time in UTC when it was made, as in `xpired-posters_2026-12-23_2021Z.pdf`. A new version takes
-  the place of the old one, which stays in the history.
+- A PDF made for Terry MUST be committed and pushed, in `docs/posters`. Its name has the time in UTC
+  when it was made, as in `xpired-posters_2026-12-23_2021Z.pdf`. Its pages have only the day, in
+  US/Eastern, as in `2026-12-23`. A new version takes the place of the old one, which stays in the
+  history.
 - When Terry writes "XCOM" or "XC", he means either Firaxis game. Where they disagree,
   XCOM 2 wins, for now.
 - Numbers from the XCOM games are a good starting point for balance. Names,
@@ -63,6 +64,19 @@ folder keeps its older name, `XSpired`.
   TypeScript 7.x, Rust, the Microsoft C++ compiler and the rest. Update them
   before starting work that needs them. `typescript-eslint` does not support TypeScript 7
   yet, so the viewer uses Oxlint with `oxlint-tsgolint`, plus Prettier.
+
+## Names
+
+- The word "engine" MUST NOT stand alone, because most people in games think of Unreal or Unity then.
+  Ours is the **sim engine**: it decides what happened.
+- What shows a battle and takes the clicks is the **UI subsystem**, such as the browser viewer or
+  Unreal Engine 5. It is told what happened and can be swapped. It MUST NOT be called an engine, apart
+  from the name of the product.
+- **`SimMediator`** is the part between the sim engine and everybody who wants something from it: a UI
+  subsystem, bots or tests. It also runs the turns and looks after saves and logs. For people who know
+  design patterns, it is a Mediator.
+- Texts from before these rules, this file included, change with #76.
+- The hash is written `SHA2-256` and never without the 2, because SHA3-256 is a different one.
 
 ## Keeper and architect
 

@@ -1,21 +1,24 @@
 # /// script
 # requires-python = ">=3.15"
-# dependencies = ["reportlab"]
+# dependencies = ["reportlab", "tzdata"]
 # ///
-"""Draws the posters about the Rust engine, 14 by 8.5 inches, for a printer without color.
+"""Draws the posters about the sim engine in Rust, 14 by 8.5 inches, for a printer without color.
 
-`uv run --script docs/posters/posters.py` writes a new PDF into the current folder, with the time in
-UTC in its name and on every page. Places are in points and count from the top left corner.
+`uv run --script docs/posters/posters.py` writes a new PDF into the current folder. Its name has the
+time in UTC, and every page has the day in US/Eastern. Places are in points and count from the top
+left corner.
 """
 
 from datetime import UTC, datetime
 from math import atan2, cos, pi, sin
+from zoneinfo import ZoneInfo
 
 from reportlab.pdfgen import canvas
 
 W, H = 14 * 72, 8.5 * 72
 REGULAR, BOLD, ITALIC, MONO = "Helvetica", "Helvetica-Bold", "Helvetica-Oblique", "Courier"
-STAMP = datetime.now(UTC).strftime("%Y-%m-%d_%H%MZ")
+NOW = datetime.now(UTC)
+DAY = NOW.astimezone(ZoneInfo("America/New_York")).strftime("%Y-%m-%d")
 # How thick the border of each kind of box is, and how light it is inside.
 KINDS = {
     "holds": (0.9, 1),
@@ -25,7 +28,7 @@ KINDS = {
     "computed": (1.1, 1),
 }
 
-c = canvas.Canvas(f"xpired-posters_{STAMP}.pdf", pagesize=(W, H))
+c = canvas.Canvas(f"xpired-posters_{NOW:%Y-%m-%d_%H%MZ}.pdf", pagesize=(W, H))
 c.setTitle("Xpired: the battle and its save")
 c.setAuthor("Xpired")
 
@@ -139,7 +142,7 @@ def for_people(x: float, y: float = 571.5) -> None:
 
 def header(title: str, note: str = "Target design, not today's code") -> None:
     text(28, 38, title, 19, BOLD, "l")
-    text(980, 38, f"{note}  |  {STAMP}", 11, REGULAR, "r")
+    text(980, 38, f"{note}  |  {DAY}", 11, REGULAR, "r")
 
 
 # Page 1
@@ -320,8 +323,8 @@ labelled(
     112,
     444,
     "holds",
-    "Coordinator",
-    "The game,",
+    "SimMediator",
+    "For a UI,",
     "the bots",
     "or a test",
     "",
@@ -385,7 +388,7 @@ labelled(
     112,
     444,
     "holds",
-    "Coordinator",
+    "SimMediator",
     "A person or a",
     "bot picks",
     "the order",
@@ -432,7 +435,7 @@ call(640, 794, 286, "Order", 711)
 call(794, 640, 334, "Refused, no change", 711)
 arrow(875, 360, 875, 416)
 text(884, 388, "Allowed", 11, REGULAR, "l")
-call(794, 640, 468, "New events", 711)
+call(794, 640, 468, "All events, each team's", 711)
 arrow(28, 568, 58, 568)
 text(65, 568, "Call", 11, REGULAR, "l")
 arrow(110, 568, 140, 568, back=True)
@@ -476,7 +479,7 @@ labelled(
     "fixed",
     "Format",
     "First in the file. Decides",
-    "which engine can open it",
+    "which sim engine opens it",
     size=14,
     sub=11,
     gap=15,
@@ -625,8 +628,8 @@ for i, (what, meaning) in enumerate(
         (
             "replay_checksum:",
             (
-                "the engine that loads a save makes the events again. If their hash is not "
-                "this one, that engine is not acting right"
+                "the sim engine that loads a save makes the events again. If their hash is not "
+                "this one, it is not acting right"
             ),
         ),
         (
@@ -910,7 +913,7 @@ put(
     42,
     532,
     (
-        "The coordinator writes the log. The engine opens no files, and no battle "
+        "The SimMediator writes the log. The sim engine opens no files, and no battle "
         "needs its log to load."
     ),
     11.5,
@@ -926,7 +929,7 @@ c.showPage()
 header("Xpired: a save file, line by line")
 box(28, 58, 952, 306)
 lines = [
-    ("1", '{"format":15}', "Which engine can open it"),
+    ("1", '{"format":15}', "Which sim engine opens it"),
     (
         "2",
         '{"label":{"battle_id":"...","turn":4,"is_over":false,"winner":null,"saved_at":...}}',
@@ -947,7 +950,7 @@ lines = [
     (
         "n - 1",
         '{"replay_checksum":{"algo":"sha2-256","value":"..."}}',
-        "Is the engine acting right?",
+        "Is the sim engine acting right?",
     ),
     ("n", '{"file_checksum":{"algo":"sha2-256","value":"..."}}', "Is the file intact?"),
 ]
@@ -985,7 +988,7 @@ put(614, 393, "Loading asks five questions, in this order", 14, BOLD, 360)
 for i, (w, q) in enumerate(
     [
         ("File checksum", "Is the file intact?"),
-        ("Format", "Can this engine open it?"),
+        ("Format", "Can this sim engine open it?"),
         ("Setup", "Does it make sense?"),
         ("Replay", "Is every order allowed?"),
         ("Replay checksum", "Did it come out the same?"),
@@ -994,5 +997,126 @@ for i, (w, q) in enumerate(
     put(614, 420 + 25 * i, f"{i + 1}.  {w}", 12.5, BOLD)
     put(744, 420 + 25 * i, q, 12.5, REGULAR, 240)
 text(28, 571.5, "The arrow shows what file_checksum covers", 11, REGULAR, "l")
+c.showPage()
+
+# Page 7
+header("Xpired: who is who")
+box(28, 58, 400, 230)
+text(42, 74, "UI subsystem, can be swapped", 14, BOLD, "l")
+for y, name, wire in [
+    (92, "Browser page", "HTTP and JSON"),
+    (188, "Unreal Engine 5", "C++ shim and FFI"),
+]:
+    labelled(
+        42,
+        y,
+        164,
+        84,
+        "holds",
+        name,
+        "Shows the battle,",
+        "takes the clicks",
+        size=14,
+        sub=12,
+        gap=18,
+    )
+    labelled(254, y, 160, 84, "holds", "Adapter", wire, size=14, sub=12, gap=18)
+    arrow(206, y + 34, 254, y + 34)
+    arrow(254, y + 52, 206, y + 52, back=True)
+box(28, 300, 400, 90)
+text(42, 316, "No UI at all", 14, BOLD, "l")
+labelled(
+    42,
+    330,
+    180,
+    52,
+    "holds",
+    "Bots",
+    "Pick orders from a TeamView",
+    "Ship inside SimEngine",
+    size=13,
+    sub=11,
+    gap=15,
+)
+labelled(
+    234, 330, 180, 50, "holds", "Tests", "Ask for whatever they need", size=13, sub=11.5, gap=16
+)
+labelled(
+    530,
+    58,
+    172,
+    332,
+    "state",
+    "SimMediator",
+    "If you want something",
+    "from the sim, you go",
+    "through her",
+    "",
+    "Runs the turns",
+    "Saves, loads and logs",
+    "Makes the battle ID",
+    "Picks the sim engine",
+    "for an old save",
+    size=17,
+    sub=12.5,
+    gap=22,
+)
+labelled(
+    806,
+    58,
+    174,
+    332,
+    "fixed",
+    "SimEngine",
+    "Decides what happened",
+    "",
+    "Battle is its front door:",
+    "submit and view",
+    "",
+    "Opens no files",
+    "Reads no clock",
+    "Knows no UI",
+    "Same input, same result",
+    size=17,
+    sub=12.5,
+    gap=22,
+)
+for y, answer in [(126, "Team's events"), (222, "Team's events"), (346, "TeamView")]:
+    call(414, 530, y, "Orders", 479)
+    call(530, 414, y + 24, answer, 479)
+for y in (150, 246):
+    text(479, y + 11, "and TeamView")
+call(702, 806, 206, "Orders")
+call(806, 702, 230, "All events,")
+text(754, 241, "each team's,")
+text(754, 254, "TeamViews")
+labelled(530, 434, 172, 60, "grows", "Disk", "Saves and logs", size=14, sub=12, gap=18)
+arrow(616, 390, 616, 434)
+box(28, 406, 478, 142)
+text(42, 423, "If you know Design Patterns", 14, BOLD, "l")
+for i, (part, pattern) in enumerate(
+    [
+        ("SimMediator", "Mediator. She also looks after the saves and the logs"),
+        ("SimEngine", "Functional Core, and all around it is the Imperative Shell"),
+        ("Battle", "Facade"),
+        ("Browser and C++ layers", "Adapter"),
+        ("Order", "Command"),
+    ]
+):
+    put(42, 446 + 21 * i, part, 12, BOLD, 140)
+    put(186, 446 + 21 * i, pattern, 12, REGULAR, 312)
+box(726, 406, 254, 142)
+text(740, 423, "Say it right", 14, BOLD, "l")
+for i, line in enumerate(
+    [
+        "The word engine never stands alone.",
+        "Ours is the sim engine.",
+        "",
+        "UE5 is a UI subsystem to us. It is told",
+        "what happened, and shows it.",
+    ]
+):
+    put(740, 446 + 19 * i, line, 12, REGULAR, 234)
+text(28, 571.5, "A dashed arrow shows what comes back", 11, REGULAR, "l")
 c.showPage()
 c.save()
