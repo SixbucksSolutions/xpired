@@ -192,6 +192,9 @@ fn saves_and_logs_belong_together_after_going_back_and_after_a_crash() -> Tested
     let mut mediator = SimMediator::new(folder.path(), "Test");
     let read = |id, name| fs::read(folder.file(id, name));
     let id = mediator.start_from(duel(), two_people())?.battle_id;
+    // An order that was refused is in the log too, but it is not one of the 50.
+    let refused = mediator.order(id, SOLDIERS, Order::Reload { unit: 1 });
+    assert_eq!(kind_of(refused), Some(ProblemKind::Refused));
     walk(&mut mediator, id, 0, 40)?;
     let old_40 = read(id, "save.jsonl")?;
     walk(&mut mediator, id, 40, 50)?;

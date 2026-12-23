@@ -247,13 +247,31 @@ fn no_battle_depends_on_its_label() -> Tested {
         ("turn", json!("9")),
         ("winner", json!("nobody")),
         ("battle_id", json!(5)),
-        // This is one of version 7.
-        ("battle_id", json!("01936f3e-7b1c-7000-8000-000000000000")),
         ("battle_id", json!(Uuid::new_v4())),
     ] {
         let result = case.change_json(LABEL, |json| json["label"][field] = value)?;
         assert_eq!(result, then(ProblemKind::File), "{field}");
     }
+    Ok(())
+}
+
+#[test]
+fn only_a_random_id_names_a_battle() -> Tested {
+    let case = Case::new()?;
+    let copy_to = |id: Uuid| -> io::Result<Option<ProblemKind>> {
+        let path = case.folder.file(id, "save.jsonl");
+        if let Some(folder) = path.parent() {
+            fs::create_dir_all(folder)?;
+        }
+        let above = joined(&case.lines[..case.lines.len() - 1], "\n");
+        let above = above.replace(&case.id.to_string(), &id.to_string());
+        fs::write(path, sealed(&above))?;
+        Ok(kind_of(case.mediator.check(id)))
+    };
+    assert_eq!(copy_to(Uuid::new_v4())?, None);
+    // This is one of version 7.
+    let other = Uuid::from_u128(0x0193_6f3e_7b1c_7000_8000_0000_0000_0000);
+    assert_eq!(copy_to(other)?, Some(ProblemKind::File));
     Ok(())
 }
 

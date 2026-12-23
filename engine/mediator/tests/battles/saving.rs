@@ -163,5 +163,10 @@ fn bots_finish_a_battle_that_goes_back() -> Tested {
         assert_eq!(without_time(&read_save(&folder, id)), without_time(&save));
         assert_eq!(mediator.check(id)?.log, Belonging::Yes);
     }
+    // A battle that a person began is saved at its new end, because nobody gives an order now.
+    let begun = mediator.start(3, person_against_bot())?.battle_id;
+    assert!(!mediator.check(begun)?.label.is_over);
+    assert!(mediator.load(begun, only_bots(), None)?.is_over);
+    assert!(mediator.check(begun)?.label.is_over);
     Ok(())
 }
