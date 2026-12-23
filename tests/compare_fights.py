@@ -175,7 +175,7 @@ def _play(duel: Duel, dice: Dice, player: Player, most: int, *, every: int = 1) 
             break
         order, why = player(dice, duel.battle, choices)
         if not duel.submit(order, why):
-            raise ValueError(f"A player gave an order that is not allowed: {order}")
+            raise ValueError(f"A player gave an order that is not allowed: {order}, {why}")
     _look_around(duel, dice, everything=True)
 
 
