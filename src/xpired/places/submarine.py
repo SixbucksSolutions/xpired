@@ -81,7 +81,7 @@ CONTROL_ROOM = draw(
   +   +           +
  .|   }          x|
   +   +           +
- L|d  |  d   d    |
+ L|d  |  d     d  |
   +-+ +           +
  .}      n n   n  w
   +-+}+g+g+g+}+g+g+
@@ -109,7 +109,7 @@ TORPEDO_STORE = draw(
   +         + + + +
  L|         w. ~ ~
   +-+}+-+w+-. + + +
- .|d        |I ~ ~
+ .|        d|I ~ ~
   +         + +i+i+
  .}  >.>    }. . .
   +         . +i+i+

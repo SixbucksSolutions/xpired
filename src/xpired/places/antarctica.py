@@ -34,11 +34,11 @@ STATION_GALLEY = draw(
 +                 +
 wQ   j d     d j  |
 +-+(+w+-+w+-+-+ +-+
-|?   x|. . .|d   Q|
+|?    |. . .|d   Q|
 +     +     +     +
 w? n  }. . .w     w
 +     .     +     +
-|c    |^ . L|x   Q|
+|c x  |^ . L|x   Q|
 +-+w+-+     +-+w+-+
 """,
     roof=True,
