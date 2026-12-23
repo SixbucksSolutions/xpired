@@ -8,6 +8,7 @@ use std::error::Error;
 
 use super::Battle;
 use super::battlefield::unit::Unit;
+use super::terrain_grid::PendingCollapse;
 use crate::bots::play;
 use crate::events::{Event, TeamId};
 use crate::map_data::Position;
@@ -72,6 +73,38 @@ fn whoever_dies_is_no_unit_any_more_and_can_still_be_found() -> Outcome {
         .map(|each| (each.id(), each.position()))
         .collect();
     assert_eq!(fallen, [(id, at)]);
+    Ok(())
+}
+
+#[test]
+fn what_a_team_remembers_on_a_roof_comes_down_with_it() -> Outcome {
+    let (mut battle, _) = Battle::new(new_battle(1)?)?;
+    let mut buildings = battle.grid().buildings().iter();
+    let (number, roof, supports) = buildings
+        .find_map(|(&number, building)| {
+            let structure = building.structure();
+            let roof = structure.tiles.iter().find(|tile| tile.level > 0)?;
+            Some((number, *roof, structure.supports.clone()))
+        })
+        .ok_or("Some building has a roof.")?;
+    let enemy = battle.state.battlefield.enemy_units(TeamId::Soldiers);
+    let enemy = enemy.first().ok_or("There are aliens.")?.id();
+
+    let battlefield = &mut battle.state.battlefield;
+    for support in supports {
+        battlefield.damage(support, i32::MAX);
+    }
+    let pending = PendingCollapse::new(TeamId::Aliens, enemy);
+    assert!(battlefield.weaken(pending).contains(&number));
+    // Nobody looks around here, so this is all that the team has to go by.
+    battlefield
+        .knowledge_mut(TeamId::Soldiers)
+        .locate(enemy, roof);
+    assert!(battlefield.collapse(number).is_some());
+    let known = battlefield.knowledge(TeamId::Soldiers).last_known();
+    let known = known.get(&enemy).copied();
+    assert_ne!(known, Some(roof));
+    assert_eq!(known, battlefield.grid().landing(roof, |_| false));
     Ok(())
 }
 
