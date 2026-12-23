@@ -55,7 +55,9 @@ engine.
 host if work needs one. For one agent at a time, 4 processors and 16 GB of memory are enough: in the
 3.5 hours of work on speed, something waited for a processor during 15 minutes, and memory never ran
 short. Several agents who build and test at the same time are the reason to ask for 8. To find out,
-read `/proc/pressure/cpu` and `/proc/pressure/memory` before and after the work. The keeper does everything about the lease, and `ListAgents` shows its name.
+read `/proc/pressure/cpu` and `/proc/pressure/memory` before and after the work. Cards that need a
+larger host have a tag, which [AGENTS.md](../AGENTS.md) explains. The keeper does everything about the
+lease, and `ListAgents` shows its name.
 
 Measurements run on the host. For one on Terry's laptop, an architect MUST ask first: Terry, and the
 architect of any other project that is using it. Then the keeper runs it, and whoever made room hears
