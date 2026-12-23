@@ -52,8 +52,8 @@ COURTYARD_WALK_UP = draw(
 |u   n|u   x|n   u|
 +     +     +     +
 w     |           w
-+-+(+-+w+(+-+w+(+-+
-                  i
++-+(+-+w+(>->-+(+-+
+           U U    i
 +-+-+i+i+ +i.i+-+-+
 |n  |. . . . J|  u|
 +   +         +   +
@@ -63,6 +63,23 @@ w   (. ~ ~ ~ .(   w
 +   +       . +   +
 |u  |L . . . J|  x|
 +-+w+s+s+ +s+s+w+-+
+""",
+    """
++-+w+-+-+w+-+-+w+-+
+|u   x|u   n|    u|
++     +     +     +
+w     |     (    nw
++-+(+-+w+(+-+-+(+-+
+i          : :    i
++ + +i+i+i+i+i+ + +
+ L . . . . . . . .
++ + + + + + + + + +
+ . . . . . . . . .
++ + + + + + + + + +
+ . . . . . . . . .
++ + + + + + + + + +
+ . . . . . . . . .
++ + + + + + + + + +
 """,
     roof=True,
 )
@@ -256,6 +273,7 @@ THEME = Theme(
         BOAT_RAMP,
     ),
     others=(
+        COURTYARD_WALK_UP,
         PLANTATION_COTTAGE,
         CARPORT_HOUSE,
         SURF_SHACK,

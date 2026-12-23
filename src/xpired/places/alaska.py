@@ -126,13 +126,28 @@ STATION_LODGE = draw(
  .|   y   yu   x|.
 +-+y+(+y+(+y+(+y+(+
 |                 |
-+(+y+ +y+y+y+ +y+-+
- .|             w.
-  +             +
- .w  d d   d    |.
++(+y^ +y+y+y+ +y+-+
+ .|  U          w.
+  + ^           +
+ .w  U d   d    |.
   +             +
  .|Q       n n ?|.
   +-+w+<+w+-+-+-+
+""",
+    """
+  +-+w+w+-+w+w+-+
+ .|u  yu  yu   x|.
+  +   +   +     +
+ .|   y   y     |.
+  +y+(+y+(+y+(+y+
+ .|             |.
+  +   +y+y+y+ +y+
+ .|  :y         w.
+  +   +         +
+ .w  :y  d     d|.
+  +   +         +
+ .|   y    Q   n|.
+  +-+w+-+-+w+-+-+
 """,
     roof=True,
     steep=True,

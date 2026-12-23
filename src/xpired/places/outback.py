@@ -248,8 +248,41 @@ v v v v v v v +
     roof=False,
 )
 
+RAILWAY_HOTEL = draw(
+    "Railway hotel",
+    """
++-+w+-+->->-+-+
+|x   x|  U U  |
++     +       +
+w     (       <
++-+-+-+       +
+|n n n        |
++             +
+w    d       dw
++w+<+w+w+-+<+w+
+
++i+i+ +i+i+ +i+
+""",
+    """
++-+w+-+-+-+-+-+
+|u   x|  : :  |
++     +       +
+w     (       w
++-+-+-+-+(+-+-+
+|u    |      u|
++     +       +
+w     |d      w
++-+(+-+-+(+-+-+
+i             i
++i+i+i+i+i+i+i+
+""",
+    roof=True,
+    steep=True,
+)
+
 THEME = Theme(
     main=(
+        RAILWAY_HOTEL,
         HOMESTEAD,
         SHEARING_SHED,
         SHEARERS_QUARTERS,
@@ -258,6 +291,7 @@ THEME = Theme(
         CATTLE_YARD,
     ),
     others=(
+        RAILWAY_HOTEL,
         SHEARING_SHED,
         MACHINERY_SHED,
         SHEARERS_QUARTERS,

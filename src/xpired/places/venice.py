@@ -31,10 +31,10 @@ PALACE = draw(
 w   (. . W . L|   w
 +-+ +-+w+ +w+-+ +-+
 wQ    |j         x|
-+     +     +     +
-|          M|  d  w
-+     +     +     +
-|  d  |I   I|     |
++     + ^   +     +
+|        U M|  d  w
++     + ^   +     +
+|  d  |I U I|     |
 +     +     +     +
 w    u|     |x    w
 +w+-+w+w+(+w+w+-+w+
@@ -42,6 +42,25 @@ w    u|     |x    w
       +i+ +i+
  ~ N ~ ~i.i~ ~ N ~
         + +
+""",
+    """
++-+-+         +-+-+
+|u  |. . . . .|  x|
++   +         +   +
+w   w. . . . .w   w
++-+(+-+w+-+w+-+(+-+
+w     |     |     w
++     +     +     +
+|     (  :  (     |
++     +     +     +
+w  u  |  :  |Q    w
++     +     +     +
+|x    |     |x   d|
++w+-+w+w+w+w+w+-+w+
+ . . . . . . . . .
++ + + + + + + + + +
+ . . . . . . . . .
++ + + + + + + + + +
 """,
     roof=True,
 )
@@ -254,6 +273,7 @@ NARROW_HOUSE = draw(
 THEME = Theme(
     main=(PALACE, ARCADE, FISH_HALL, BOATYARD, WASHDAY_ALLEY, BRIDGE_CORNER),
     others=(
+        PALACE,
         ARCADE,
         FISH_HALL,
         WASHDAY_ALLEY,

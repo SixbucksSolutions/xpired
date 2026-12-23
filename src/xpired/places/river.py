@@ -53,8 +53,8 @@ WOODEN_SHOPHOUSE = draw(
     """
 +y+ +y+w+w+y+y+ +y+
 yx    yu   qy    xy
-+     +     +     +
-w              d  w
++   > >     +     +
+w    U U       d  w
 +     +     +     +
 y  n  y    xy  n  y
 + + +w+ +w+y+ + +w+
@@ -63,6 +63,21 @@ y  n  y    xy  n  y
  . . . . . . . . .
 + +i+ + +i+i+ +i+i+
  N ~ ~ . ~ N N ~ ~
++ + + + + + + + + +
+""",
+    """
++y+w+y+w+w+y+y+w+y+
+yu          yu   xy
++           +     +
+w    : :    (     w
++           +     +
+yu          y    dy
++w+(+w+y+(+y+w+(+w+
+i                 i
++i+i+i+i+i+i+i+i+i+
+ . . . . . . . . .
++ + + + + + + + + +
+ . . . . . . . . .
 + + + + + + + + + +
 """,
     roof=True,

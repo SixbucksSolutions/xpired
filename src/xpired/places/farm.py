@@ -6,8 +6,8 @@ from xpired.places.place import draw
 FARMHOUSE = draw(
     "Farmhouse",
     """
-  +-+w+-+-+-+w+-+
- .|     |       |
+  +-+w+-+->->-+-+
+ .|     |  U U  |
   +     +       +
  .w     |    d  |
   +     +       +
@@ -17,6 +17,19 @@ FARMHOUSE = draw(
   +     +       +
  .|     |       |
   +-+w+-+(+-+-+w+
+""",
+    """
+  +-+w+-+-+-+-+-+
+ .|u    |  : :  |
+  +     +       +
+ .w     (       w
+  +     +-+(+-+-+
+ .|x    |      u|
+  +-+(+-+       +
+ .|     (       w
+  +     +       +
+ .|n   u|  Q   x|
+  +-+w+-+-+w+-+-+
 """,
     roof=True,
     steep=True,
@@ -42,8 +55,8 @@ COTTAGE = draw(
 BARN = draw(
     "Barn",
     """
-  +-+-+-+w+-+-+
- .|h         h|
+  +-+->->-+-+-+
+ .|h   U U   h|
   +           +
  .
   +           +
@@ -53,6 +66,19 @@ BARN = draw(
   +           +
  .|h h       h|
   +-+-+w+-+-+-+
+""",
+    """
+  +-+-+-+-+-+-+
+ .|: : : :   h|
+  +       +   +
+ .|: : : :i   |
+  +       +   +
+ .|: : : :i  hw
+  +       +   +
+ .|: : : :i   |
+  +       +   +
+ .|: : : :ih h|
+  +-+-+-+-+-+w+
 """,
     roof=True,
     steep=True,
