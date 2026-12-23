@@ -8,13 +8,15 @@
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::io::{self, BufRead as _, Write as _};
+use std::iter;
 use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 use xpired_engine::battle::Battle;
 use xpired_engine::bots::play;
-use xpired_engine::errors::{BadSetupError, IllegalOrderError};
-use xpired_engine::events::{BattleSetup, Event};
+use xpired_engine::errors::IllegalOrderError;
+use xpired_engine::events::Outcome;
+use xpired_engine::recordings::{Recording, Step, read, write, write_event};
 use xpired_engine::scenario::new_battle;
 
 /// A recording has one event on each line. One with only a setup is a battle that has yet to start.
@@ -82,38 +84,41 @@ fn answer(line: &str) -> Result<Answer, Box<dyn Error>> {
     let recording = match serde_json::from_str(line)? {
         Question::Map { seed } => {
             let setup = clock.time("map", || new_battle(seed))?;
-            write(&[setup.into()])?
+            write_event(&setup.into(), "")?
         }
         Question::Play { recording } => {
-            let setup = setup_of(&read(&recording)?)?;
-            let mut battle = clock.time("start", || Battle::new(setup))?;
-            clock.time("play", || play(&mut battle))?;
-            clock.time("write", || write(battle.events()))?
+            let Recording { setup, .. } = read(&recording)?;
+            let (mut battle, start) = clock.time("start", || Battle::new(setup))?;
+            let mut steps = vec![(start, String::new())];
+            steps.extend(clock.time("play", || play(&mut battle))?);
+            clock.time("write", || write(&steps))?
         }
         Question::Replay { recording } => {
-            let events = clock.time("read", || read(&recording))?;
-            write(clock.time("replay", || Battle::replay(&events))?.events())?
+            let recorded = clock.time("read", || read(&recording))?;
+            let (setup, orders) = (recorded.setup, recorded.orders);
+            let (_, outcomes) = clock.time("replay", || Battle::replay(setup, orders))?;
+            write(&with_reasons(outcomes, recorded.reasons))?
         }
         Question::Orders { recording } => {
-            let events = read(&recording)?;
-            let mut battle = Battle::new(setup_of(&events)?)?;
-            for event in events {
-                if let Event::OrderGiven { order, why, .. } = event {
-                    clock.time("orders", || {
-                        battle.submit(order, &why)?;
-                        Ok::<_, IllegalOrderError>(battle.choices())
-                    })?;
-                }
+            let recorded = read(&recording)?;
+            let (mut battle, start) = Battle::new(recorded.setup)?;
+            let mut outcomes = vec![start];
+            for order in recorded.orders {
+                let (outcome, _) = clock.time("orders", || {
+                    let outcome = battle.submit(order)?;
+                    Ok::<_, IllegalOrderError>((outcome, battle.choices()))
+                })?;
+                outcomes.push(outcome);
             }
-            write(battle.events())?
+            write(&with_reasons(outcomes, recorded.reasons))?
         }
         Question::Load { recording } => {
-            let (battle, _) = clock.time("load", || -> Result<_, Box<dyn Error>> {
-                let battle = Battle::replay(&read(&recording)?)?;
-                let choices = battle.choices();
-                Ok((battle, choices))
+            let (outcomes, reasons, _) = clock.time("load", || -> Result<_, Box<dyn Error>> {
+                let recorded = read(&recording)?;
+                let (battle, outcomes) = Battle::replay(recorded.setup, recorded.orders)?;
+                Ok((outcomes, recorded.reasons, battle.choices()))
             })?;
-            write(battle.events())?
+            write(&with_reasons(outcomes, reasons))?
         }
     };
     Ok(Answer::Measured {
@@ -122,22 +127,9 @@ fn answer(line: &str) -> Result<Answer, Box<dyn Error>> {
     })
 }
 
-fn setup_of(events: &[Event]) -> Result<BattleSetup, BadSetupError> {
-    match events.first() {
-        Some(Event::BattleStarted(setup)) => Ok(setup.as_ref().clone()),
-        _ => Err("A battle starts with a setup.".to_owned().into()),
-    }
-}
-
-fn read(recording: &str) -> serde_json::Result<Vec<Event>> {
-    recording.lines().map(serde_json::from_str).collect()
-}
-
-fn write(events: &[Event]) -> serde_json::Result<String> {
-    let mut recording = String::new();
-    for event in events {
-        recording.push_str(&serde_json::to_string(event)?);
-        recording.push('\n');
-    }
-    Ok(recording)
+/// Put the reasons next to what came of the orders. The start of the battle, which comes first, has
+/// none.
+fn with_reasons(outcomes: Vec<Outcome>, reasons: Vec<String>) -> Vec<Step> {
+    let reasons = iter::once(String::new()).chain(reasons);
+    outcomes.into_iter().zip(reasons).collect()
 }

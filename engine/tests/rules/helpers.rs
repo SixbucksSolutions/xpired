@@ -6,7 +6,7 @@ use xpired_engine::battle::Battle;
 use xpired_engine::battle::battlefield::unit::{Fallen, Unit};
 use xpired_engine::battle::terrain_grid::{Obstacle, TerrainGrid};
 use xpired_engine::events::{
-    BattleSetup, Event, FORMAT, Grenade, Order, ShotResult, TeamId, UnitSetup, Weapon,
+    BattleSetup, Event, Grenade, Order, Outcome, ShotResult, TeamId, UnitSetup, Weapon,
 };
 use xpired_engine::map_data::{
     ANYTHING, EXPLOSIONS, Edge, HIGH, HIGH_COVER, LOW, LOW_COVER, Link, MapData, ObstacleData,
@@ -257,7 +257,6 @@ fn unit(id: u32, team: TeamId, position: Position) -> UnitSetup {
 
 pub(crate) const fn setup(map: MapData, units: Vec<UnitSetup>) -> BattleSetup {
     BattleSetup {
-        format: FORMAT,
         seed: 1,
         max_turns: 10,
         rules: RULES,
@@ -267,7 +266,9 @@ pub(crate) const fn setup(map: MapData, units: Vec<UnitSetup>) -> BattleSetup {
 }
 
 /// A battle in which a test says what the dice roll. All of it has to come up before the end.
-pub(crate) struct Fight(pub Battle);
+///
+/// Next to the battle is what came of its start and of every order so far.
+pub(crate) struct Fight(pub Battle, pub Vec<Outcome>);
 
 impl Fight {
     pub(crate) fn new(map: MapData, units: Vec<UnitSetup>, rolls: &[i32]) -> Self {
@@ -280,14 +281,30 @@ impl Fight {
     )]
     pub(crate) fn from_setup(setup: BattleSetup, rolls: &[i32]) -> Self {
         let battle = Battle::with_rolls(setup, rolls.to_vec());
-        Self(battle.unwrap_or_else(|error| panic!("{error}")))
+        let (battle, start) = battle.unwrap_or_else(|error| panic!("{error}"));
+        Self(battle, vec![start])
     }
 
     /// Give an order that has to be legal, and return what happened.
     #[expect(clippy::panic, reason = "A test has to stop when its order is refused")]
     pub(crate) fn give(&mut self, order: Order) -> Vec<Event> {
-        let events = self.0.submit(order, "");
-        events.unwrap_or_else(|error| panic!("{error}")).to_vec()
+        let outcome = self.0.submit(order);
+        let outcome = outcome.unwrap_or_else(|error| panic!("{error}"));
+        self.1.push(outcome.clone());
+        outcome.events
+    }
+
+    /// List everything that happened so far.
+    pub(crate) fn events(&self) -> Vec<Event> {
+        let outcomes = self.1.iter();
+        outcomes.flat_map(|each| each.events.clone()).collect()
+    }
+
+    /// List everything that a team learned so far.
+    pub(crate) fn learned_by(&self, team: TeamId) -> Vec<Event> {
+        let outcomes = self.1.iter();
+        let learned = outcomes.flat_map(|each| each.learned_by(team));
+        learned.cloned().collect()
     }
 
     pub(crate) fn walk(&mut self, unit: u32, path: &[Position]) -> Vec<Event> {
@@ -310,7 +327,7 @@ impl Fight {
     /// Return why an order is refused, after checking that it changed nothing.
     pub(crate) fn refusal(&mut self, order: Order) -> String {
         let before = format!("{:?}", self.0);
-        let refused = self.0.submit(order, "").map(<[Event]>::len);
+        let refused = self.0.submit(order);
         assert_eq!(format!("{:?}", self.0), before);
         refused.map_or_else(|error| error.to_string(), |_| "It is allowed.".to_owned())
     }

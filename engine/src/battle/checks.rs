@@ -8,6 +8,7 @@ use crate::events::Order;
 use crate::explosions::can_throw;
 use crate::map_data::Position;
 use crate::paths;
+use crate::shots::has_shot;
 
 use super::Battle;
 use super::battlefield::unit::Unit;
@@ -45,6 +46,21 @@ impl Battle {
             Order::UseDoor { unit, door } => self.check_door(self.ready_unit(unit)?, door),
             Order::Move { .. } | Order::EndTurn {} => Ok(()),
         }
+    }
+
+    /// Say whether a unit has a line of fire to an enemy its team can see.
+    pub(super) fn can_target(&self, unit: u32, target: u32) -> bool {
+        let is_in_view = |team| self.known(team).spotted().contains(&target);
+        let (Some(shooter), Some(enemy)) = (self.unit(unit), self.unit(target)) else {
+            return false;
+        };
+        self.team_of(unit).is_some_and(is_in_view)
+            && has_shot(
+                self.grid(),
+                shooter.shooter(),
+                shooter.position(),
+                enemy.position(),
+            )
     }
 
     /// Find a unit that can take orders and has actions left.

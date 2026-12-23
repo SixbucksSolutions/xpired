@@ -136,12 +136,12 @@ fn refused_orders_use_up_no_luck() {
     let units = vec![soldier(1, at(0, 0)), alien(2, at(7, 0))];
     let same = || Battle::new(setup(field(8, 1, vec![]), units.clone()));
     let shoot = || Order::Shoot { unit: 1, target: 2 };
-    let (Ok(mut patient), Ok(mut hasty)) = (same(), same()) else {
+    let (Ok((mut patient, _)), Ok((mut hasty, _))) = (same(), same()) else {
         unreachable!("The setup is fine.");
     };
     for _ in 0..5 {
-        assert_eq!(hasty.submit(Order::Reload { unit: 1 }, "").ok(), None);
+        assert_eq!(hasty.submit(Order::Reload { unit: 1 }).ok(), None);
     }
-    let (first, second) = (patient.submit(shoot(), ""), hasty.submit(shoot(), ""));
+    let (first, second) = (patient.submit(shoot()), hasty.submit(shoot()));
     assert_eq!(first, second);
 }

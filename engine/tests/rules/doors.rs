@@ -104,7 +104,7 @@ fn an_unseen_unit_holds_a_door_and_both_learn_where_the_other_is() {
         ];
         assert_eq!(events.get(1..), Some(expected.as_slice()));
         // The aliens do not know who it is.
-        let told = fight.0.known(TeamId::Aliens).events();
+        let told = fight.learned_by(TeamId::Aliens);
         let blocked = Event::DoorBlocked {
             unit: UNKNOWN_UNIT,
             door: 1,

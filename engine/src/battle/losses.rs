@@ -4,8 +4,8 @@ use super::terrain_grid::{Building, Obstacle, PendingCollapse};
 use crate::events::{EndReason, Event};
 use crate::map_data::UNBREAKABLE;
 
-use super::Battle;
 use super::battlefield::Landing;
+use super::referee::Referee;
 
 /// What damage did to one obstacle.
 pub(super) struct Damage {
@@ -14,16 +14,16 @@ pub(super) struct Damage {
     hp: i32,
 }
 
-impl Battle {
+impl Referee<'_> {
     /// Damage every obstacle that is still there and no tougher than what `breaks` can break.
     ///
     /// Nobody is told of it before `report`.
     pub(super) fn damage(&mut self, obstacles: &[u32], amount: i32, breaks: i32) -> Vec<Damage> {
         let mut damage = Vec::new();
         for &obstacle in obstacles {
-            let there = self.grid().obstacle(obstacle);
+            let there = self.battle.grid().obstacle(obstacle);
             if there.is_some_and(|there| there.data().toughness <= breaks)
-                && let Some(hp) = self.state.battlefield.damage(obstacle, amount)
+                && let Some(hp) = self.battle.state.battlefield.damage(obstacle, amount)
             {
                 damage.push(Damage {
                     obstacle,
@@ -55,14 +55,16 @@ impl Battle {
     ///
     /// All of it takes as much damage as the strongest pane needs.
     pub(super) fn shatter(&mut self, panes: &[u32], by: u32) {
-        let there = panes.iter().filter_map(|&pane| self.grid().obstacle(pane));
+        let there = panes
+            .iter()
+            .filter_map(|&pane| self.battle.grid().obstacle(pane));
         let enough = there.map(Obstacle::hp).max().unwrap_or(0);
         let damage = self.damage(panes, enough, UNBREAKABLE);
         self.report(damage, by);
     }
 
     fn warn_of_collapse(&mut self, by: u32) {
-        let battlefield = &mut self.state.battlefield;
+        let battlefield = &mut self.battle.state.battlefield;
         let Some(cause) = battlefield.team_of(by) else {
             return;
         };
@@ -77,9 +79,10 @@ impl Battle {
     pub(super) fn collapse_buildings(&mut self) {
         let is_due = |building: &Building| {
             let pending = building.pending_collapse();
-            pending.is_some_and(|pending| pending.falls_after_turn_of() == self.team_moving())
+            pending
+                .is_some_and(|pending| pending.falls_after_turn_of() == self.battle.team_moving())
         };
-        let buildings = self.grid().buildings().iter();
+        let buildings = self.battle.grid().buildings().iter();
         let falling: Vec<usize> = buildings
             .filter(|(_, building)| is_due(building))
             .map(|(&number, _)| number)
@@ -95,13 +98,13 @@ impl Battle {
     /// Bring down one building. People on its upper floors fall, and then those who had a floor or
     /// a roof above them are hurt by it.
     fn collapse(&mut self, building: usize) {
-        let Some(collapse) = self.state.battlefield.collapse(building) else {
+        let Some(collapse) = self.battle.state.battlefield.collapse(building) else {
             return;
         };
         let (rubble, by) = (collapse.rubble, collapse.caused_by);
         self.record(Event::BuildingCollapsed { building, rubble });
         self.refresh_sight();
-        let rules = *self.grid().rules();
+        let rules = *self.battle.grid().rules();
         for Landing { unit, to, drop } in collapse.landings {
             self.record(Event::UnitMoved { unit, to });
             let damage = rules.fall_damage * drop / rules.fall_height;
@@ -117,14 +120,18 @@ impl Battle {
     /// Take health from a unit, unless it is dead already. Once it dies, its enemies forget where it
     /// was.
     pub(super) fn hurt(&mut self, unit: u32, amount: i32, by: u32) {
-        let Some(hp) = self.state.battlefield.hurt(unit, amount) else {
+        let Some(hp) = self.battle.state.battlefield.hurt(unit, amount) else {
             return;
         };
         self.record(Event::UnitDamaged { unit, amount, hp });
         if hp == 0 {
             self.record(Event::UnitKilled { unit, by });
             for enemy in self.enemies_of(unit) {
-                self.state.battlefield.knowledge_mut(enemy).forget(unit);
+                self.battle
+                    .state
+                    .battlefield
+                    .knowledge_mut(enemy)
+                    .forget(unit);
             }
         }
     }
@@ -132,10 +139,10 @@ impl Battle {
     /// End the battle if fewer than two teams have somebody left. Otherwise, see what the dead no
     /// longer see.
     pub(super) fn after_losses(&mut self) {
-        if let [_, _, ..] = self.teams_left().as_slice() {
+        if let [_, _, ..] = self.battle.teams_left().as_slice() {
             self.refresh_sight();
         } else {
-            let winner = self.teams_left().first().copied();
+            let winner = self.battle.teams_left().first().copied();
             self.end(winner, EndReason::Eliminated);
         }
     }

@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 use xpired_engine::battle::Battle;
-use xpired_engine::events::{BattleSetup, Event, Order};
+use xpired_engine::events::{BattleSetup, Order};
 use xpired_engine::rules::Rules;
 
 use crate::helpers::{Fight, alien, at, field, floor, frag, hut, setup, soldier, upstairs};
@@ -23,9 +23,8 @@ fn error(change: impl Fn(&mut BattleSetup)) -> String {
 #[test]
 fn a_bad_setup_is_an_error_that_says_what_is_wrong() {
     type Change = fn(&mut BattleSetup);
-    let changes: [(Change, &str); 14] = [
+    let changes: [(Change, &str); 13] = [
         (|_| (), "It is fine."),
-        (|setup| setup.format = 13, "reads format 14, not 13"),
         (|setup| setup.max_turns = 0, "at least one turn"),
         (|setup| setup.units.truncate(1), "At least two teams need"),
         (|setup| setup.units[1].id = 1, "its own ID"),
@@ -114,7 +113,7 @@ proptest! {
             first.grenades = vec![wide];
             second.position = upstairs(4, 4, 1);
         }
-        if let Ok(mut battle) = Battle::new(changed) {
+        if let Ok((mut battle, _)) = Battle::new(changed) {
             let orders = [
                 Order::Move { unit: 1, path: vec![at(1, 0), at(x, x)] },
                 Order::Shoot { unit: 1, target: x.unsigned_abs() },
@@ -128,9 +127,9 @@ proptest! {
                 Order::EndTurn {},
             ];
             for order in orders {
-                let before = battle.events().len();
-                let is_legal = battle.submit(order, "").is_ok();
-                prop_assert_eq!(is_legal, battle.events().len() > before);
+                let before = battle.orders().len();
+                let is_legal = battle.submit(order).is_ok_and(|outcome| !outcome.events.is_empty());
+                prop_assert_eq!(is_legal, battle.orders().len() > before);
                 prop_assert!(battle.choices().len() < 2);
             }
         }
@@ -144,9 +143,11 @@ fn a_recorded_battle_runs_again_exactly() {
     fight.throw(1, at(3, 4));
     fight.end_turn();
     fight.end_turn();
-    let again = Battle::replay(fight.0.events());
-    let events = again.as_ref().map(Battle::events);
-    assert_eq!(events, Ok(fight.0.events()));
-    let without_a_setup = Battle::replay(&[Event::Reloaded { unit: 1 }]).is_err();
-    assert!(without_a_setup);
+    let again = Battle::replay(fight.0.setup().clone(), fight.0.orders().to_vec());
+    assert_eq!(again.as_ref().map(|(_, outcomes)| outcomes), Ok(&fight.1));
+    for team in fight.0.teams() {
+        let view = |battle: &Battle| format!("{:?}", battle.view(team));
+        let same = again.as_ref().map(|(battle, _)| view(battle));
+        assert_eq!(same, Ok(view(&fight.0)));
+    }
 }

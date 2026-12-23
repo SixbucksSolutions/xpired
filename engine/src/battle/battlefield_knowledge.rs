@@ -2,13 +2,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::events::Event;
 use crate::map_data::Position;
 
 /// What a team has learned so far.
 #[derive(Clone, Debug, Default)]
 pub struct BattlefieldKnowledge {
-    events: Vec<Event>,
     fog_of_war: FogOfWar,
     last_known: AdversaryLastKnownPositions,
 }
@@ -33,12 +31,6 @@ struct AdversaryLastKnownPositions {
 }
 
 impl BattlefieldKnowledge {
-    /// List what the team was told. This is all that a person who commands it may be sent.
-    #[must_use]
-    pub fn events(&self) -> &[Event] {
-        &self.events
-    }
-
     /// List the tiles that somebody on this team sees now, in the order of their positions.
     #[must_use]
     pub fn sight(&self) -> &[Position] {
@@ -71,10 +63,6 @@ impl BattlefieldKnowledge {
     #[must_use]
     pub const fn last_seen(&self) -> &BTreeMap<Position, usize> {
         &self.fog_of_war.last_seen
-    }
-
-    pub(super) fn learn(&mut self, event: Event) {
-        self.events.push(event);
     }
 
     /// Replace what the team sees, and return which tiles it gained and lost.

@@ -1,7 +1,7 @@
 //! Who fights: the squads, on a different map for every seed.
 
 use crate::data::{Game, GeneratorError, game};
-use crate::events::{BattleSetup, FORMAT, TeamId};
+use crate::events::{BattleSetup, TeamId};
 use crate::rules::Rules;
 use crate::terrain::generate;
 
@@ -37,6 +37,8 @@ pub fn battle_from(data: &Game, seed: u32) -> Result<BattleSetup, GeneratorError
         let start = match unit.team {
             TeamId::Soldiers => soldiers.next(),
             TeamId::Aliens => aliens.next(),
+            #[cfg(test)]
+            TeamId::Others => None,
         };
         unit.position = start
             .ok_or_else(|| GeneratorError::new(format!("{} has no place to start.", unit.name)))?;
@@ -47,7 +49,6 @@ pub fn battle_from(data: &Game, seed: u32) -> Result<BattleSetup, GeneratorError
         ));
     }
     Ok(BattleSetup {
-        format: FORMAT,
         seed,
         max_turns: data.max_turns,
         rules: data.rules,

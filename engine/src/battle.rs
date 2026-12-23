@@ -4,6 +4,7 @@
 //! what a unit should do. The work is split like this:
 //!
 //! - `checks` says which orders are allowed.
+//! - `referee` runs the turns, and writes down what happens.
 //! - `actions` carries them out: moves, doors, shots and grenades.
 //! - `losses` breaks obstacles and buildings, and hurts people.
 //! - `senses` says who sees what, and who learns of what happened.
@@ -18,25 +19,31 @@ pub mod battlefield;
 pub mod battlefield_knowledge;
 mod checks;
 mod losses;
+mod referee;
 mod senses;
 pub mod team_view;
 pub mod terrain_grid;
+#[cfg(test)]
+mod tests;
 
 use std::collections::BTreeSet;
 
 use crate::choices::{Blast, UnitChoices, blast_of, choices_for};
 use crate::errors::{BadSetupError, IllegalOrderError};
-use crate::events::{BattleSetup, EndReason, Event, FORMAT, Order, TeamId};
+use crate::events::{BattleSetup, Order, Outcome, TeamId};
 use crate::map_data::Position;
 use crate::seeded_random::SeededRandom;
 
 use self::battlefield::Battlefield;
 use self::battlefield::unit::{Fallen, Unit};
 use self::battlefield_knowledge::BattlefieldKnowledge;
+use self::referee::Referee;
 use self::team_view::TeamView;
 use self::terrain_grid::TerrainGrid;
 
 /// One battle, from its setup to its end. Only orders can change it.
+///
+/// It keeps no events, because the setup and the orders give all of them again.
 #[derive(Clone, Debug)]
 pub struct Battle {
     /// How it started. This never changes.
@@ -44,7 +51,6 @@ pub struct Battle {
     /// Every order so far. Together with the setup, they give everything else.
     orders: Vec<Order>,
     state: BattleState,
-    events: Vec<Event>,
 }
 
 /// Everything about a battle that changes while it is played.
@@ -66,12 +72,12 @@ struct Turn {
 }
 
 impl Battle {
-    /// Start a battle.
+    /// Start a battle, and return it with what happened first.
     ///
     /// # Errors
     ///
     /// Returns what is wrong when the setup makes no sense.
-    pub fn new(setup: BattleSetup) -> Result<Self, BadSetupError> {
+    pub fn new(setup: BattleSetup) -> Result<(Self, Outcome), BadSetupError> {
         let random = SeededRandom::new(setup.seed);
         Self::with_random(setup, random)
     }
@@ -85,7 +91,10 @@ impl Battle {
     ///
     /// Returns what is wrong when the setup makes no sense.
     #[cfg(feature = "loaded-dice")]
-    pub fn with_rolls(setup: BattleSetup, rolls: Vec<i32>) -> Result<Self, BadSetupError> {
+    pub fn with_rolls(
+        setup: BattleSetup,
+        rolls: Vec<i32>,
+    ) -> Result<(Self, Outcome), BadSetupError> {
         Self::with_random(setup, SeededRandom::loaded(rolls))
     }
 
@@ -96,11 +105,10 @@ impl Battle {
         self.state.random.rolls_left()
     }
 
-    fn with_random(setup: BattleSetup, random: SeededRandom) -> Result<Self, BadSetupError> {
-        if setup.format != FORMAT {
-            let format = setup.format;
-            return Err(format!("This engine reads format {FORMAT}, not {format}.").into());
-        }
+    fn with_random(
+        setup: BattleSetup,
+        random: SeededRandom,
+    ) -> Result<(Self, Outcome), BadSetupError> {
         if setup.max_turns < 1 {
             return Err("A battle needs at least one turn.".to_owned().into());
         }
@@ -110,7 +118,7 @@ impl Battle {
             team_moving: battlefield.first_team(),
         };
         let mut battle = Self {
-            setup: setup.clone(),
+            setup,
             orders: Vec::new(),
             state: BattleState {
                 random,
@@ -118,35 +126,30 @@ impl Battle {
                 event_count: 0,
                 battlefield,
             },
-            events: Vec::new(),
         };
-        battle.record(setup.into());
-        battle.start_turn();
-        battle.refresh_sight();
-        Ok(battle)
+        let start = Referee::new(&mut battle).start();
+        Ok((battle, start))
     }
 
-    /// Run a recorded battle again from its setup and orders.
+    /// Run a battle again from its setup and orders.
     ///
-    /// The result says what this engine makes of them. Whether that is the same as what was recorded
-    /// is for the caller to compare.
+    /// It returns what happened at the start and after each order, one after the other. That is what
+    /// this engine makes of them. Whether it is the same as before is for the caller to compare.
     ///
     /// # Errors
     ///
-    /// Returns what is wrong when there is no setup, or when an order is not allowed.
-    pub fn replay(events: &[Event]) -> Result<Self, BadSetupError> {
-        let Some((Event::BattleStarted(setup), rest)) = events.split_first() else {
-            let message = "A recording starts with a battle_started event.";
-            return Err(message.to_owned().into());
-        };
-        let mut battle = Self::new(setup.as_ref().clone())?;
-        for event in rest {
-            if let Event::OrderGiven { order, why, .. } = event {
-                let result = battle.submit(order.clone(), why);
-                result.map_err(|error| error.to_string())?;
-            }
+    /// Returns what is wrong when the setup makes no sense, or when an order is not allowed.
+    pub fn replay(
+        setup: BattleSetup,
+        orders: Vec<Order>,
+    ) -> Result<(Self, Vec<Outcome>), BadSetupError> {
+        let (mut battle, start) = Self::new(setup)?;
+        let mut outcomes = vec![start];
+        for order in orders {
+            let outcome = battle.submit(order);
+            outcomes.push(outcome.map_err(|error| error.to_string())?);
         }
-        Ok(battle)
+        Ok((battle, outcomes))
     }
 
     /// Carry out an order and return what happened. An illegal order changes nothing.
@@ -154,17 +157,9 @@ impl Battle {
     /// # Errors
     ///
     /// Returns why the rules do not allow the order right now.
-    pub fn submit(&mut self, order: Order, why: &str) -> Result<&[Event], IllegalOrderError> {
+    pub fn submit(&mut self, order: Order) -> Result<Outcome, IllegalOrderError> {
         self.check(&order)?;
-        let before = self.events.len();
-        self.orders.push(order.clone());
-        self.record(Event::OrderGiven {
-            team: self.team_moving(),
-            order: order.clone(),
-            why: why.to_owned(),
-        });
-        self.carry_out(order);
-        Ok(self.events.get(before..).unwrap_or_default())
+        Ok(Referee::new(self).follow(order))
     }
 
     /// Return how the battle started.
@@ -231,13 +226,7 @@ impl Battle {
         self.turn() > self.setup.max_turns || self.teams_left().len() < 2
     }
 
-    /// List everything that happened. This gives away what the other teams do.
-    #[must_use]
-    pub fn events(&self) -> &[Event] {
-        &self.events
-    }
-
-    /// Return what a team has learned so far.
+    /// Return what a team sees, and what it remembers.
     ///
     /// # Panics
     ///
@@ -300,46 +289,5 @@ impl Battle {
         let mut teams = self.teams();
         teams.retain(|&team| self.state.battlefield.units_of(team).next().is_some());
         teams
-    }
-
-    fn start_turn(&mut self) {
-        let team = self.team_moving();
-        self.record(Event::TurnStarted {
-            turn: self.turn(),
-            team,
-        });
-        let actions = self.grid().rules().actions_per_turn;
-        let battlefield = &mut self.state.battlefield;
-        battlefield.change_all(team, |unit| unit.start_turn(actions));
-    }
-
-    fn end_turn(&mut self) {
-        let team = self.team_moving();
-        let battlefield = &mut self.state.battlefield;
-        battlefield.change_all(team, Unit::use_all_actions);
-        let next = battlefield.team_after(team);
-        self.collapse_buildings();
-        if self.is_over() {
-            return;
-        }
-        if next.is_none() {
-            self.state.turn.number += 1;
-            if self.is_over() {
-                self.end(None, EndReason::TurnLimit);
-                return;
-            }
-        }
-        let first = self.state.battlefield.first_team();
-        self.state.turn.team_moving = next.unwrap_or(first);
-        self.start_turn();
-    }
-
-    fn end(&mut self, winner: Option<TeamId>, reason: EndReason) {
-        self.record(Event::BattleEnded {
-            winner,
-            reason,
-            // The number has moved on already when time has run out.
-            turn: self.turn().min(self.setup.max_turns),
-        });
     }
 }

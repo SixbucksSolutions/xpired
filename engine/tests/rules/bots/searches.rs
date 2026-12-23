@@ -74,21 +74,24 @@ fn it_finds_somebody_who_hides_on_a_roof() {
         let hunters = vec![soldier(1, at(1, 9)), soldier(2, at(3, 9)), hidden];
         let mut long = setup(hut(12), hunters);
         long.max_turns = 20;
-        let Ok(mut battle) = Battle::new(long) else {
+        let Ok((mut battle, _)) = Battle::new(long) else {
             unreachable!("The setup is fine.");
         };
+        let mut events = Vec::new();
         while !battle.is_over() {
             let team = battle.team_moving();
-            let (order, why) = if team == TeamId::Soldiers {
-                next_order(&battle.view(team), &temper)
+            let order = if team == TeamId::Soldiers {
+                next_order(&battle.view(team), &temper).0
             } else {
-                (Order::EndTurn {}, String::new())
+                Order::EndTurn {}
             };
-            assert_eq!(battle.submit(order, &why).err(), None);
+            let Ok(outcome) = battle.submit(order) else {
+                unreachable!("Bots only give orders that are allowed.");
+            };
+            events.extend(outcome.events);
         }
         let killed = Event::UnitKilled { unit: 9, by: 1 };
         let other = Event::UnitKilled { unit: 9, by: 2 };
-        let events = battle.events();
         assert!(events.contains(&killed) || events.contains(&other));
     }
 }

@@ -1,16 +1,14 @@
 //! The orders that go into a battle and the events that come out.
 //!
-//! This is the JSON that the Python engine saves, one event for each line. The first event holds
-//! the whole setup, and every order is recorded too, so a recording is enough to run the battle
-//! again. `src/xpired/events.py` has the same types.
+//! Their JSON is the one that the Python engine has, apart from what `recordings` adds to it.
+//! `src/xpired/events.py` has the same types, and says "side" where a team is meant here.
+
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
 use crate::map_data::{MapData, ObstacleData, Position};
 use crate::rules::Rules;
-
-/// The version of the recordings that this engine reads and writes.
-pub const FORMAT: u32 = 14;
 
 /// Stands for a unit in what a team knows, when the team has not seen which one it was.
 pub const UNKNOWN_UNIT: u32 = 0;
@@ -21,6 +19,9 @@ pub const UNKNOWN_UNIT: u32 = 0;
 pub enum TeamId {
     Soldiers,
     Aliens,
+    /// Shows in a test that nothing depends on there being two.
+    #[cfg(test)]
+    Others,
 }
 
 /// What a unit fires. The rules read these numbers and never the name.
@@ -82,11 +83,11 @@ pub struct UnitSetup {
 
 /// Everything a battle starts with.
 ///
-/// JSON has it as an event, with `"type":"battle_started"` in front. `Event::from` makes one.
+/// The first event of a battle holds it, and the Python engine calls it `BattleStarted` too.
+/// `Event::from` makes that event.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct BattleSetup {
-    pub format: u32,
     pub seed: u32,
     pub max_turns: u32,
     pub rules: Rules,
@@ -157,7 +158,6 @@ pub enum Event {
         #[serde(rename = "side")]
         team: TeamId,
         order: Order,
-        why: String,
     },
     UnitMoved {
         unit: u32,
@@ -274,6 +274,23 @@ pub enum Event {
         reason: EndReason,
         turn: u32,
     },
+}
+
+/// What happened after one order, or at the start of a battle.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Outcome {
+    /// Everything. This gives away what the other teams do.
+    pub events: Vec<Event>,
+    /// What each team learned of it. This is all that a person who commands it may be sent.
+    pub learned: BTreeMap<TeamId, Vec<Event>>,
+}
+
+impl Outcome {
+    /// List what a team learned, which can be nothing.
+    #[must_use]
+    pub fn learned_by(&self, team: TeamId) -> &[Event] {
+        self.learned.get(&team).map_or(&[], Vec::as_slice)
+    }
 }
 
 impl From<BattleSetup> for Event {

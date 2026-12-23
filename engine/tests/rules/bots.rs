@@ -74,17 +74,19 @@ fn two_bots_play_a_battle_to_its_end_and_a_replay_agrees() {
         alien(3, at(11, 11)),
         alien(4, at(10, 11)),
     ];
-    let Ok(mut battle) = Battle::new(setup(hut(12), units)) else {
+    let Ok((mut battle, start)) = Battle::new(setup(hut(12), units)) else {
         unreachable!("The setup is fine.");
     };
-    assert_eq!(play(&mut battle), Ok(()));
+    let Ok(steps) = play(&mut battle) else {
+        unreachable!("Bots only give orders that are allowed.");
+    };
     assert!(battle.is_over());
-    let again = Battle::replay(battle.events());
-    assert_eq!(again.as_ref().map(Battle::events), Ok(battle.events()));
+    let mut outcomes = vec![start];
+    outcomes.extend(steps.into_iter().map(|(outcome, _)| outcome));
+    let again = Battle::replay(battle.setup().clone(), battle.orders().to_vec());
+    assert_eq!(again.map(|(_, outcomes)| outcomes), Ok(outcomes));
     // There is nothing left to play.
-    let length = battle.events().len();
-    assert_eq!(play(&mut battle), Ok(()));
-    assert_eq!(battle.events().len(), length);
+    assert_eq!(play(&mut battle), Ok(Vec::new()));
 }
 
 #[test]

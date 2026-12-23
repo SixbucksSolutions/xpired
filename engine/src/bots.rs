@@ -15,7 +15,7 @@ use crate::battle::team_view::{Enemy, TeamView};
 use crate::battle::terrain_grid::{Spot, TerrainGrid};
 use crate::cover::cover_against;
 use crate::errors::IllegalOrderError;
-use crate::events::{Order, TeamId};
+use crate::events::{Order, Outcome, TeamId};
 use crate::explosions::{can_throw, danger_zone};
 use crate::map_data::Position;
 use crate::paths::{Stop, reach};
@@ -87,21 +87,26 @@ pub fn next_order(view: &TeamView<'_>, temper: &Temper) -> (Order, String) {
 
 /// Play a battle to its end, with careful soldiers against aliens that hunt them.
 ///
+/// It returns what came of each order, and why the bot gave it.
+///
 /// # Errors
 ///
 /// Returns an error when a bot gives an order that the rules do not allow, which is a mistake in the
 /// bot.
-pub fn play(battle: &mut Battle) -> Result<(), IllegalOrderError> {
+pub fn play(battle: &mut Battle) -> Result<Vec<(Outcome, String)>, IllegalOrderError> {
+    let mut steps = Vec::new();
     while !battle.is_over() {
         let team = battle.team_moving();
         let temper = match team {
             TeamId::Soldiers => CAREFUL,
             TeamId::Aliens => HUNTER,
+            #[cfg(test)]
+            TeamId::Others => HUNTER,
         };
         let (order, why) = next_order(&battle.view(team), &temper);
-        battle.submit(order, &why)?;
+        steps.push((battle.submit(order)?, why));
     }
-    Ok(())
+    Ok(steps)
 }
 
 /// How good a tile is to fight from.

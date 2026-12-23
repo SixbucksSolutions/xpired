@@ -74,13 +74,13 @@ fn every_remembered_view_is_what_a_fresh_look_shows() {
     let (mut compared, mut changes) = (0, 0);
     for seed in 0..12 {
         let mut random = SeededRandom::new(seed);
-        let Ok(mut battle) = Battle::new(crowded()) else {
+        let Ok((mut battle, _)) = Battle::new(crowded()) else {
             unreachable!("The setup is fine.");
         };
         for _ in 0..60 {
             let obstacles = battle.grid().obstacles().count();
             let order = pick(&battle, &mut random);
-            assert!(battle.is_over() || battle.submit(order, "").is_ok());
+            assert!(battle.is_over() || battle.submit(order).is_ok());
             changes += usize::from(battle.grid().obstacles().count() < obstacles);
             let mut seen = [BTreeSet::new(), BTreeSet::new()];
             for unit in battle.units() {
