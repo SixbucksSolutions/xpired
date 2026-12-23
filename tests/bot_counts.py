@@ -54,6 +54,7 @@ _NAMES = (
     "A bot let somebody whose weapon tears down cover go first",
     "A bot had nothing useful left to do for somebody with actions",
     "A bot could not wait on overwatch, because the weapon needs more actions",
+    "A bot did not reload a weapon that never holds anything",
     # Buildings that are about to collapse
     "A bot saw no way out of a building in time",
     "A bot needed more than one action to get out of a building",
@@ -106,6 +107,7 @@ _NAMES = (
     "A bot searched the middle of the map",
     "A bot searched a corner of the map",
     "A bot searched beside a place where nobody can stand",
+    "A bot had no place to search, because nobody can stand on the ground",
     "A bot searched where nobody had looked",
     "A bot searched where nobody had looked for the longest time",
     "A bot searched upstairs",
@@ -145,6 +147,8 @@ class CountingBot(Bot):
     def _order_for(self, unit: Unit, view: View) -> tuple[Order, str] | None:
         self._values = {}
         choice = super()._order_for(unit, view)
+        useless = not unit.ammo and not unit.setup.weapon.clip
+        count("A bot did not reload a weapon that never holds anything", useless)
         if choice is None:
             count("A bot had nothing useful left to do for somebody with actions")
             return None
@@ -372,7 +376,9 @@ class CountingBot(Bot):
 
     def _count_search(self, unit: Unit, view: View, goal: Position) -> None:
         seen = view.sight | view.last_seen.keys()
-        places = [_nearest_open(tile, view) for tile in self._search]
+        places = [_nearest_open(tile, view) or unit.position for tile in self._search]
+        no_ground = any(_nearest_open(tile, view) is None for tile in self._search)
+        count("A bot had no place to search, because nobody can stand on the ground", no_ground)
         index = next((index for index, tile in enumerate(places) if tile not in seen), None)
         if index is not None:
             names = ("straight across the map", "the middle of the map")

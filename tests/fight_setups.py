@@ -104,7 +104,8 @@ def any_weapon(dice: Dice) -> Weapon:
         damage_low=damage,
         damage_high=damage + dice.roll(0, 4),
         critical=pick(dice, (0, 10, 50, 100)),
-        clip=dice.roll(1, 4),
+        # Without any ammunition, a weapon is of no use and cannot be loaded either.
+        clip=dice.roll(0, 4),
         # Sometimes this is more than a unit ever has.
         actions=pick(dice, (1, 1, 1, 2, 2, 3)),
         reach=pick(dice, (0, 0, 6, 12, 20)),

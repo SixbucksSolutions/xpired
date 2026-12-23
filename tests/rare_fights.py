@@ -12,7 +12,7 @@ from test_floors import FLAT_HOUSE, FOOT, LOWER, STAIRS_UP_AND_UP, TOP, UPPER, a
 from test_heights import land_data
 from test_memory import WALL
 from xpired.dice import Dice
-from xpired.drawing import ROOF
+from xpired.drawing import ROOF, TERRAIN, WATER
 from xpired.events import (
     FORMAT,
     BattleStarted,
@@ -507,6 +507,17 @@ def _bots_at_doors() -> Iterator[RareFight]:
         _setup(divided(), near, scout, alien(EAST, hp=9), prey),
         find_out,
     )
+    # From this side of the wall, a shot over its low end is the second best choice.
+    low_end = replace(wall(1, Edge(5, 0, 0, WEST_EDGE), LOW), crossable=False)
+    room = divided()
+    with_low_end = replace(
+        room, obstacles=tuple(low_end if each.id == 1 else each for each in room.obstacles)
+    )
+    yield (
+        "a better tile behind a held door, and another on this side",
+        _setup(with_low_end, near, scout, alien(EAST, hp=9), prey),
+        find_out,
+    )
     outside = ground(10, 6)
     hut = village(4, door="(")
     obstacles = tuple(
@@ -548,6 +559,23 @@ def _bots_in_the_open() -> Iterator[RareFight]:
         "a long wait for a good shot",
         _setup(field(), *crowd, max_turns=20),
         [EndTurn()] * 32,
+    )
+    # Nobody can stand on the ground, so there is no place to search.
+    roofs = tuple(Position(x, y, 1) for x in (2, 3, 4, 8, 9) for y in (4, 5))
+    flood = with_tiles(
+        field(roof=roofs), lambda tile: tile if tile.level else tile._replace(terrain=WATER)
+    )
+    flood = replace(flood, terrain=(*flood.terrain, TERRAIN[WATER]))
+    blind = (
+        replace(each, sight=1)
+        for each in (soldier(Position(2, 4, 1)), alien(Position(9, 5, 1), hp=9))
+    )
+    yield "nothing but roofs above water", _setup(flood, *blind), []
+    empty = replace(soldier(ground(2, 5), hp=9), weapon=replace(SNIPER_RIFLE, clip=0))
+    yield (
+        "a weapon that never holds anything",
+        _setup(field(), empty, alien(ground(8, 5), hp=9)),
+        [Refused(Reload(1)), EndTurn()],
     )
     sniper = replace(soldier(ground(0, 0)), sight=3, weapon=SNIPER_RIFLE)
     for x in (4, 5, 6):
