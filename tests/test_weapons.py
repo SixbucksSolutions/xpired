@@ -7,6 +7,7 @@ from xpired.battle import Battle, IllegalOrderError, critical_chance, has_shot, 
 from xpired.battle_map import BattleMap
 from xpired.events import EndTurn, Move, ObstacleDamaged, Overwatch, Shoot, ShotFired, Weapon
 from xpired.map_data import HIGH, WEST_EDGE, Edge
+from xpired.rules import RULES
 from xpired.weapons import AUTOCANNON, RIFLE, SHOTGUN, SNIPER_RIFLE
 
 WEAPONS = (RIFLE, SHOTGUN, SNIPER_RIFLE, AUTOCANNON)
@@ -20,7 +21,9 @@ def harm(weapon: Weapon, distance: int, *, actions: int = 2) -> int:
     if actions < weapon.actions or not has_shot(open_field, shooter, shooter.position, target):
         return 0
     odds = shot_odds(open_field, shooter, shooter.position, target)
-    average = (weapon.damage_low + weapon.damage_high) * 50 + 2 * critical_chance(shooter, odds)
+    average = (weapon.damage_low + weapon.damage_high) * 50 + 2 * critical_chance(
+        RULES, shooter, odds
+    )
     return odds.chance * average // 10
 
 

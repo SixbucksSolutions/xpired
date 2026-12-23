@@ -50,12 +50,14 @@ from xpired.map_data import (
     Position,
     distance_squared,
 )
-from xpired.paths import STEP_COST, VAULT_COST
 from xpired.places.farm import CHAPEL
+from xpired.rules import RULES
 from xpired.scenario import new_battle
 from xpired.terrain import generate
 from xpired.themes import FARM
 from xpired.weapons import RIFLE, SNIPER_RIFLE
+
+STEP_COST, VAULT_COST = RULES.step_cost, RULES.vault_cost
 
 DOOR = 99
 # The tiles on both sides of the door.

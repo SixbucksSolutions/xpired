@@ -10,6 +10,7 @@ from hypothesis import strategies as st
 import slow_sight
 from helpers import crate, field, ground, ladder, pane, wall, with_tiles
 from landscapes import with_floors, with_hills
+from test_rules import OTHER
 from xpired.battle_map import BattleMap
 from xpired.drawing import GRASS, ROOF
 from xpired.map_data import (
@@ -26,6 +27,7 @@ from xpired.map_data import (
     distance_squared,
     edge_beside,
 )
+from xpired.rules import RULES
 from xpired.terrain import generate
 
 SIZE = 7
@@ -353,7 +355,7 @@ def rough_maps(draw: st.DrawFn) -> MapData:
 @settings(deadline=None, max_examples=50)
 @given(rough_maps(), st.data())
 def test_fast_way_agrees_with_the_witness(data: MapData, choices: st.DataObject) -> None:
-    battle_map = BattleMap(data)
+    battle_map = BattleMap(data, choices.draw(st.sampled_from([RULES, OTHER])))
     tile = choices.draw(st.sampled_from(sorted(battle_map.floors)))
     for _ in range(2):
         seen = battle_map.sight.visible_from(tile, 5)

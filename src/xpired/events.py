@@ -9,8 +9,9 @@ from dataclasses import dataclass
 from typing import ClassVar, Literal
 
 from xpired.map_data import MapData, ObstacleData, Position
+from xpired.rules import Rules
 
-FORMAT = 11
+FORMAT = 12
 
 # Stands for a unit in what a side knows, when the side has not seen which one it was.
 UNKNOWN_UNIT = 0
@@ -31,7 +32,8 @@ class Weapon:
     """What a unit fires. The rules read these numbers and never the name.
 
     - `aim` is added to the unit's own aim.
-    - `near` is added for each tile closer than 5, and `far` is taken off for each tile beyond it.
+    - `near` is added for each tile closer than `close_range` in the rules, and `far` is taken
+      off for each tile beyond it.
     - `actions` is how many actions a unit must have left to fire. Firing always uses all of them.
     - `reach` is how far it can hit an enemy that only a teammate sees.
     - `tears` means that every shot damages the target's cover, even one that hits or misses.
@@ -144,6 +146,7 @@ class BattleStarted:
     format: int
     seed: int
     max_turns: int
+    rules: Rules
     map: MapData
     units: tuple[UnitSetup, ...]
 

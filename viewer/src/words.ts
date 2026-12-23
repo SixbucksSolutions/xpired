@@ -5,10 +5,10 @@ import type {
   DoorUsed,
   Event,
   Position,
+  Rules,
   ShotFired,
   Side,
 } from "./events.ts";
-import { HIGH_COVER, LOW_COVER } from "./paint.ts";
 import type { BattleState } from "./state.ts";
 import { known, otherSide } from "./state.ts";
 
@@ -41,14 +41,14 @@ export const SIDE_NAMES = { aliens: "Aliens", soldiers: "Soldiers" } as const;
 /** What it takes to break an obstacle, in the order of the engine's numbers for it. */
 const TOUGHNESS = ["anything can break it", "only explosions can break it", "nothing can break it"];
 
-export function describeCover(cover: number): string {
+export function describeCover(rules: Rules, cover: number): string {
   if (cover === 0) {
     return "no cover";
   }
-  if (cover < LOW_COVER) {
+  if (cover < rules.low_cover) {
     return "poor cover";
   }
-  return cover >= HIGH_COVER ? "high cover" : "low cover";
+  return cover >= rules.high_cover ? "high cover" : "low cover";
 }
 
 export function describeToughness(toughness: number): string {
@@ -89,7 +89,7 @@ function describeShot(state: BattleState, shot: ShotFired): Line {
   const dark = hidden ? " from the dark" : "";
   const rest = `fires${reaction}${dark} at ${nameOf(state, shot.target)} and ${SHOT_RESULTS[shot.result]}`;
   return {
-    detail: `${shot.chance}% chance, rolled ${shot.roll}, ${describeCover(shot.cover)}`,
+    detail: `${shot.chance}% chance, rolled ${shot.roll}, ${describeCover(state.rules, shot.cover)}`,
     knownTo: BOTH,
     text: `${nameOf(state, shot.unit)} ${rest}`,
     tone: shot.result === "hit" || shot.result === "critical" ? "bad" : "plain",
