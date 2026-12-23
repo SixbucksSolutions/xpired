@@ -1,0 +1,455 @@
+"""Ask the Python engine and the Rust engine the same questions, and print where they disagree.
+
+    uv run python tests/compare_engines.py --first 0 --seeds 1000 --rough 1000 --strip
+
+A seed takes about 10 seconds, so run a few parts with different first seeds at the same time.
+`--every 9` asks about every ninth tile only, and `--speed` measures both engines instead.
+
+A seed stands for a generated map, the same map with hills or more floors, and all of them again
+after doors were used, obstacles were destroyed and a building fell. The rough maps are small and
+random. The comparison fails when something that matters never came up.
+
+The written rules in docs/adr decide which engine is wrong. Each disagreement is saved in
+engine/target/disagreements. Once "expected" has the right answer in it, the file can move to
+engine/tests/saved, where `cargo test` asks the same questions again.
+"""
+
+import argparse
+import json
+import subprocess
+import sys
+import time
+from collections.abc import Callable
+from dataclasses import replace
+from pathlib import Path
+from typing import Any, cast
+
+from hypothesis import HealthCheck, Phase, given, settings
+from hypothesis import strategies as st
+
+from landscapes import with_floors, with_hills
+from test_sight import rough_maps
+from xpired import codec
+from xpired.battle_map import BattleMap
+from xpired.dice import MAX_SEED, Dice
+from xpired.map_data import (
+    DIRECTIONS,
+    HIGH,
+    UNBREAKABLE,
+    Edge,
+    MapData,
+    Position,
+    Structure,
+    Tile,
+    edge_beside,
+)
+from xpired.terrain import generate
+
+ENGINE = Path(__file__).parent.parent / "engine"
+DISAGREEMENTS = ENGINE / "target" / "disagreements"
+
+# What the Rust engine is told. If the Python engine uses other numbers, the answers differ.
+RULES = {
+    "step_cost": 2,
+    "diagonal_cost": 3,
+    "vault_cost": 3,
+    "easy_step": 2,
+    "highest_step": 4,
+    "eye_height": 6,
+    "lean_height": 8,
+    "rubble_height": 4,
+}
+
+SIGHT = 11
+MAPS_IN_STRIP = 10
+
+
+class DisagreementError(AssertionError):
+    """The two engines gave different answers."""
+
+
+class RustEngine:
+    """The Rust program, which answers one line of JSON with another."""
+
+    def __init__(self) -> None:
+        build = ["cargo", "build", "--quiet", "--release", "--locked"]
+        subprocess.run(build, cwd=ENGINE, check=True)  # noqa: S603  Nothing here comes from outside
+        name = "answers.exe" if sys.platform == "win32" else "answers"
+        self._process = subprocess.Popen(  # noqa: S603  This is the program built above
+            [ENGINE / "target" / "release" / name],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            encoding="utf-8",
+        )
+
+    def ask(self, question: dict[str, Any]) -> str:
+        """Return the answer as text, because comparing text is much faster than reading it."""
+        questions, answers = self._process.stdin, self._process.stdout
+        if questions is None or answers is None:
+            raise RuntimeError("The Rust engine has no input or output.")
+        questions.write(_text(question) + "\n")
+        questions.flush()
+        return answers.readline().rstrip("\n")
+
+
+class Judge:
+    """Puts the same questions about one map to both engines."""
+
+    def __init__(self, rust: RustEngine, name: str, data: MapData) -> None:
+        self.name = name
+        self.map = BattleMap(data)
+        self._rust = rust
+        # What it takes to get both engines to where they are now.
+        self._so_far: list[dict[str, Any]] = []
+        self._change("load", answer=True, map=codec.encode(data), rules=RULES)
+
+    def compare(self, ask: str, expected: object, **details: Any) -> None:  # noqa: ANN401
+        question = {"ask": ask, **details}
+        found = self._rust.ask(question)
+        if found == _text(expected):
+            return
+        python, rust = json.loads(_text(expected)), json.loads(found)
+        DISAGREEMENTS.mkdir(parents=True, exist_ok=True)
+        file = DISAGREEMENTS / f"{self.name.split(',')[0].lower().replace(' ', '-')}.json"
+        saved = {"questions": [*self._so_far, question], "expected": python, "rust": rust}
+        file.write_text(_text(saved) + "\n", encoding="utf-8", newline="\n")
+        details.pop("map", None)
+        raise DisagreementError(
+            f"{self.name}: the engines disagree.\n  Question: {ask} {_text(details):.2000}\n"
+            f"  Only Python: {_text(_only_in(python, rust)):.2000}\n"
+            f"  Only Rust:   {_text(_only_in(rust, python)):.2000}\n  Saved in {file}"
+        )
+
+    def _change(self, ask: str, *, answer: bool, **details: Any) -> None:  # noqa: ANN401
+        self.compare(ask, answer, **details)
+        self._so_far.append({"ask": ask, **details})
+
+    def destroy(self, obstacle: int) -> None:
+        self.map.damage(obstacle, self.map.obstacle_hp[obstacle])
+        self._change("destroy", answer=True, obstacle=obstacle)
+        COVERED["An obstacle was destroyed"] += 1
+
+    def use_door(self, door: int) -> None:
+        is_open = self.map.use_door(door)
+        self._change("use_door", answer=is_open, door=door)
+        COVERED["A door was opened" if is_open else "A door was closed"] += 1
+
+    def collapse(self, building: int) -> None:
+        rubble = self.map.collapse(building)
+        self._change("collapse", answer=True, building=building)
+        COVERED["A building fell"] += 1
+        COVERED["A building left rubble"] += bool(rubble)
+
+    def ask_everything(self, dice: Dice, every: int = 1, radius: int = SIGHT) -> None:
+        """Ask about each tile somebody can stand on, or only about some of them."""
+        paths, sight = self.map.paths, self.map.sight
+        everywhere = sorted(self.map.tiles)
+        starts = [tile for tile in everywhere if self.map.standable(tile)][::every]
+
+        def pick(tiles: list[Position]) -> Position:
+            return tiles[dice.roll(0, len(tiles) - 1)]
+
+        pairs: list[tuple[Position, Position]] = []
+        for start in starts:
+            neighbors = paths.neighbors(start)
+            self.compare("neighbors", neighbors, tile=start)
+            self._count_steps(start, [tile for tile, _ in neighbors])
+            self.compare("reach", _stops(paths.reach(start)), start=start, budget=None, avoid=[])
+            budget, avoid = dice.roll(0, 24), [pick(everywhere) for _ in range(8)]
+            some = _stops(paths.reach(start, budget, frozenset(avoid)))
+            self.compare("reach", some, start=start, budget=budget, avoid=avoid)
+            seen = sorted(sight.visible_from(start, radius))
+            self.compare("visible_from", seen, tile=start, radius=radius)
+            pairs += [(start, pick(everywhere)), (pick(everywhere), start), (start, pick(seen))]
+            pairs += [(start, start._replace(x=start.x + dice.roll(-6, 6))) for _ in range(2)]
+        lines = [sight.sight_line(*pair) for pair in pairs]
+        self.compare("sight_lines", lines, pairs=pairs)
+        for pair, line in zip(pairs, lines, strict=True):
+            self._count_leaning(pair, line)
+
+    def _count_steps(self, start: Position, neighbors: list[Position]) -> None:
+        grid = self.map
+        COVERED["Somebody stood on a slope"] += grid.tiles[start].rise > 0
+        COVERED["Somebody stood on level 1"] += start.level == 1
+        COVERED["Somebody stood on level 2 or higher"] += start.level > 1
+        COVERED["A link was a step"] += any(start in (link.a, link.b) for link in grid.links)
+        for tile in neighbors:
+            dx, dy = tile.x - start.x, tile.y - start.y
+            if tile.level == start.level and abs(dx) + abs(dy) == 1:
+                edge = edge_beside(start, dx, dy)
+                barrier = grid.barriers.get(edge)
+                owners = barrier.owners if barrier else ()
+                kinds = {grid.obstacles[owner].kind for owner in owners}
+                COVERED["A step went over an obstacle"] += bool(kinds)
+                COVERED["A step went over rubble"] += "rubble" in kinds
+                COVERED["A step went up or down a ledge"] += edge in grid.steps
+
+    def _count_leaning(
+        self, pair: tuple[Position, Position], line: tuple[Position, Position] | None
+    ) -> None:
+        COVERED["A line was clear" if line else "A line was blocked"] += 1
+        for unit, end in zip(pair, line or pair, strict=True):
+            way = (end.x - unit.x, end.y - unit.y)
+            if way != (0, 0):
+                # Two sides can have high cover. The first one is what the unit leans around.
+                cover = next(
+                    side
+                    for side in DIRECTIONS
+                    if side[0] * way[0] + side[1] * way[1] == 0
+                    and self.map.edge_height(edge_beside(unit, *side)) >= HIGH
+                )
+                COVERED[_leaning(cover, way)] += 1
+
+
+def _leaning(cover: tuple[int, int], way: tuple[int, int]) -> str:
+    names = dict(zip(DIRECTIONS, ("north", "east", "south", "west"), strict=True))
+    return f"Somebody leaned {names[way]} around cover to the {names[cover]}"
+
+
+# How often each of these came up. A comparison proves nothing about what never did.
+COVERED = dict.fromkeys(
+    (
+        "A door was opened",
+        "A door was closed",
+        "An obstacle was destroyed",
+        "A building fell",
+        "A building left rubble",
+        "Somebody stood on a slope",
+        "Somebody stood on level 1",
+        "Somebody stood on level 2 or higher",
+        "A link was a step",
+        "A step went over an obstacle",
+        "A step went over rubble",
+        "A step went up or down a ledge",
+        "A line was clear",
+        "A line was blocked",
+        *(
+            _leaning(cover, way)
+            for cover in DIRECTIONS
+            for way in DIRECTIONS
+            if cover[0] * way[0] + cover[1] * way[1] == 0
+        ),
+    ),
+    0,
+)
+
+
+def _only_in(answer: object, other: object) -> object:
+    """Leave out what is in both of two lists, because that is most of a long answer."""
+    if not isinstance(answer, list) or not isinstance(other, list):
+        return cast("object", answer)
+    known = cast("list[object]", other)
+    return [item for item in cast("list[object]", answer) if item not in known]
+
+
+def _text(value: object) -> str:
+    return json.dumps(value, separators=(",", ":"), ensure_ascii=False)
+
+
+def _stops(
+    reach: dict[Position, tuple[int, Position | None]],
+) -> list[tuple[Position, int, Position | None]]:
+    return [(tile, *reach[tile]) for tile in sorted(reach)]
+
+
+def compare_seed(rust: RustEngine, seed: int, every: int) -> None:
+    dice = Dice(seed)
+    rolls = [(low, low + dice.roll(0, 1000)) for low in range(-50, 50)]
+    flat = generate(seed).map
+    judge = Judge(rust, f"Seed {seed}", flat)
+    again = Dice(seed)
+    judge.compare("rolls", [again.roll(*limits) for limits in rolls], seed=seed, limits=rolls)
+    _compare_battle(judge, dice, every)
+    higher, more = with_hills(flat, seed), with_floors(flat, 2, seed)
+    changed = (("hills", higher), ("floors", more), ("both", with_hills(more, seed)))
+    # Each of these takes as long as the map itself, so every seed gets one of them.
+    name, data = changed[seed % len(changed)]
+    _compare_battle(Judge(rust, f"Seed {seed} with {name}", data), dice, every)
+
+
+def _compare_battle(judge: Judge, dice: Dice, every: int) -> None:
+    """Ask about a map, and again each time after something happened to it."""
+    name, grid = judge.name, judge.map
+    judge.ask_everything(dice, every)
+    doors = [each.id for each in grid.obstacles.values() if each.starts_open is not None]
+    for door in doors:
+        if dice.roll(0, 1):
+            judge.use_door(door)
+    judge.name = f"{name}, after doors were used"
+    judge.ask_everything(dice, every)
+    for door in sorted(grid.open_doors):
+        if dice.roll(0, 1):
+            judge.use_door(door)
+    for obstacle in list(grid.obstacles.values()):
+        if obstacle.toughness != UNBREAKABLE and dice.roll(1, 5) == 1:
+            judge.destroy(obstacle.id)
+    judge.name = f"{name}, after doors were closed and obstacles were destroyed"
+    judge.ask_everything(dice, every)
+    if grid.structures:
+        judge.collapse(list(grid.structures)[dice.roll(0, len(grid.structures) - 1)])
+        judge.name = f"{name}, after a building fell"
+        judge.ask_everything(dice, every)
+
+
+def compare_rough_maps(rust: RustEngine, count: int) -> None:
+    """Compare small random maps, and make a map that fails as simple as possible."""
+
+    @settings(
+        max_examples=count,
+        deadline=None,
+        database=None,
+        derandomize=True,
+        phases=(Phase.generate, Phase.shrink),
+        suppress_health_check=[HealthCheck.too_slow],
+    )
+    @given(rough_maps(), st.integers(0, MAX_SEED))
+    def compare(data: MapData, seed: int) -> None:
+        dice = Dice(seed)
+        judge = Judge(rust, "Rough map", data)
+        judge.ask_everything(dice, radius=5)
+        for obstacle in list(judge.map.obstacles)[::2]:
+            judge.destroy(obstacle)
+        judge.ask_everything(dice, radius=5)
+
+    compare()
+
+
+def strip(seed: int = 1, count: int = MAPS_IN_STRIP) -> MapData:
+    """Join maps from west to east along a bending river, so that the whole is no rectangle."""
+    parts = [generate(seed + number).map for number in range(count)]
+    # How far south each map is moved: down, up again and down once more.
+    bends = [abs((number * 7) % 48 - 24) for number in range(count)]
+    joined: list[MapData] = []
+    x = first_id = first_link = 0
+    for part, y in zip(parts, bends, strict=True):
+        joined.append(_moved(part, x, y, first_id, first_link))
+        x += part.width
+        first_id += max((obstacle.id for obstacle in part.obstacles), default=0) + 1
+        first_link += len(part.links)
+    terrain = {kind.letter: kind for part in parts for kind in part.terrain}
+    return MapData(
+        name="River",
+        width=x,
+        height=max(part.height + y for part, y in zip(parts, bends, strict=True)),
+        terrain=tuple(terrain.values()),
+        tiles=tuple(tile for part in joined for tile in part.tiles),
+        obstacles=tuple(obstacle for part in joined for obstacle in part.obstacles),
+        links=tuple(link for part in joined for link in part.links),
+        structures=tuple(structure for part in joined for structure in part.structures),
+    )
+
+
+def _moved(data: MapData, dx: int, dy: int, first_id: int, first_link: int) -> MapData:
+    """Move a map, and count its obstacles and links from other numbers."""
+
+    def move[T: (Position, Edge, Tile)](at: T) -> T:
+        return at._replace(x=at.x + dx, y=at.y + dy)
+
+    def move_structure(structure: Structure) -> Structure:
+        return replace(
+            structure,
+            tiles=tuple(map(move, structure.tiles)),
+            obstacles=tuple(each + first_id for each in structure.obstacles),
+            links=tuple(each + first_link for each in structure.links),
+            supports=tuple(each + first_id for each in structure.supports),
+        )
+
+    return replace(
+        data,
+        tiles=tuple(map(move, data.tiles)),
+        obstacles=tuple(
+            replace(
+                obstacle,
+                id=obstacle.id + first_id,
+                swings_into=obstacle.swings_into and move(obstacle.swings_into),
+                tiles=tuple(map(move, obstacle.tiles)),
+                edge=obstacle.edge and move(obstacle.edge),
+            )
+            for obstacle in data.obstacles
+        ),
+        links=tuple(replace(link, a=move(link.a), b=move(link.b)) for link in data.links),
+        structures=tuple(map(move_structure, data.structures)),
+    )
+
+
+def compare_strip(rust: RustEngine) -> None:
+    judge = Judge(rust, "Strip", strip())
+    judge.ask_everything(Dice(1), every=60)
+    judge.collapse(0)
+    judge.ask_everything(Dice(2), every=60)
+
+
+def measure_speed() -> None:
+    """Print how long both engines take on one map, and on one that is ten times as large."""
+    one = generate(1).map
+    _measure_map("One map", one)
+    _measure_map("Hills and floors", with_hills(with_floors(one)))
+    _measure_map("Strip", strip())
+
+
+def _measure_map(name: str, data: MapData) -> None:
+    print(f"{name}: {len(data.tiles)} tiles in {data.width} by {data.height}")
+    text = _text({"map": codec.encode(data), "rules": RULES})
+    speed = ["cargo", "run", "--quiet", "--release", "--locked", "--example", "speed"]
+    rust = subprocess.run(  # noqa: S603  Nothing here comes from outside
+        speed, cwd=ENGINE, input=text, capture_output=True, check=True, encoding="utf-8"
+    )
+    print("  Rust\n    " + rust.stdout.strip().replace("\n", "\n    ") + "\n  Python")
+    grid = _measure(
+        "Load the map", lambda: BattleMap(codec.decode(MapData, json.loads(text)["map"]))
+    )
+    tiles = [tile for tile in grid.tiles if grid.standable(tile)]
+    _measure("Reach from every tile", lambda: [grid.paths.reach(tile) for tile in tiles])
+    view = grid.sight.visible_from
+    _measure("View from every tile", lambda: [view(tile, SIGHT) for tile in tiles])
+
+
+def _measure[T](name: str, work: Callable[[], T]) -> T:
+    """Print how long the first time takes. After that, the Python engine remembers a lot."""
+    start = time.perf_counter()
+    result = work()
+    print(f"    {name}: {(time.perf_counter() - start) * 1_000_000:.0f} microseconds")
+    return result
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--first", type=int, default=0, help="the first seed")
+    parser.add_argument("--seeds", type=int, default=0, help="how many seeds to compare")
+    parser.add_argument("--every", type=int, default=1, help="ask about every so many tiles")
+    parser.add_argument(
+        "--rough", type=int, default=0, help="how many small random maps to compare"
+    )
+    parser.add_argument("--strip", action="store_true", help="compare a map ten times as large")
+    parser.add_argument("--speed", action="store_true", help="measure both engines")
+    options = parser.parse_args()
+    if options.speed:
+        measure_speed()
+        return
+    rust = RustEngine()
+    failed = 0
+    for seed in range(options.first, options.first + options.seeds):
+        try:
+            compare_seed(rust, seed, options.every)
+        except DisagreementError as error:
+            print(error, flush=True)
+            failed += 1
+    try:
+        if options.rough:
+            compare_rough_maps(rust, options.rough)
+        if options.strip:
+            compare_strip(rust)
+    except DisagreementError as error:
+        print(error, flush=True)
+        failed += 1
+    for what, times in COVERED.items():
+        print(f"{what}: {times}")
+    missing = [what for what, times in COVERED.items() if not times]
+    if missing:
+        print("This compared too little, because some of these never came up.")
+    print(f"The engines disagree {failed} times." if failed else "The engines agree.")
+    sys.exit(failed > 0 or bool(missing))
+
+
+if __name__ == "__main__":
+    main()

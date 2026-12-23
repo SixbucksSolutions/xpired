@@ -1,0 +1,82 @@
+[package]
+name = "xpired-engine"
+version = "0.1.0"
+description = "The rules of Xpired, a turn-based squad tactics game, for speed"
+license = "MIT"
+repository = "https://github.com/SixbucksSolutions/xpired"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[dependencies]
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+
+[dev-dependencies]
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+
+[profile.release]
+# A sum that does not fit is a mistake. Stop there instead of going on with a wrong number.
+overflow-checks = true
+
+# ADR0001: every finished rule is on. Each exemption says why it costs more than it gives.
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+cargo = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+restriction = { level = "warn", priority = -1 }
+# Clippy expects people to pick from the restriction rules one at a time. ADR0001 starts from all.
+blanket_clippy_restriction_lints = "allow"
+
+# These ask for the opposite of another rule that is on.
+implicit_return = "allow"           # `needless_return` keeps the usual style
+question_mark_used = "allow"        # `question_mark` asks for it
+separated_literal_suffix = "allow"  # `unseparated_literal_suffix` asks for it
+
+# These protect against something that is taken care of in another way.
+arithmetic_side_effects = "allow"   # `grid.rs` limits every number, and release builds check sums
+default_numeric_fallback = "allow"  # A plain number is an i32, and the compiler checks the rest
+indexing_slicing = "allow"          # Every index comes from the list it is used on
+integer_division = "allow"          # Rules round down on purpose
+integer_division_remainder_used = "allow"  # It is about secrets, and there are none
+
+# These are for libraries that others build on. Only this repository uses this one.
+exhaustive_enums = "allow"
+exhaustive_structs = "allow"
+missing_inline_in_public_items = "allow"
+missing_trait_methods = "allow"
+std_instead_of_alloc = "allow"
+std_instead_of_core = "allow"
+
+# These make code harder to read.
+arbitrary_source_item_ordering = "allow"  # What belongs together is not in alphabetical order
+min_ident_chars = "allow"           # X, Y, A and B are good names on a map
+missing_docs_in_private_items = "allow"  # A clear name often says enough
+pattern_type_mismatch = "allow"     # It asks for a `&` or `ref` that the compiler does not need
+shadow_reuse = "allow"              # A new name for the same thing says less
+single_call_fn = "allow"            # A part with a name is easier to follow
+tests_outside_test_module = "allow"  # The files in `tests` hold nothing else
+
+# The compiler has no group with everything in it. Missing here are rules for older editions, for
+# unfinished features and for macros, and
+# `unused_results`, because `must_use` already marks the answers that matter.
+[lints.rust]
+unsafe_code = "forbid"
+ambiguous_negative_literals = "warn"
+elided_lifetimes_in_paths = "warn"
+explicit_outlives_requirements = "warn"
+let_underscore_drop = "warn"
+missing_copy_implementations = "warn"
+missing_debug_implementations = "warn"
+non_ascii_idents = "warn"
+redundant_imports = "warn"
+redundant_lifetimes = "warn"
+single_use_lifetimes = "warn"
+trivial_casts = "warn"
+trivial_numeric_casts = "warn"
+unit_bindings = "warn"
+unnameable_types = "warn"
+unreachable_pub = "warn"
+unused_lifetimes = "warn"
+unused_qualifications = "warn"
+variant_size_differences = "warn"

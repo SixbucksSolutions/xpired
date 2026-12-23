@@ -30,3 +30,6 @@ Thumbs.db
 # Saved battles
 /recordings/
 /saves/
+
+# Rust
+/engine/target/
