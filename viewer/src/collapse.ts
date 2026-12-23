@@ -34,7 +34,7 @@ export function collapse(state: BattleState, { building, rubble }: BuildingColla
     state.obstacles.delete(id);
   }
   for (const data of rubble) {
-    state.obstacles.set(data.id, { data, hp: data.hp });
+    state.obstacles.set(data.id, { data, hp: data.hp, isOpen: false });
   }
   // Whoever was up there is on the ground now. The engine says where, if anybody saw it.
   for (const unit of state.units.values()) {

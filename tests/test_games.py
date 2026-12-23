@@ -16,6 +16,8 @@ from xpired.events import (
     UNKNOWN_UNIT,
     BattleStarted,
     BuildingCollapsed,
+    DoorBlocked,
+    DoorUsed,
     EndTurn,
     EnemySighted,
     Event,
@@ -31,6 +33,7 @@ from xpired.events import (
     UnitDamaged,
     UnitLost,
     UnitMoved,
+    UseDoor,
 )
 from xpired.games import GameError, Games, PlayerUpdate, UnitChoices, choices_for
 from xpired.map_data import HIGH, WEST_EDGE, Edge, MapData, Position
@@ -57,6 +60,7 @@ def every_order(choices: UnitChoices) -> list[Order]:
     orders += [Move(choices.unit, path_to(choices, step.to)) for step in choices.steps[::9]]
     orders += [Overwatch(choices.unit)] * choices.overwatch
     orders += [Reload(choices.unit)] * choices.reload
+    orders += [UseDoor(choices.unit, door) for door in choices.doors]
     return orders
 
 
@@ -109,7 +113,7 @@ def test_player_learns_nothing_the_soldiers_cannot_see(tmp_path: Path, seed: int
                 assert x + setup.map.width * (y + setup.map.height * level) in visible
             case UnitDamaged():
                 assert event.unit in known
-            case ShotFired():
+            case ShotFired() | DoorUsed() | DoorBlocked():
                 assert event.unit in known | {UNKNOWN_UNIT}
             case _:
                 pass

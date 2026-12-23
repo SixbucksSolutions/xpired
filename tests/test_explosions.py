@@ -9,7 +9,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 import slow_sight
-from helpers import battle, field, ground, pane, unit, wall
+from helpers import battle, door, field, ground, pane, unit, wall
 from landscapes import with_floors, with_hills
 from test_sight import rough_maps
 from xpired.battle import Battle, replay
@@ -142,6 +142,17 @@ def test_glass_bursts_when_it_is_damaged_and_not_only_when_it_is_destroyed() -> 
     assert not explode(*front(pane), at=ground(3, 5))
 
 
+def test_the_glass_of_a_door_flies_only_while_it_is_closed() -> None:
+    edge = Edge(6, 5, 0, WEST_EDGE)
+    for is_open in (False, True):
+        half_glass = replace(door(1, edge, LOW, is_open=is_open), glass=True)
+        fight = battle(field(half_glass), soldier(1, 5), alien(7, 5))
+        events = fight.submit(ThrowGrenade(1, CENTER))
+        assert losses(events) == {2: (3, 0) if is_open else (5, 2)}
+        # An explosion breaks an open door as well.
+        assert ObstacleDamaged(1, 8, 0) in events
+
+
 def test_glass_misses_whoever_it_can_reach_around_the_end_of_a_pane() -> None:
     # From one tile to the next one diagonally, through the corner where four edges meet.
     target = ground(6, 6)
@@ -261,7 +272,8 @@ def agree(data: MapData, center: Position, grenade: Grenade) -> int:
     assert explosion.obstacles == sorted(damaged)
     left = [one for one in data.obstacles if one.id not in damaged or one.hp > grenade.wall_damage]
     after = BattleMap(replace(data, obstacles=tuple(left)))
-    panes = {number for number in damaged if before.obstacles[number].glass}
+    closed = damaged - before.open_doors
+    panes = {number for number in closed if before.obstacles[number].glass}
     limit = one_tile_farther(grenade.blast)
     struck = {
         tile

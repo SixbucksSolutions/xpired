@@ -17,11 +17,11 @@ from xpired.events import (
     Overwatch,
     Reload,
     Shoot,
-    ShooterRevealed,
     ShotFired,
     ThrowGrenade,
     UnitDamaged,
     UnitMoved,
+    UnitRevealed,
     UnitSetup,
     UnitSpotted,
     Weapon,
@@ -139,7 +139,7 @@ def test_alien_that_sees_farther_can_shoot_from_the_dark() -> None:
     fight.submit(EndTurn())
     assert fight.spotted == {"soldiers": set(), "aliens": {1}}
     events = fight.submit(Shoot(2, 1))
-    assert ShooterRevealed("soldiers", 2, ground(9, 5)) in events
+    assert UnitRevealed("soldiers", 2, ground(9, 5)) in events
     assert fight.last_known["soldiers"] == {2: ground(9, 5)}
     assert fight.spotted["soldiers"] == set()
 

@@ -28,7 +28,7 @@ PALACE = draw(
 +-+-+-+i+ +i+-+-+-+
 |u  |. . . . .|  x|
 +   +   .     +   +
-w    . . W . L|   w
+w   (. . W . L|   w
 +-+ +-+w+ +w+-+ +-+
 wQ    |j         x|
 +     +     +     +
@@ -37,7 +37,7 @@ wQ    |j         x|
 |  d  |I   I|     |
 +     +     +     +
 w    u|     |x    w
-+w+-+w+w+ +w+w+-+w+
++w+-+w+w+(+w+w+-+w+
  ~ ~ ~ . . . ~ ~ ~
       +i+ +i+
  ~ N ~ ~i.i~ ~ N ~
@@ -231,7 +231,7 @@ GONDOLA_LANDING = _jetty(
 NARROW_HOUSE = draw(
     "Narrow house",
     """
-  +-+ +-+
+  +-+(+-+
  .|x    |
   +     +
  .w    Q|
@@ -241,7 +241,7 @@ NARROW_HOUSE = draw(
  .w  d  w
   +     +
  .|    B|
-  +w+ +w+
+  +w+(+w+
  . ~i.i~
     + +
 """,

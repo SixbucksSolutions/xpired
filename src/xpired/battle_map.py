@@ -20,9 +20,14 @@ class BattleMap(Grid):
     def damage(self, obstacle_id: int, amount: int) -> int:
         left = super().damage(obstacle_id, amount)
         if left == 0:
-            self.paths.forget()
-            self.sight.forget_around(self.edges_of[obstacle_id])
+            self._forget_around(obstacle_id)
         return left
+
+    @override
+    def use_door(self, door: int) -> bool:
+        is_open = super().use_door(door)
+        self._forget_around(door)
+        return is_open
 
     @override
     def collapse(self, number: int) -> tuple[ObstacleData, ...]:
@@ -31,3 +36,7 @@ class BattleMap(Grid):
         self.paths = Paths(self)
         self.sight = Sight(self)
         return rubble
+
+    def _forget_around(self, obstacle_id: int) -> None:
+        self.paths.forget()
+        self.sight.forget_around(self.edges_of[obstacle_id])

@@ -67,9 +67,17 @@ nothing breaks a boulder. Glass walls protect nobody, and any shot through one b
 opens a way in.
 
 A grenade hurts everybody near it, but few die of it in the open. When it goes off in front of a
-window or a glass wall, the glass flies at whoever is behind it, one tile farther than the
+window, a glass wall or a closed door with glass in it, the glass flies at whoever is behind it, one tile farther than the
 explosion itself, and hardly anybody survives both. Before you throw, the map shows
 where the glass will fly and what everybody in view would lose, your own squad included.
+
+A closed door hides what is behind it, unless its top half is glass. Walking through one
+opens it, and it stays open. A soldier beside a door can also open or close it for one
+action, to look inside first or to shut it behind the squad. Every door swings to one side,
+which the text shows when you point at it. It cannot move while somebody or something is in the
+way there, and whoever uses it never is. If that is an enemy the squad has not seen, the soldier
+finds out by trying, which takes an action and tells both squads where the other one is. A steel
+door only breaks in an explosion, and anything breaks the others.
 
 Blow away more than half of the outer and inner walls of a building's ground floor, and it is
 about to collapse. Both sides are told, and the map marks it in red. It comes down when the other
@@ -98,6 +106,7 @@ Every soldier carries a different weapon:
 | G | Aim a grenade, or put it away |
 | O | Go on overwatch, and fire at an alien that moves into view |
 | R | Reload |
+| D | Open or close a door beside the soldier |
 | E | End the turn |
 | F | Switch between the ground and the roof |
 | T | Color the ground by its height, with a line for every 2 of it |

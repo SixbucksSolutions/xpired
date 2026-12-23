@@ -7,7 +7,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 import slow_sight
-from helpers import crate, field, ground, pane, wall
+from helpers import crate, field, ground, ladder, pane, wall
 from landscapes import with_floors, with_hills
 from xpired.battle_map import BattleMap
 from xpired.drawing import GRASS, ROOF
@@ -53,6 +53,22 @@ def test_high_wall_blocks_sight_and_low_wall_does_not() -> None:
     low = BattleMap(field(*(wall(i, edge, LOW) for i, edge in enumerate(row))))
     assert not high.sight.can_see(ground(2, 5), ground(8, 5))
     assert low.sight.can_see(ground(2, 5), ground(8, 5))
+
+
+def test_units_at_the_two_ends_of_a_ladder_see_each_other() -> None:
+    foot, top = ground(5, 6), Position(5, 5, 1)
+    roof = tuple(Position(x, y, 1) for x in range(3, 8) for y in range(3, 6))
+    # A low wall around the roof hides them from each other, and there is no room to lean.
+    front = Edge(5, 6, 0, NORTH_EDGE)
+    walls = (wall(1, front, HIGH), wall(2, front._replace(level=1), LOW))
+    house = field(*walls, crate(3, 4, 6, LOW), crate(4, 6, 6, LOW), roof=roof)
+    for links in ((), (ladder(foot, top),)):
+        battle_map = BattleMap(replace(house, links=links))
+        assert battle_map.sight.can_see(foot, top) == bool(links)
+        assert (top in battle_map.sight.visible_from(foot, 9)) == bool(links)
+        assert (foot in battle_map.sight.visible_from(top, 9)) == bool(links)
+        # Only those two, and not the tiles beside them.
+        assert not battle_map.sight.can_see(foot, Position(5, 4, 1))
 
 
 def test_unit_can_lean_around_the_end_of_a_high_wall() -> None:

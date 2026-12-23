@@ -217,6 +217,11 @@ class Sight:
         self._grid = grid
         # What a unit can see, if nothing is in the way.
         self._in_view = grid.tiles
+        # Units at the two ends of a ladder or stairs always see each other.
+        self._linked: dict[Position, set[Position]] = {}
+        for link in grid.links:
+            self._linked.setdefault(link.a, set()).add(link.b)
+            self._linked.setdefault(link.b, set()).add(link.a)
         self._eyes = {at: tile.middle + EYE_HEIGHT for at, tile in grid.tiles.items()}
         self._lowest = min(self._eyes.values(), default=0)
         self._columns: dict[tuple[int, int], list[tuple[Position, int]]] = {}
@@ -427,6 +432,8 @@ class Sight:
         return line if line is None or a <= b else (line[1], line[0])
 
     def _find_sight_line(self, a: Position, b: Position) -> tuple[Position, Position] | None:
+        if b in self._linked.get(a, ()):
+            return a, b
         for point in self.sight_points(a):
             if self._clear_line(point, b):
                 return point, b
@@ -543,7 +550,7 @@ class Sight:
         straight, *leaning = (
             self._straight_from(point, radius + 1) for point in self.sight_points(tile)
         )
-        seen = set(straight).union(*leaning)
+        seen = set(straight).union(*leaning, self._linked.get(tile, ()))
         for point in self._leaning_into.keys() & straight:
             seen.update(self._leaning_into[point])
         x, y, _ = tile

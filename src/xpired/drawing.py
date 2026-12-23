@@ -124,10 +124,12 @@ class Kind(NamedTuple):
     hp: int
     toughness: int = ANYTHING
     glass: bool = False
+    # Only doors have this. See `ObstacleData`.
+    starts_open: bool | None = None
 
     @property
     def crossable(self) -> bool:
-        return SEE_THROUGH < self.height < HIGH
+        return self.starts_open is not None or SEE_THROUGH < self.height < HIGH
 
     @property
     def cover(self) -> int:
@@ -156,7 +158,14 @@ WALLS = {
     ":": Kind("trellis", LOW, 1),
     "*": Kind("wire fence", SEE_THROUGH, 2),
     "]": Kind("iron bars", SEE_THROUGH, 4, EXPLOSIONS),
+    # Doors. A doorway without one is a gap.
+    "(": Kind("wooden door", HIGH, 4, starts_open=False),
+    ")": Kind("wooden door", HIGH, 4, starts_open=True),
+    "}": Kind("steel door", HIGH, 6, EXPLOSIONS, starts_open=False),
+    # It has glass in the top half, so people see over the rest of it.
+    "<": Kind("half-glass door", LOW, 4, glass=True, starts_open=False),
 }
+DOORS = {letter for letter, kind in WALLS.items() if kind.starts_open is not None}
 BLOCKS = {
     "a": Kind("altar", LOW, 8, EXPLOSIONS),
     "b": Kind("bush", LOW, 2),
@@ -294,6 +303,7 @@ def to_map(
         _obstacle(number, found)
         for number, found in enumerate([*_obstacles(marks), *_parapets(on_roof)], start=1)
     )
+    obstacles = tuple(_with_swings(obstacles, on_roof))
     links = tuple(
         Link(a=foot, b=next(_roof_beside(foot, on_roof)), kind="ladder", cost=LADDER_COST)
         for foot in places(marks, LADDER)
@@ -381,11 +391,51 @@ def _structures(
 def _is_support(obstacle: ObstacleData) -> bool:
     """Say whether part of a building carries it: a solid wall, a window in one, or a pillar.
 
-    Only the ground floor counts, because everything above it stands on that.
+    Only the ground floor counts, because everything above it stands on that. A door never does.
     """
+    if obstacle.starts_open is not None:
+        return False
     if obstacle.toughness != EXPLOSIONS or any(tile.level for tile in _tiles_at(obstacle)):
         return False
     return obstacle.height >= (HIGH if obstacle.edge is None else LOW)
+
+
+def _with_swings(obstacles: Sequence[ObstacleData], roof: set[Position]) -> Iterator[ObstacleData]:
+    """Let every door swing into the smaller of the two rooms it is between.
+
+    Outdoors counts as larger than any room, so a door in an outer wall swings into the building.
+    When both sides are equally large, a door swings to the south or east.
+    """
+    walls = {obstacle.edge for obstacle in obstacles if obstacle.edge}
+    for obstacle in obstacles:
+        if obstacle.starts_open is None:
+            yield obstacle
+        else:
+            space = min(_tiles_at(obstacle), key=lambda tile: _room_size(tile, walls, roof))
+            yield replace(obstacle, swings_into=space)
+
+
+def _room_size(tile: Position, walls: set[Edge], roof: set[Position]) -> int:
+    """Count the tiles somebody under a roof can get to without crossing an edge with a wall.
+
+    Outdoors, return more than any room can have.
+    """
+
+    def is_indoors(at: Position) -> bool:
+        return at._replace(level=1) in roof
+
+    if not is_indoors(tile):
+        return len(roof) + 1
+    found, queue = {tile}, [tile]
+    while queue:
+        here = queue.pop()
+        for dx, dy in DIRECTIONS:
+            beside = Position(here.x + dx, here.y + dy, here.level)
+            is_open = is_indoors(beside) and edge_beside(here, dx, dy) not in walls
+            if is_open and beside not in found:
+                found.add(beside)
+                queue.append(beside)
+    return len(found)
 
 
 def _tiles_at(obstacle: ObstacleData) -> tuple[Position, ...]:
@@ -419,6 +469,8 @@ def _obstacle(number: int, found: _Found) -> ObstacleData:
         hp=kind.hp,
         toughness=kind.toughness,
         glass=kind.glass,
+        starts_open=kind.starts_open,
+        swings_into=None,
         tiles=() if isinstance(place, Edge) else place,
         edge=place if isinstance(place, Edge) else None,
     )

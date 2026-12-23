@@ -87,8 +87,14 @@ def glass_tiles(
 
 
 def _breakable_beside(battle_map: BattleMap, tiles: set[Position]) -> list[int]:
-    """List everything beside some tiles that an explosion can damage, in order of ID."""
+    """List everything beside some tiles that an explosion can damage, in order of ID.
+
+    An open door is no barrier, but it still breaks. Its glass is out of the way and hits nobody.
+    """
     edges = {edge_beside(tile, dx, dy) for tile in tiles for dx, dy in DIRECTIONS}
     barriers = (battle_map.barriers[edge] for edge in edges & battle_map.barriers.keys())
     found = {owner for barrier in barriers for owner in barrier.owners}
+    found |= {
+        door for door in battle_map.open_doors if not edges.isdisjoint(battle_map.edges_of[door])
+    }
     return sorted(each for each in found if battle_map.obstacles[each].toughness <= EXPLOSIONS)

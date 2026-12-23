@@ -119,11 +119,20 @@ class Reload:
 
 
 @dataclass(frozen=True, slots=True)
+class UseDoor:
+    """Open a closed door beside the unit, or close an open one."""
+
+    tag: ClassVar[str] = "use_door"
+    unit: int
+    door: int
+
+
+@dataclass(frozen=True, slots=True)
 class EndTurn:
     tag: ClassVar[str] = "end_turn"
 
 
-type Order = Move | Shoot | ThrowGrenade | Overwatch | Reload | EndTurn
+type Order = Move | Shoot | ThrowGrenade | Overwatch | Reload | UseDoor | EndTurn
 
 
 # Events
@@ -207,10 +216,10 @@ class UnitLost:
 
 
 @dataclass(frozen=True, slots=True)
-class ShooterRevealed:
-    """An unseen unit fired, so the other side knows where the shot came from."""
+class UnitRevealed:
+    """An unseen unit fired or met somebody at a door, so the other side knows where it is."""
 
-    tag: ClassVar[str] = "shooter_revealed"
+    tag: ClassVar[str] = "unit_revealed"
     side: Side
     unit: int
     at: Position
@@ -280,6 +289,25 @@ class BuildingCollapsed:
 
 
 @dataclass(frozen=True, slots=True)
+class DoorUsed:
+    """Somebody opened or closed a door, on the way through it or from beside it."""
+
+    tag: ClassVar[str] = "door_used"
+    unit: int
+    door: int
+    is_open: bool
+
+
+@dataclass(frozen=True, slots=True)
+class DoorBlocked:
+    """Somebody could not open or close a door, because something is where it swings."""
+
+    tag: ClassVar[str] = "door_blocked"
+    unit: int
+    door: int
+
+
+@dataclass(frozen=True, slots=True)
 class UnitDamaged:
     """A unit was hurt. Flying glass did `glass` of the whole amount."""
 
@@ -326,12 +354,14 @@ type Event = (
     | UnitSpotted
     | EnemySighted
     | UnitLost
-    | ShooterRevealed
+    | UnitRevealed
     | ShotFired
     | GrenadeExploded
     | ObstacleDamaged
     | BuildingWeakened
     | BuildingCollapsed
+    | DoorUsed
+    | DoorBlocked
     | UnitDamaged
     | UnitKilled
     | OverwatchSet

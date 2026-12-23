@@ -34,6 +34,8 @@ A line runs between the eyes of two units. Eyes are 6 above the middle of a tile
   destroys, and goes through the glass. The glass is where a high wall would be, above the wall
   under it if there is one. At a corner, it goes the same way as a shot.
 - A unit can lean only into a tile that meets its own within 2.
+- Units at the two ends of a ladder or stairs always see each other, even over the low wall around a
+  roof. Otherwise two enemies could block each other there without either one knowing why.
 
 Sight MUST be mutual and MUST use whole numbers only. `visible_from` and `sight_line` MUST
 agree. A level number MUST NOT be used to work out a height.
@@ -53,7 +55,8 @@ pairs of eyes? If not, the line is clear. Does a wall fill all of that height? T
 Only the other lines are followed from slice to slice.
 
 A floor that slopes is not at one height. It has its own check, and only lines that come near one
-need it. When an obstacle is destroyed, only the lines past it are followed again.
+need it. When an obstacle is destroyed, or a door opens or closes, only the lines past it are
+followed again.
 When a building collapses, the slices are made again from the start. That happens a few times in a
 battle at most, and keeping the old answers did not load a battle any faster.
 
@@ -88,4 +91,5 @@ engine MAY follow each line directly if that is fast enough.
 ## When to reopen
 
 Look at this again if units need to see much farther, if maps get much higher than four floors on
-top of hills, or if something other than a destroyed obstacle or a collapsed building can change a map.
+top of hills, or if something other than a door, a destroyed obstacle or a collapsed building can
+change a map.
