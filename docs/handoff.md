@@ -125,6 +125,11 @@ What the cards and decisions already say is not repeated here.
 
 ## Known gaps
 
+- `check.py` fails on Terry's Windows laptop at commit `11d38f8`: the `paths.py` and `sight.py`
+  cases of `test_a_wrong_rule_is_found_and_saved` in `tests/test_compare_fights.py` report a
+  `ResourceWarning` about an unclosed file. The `sight.py` case passed when run alone. Terry wants
+  the architect asked about it: it may be a difference between Windows and Linux, which nobody has
+  confirmed. The other 14 checks passed.
 - When an enemy fires from out of sight, bots remember the tile. A person is told the tile too, but
   the viewer shows no marker there. How much a person should learn from a shot is for Terry to say.
 - An explosion protects people behind a wall, but it still damages the obstacles there.
