@@ -110,8 +110,11 @@ pub struct CheckedSave {
     reason = "This is her name everywhere"
 )]
 pub struct SimMediator {
+    /// Has one folder for each battle.
     folder: PathBuf,
     build: String,
+    /// A battle that crashed stays in here without its sim engine, until it is closed or loaded
+    /// again. Every question about it gets `Stop::Gone`.
     open: HashMap<Uuid, OpenBattle>,
 }
 
@@ -194,6 +197,8 @@ impl SimMediator {
             progress.add(start).map_err(start_failed)?;
             Ok((battle, progress))
         });
+        // Two things can go wrong, so there are two `?`. The first is for a panic that `catch`
+        // caught, and the second for a setup that makes no sense.
         self.begin(started.map_err(start_failed)??, players)
     }
 
@@ -201,9 +206,12 @@ impl SimMediator {
         check_players(&started.0, &players)?;
         let id = Uuid::new_v4();
         let folder = self.folder_of(id);
+        // If this does not work, neither do the save and the log, and both say so.
         fs::create_dir_all(&folder).unwrap_or_default();
         let mut open = OpenBattle::new(id, folder, players, started, &self.build);
         let failed = |stop| problem_with(stop, START_FAILED);
+        // This save is from before the bots play. If one of them crashes the sim engine, the start
+        // of the battle is still there.
         open.save().map_err(failed)?;
         let before = open.ask(|battle| battle.orders().len()).map_err(failed)?;
         open.let_bots_play().map_err(failed)?;
@@ -288,6 +296,7 @@ impl SimMediator {
     ///   After loading it, the battle can go on.
     pub fn order(&mut self, id: Uuid, team: TeamId, order: Order) -> Result<TeamUpdate, Problem> {
         let open = self.find(id, team)?;
+        // What the team learns from here on is the answer, also what it learns while the bots play.
         let known = open.known_to(team);
         let given = open.give(team, order, None);
         let done = given
@@ -317,6 +326,8 @@ impl SimMediator {
     pub fn update(&mut self, id: Uuid, team: TeamId, known: usize) -> Result<TeamUpdate, Problem> {
         let open = self.find(id, team)?;
         let asked = open.ask(move |battle| {
+            // The sim engine answers for the team that moves. When that is another team, its
+            // choices are none of this team's business.
             let is_moving = battle.team_moving() == team;
             let choices = if is_moving {
                 battle.choices()
@@ -391,6 +402,7 @@ impl SimMediator {
             .map(|id| self.describe(id))
             .collect();
         let time = |save: &ListedSave| save.label.map(|label| label.saved_at);
+        // A `None` is less than every time. `Reverse` puts the newest first, and `None` last.
         saves.sort_by_key(|save| (Reverse(time(save)), save.battle_id));
         Ok(saves)
     }
@@ -399,6 +411,8 @@ impl SimMediator {
         let start = File::open(self.folder_of(battle_id).join(SAVE))
             .and_then(|file| read_start(BufReader::new(file)));
         let (label, problem) = start.unwrap_or_else(|error| (None, Some(cannot_read(&error))));
+        // Somebody may have copied or renamed a folder. Then the label is about another battle, and
+        // is not shown.
         let wrong = label.and_then(|label| check_id(battle_id, &label).err());
         ListedSave {
             battle_id,
@@ -472,6 +486,11 @@ impl SimMediator {
     }
 }
 
+/// Return the battle that a folder belongs to, or `None` when it is no folder of a battle.
+///
+/// `try_parse` also accepts an ID in capitals or without its hyphens. Nobody would find such a
+/// folder again, because `folder_of` writes the ID in only one way. So the name has to be written
+/// like that.
 fn battle_in(folder: &Path) -> Option<Uuid> {
     let name = folder.file_name()?.to_str()?;
     let id = Uuid::try_parse(name).ok()?;
@@ -515,6 +534,8 @@ where
     Problem::new(ProblemKind::Crash, START_FAILED).with_detail(detail)
 }
 
+/// Say in words for the player what went wrong. `crash_message` is for a crash, and depends on what
+/// the player was doing.
 fn problem_with(stop: Stop, crash_message: &str) -> Problem {
     match stop {
         Stop::Refused(why) => Problem::new(ProblemKind::Refused, why),

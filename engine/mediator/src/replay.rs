@@ -10,9 +10,13 @@ use crate::crash::catch;
 use crate::problem::{Problem, ProblemKind};
 use crate::save_file::{IntactSave, bad_order, bad_setup, json_line};
 
+/// What came of a battle so far. The battle itself does not keep its events, so this does.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Progress {
+    /// What each team learned since the start.
     learned: BTreeMap<TeamId, Vec<Event>>,
+    /// Has seen every event, one in JSON on each line. The `replay_checksum` of a save comes from
+    /// it.
     hasher: Hasher,
     winner: Option<TeamId>,
 }
@@ -45,6 +49,8 @@ impl Progress {
     }
 }
 
+/// Play the battle of a save again. The answer is the battle as it was after the first `orders` of
+/// its orders, or after all of them with `None`.
 pub(crate) fn replay(
     save: &IntactSave<'_>,
     orders: Option<usize>,
@@ -60,6 +66,9 @@ fn replay_all(save: &IntactSave<'_>, wanted: Option<usize>) -> Result<(Battle, P
     let (mut battle, start) = Battle::new(save.read_setup()?).map_err(bad_setup)?;
     let mut progress = Progress::default();
     progress.add(start).map_err(bad_setup)?;
+    // All orders are played, also when only the first few are wanted. The checksum covers the whole
+    // battle, so only its end shows whether these rules still give the same battle. What was wanted
+    // is copied on the way there.
     let mut found = (wanted == Some(0)).then(|| (battle.clone(), progress.clone()));
     for (number, order) in (1..).zip(save.read_orders()) {
         let outcome = battle.submit(order?);
