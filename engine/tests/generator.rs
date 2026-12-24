@@ -1,6 +1,6 @@
 //! The map generator on small drawings that a person can check.
 //!
-//! `tests/compare_maps.py` compares whole maps with the Python engine.
+//! `tests/compare_maps.py` compares whole maps with the sim engine in Python.
 #![expect(
     clippy::panic_in_result_fn,
     reason = "A test may stop either way: at a wrong answer, or at an error it did not expect"
@@ -301,7 +301,7 @@ fn a_door_swings_into_the_smaller_room() -> Outcome {
                 roof.set(x, y, '^');
             }
         }
-        // Lying on its side, the door swings to the south instead of the east.
+        // Way 4 swaps X and Y, so east becomes south.
         for (number, into) in [(0, at(expected, 0, 0)), (4, at(0, expected, 0))] {
             let way = Way::numbered(number);
             let turned = Plan {
@@ -488,7 +488,8 @@ fn buildings_that_touch_stay_apart() -> Outcome {
     Ok(())
 }
 
-/// Say for every tile where people get from there, what they see and what protects them.
+/// For every tile that people can stand on: where one step leads and what it costs, which tiles are
+/// in view, and the cover on its four sides, the lowest first.
 type Play = BTreeMap<Position, (BTreeSet<(Position, u32)>, BTreeSet<Position>, Vec<i32>)>;
 
 /// Describe how a map plays, with every position moved to another one.
@@ -511,7 +512,8 @@ fn play_of(plan: &Plan, moved: impl Fn(Position) -> Position) -> Result<Play, Bo
 
 #[test]
 fn a_map_plays_the_same_whichever_way_it_is_turned() -> Outcome {
-    // A house with two floors and a door, a hill with a cliff, a bus, water and a wire fence.
+    // A house with two floors and a door, a hill with a cliff, a crate on two tiles, water,
+    // a bush, walls and fences.
     let mut whole = plan(
         &["........", "._//_...", "........", "......~.", "........"],
         &[

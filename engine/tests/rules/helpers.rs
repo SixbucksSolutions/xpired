@@ -69,7 +69,8 @@ pub(crate) const fn edge(x: i32, y: i32, axis: usize) -> Edge {
     }
 }
 
-/// Make flat ground with obstacles. It has grass, mud, water and a roof to choose from.
+/// Make flat ground with obstacles. All of it is grass. A test can turn tiles into mud or water
+/// with the letters `m` and `~`.
 pub(crate) fn field(width: i32, height: i32, obstacles: Vec<ObstacleData>) -> MapData {
     let terrain = |letter, name: &str, passable, cost| TerrainType {
         letter,
@@ -160,7 +161,6 @@ pub(crate) fn door(id: u32, place: Edge, is_open: bool) -> ObstacleData {
     }
 }
 
-/// Put a glass wall on an edge.
 pub(crate) fn pane(id: u32, place: Edge) -> ObstacleData {
     ObstacleData {
         kind: "glass wall".to_owned(),
@@ -295,13 +295,11 @@ impl Fight {
         outcome.events
     }
 
-    /// List everything that happened so far.
     pub(crate) fn events(&self) -> Vec<Event> {
         let outcomes = self.1.iter();
         outcomes.flat_map(|each| each.events.clone()).collect()
     }
 
-    /// List everything that a team learned so far.
     pub(crate) fn learned_by(&self, team: TeamId) -> Vec<Event> {
         let outcomes = self.1.iter();
         let learned = outcomes.flat_map(|each| each.learned_by(team));
@@ -358,7 +356,6 @@ impl Drop for Fight {
     }
 }
 
-/// What a test wants to know about a shot.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct Shot {
     pub unit: u32,
@@ -368,7 +365,6 @@ pub(crate) struct Shot {
     pub result: ShotResult,
 }
 
-/// List the shots among some events.
 pub(crate) fn shots(events: &[Event]) -> Vec<Shot> {
     let shot = |event: &Event| {
         if let Event::ShotFired {

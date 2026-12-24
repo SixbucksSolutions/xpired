@@ -275,7 +275,7 @@ fn the_log_is_complete_when_the_program_dies() -> Tested {
         let (orders, done) = (orders.count(), done.count());
         assert!(orders == done || orders == done + 1, "{orders} and {done}");
 
-        // The save is from the start, because no person has decided anything yet.
+        // Until the bots have played to the end, the only save is the one from the start.
         let mut mediator = mediator(&folder);
         if mediator.check(id)?.orders == 0 {
             assert!(orders > 1);

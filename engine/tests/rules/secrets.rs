@@ -166,7 +166,8 @@ fn ask_everything(battle: &Battle, places: &BTreeSet<Position>) -> Vec<String> {
                 target: id,
             },
         ];
-        // Not a shot at an enemy out of view, because that refusal still tells its name (#86).
+        // Not a shot at an enemy out of view, because that refusal tells its name, and whether
+        // it is alive.
         let enemies = view.enemies().iter();
         orders.extend(enemies.map(|enemy| Order::Shoot {
             unit: id,
@@ -259,7 +260,7 @@ fn nobody_finds_out_by_asking_what_their_team_does_not_know() {
         let first = generated(seed);
         let mut second = first.clone();
         second.seed = Seed::from(seed + 1_000);
-        // One alien fewer, and all of the others somewhere else and different.
+        // One alien fewer. The others are all different, and all but one are somewhere else.
         second.units.pop();
         let aliens = second.units.iter_mut();
         let aliens = aliens.filter(|unit| unit.team == TeamId::Aliens);

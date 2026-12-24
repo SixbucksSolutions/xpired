@@ -1,7 +1,7 @@
-//! Questions that were saved with their right answers, most of them after the two engines disagreed.
+//! Questions that were saved with their right answers.
 //!
 //! Each file in `tests/saved` holds what to ask, and the answer that is expected to the last of it.
-//! `tests/compare_engines.py` writes such files.
+//! `tests/compare_engines.py` writes such files, and somebody puts the right answer in.
 
 use std::error::Error;
 use std::fs;

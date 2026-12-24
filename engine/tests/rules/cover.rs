@@ -20,7 +20,7 @@ const fn from_the_ground(amount: i32) -> Cover {
     }
 }
 
-/// Look from a tile in the middle to the east, over ground that is this high from there on.
+/// Make ground that is 0 high in the first two columns, and this high in the other three.
 fn beside_a_step(height: i32) -> TerrainGrid {
     grid(&raise(field(5, 3, vec![]), |tile| {
         if tile.x > 1 { height } else { 0 }

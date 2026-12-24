@@ -40,7 +40,6 @@ fn fallen(map: MapData, units: Vec<UnitSetup>) -> (Fight, Vec<Event>) {
     (fight, events)
 }
 
-/// List the buildings that fall in some events.
 fn falling(events: &[Event]) -> Vec<usize> {
     let building = |event: &Event| {
         let Event::BuildingCollapsed { building, .. } = event else {
@@ -210,7 +209,7 @@ fn several_buildings_fall_one_after_the_other_in_the_order_of_the_map() {
 fn supports_become_rubble_and_the_rest_of_the_building_is_gone() {
     let mut map = hut(12);
     // A pillar, a crate and an open door belong to the hut, and only the pillar carries it. Another
-    // crate stands beside it.
+    // crate stands outside.
     let mut pillar = a_crate(7, at(5, 4), HIGH);
     pillar.toughness = EXPLOSIONS;
     let mut parts = [
@@ -330,7 +329,8 @@ fn people_of_all_teams_fall_and_are_buried_in_the_order_of_their_ids() {
         };
         Some((*unit, *to))
     });
-    // Two of them find the tile below them taken, and the first of the two has the first pick.
+    // Units 6 and 7 find the tile below them taken. Unit 7 would get (4, 5) if unit 3 were not
+    // first.
     let landed = [(3, at(4, 5)), (6, at(4, 4)), (7, at(5, 6))];
     assert_eq!(moved.collect::<Vec<_>>(), landed);
     for (unit, tile) in landed {
@@ -409,7 +409,7 @@ fn a_fall_hurts_by_its_height_rounded_down() {
 
 #[test]
 fn whoever_falls_lands_on_the_surface_below_or_on_the_nearest_free_tile() {
-    // The roof is one tile on level 2. A floor of another building is on level 1.
+    // The roof is one tile on level 2. The floors on level 1 belong to no building, so they stay.
     let from = upstairs(4, 4, 2);
     let near = [at(3, 4), at(4, 3), at(4, 5), at(5, 4)];
     for (name, floors, taken, expected) in [

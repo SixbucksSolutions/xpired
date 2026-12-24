@@ -30,7 +30,6 @@ fn front(first_id: u32, x: i32, height: i32) -> Vec<ObstacleData> {
         .collect()
 }
 
-/// Put a ceiling over a whole map.
 fn with_ceiling(mut map: MapData) -> MapData {
     let above = map
         .tiles
@@ -204,7 +203,7 @@ fn a_throw_is_refused_with_the_first_reason_against_it() {
     assert_eq!(fight.refusal(none), "Unit 3 has no grenades.");
     let too_far = "That tile is too far to throw to.";
     let unseen = "Nobody on this side can see that tile.";
-    // A tile is 7 away at most, counted in a straight line.
+    // The grenade flies 7 tiles at most, counted in a straight line.
     assert_eq!(fight.refusal(throw(9, 1)), too_far);
     assert_eq!(fight.refusal(throw(8, 2)), too_far);
     assert_eq!(fight.refusal(throw(8, 1)), unseen);

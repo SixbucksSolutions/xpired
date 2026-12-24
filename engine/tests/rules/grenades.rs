@@ -18,7 +18,7 @@ use crate::helpers::{
 const CENTER: Position = at(5, 5);
 const BESIDE: Position = at(6, 5);
 
-/// What a grenade of `frag` can never break.
+/// An obstacle with this much health still stands after a grenade of `frag`.
 const TOUGH: i32 = 99;
 
 fn with_hp(mut obstacle: ObstacleData, hp: i32) -> ObstacleData {
@@ -31,7 +31,6 @@ fn with_toughness(mut obstacle: ObstacleData, toughness: i32) -> ObstacleData {
     obstacle
 }
 
-/// What an explosion did.
 struct Explosion {
     tiles: Vec<Position>,
     /// Each obstacle that was damaged, with what it has left.
@@ -127,8 +126,8 @@ fn damaged_among(obstacles: Vec<ObstacleData>) -> Vec<u32> {
 
 #[test]
 fn obstacles_are_damaged_that_touch_a_tile_in_reach_from_any_side() {
-    // The nine tiles around the middle are in reach. What stands on a tile right beside one of them
-    // touches it. The IDs go down, and the events still go by them.
+    // The middle and the eight tiles around it are in reach. What stands on a tile right beside one
+    // of them touches it. The IDs go down, and the events still go by them.
     let square = || (2..9_i32).flat_map(|x| (2..9_i32).map(move |y| (x, y)));
     let numbered = || square().zip((100..200_u32).rev());
     let ids = |is_hit: &dyn Fn(i32, i32) -> bool| {
@@ -183,7 +182,7 @@ fn an_obstacle_on_another_level_needs_a_line_of_sight_from_before_the_explosion(
     let cliff = |y, hp| with_hp(wall(y, edge(6, y.cast_signed(), WEST_EDGE), HIGH), hp);
     for (name, walls, is_damaged, is_hurt) in [
         ("Nothing in between", vec![], true, true),
-        // Somebody in the middle could lean out and see the wall. Nobody leans to be hurt.
+        // Somebody in the middle could lean out and see the roof. Nobody leans to be hurt.
         ("Around a wall", vec![cliff(5, TOUGH)], true, false),
         // What to damage is decided before anything breaks, and who is hurt is decided after that.
         (
@@ -208,7 +207,7 @@ fn an_obstacle_on_another_level_needs_a_line_of_sight_from_before_the_explosion(
     }
 }
 
-/// This changes with #87. Then what still stands protects the obstacles behind it too.
+/// This rule will change, as `docs/rules.md` says under "Decided, but not built yet".
 #[test]
 fn a_wall_does_not_protect_the_obstacles_behind_it_on_the_same_level() {
     // From the middle, nobody could see the tile that the crate touches, not even by leaning out.

@@ -28,7 +28,8 @@ pub(crate) fn kind_of<Answer>(answer: Result<Answer, Problem>) -> Option<Problem
     answer.err().map(|problem| problem.kind)
 }
 
-/// A soldier can throw a grenade that makes a hut fall two turns later, with an alien on its roof.
+/// A soldier can throw a grenade that makes a hut fall at the end of the aliens' next turn, with an
+/// alien on its roof.
 pub(crate) fn doomed_hut() -> BattleSetup {
     let above = alien(
         2,

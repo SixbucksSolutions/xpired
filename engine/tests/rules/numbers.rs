@@ -41,7 +41,7 @@ fn grid(rules: Rules, map: &MapData) -> TerrainGrid {
     grid.unwrap_or_else(|error| unreachable!("{error}"))
 }
 
-/// Return the chance to hit somebody 7 tiles away, unless the shooter or the way changes.
+/// Return the chance to hit somebody at this distance, after a change to the shooter.
 fn chance(rules: Rules, distance: i32, change: fn(&mut UnitSetup)) -> i32 {
     let mut shooter = soldier(1, at(1, 1));
     change(&mut shooter);
@@ -132,7 +132,7 @@ fn sees_over_a_high_wall(rules: Rules) -> i32 {
     can_see(&grid(rules, &row), at(0, 0), at(7, 0)).into()
 }
 
-/// Say whether somebody sees around a crate, on a tile beside them that is this much higher.
+/// Say whether somebody sees around a crate by leaning into a tile that is this much higher.
 fn sees_around(rules: Rules, crate_height: i32, height: i32) -> i32 {
     let map = raise(
         field(8, 2, vec![a_crate(1, at(1, 0), crate_height)]),

@@ -24,7 +24,6 @@ fn with_hp(hp: i32, mut unit: UnitSetup) -> UnitSetup {
     unit
 }
 
-/// Return where a team believes an enemy to be.
 fn remembered(fight: &Fight, team: TeamId, enemy: u32) -> Option<Position> {
     let known = fight.0.known(team).last_known();
     known.get(&enemy).copied()
@@ -407,7 +406,7 @@ fn a_tile_out_of_view_keeps_the_time_when_it_was_seen_last() {
     let events_before = fight.events().len();
     fight.walk(1, &[at(1, 0), at(2, 0), at(3, 0)]);
     let seen: Vec<_> = fight.0.known(TeamId::Soldiers).last_seen().iter().collect();
-    // The order and the last step are recorded before the tile is lost.
+    // Everything up to the last step is recorded before the tile is lost.
     let last_step = fight
         .events()
         .iter()

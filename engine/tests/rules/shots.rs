@@ -135,7 +135,7 @@ fn somebody_without_low_cover_is_flanked_and_easier_to_hit_badly() {
 fn a_hit_rolls_for_a_critical_one_without_any_chance_and_then_for_its_damage() {
     let mut shooter = soldier(1, at(1, 1));
     shooter.weapon.critical = -50;
-    // It rolls for its damage even if there is only one.
+    // It rolls for its damage even if only one number is possible.
     for (highest, damage) in [(4, 2), (4, 4), (2, 2)] {
         shooter.weapon.damage_high = highest;
         let units = vec![shooter.clone(), alien(2, at(8, 1))];
@@ -244,8 +244,9 @@ fn a_target_that_leans_out_has_the_cover_around_its_own_tile() {
 
 #[test]
 fn distance_and_height_count_from_where_the_shooter_stands() {
-    // The only way to lean is one tile closer, where a rifle would hit more often. It is also 2
-    // lower than the shooter, and so not a whole storey above the target.
+    // The first tile to lean into is one tile closer to the target, where a rifle would hit more
+    // often. On the hill, it is also 2 lower than the shooter, and so not a whole storey above the
+    // target.
     let obstacles = vec![
         wall(1, edge(6, 5, WEST_EDGE), HIGH),
         wall(2, edge(5, 6, NORTH_EDGE), HIGH),
@@ -433,7 +434,7 @@ fn a_refused_order_says_the_first_reason_against_it() {
 #[test]
 fn a_shot_needs_an_enemy_the_team_sees_within_sight_or_reach_and_an_open_line() {
     // How far the shooter sees and its weapon reaches, how far its teammate sees, and whether there
-    // is a wall that only the teammate sees around. The alien is 14 tiles from the shooter.
+    // is a wall between the shooter and the other two. The alien is 14 tiles from the shooter.
     for (sight, reach, spotter, is_walled, is_fine) in [
         (14, 0, 0, false, true),
         (13, 0, 9, false, false),

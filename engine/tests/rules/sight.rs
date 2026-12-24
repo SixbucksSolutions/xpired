@@ -38,7 +38,8 @@ fn ramp(at: Position, height: i32, up: usize, rise: i32) -> Tile {
 
 /// Make a row of 8 tiles from west to east, with some tiles in the place of level ground.
 ///
-/// Nobody can lean out there, because nothing is beside the row.
+/// Nobody can lean around something that is across the row, because there is no tile beside the
+/// row.
 fn row(tiles: Vec<Tile>, obstacles: Vec<ObstacleData>) -> MapData {
     let mut map = field(8, 1, obstacles);
     map.tiles
@@ -47,7 +48,7 @@ fn row(tiles: Vec<Tile>, obstacles: Vec<ObstacleData>) -> MapData {
     map
 }
 
-/// Turn a map around, so that what was in the east is in the south.
+/// Swap X and Y in a map, so that what was in the east is in the south. Links stay as they are.
 fn turned(mut map: MapData) -> MapData {
     let turn = |old: Position| upstairs(old.y, old.x, old.level);
     (map.width, map.height) = (map.height, map.width);
@@ -320,8 +321,9 @@ fn a_line_does_not_get_through_a_floor_or_exactly_between_two_of_them() {
 
 #[test]
 fn a_line_does_not_slip_between_a_slope_and_what_it_meets() {
-    // The line falls from 10 to 6. At the corner in the middle it is 8 high, and so is the first
-    // slope there. It came from below that one, so it may not go on above the other.
+    // The line climbs from 6 to 10. At the corner in the middle it is 8 high, and so is the slope
+    // at (1, 1) there. The line has come from above that one. The other slope begins at `height`,
+    // and if that is 8 or more, the line would go on below it.
     for (height, seen) in [(7, true), (8, false), (9, false)] {
         for ways in [[1, 1], [1, 2], [2, 1], [2, 2]] {
             let mut map = field(4, 4, vec![]);
@@ -355,7 +357,7 @@ fn the_two_ends_of_a_ladder_see_each_other_and_nobody_else() {
     assert!(!sees(&map, at(1, 0), top));
 }
 
-/// The middle of a field, and a lookout so high that somebody on it looks over every wall there.
+/// A tile with others on all sides, and a lookout from where people look over every wall.
 const HERE: Position = at(1, 1);
 const LOOKOUT: Position = upstairs(8, 1, 1);
 
@@ -365,7 +367,7 @@ fn around(obstacles: Vec<ObstacleData>) -> MapData {
     map
 }
 
-/// List where somebody in the middle leans to look at the lookout, in the order of the lines.
+/// List the tiles that somebody on `HERE` leans into to see the lookout, in the order of the lines.
 fn leans(map: &MapData) -> Vec<Position> {
     let lines = sight_lines(&grid(map), HERE, LOOKOUT);
     assert_eq!(lines.first(), Some(&(HERE, LOOKOUT)));
@@ -388,7 +390,8 @@ fn a_unit_leans_around_what_is_beside_it_in_a_fixed_order() {
         (&[e], &[TO_THE_SOUTH, TO_THE_NORTH]),
         (&[s], &[TO_THE_EAST, TO_THE_WEST]),
         (&[w], &[TO_THE_NORTH, TO_THE_SOUTH]),
-        // The first one of two walls comes first, whatever their IDs are.
+        // Of two walls, the first in the order north, east, south, west counts first. Their IDs,
+        // which go by this list, do not matter.
         (&[e, n], &[TO_THE_WEST, TO_THE_SOUTH]),
         (&[s, e], &[TO_THE_NORTH, TO_THE_WEST]),
         (&[w, s], &[TO_THE_EAST, TO_THE_NORTH]),
@@ -507,7 +510,7 @@ fn a_tile_is_in_view_when_somebody_there_could_lean_out() {
 #[test]
 fn a_ceiling_right_below_the_top_of_an_arc_stops_it() {
     // It is 21 and three quarters high where it gets above the ceiling and where it leaves it.
-    // Above the first tiles, the same ceiling is far from it.
+    // Near both ends of the way, it passes far below the same ceiling.
     for (x, height, is_free) in [
         (4, 21, true),
         (4, 22, false),

@@ -1,6 +1,6 @@
 //! Movement and sight, also on maps that no person would make.
 //!
-//! `tests/compare_engines.py` compares whole maps with the Python engine.
+//! `tests/compare_engines.py` compares whole maps with the sim engine in Python.
 #![expect(
     clippy::indexing_slicing,
     reason = "That is how to change a field in JSON"

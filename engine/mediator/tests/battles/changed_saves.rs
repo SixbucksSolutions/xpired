@@ -1,7 +1,8 @@
-//! Every change to a save is noticed, and the right one is blamed.
+//! Every change to a save is noticed, and the problem names the part that is wrong.
 //!
 //! Most tests change a save twice: once only that, and once with a new `file_checksum`, as somebody
-//! would do who knows how it is made.
+//! would do who knows how it is made. Then only some changes to the label go unnoticed, because no
+//! battle depends on it.
 
 use std::error::Error;
 use std::fs;
@@ -85,7 +86,6 @@ impl Case {
         Ok([before, self.blame(sealed(&above))?])
     }
 
-    /// Change the JSON of one line.
     fn change_json(
         &mut self,
         line: usize,
@@ -108,7 +108,7 @@ fn sealed(above: &str) -> String {
     format!("{above}{checksum}\n")
 }
 
-/// The file is to blame first, and with a new checksum something else.
+/// The file is to blame first, and this kind of problem comes up with a new `file_checksum`.
 const fn then(kind: ProblemKind) -> [Option<ProblemKind>; 2] {
     [Some(ProblemKind::File), Some(kind)]
 }

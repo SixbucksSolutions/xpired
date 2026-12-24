@@ -64,7 +64,6 @@ fn actions(fight: &Fight, unit: u32) -> Option<u32> {
     fight.0.unit(unit).map(Unit::actions)
 }
 
-/// List the doors that a unit is offered to use.
 fn offered(fight: &Fight, unit: u32) -> Option<Vec<u32>> {
     let mut choices = fight.0.choices().into_iter();
     Some(choices.find(|each| each.unit == unit)?.doors)
@@ -87,7 +86,7 @@ fn walking_through_a_door_opens_it_before_the_step_and_leaves_it_open() {
     let mut fight = Fight::new(hall(false, EAST), units, &[]);
     assert!(fight.0.known(TeamId::Soldiers).spotted().is_empty());
     let step = |to| Event::UnitMoved { unit: 1, to };
-    // The door adds 1 to the 2 that a step costs. So this is as far as a speed of 12 leads.
+    // The door adds 1 to the 2 that a step costs. Without the last step, this would cost 11.
     let too_far = [WEST, EAST, at(5, 1), at(6, 1), at(7, 1), at(7, 2)];
     let refused = fight.refusal(walk(1, &too_far));
     assert_eq!(refused, "That path costs 13, but the limit is 12.");
