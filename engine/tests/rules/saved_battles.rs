@@ -62,11 +62,12 @@ fn check(saved: &str) -> Result<(), String> {
             )
         }
     })?;
-    let mut lines = (1..).zip(saved.lines());
+    let (mut number, mut lines) = (0_u32, saved.lines());
     let mut compare = |outcome: Outcome, why: String| {
         let now = write(&[(outcome, why)]).map_err(|error| error.to_string())?;
         for now in now.lines() {
-            let (number, before) = lines.next().unwrap_or((0, "Nothing, the battle was over."));
+            number += 1;
+            let before = lines.next().unwrap_or("Nothing, this was the end.");
             if before != now {
                 return Err(format!(
                     "Event {number} is different.\n  Saved: {before:.500}\n  Now:   {now:.500}\n\
@@ -79,16 +80,17 @@ fn check(saved: &str) -> Result<(), String> {
     let started = Battle::new(recording.setup);
     let (mut battle, start) = started.map_err(|error| format!("{error}\n{WHAT_TO_DO}"))?;
     compare(start, String::new())?;
-    for (order, why) in recording.orders.into_iter().zip(recording.reasons) {
-        let given = format!("{order:?}");
+    let orders = recording.orders.into_iter().zip(recording.reasons);
+    for (place, (order, why)) in (1..).zip(orders) {
+        let given = format!("Order {place} is not allowed any more: {order:?}");
         let outcome = battle.submit(order);
-        let outcome = outcome
-            .map_err(|error| format!("{given} is not allowed now: {error}\n{WHAT_TO_DO}"))?;
+        let outcome = outcome.map_err(|error| format!("{given}\n  {error}\n{WHAT_TO_DO}"))?;
         compare(outcome, why)?;
     }
-    lines.next().map_or(Ok(()), |(number, line)| {
+    lines.next().map_or(Ok(()), |line| {
         Err(format!(
-            "Event {number} does not happen any more.\n  Saved: {line:.500}\n{WHAT_TO_DO}"
+            "Event {} does not happen any more.\n  Saved: {line:.500}\n{WHAT_TO_DO}",
+            number + 1
         ))
     })
 }
