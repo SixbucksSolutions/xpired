@@ -1,4 +1,8 @@
-"""How long the SimMediator takes to load the longest battles there are, and to start a new one."""
+"""What only a finished build of the SimMediator can show.
+
+That is how long she takes to load the longest battles there are and to start a new one, and what a
+crash says about the code.
+"""
 
 import re
 import subprocess
@@ -20,11 +24,12 @@ from xpired.events import BattleStarted, EndTurn, Move, OrderGiven
 from xpired.games import choices_for
 from xpired.scenario import new_battle
 
+PROGRAM = ENGINE / "target" / "release" / ("battles.exe" if sys.platform == "win32" else "battles")
+
 
 class Battles:
     def __init__(self, folder: Path) -> None:
-        name = "battles.exe" if sys.platform == "win32" else "battles"
-        self._program = ENGINE / "target" / "release" / name
+        self._program = PROGRAM
         self.folder = folder
 
     def run(self, *words: str) -> str:
@@ -101,3 +106,22 @@ def test_rust_loads_and_starts_the_longest_battles_in_time(
     before = perf_counter()
     battles.run("play", setup.seed)
     assert perf_counter() - before < LOAD_LIMIT_SECONDS
+
+
+def test_a_crash_in_a_finished_build_says_where_it_was(built: None) -> None:  # noqa: ARG001
+    # `cargo test` builds without the settings of a finished build, so it cannot notice when those
+    # leave the lines out. This runs one of its tests again with them.
+    name = "mediator::tests::a_panic_ends_the_battle_until_somebody_loads_it"
+    test = ["cargo", "test", "--release", "--locked", "--package", "xpired-mediator", "--lib"]
+    done = subprocess.run(  # noqa: S603  Nothing here comes from outside
+        [*test, "--", "--exact", name],
+        cwd=ENGINE,
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert "1 passed" in done.stdout, done.stdout + done.stderr
+    # What the log gets comes from the program. It MUST NOT say who built it.
+    program = PROGRAM.read_bytes()
+    for private in (ENGINE.parent, Path.home()):
+        assert str(private).encode() not in program

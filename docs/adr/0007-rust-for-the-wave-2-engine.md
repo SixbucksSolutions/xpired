@@ -69,6 +69,8 @@ most complicated rules, so they were the riskiest part. It gave the same answers
 - A panic of the sim engine MUST NOT end the game. A panic means that our own code has a mistake. Usually it ends the
   program, but not at once: it leaves one function after the other, back to `main`. On that way, `catch_unwind` can stop it, and the
   `SimMediator` does that. She throws the battle away, because it may be half changed, and the player can load the last save.
+  To write into the log where in the code it was, she adds a panic hook, which is a function that Rust calls at the start of every
+  panic. A program has only one, so hers MUST call the one that was there before.
 - With the setting `panic = "abort"`, a panic does end the program at once, and nobody can catch it. So no build may use that.
 - The sim engine MUST NOT use `unsafe`. That is a word in Rust with which somebody tells the compiler "I have checked this
   myself, let me". Calls between Rust and C++ need it, because the compiler cannot see the other side. So the thin layer

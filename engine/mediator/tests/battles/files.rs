@@ -197,6 +197,7 @@ fn the_log_has_everything_that_a_replay_cannot_tell() -> Tested {
         Entry::Failed {
             message,
             at: failed_at,
+            location: None,
         },
         Entry::Opened {
             orders: 1,
@@ -323,7 +324,9 @@ fn a_log_with_an_absurd_number_gets_an_answer() -> Tested {
     let save = read_save(&folder, id);
     let right = log_of(&folder, id)?;
     let is_order = |entry: &Entry| matches!(entry, Entry::Order { .. });
-    let orders: Vec<usize> = (0..right.len()).filter(|&at| is_order(&right[at])).collect();
+    let orders: Vec<usize> = (0..right.len())
+        .filter(|&at| is_order(&right[at]))
+        .collect();
     let [_, second, .., last] = orders[..] else {
         return Err(format!("{right:?}").into());
     };

@@ -73,6 +73,8 @@ pub enum Entry {
         at: i64,
         /// What the sim engine said, or what the bot did wrong.
         message: String,
+        /// Where it panicked. A bot that broke the rules did not panic, so it has none.
+        location: Option<CodeLocation>,
     },
     /// Loading or saving did not work.
     Failed {
@@ -80,7 +82,24 @@ pub enum Entry {
         at: i64,
         /// What the player was told, and any detail.
         message: String,
+        /// Where the sim engine panicked, if it did that while it played the battle again.
+        location: Option<CodeLocation>,
     },
+}
+
+/// Where in the code a panic was.
+///
+/// It has names of files and functions, and no values. So nothing about a battle is in it.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct CodeLocation {
+    /// The file with the line that panicked.
+    pub file: String,
+    /// Counts from 1.
+    pub line: u32,
+    /// Which function had called which at that moment, with the last call at the top. It has a line of
+    /// text for the name of each function, and mostly one more for its file and line.
+    pub backtrace: String,
 }
 
 /// A battle can go on without its log. So nothing in here returns an error: the first line that

@@ -117,18 +117,16 @@ fn no_error_repeats_what_is_in_the_place_of_the_seed() -> Tested {
         .start(Seed::from(SMALL), person_against_bot())?
         .battle_id;
     let save = read_save(&folder, id);
-    let (above, _) = save
-        .split_once("{\"file_checksum\"")
-        .ok_or("No checksum")?;
+    let (above, _) = save.split_once("{\"file_checksum\"").ok_or("No checksum")?;
     let right = format!("\"seed\":\"{SMALL}\"");
     assert_eq!(above.matches(&right).count(), 1);
-    let long = SMALL.to_string().repeat(7);
+    let many = SMALL.to_string().repeat(7);
     for wrong in [
         format!("{SMALL}"),
         format!("-{SMALL}"),
         format!("{SMALL}.5"),
-        long.clone(),
-        format!("\"{long}{long}\""),
+        many.clone(),
+        format!("\"{many}{many}\""),
         format!("\"0{SMALL}\""),
         format!("\"{SMALL} \""),
         format!("\"{SMALL}"),

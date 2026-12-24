@@ -32,6 +32,19 @@
 //! for the player. A disk that is full is no `Problem`, because the battle can go on without a save.
 //! It is in the `notices` of the next answer, and the game has to show those too.
 //!
+//! When the sim engine panics, that is a `Problem` too, and the program goes on. The log of the battle
+//! then has where in the code it was. Two things about that are up to the program:
+//!
+//! - **Its panic hook.** That is a function that Rust calls at the start of every panic, and there is
+//!   one for the whole program. The first time that she asks the sim engine for something, she adds
+//!   hers, which calls the one from before. A program with a hook of its own SHOULD set it earlier.
+//!   One that sets it later SHOULD call the hook that it gets from `std::panic::take_hook`, or the log
+//!   says only that there was a crash, and not where.
+//! - **How it is built.** `debug` and `trim-paths` in its own `Cargo.toml` decide whether the log has
+//!   the lines of the code, and whether it has the folders of whoever built it. `engine/Cargo.toml`
+//!   shows how to set them. On Windows, the names and lines are in files that end in `.pdb`, and the
+//!   log has them only when those are beside the program.
+//!
 //! # Where to read on
 //!
 //! - `docs/glossary.md#the-basics` explains our words, such as setup, event and seed.

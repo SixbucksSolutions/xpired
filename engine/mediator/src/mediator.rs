@@ -20,7 +20,7 @@ use crate::log::{Belonging, Entry, add_to_existing, do_they_belong};
 use crate::open_battle::{LOG, OpenBattle, SAVE, Stop, now};
 use crate::players::{Player, Players};
 use crate::problem::{Problem, ProblemKind};
-use crate::replay::{Progress, replay};
+use crate::replay::{Failure, Progress, replay};
 use crate::save_file::{Label, check_file, damaged, read_start};
 
 #[cfg(test)]
@@ -174,7 +174,7 @@ impl SimMediator {
     ///
     /// The same as for [`start_random`](Self::start_random).
     pub fn start(&mut self, seed: Seed, players: Players) -> Result<Opened, Problem> {
-        let setup = catch(move || new_battle(seed)).map_err(start_failed)?;
+        let setup = catch(move || new_battle(seed)).map_err(start_crashed)?;
         self.start_from(setup.map_err(start_failed)?, players)
     }
 
@@ -199,7 +199,7 @@ impl SimMediator {
         });
         // Two things can go wrong, so there are two `?`. The first is for a panic that `catch`
         // caught, and the second for a setup that makes no sense.
-        self.begin(started.map_err(start_failed)??, players)
+        self.begin(started.map_err(start_crashed)??, players)
     }
 
     fn begin(&mut self, started: (Battle, Progress), players: Players) -> Result<Opened, Problem> {
@@ -433,7 +433,7 @@ impl SimMediator {
         let bytes = self.read(id)?;
         let save = check_file(&bytes)?;
         check_id(id, &save.label)?;
-        let (battle, _) = replay(&save, None)?;
+        let (battle, _) = replay(&save, None).map_err(|failure| failure.problem)?;
         let log = fs::read(self.folder_of(id).join(LOG));
         let log = log.map_or(Ok(Belonging::CannotTell), |log| {
             do_they_belong(&bytes, &log)
@@ -466,23 +466,27 @@ impl SimMediator {
     }
 
     fn replay_save(&self, id: Uuid, orders: Option<usize>) -> Result<(Battle, Progress), Problem> {
-        let loaded = self.read(id).and_then(|bytes| {
+        let load = || -> Result<_, Failure> {
+            let bytes = self.read(id)?;
             let save = check_file(&bytes)?;
             check_id(id, &save.label)?;
             replay(&save, orders)
-        });
-        loaded.inspect_err(|problem| self.log_failure(id, problem))
+        };
+        load().map_err(|failure| self.log_failure(id, failure))
     }
 
-    fn log_failure(&self, id: Uuid, problem: &Problem) {
+    /// Write down why a save did not load, and return what to tell the caller.
+    fn log_failure(&self, id: Uuid, Failure { problem, location }: Failure) -> Problem {
         let detail = problem.detail.as_deref().unwrap_or_default();
         let entry = Entry::Failed {
             at: now(),
             message: format!("{} {detail}", problem.message)
                 .trim_end()
                 .to_owned(),
+            location,
         };
         add_to_existing(&self.folder_of(id).join(LOG), &entry);
+        problem
     }
 }
 
@@ -534,13 +538,18 @@ where
     Problem::new(ProblemKind::Crash, START_FAILED).with_detail(detail)
 }
 
+/// Nothing is on the disk yet when a battle cannot start, so there is no log for the location.
+fn start_crashed(crash: Crash) -> Problem {
+    start_failed(crash.message)
+}
+
 /// Say in words for the player what went wrong. `crash_message` is for a crash, and depends on what
 /// the player was doing.
 fn problem_with(stop: Stop, crash_message: &str) -> Problem {
     match stop {
         Stop::Refused(why) => Problem::new(ProblemKind::Refused, why),
-        Stop::Crashed(Crash(detail)) => {
-            Problem::new(ProblemKind::Crash, crash_message).with_detail(detail)
+        Stop::Crashed(crash) => {
+            Problem::new(ProblemKind::Crash, crash_message).with_detail(crash.message)
         }
         Stop::Gone => not_open(),
     }
