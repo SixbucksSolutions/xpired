@@ -508,6 +508,8 @@ class Sight:
                 for way in _ways_out(here, *step.way_out)
                 if not any(self._is_blocked(edge, height) for edge in way)
             ]
+            # At a corner, it takes an open way without a glass wall. If there is none, all of them
+            # shatter.
             if all(ways):
                 found.update(dict.fromkeys(sorted(set[int]().union(*ways))))
         return tuple(found)
