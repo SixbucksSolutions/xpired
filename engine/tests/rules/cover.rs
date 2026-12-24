@@ -2,7 +2,7 @@
 
 use xpired_engine::battle::terrain_grid::TerrainGrid;
 use xpired_engine::cover::{Cover, cover_against, cover_around};
-use xpired_engine::map_data::{HIGH, LOW, NORTH_EDGE, POOR_COVER, Position, WEST_EDGE};
+use xpired_engine::map_data::{HIGH, LOW, LOW_COVER, NORTH_EDGE, POOR_COVER, Position, WEST_EDGE};
 
 use crate::helpers::{a_crate, at, edge, field, grid, raise, wall};
 
@@ -159,6 +159,11 @@ fn something_down_in_a_ditch_protects_only_with_what_sticks_out() {
         if tile.x == 2 { -4 } else { 0 }
     }));
     assert_eq!(cover_against(&map, at(1, 1), at(4, 1)), by(1, 10));
+    // On level ground, how high it is says nothing about its cover.
+    let mut flat = a_crate(1, at(2, 1), 1);
+    flat.cover = LOW_COVER;
+    let map = grid(&field(5, 3, vec![flat]));
+    assert_eq!(cover_against(&map, at(1, 1), at(4, 1)), by(1, 20));
     // A wall on the edge stands on the higher ground, so all of it counts.
     let map = grid(&raise(
         field(5, 3, vec![wall(1, edge(2, 1, WEST_EDGE), LOW)]),
