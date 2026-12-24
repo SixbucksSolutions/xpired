@@ -219,7 +219,7 @@ fn a_throw_is_refused_with_the_first_reason_against_it() {
     };
     assert_eq!(fight.refusal(none), "Unit 3 has no grenades.");
     let too_far = "That tile is too far to throw to.";
-    let unseen = "Nobody on this side can see that tile.";
+    let unseen = "Nobody on this team can see that tile.";
     // The grenade flies 7 tiles. (9, 1) is 8 away, and (8, 2) is a little more than 7. No soldier
     // sees any of these, but the distance comes first.
     assert_eq!(fight.refusal(throw(9, 1)), too_far);

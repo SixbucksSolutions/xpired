@@ -190,7 +190,7 @@ fn throws_of(view: &TeamView<'_>, unit: &Unit) -> Vec<Position> {
         return Vec::new();
     };
     let (start, reach) = (unit.position(), u64::from(grenade.reach).pow(2));
-    let mut tiles = view.knowledge().sight().to_vec();
+    let mut tiles = view.sight().to_vec();
     tiles.retain(|&tile| {
         start.distance_squared(tile) <= reach && can_throw(view.grid(), start, tile)
     });

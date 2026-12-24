@@ -7,6 +7,7 @@ same events.
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass, replace
 from math import isqrt
+from typing import assert_never
 
 from xpired.battle_map import BattleMap
 from xpired.checks import check_unit
@@ -433,9 +434,11 @@ class Battle:
             raise IllegalOrderError(f"The {kind} cannot move, because something is in its way.")
 
     def _check_shot(self, unit: Unit, target_id: int) -> None:
-        target = self.units.get(target_id)
-        if target is None or not target.alive or target.side == unit.side:
-            raise IllegalOrderError(f"Unit {target_id} is not a living enemy.")
+        # Somebody unseen, somebody dead and an ID that nobody has all get the same answer. It comes
+        # before the one about the weapon, so that they get it with an empty weapon too.
+        if target_id not in self.spotted[unit.side]:
+            raise IllegalOrderError("The target is not an enemy in view.")
+        target = self.units[target_id]
         self._check_ready(unit)
         if not self.can_target(unit, target):
             raise IllegalOrderError(f"{unit.setup.name} has no shot at {target.setup.name}.")
@@ -446,7 +449,7 @@ class Battle:
         if distance_squared(unit.position, at) > unit.grenades[0].reach ** 2:
             raise IllegalOrderError("That tile is too far to throw to.")
         if at not in self.sight[unit.side]:
-            raise IllegalOrderError("Nobody on this side can see that tile.")
+            raise IllegalOrderError("Nobody on this team can see that tile.")
         # Everybody knows the whole map, so this reason tells nobody anything new.
         if not can_throw(self.map, unit.position, at):
             raise IllegalOrderError("Something solid is in the way of a throw to that tile.")
@@ -791,38 +794,51 @@ class Battle:
     def _as_known_to(self, side: Side, event: Event) -> Event | None:
         """Return what a side learns when something happens, or None if it does not notice.
 
-        This keeps hidden enemies hidden. Some events are dropped, and others lose the name of a
-        unit that the side does not see, or are replaced by an event that says less or more.
+        This names every kind of event. If somebody adds one, `assert_never` makes pyright complain
+        until they have decided here what each side learns of it.
         """
-        if (
-            isinstance(event, OrderGiven | SightChanged | UnitSpotted | UnitLost | UnitRevealed)
-            and event.side != side
-        ):
-            return None
-        if isinstance(
-            event, UnitMoved | UnitDamaged | UnitKilled | OverwatchSet | Reloaded
-        ) and not self._knows(side, event.unit):
-            return None
         match event:
-            case BattleStarted():
-                return TeamBriefed(
-                    format=event.format,
-                    side=side,
-                    max_turns=event.max_turns,
-                    rules=event.rules,
-                    map=event.map,
-                    units=tuple(u for u in event.units if u.side == side),
-                )
-            case UnitSpotted():
-                unit = self.units[event.unit]
-                setup = replace(unit.setup, position=unit.position)
-                return EnemySighted(side, setup, unit.hp, unit.overwatch)
-            case UnitRevealed() | ShotFired() | GrenadeExploded() | DoorUsed() | DoorBlocked():
-                return event if self._knows(side, event.unit) else replace(event, unit=UNKNOWN_UNIT)
-            case UnitKilled():
-                return event if self._knows(side, event.by) else replace(event, by=UNKNOWN_UNIT)
-            case _:
+            # Both sides learn all of it.
+            case (
+                TurnStarted()
+                | ObstacleDamaged()
+                | BuildingWeakened()
+                | BuildingCollapsed()
+                | BattleEnded()
+            ):
                 return event
+            # This is the business of one side.
+            case OrderGiven() | SightChanged() | UnitLost():
+                return event if event.side == side else None
+            # `_reveal` records this only when the side does not see the unit.
+            case UnitRevealed():
+                return replace(event, unit=UNKNOWN_UNIT) if event.side == side else None
+            # Only whoever sees the unit notices.
+            case UnitMoved() | UnitDamaged() | OverwatchSet() | Reloaded():
+                return event if self._knows(side, event.unit) else None
+            case UnitKilled():
+                learned = replace(event, by=self._name(side, event.by))
+                return learned if self._knows(side, event.unit) else None
+            # Both sides notice, and only whoever sees the unit learns who did it.
+            case ShotFired() | GrenadeExploded() | DoorUsed() | DoorBlocked():
+                return replace(event, unit=self._name(side, event.unit))
+            # A side learns something else in the place of these two.
+            case BattleStarted():
+                return _briefing(side, event)
+            case UnitSpotted():
+                return self._sighting(side, self.units[event.unit]) if event.side == side else None
+            case TeamBriefed() | EnemySighted():
+                raise AssertionError("Something was recorded that only a side is told.")
+            case _:
+                assert_never(event)
+
+    def _sighting(self, side: Side, enemy: Unit) -> EnemySighted:
+        setup = replace(enemy.setup, position=enemy.position)
+        return EnemySighted(side, setup, enemy.hp, enemy.overwatch)
+
+    def _name(self, side: Side, unit: int) -> int:
+        """Return the ID of a unit, or `UNKNOWN_UNIT` if a side does not see who it is."""
+        return unit if self._knows(side, unit) else UNKNOWN_UNIT
 
     def _knows(self, side: Side, unit: int) -> bool:
         return self.units[unit].side == side or unit in self.spotted[side]
@@ -831,6 +847,17 @@ class Battle:
         """Return the numbers of tiles, as in `SightChanged`, from the lowest to the highest."""
         width, height = self.map.width, self.map.height
         return tuple(sorted(x + width * (y + height * level) for x, y, level in tiles))
+
+
+def _briefing(side: Side, setup: BattleStarted) -> TeamBriefed:
+    return TeamBriefed(
+        format=setup.format,
+        side=side,
+        max_turns=setup.max_turns,
+        rules=setup.rules,
+        map=setup.map,
+        units=tuple(unit for unit in setup.units if unit.side == side),
+    )
 
 
 def replay(events: list[Event]) -> Battle:

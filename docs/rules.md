@@ -467,6 +467,9 @@ A bot expects the same for the people its team knows about, and so does the prev
   learns [from which tile it came](#rolls-and-damage). Of an explosion, it learns on which tile it was, and not from where somebody threw
   the grenade. What happens to an enemy out of view goes unnoticed. The function that decides this is `_as_known_to` in
   [`battle.py`](../src/xpired/battle.py), and in Rust it is in [`senses.rs`](../engine/src/battle/senses.rs).
+- The answer to an order that is not allowed tells a team nothing that it does not know. For example, an order to shoot somebody whom
+  the team does not see always gets the same answer: "The target is not an enemy in view." It does not matter whether that
+  enemy is alive, is dead or was never there, or whether the weapon is empty.
 
 ## The order of events
 

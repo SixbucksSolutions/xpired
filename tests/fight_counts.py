@@ -132,7 +132,7 @@ _REFUSALS = {
     "is already loaded": "the unit was loaded already",
     "is not beside a door": "the unit was not beside that door",
     "something is in its way": "something was in the way of the door",
-    "is not a living enemy": "the target was no living enemy",
+    "is not an enemy in view": "the target was no enemy in view",
     "has no shot at": "the unit had no shot",
     "has no grenades": "the unit had no grenades",
     "too far to throw to": "the tile was too far to throw to",
@@ -171,6 +171,7 @@ _NAMES = (
     *(f"Refused {order} without actions left" for order in ORDERS.values()),
     *(f"Refused {order} with too few actions" for order in ("a shot", "overwatch")),
     *(f"Refused {order} without ammunition" for order in ("a shot", "overwatch")),
+    "Refused to shoot at an enemy out of view",
     "Refused to shoot at a dead unit",
     "Refused to shoot at a friend",
     "Refused to shoot at a unit that does not exist",
@@ -738,12 +739,14 @@ def count_refusal(battle: Battle, order: Order, message: str) -> None:
         }
         if part in details:
             count(f"Refused {ORDERS[type(order)]} {details[part]}")
-        if isinstance(order, Shoot) and part == "is not a living enemy":
+        if isinstance(order, Shoot) and part == "is not an enemy in view":
             target = battle.units.get(order.target)
             count("Refused to shoot at a unit that does not exist", target is None)
             count("Refused to shoot at a dead unit", target is not None and not target.alive)
-            friend = target is not None and target.alive
-            count("Refused to shoot at a friend", friend)
+            alive = target is not None and target.alive
+            friend = target is not None and target.side == unit.side
+            count("Refused to shoot at a friend", alive and friend)
+            count("Refused to shoot at an enemy out of view", alive and not friend)
         if isinstance(order, UseDoor) and part == "is not beside a door":
             obstacle = battle.map.obstacles.get(order.door)
             solid = obstacle is not None and obstacle.starts_open is None

@@ -463,12 +463,12 @@ fn a_refused_order_says_the_first_reason_against_it() {
         assert_eq!(fight.refusal(order), "Unit 3 has no actions left.");
     }
     let mut shoot = |unit, target| fight.refusal(Order::Shoot { unit, target });
-    for target in [2, 3, 6, 9] {
-        let expected = format!("Unit {target} is not a living enemy.");
-        assert_eq!(shoot(2, target), expected);
+    // The shooter, a friend, somebody dead, an alien out of view, and nobody.
+    for target in [2, 3, 6, 4, 9] {
+        assert_eq!(shoot(2, target), "The target is not an enemy in view.");
     }
-    assert_eq!(shoot(2, 4), "Unit 2 is out of ammunition.");
-    assert_eq!(shoot(1, 4), "Unit 1 needs 2 actions to fire.");
+    assert_eq!(shoot(2, 5), "Unit 2 is out of ammunition.");
+    assert_eq!(shoot(1, 5), "Unit 1 needs 2 actions to fire.");
     let watch = [1, 2].map(|unit| fight.refusal(overwatch(unit)));
     assert_eq!(
         watch,
@@ -509,7 +509,13 @@ fn a_shot_needs_an_enemy_the_team_sees_within_sight_or_reach_and_an_open_line() 
             fight.shoot(1, 2);
         } else {
             let refused = fight.refusal(Order::Shoot { unit: 1, target: 2 });
-            assert_eq!(refused, "Unit 1 has no shot at Unit 2.", "{case}");
+            // Only the teammate with a sight of 3 does not see the alien.
+            let expected = if spotter == 3 {
+                "The target is not an enemy in view."
+            } else {
+                "Unit 1 has no shot at Unit 2."
+            };
+            assert_eq!(refused, expected, "{case}");
         }
         // The same goes for a shot on overwatch, at an alien who steps onto that tile.
         let mut other = Fight::new(map, units(16), rolls);
