@@ -207,8 +207,8 @@ Loading asks five questions, in this order. At the first "no", it stops and tell
    one is wrong, the rules have changed since the battle was saved.
 
 **Beside each save is a log.** No battle needs it to load. It has what playing the orders again cannot tell: which build of
-the game it was, why a bot gave an order, what was refused, and every crash, with the place in the code where it happened. Both files are in a folder that has the
-ID of the battle as its name.
+the game it was, why a bot gave an order, what was refused, and every crash, with the file, the line and the functions that led
+there. Both files are in a folder that has the ID of the battle as its name.
 
 ### The saves of the browser game
 
