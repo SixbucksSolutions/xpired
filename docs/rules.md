@@ -334,10 +334,11 @@ not flanked, so a second roll of up to 10 is critical. A third roll from 2 to 4 
 - Apart from [glass walls](#glass-walls), a shot damages only what can be broken by anything, such as a crate, a hedge or a paper wall. What takes an
   explosion to break, such as a plain wall or the wall below a window, does not notice it. Vehicles can be
   destroyed by shots too, and that is part of the fun.
-- Firing tells the other team where the shooter is. That team remembers the tile, and its bots may go there. It does not tell who it is, unless
-  the team [sees them](#what-a-team-knows). A person sees the line of the shot
+- Firing tells the other team where the shooter is. That team remembers the tile, and its bots may go there. Firing does not
+  tell who the shooter is, unless the team [sees them](#what-a-team-knows). A person sees the line of the shot
   while it plays, and no marker stays on the map. That is on purpose: aliens see farther than soldiers, and a shot
-  from the dark should stay frightening (Terry, December 24, 2026). Throwing a grenade tells nothing.
+  from the dark should stay frightening (Terry, December 24, 2026). Throwing a grenade does not tell where
+  the thrower is.
 
 ### Glass walls
 
