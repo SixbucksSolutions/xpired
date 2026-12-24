@@ -15,17 +15,26 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import NamedTuple
 
+# Heights share one scale, whether they belong to the ground, an obstacle or a pair of eyes. A low
+# wall is `LOW`, a wall of a room is `HIGH`, and it is one `STOREY` from one floor of a building to
+# the next.
 LOW = 4
 HIGH = 8
 STOREY = 8
 
+# What the cover of an obstacle takes off the chance to hit somebody behind it, in percent.
 POOR_COVER = 10
 LOW_COVER = 20
 HIGH_COVER = 40
 
+# Every edge between two tiles has only one name, so that nobody has to look in two places. A tile
+# owns its west and its north edge. Its east edge is the west edge of the tile to the east, and its
+# south edge is the north edge of the tile to the south.
 WEST_EDGE = 0
 NORTH_EDGE = 1
 
+# What it takes to break an obstacle. An attack has such a number too, and damages everything whose
+# `toughness` is not above it.
 ANYTHING = 0
 EXPLOSIONS = 1
 UNBREAKABLE = 2
@@ -46,6 +55,8 @@ class Edge(NamedTuple):
     axis: int
 
 
+# North, east, south and west. The order counts: a slope names its direction by the place in this
+# list, and of equally good covers, the first direction wins.
 DIRECTIONS = ((0, -1), (1, 0), (0, 1), (-1, 0))
 DIAGONALS = ((1, -1), (1, 1), (-1, 1), (-1, -1))
 
@@ -58,6 +69,10 @@ def edge_beside(tile: Position, dx: int, dy: int) -> Edge:
 
 
 def distance_squared(a: Position, b: Position) -> int:
+    """Return the square of the distance, to compare with the square of a limit.
+
+    The distance itself needs a root, and that is rarely a whole number.
+    """
     return (a.x - b.x) ** 2 + (a.y - b.y) ** 2
 
 
@@ -103,7 +118,12 @@ class Tile(NamedTuple):
         return self.height + self.rise // 2
 
     def toward(self, dx: int, dy: int) -> int:
-        """Return how high the surface is at a side or a corner, named by the way to it."""
+        """Return how high the surface is at a side or a corner, named by the way to it.
+
+        Take a tile with a `height` of 0 that rises by 8 toward the east. It is 8 high at its east
+        side (1, 0), 0 at its west side (-1, 0) and 4 at the other two. The part in brackets is 1 on
+        the high side, -1 on the low one and 0 between them.
+        """
         up_x, up_y = DIRECTIONS[self.up]
         return self.middle + self.rise // 2 * (dx * up_x + dy * up_y)
 
@@ -142,6 +162,11 @@ class ObstacleData:
 
 
 def edges_of(obstacle: ObstacleData) -> Iterator[Edge]:
+    """List the edges that an obstacle blocks.
+
+    Something that stands on tiles, such as a truck, blocks only the edges around all of them, and
+    not those between two of its own.
+    """
     if obstacle.edge is not None:
         yield obstacle.edge
     for tile in obstacle.tiles:

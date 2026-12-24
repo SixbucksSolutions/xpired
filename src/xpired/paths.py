@@ -49,12 +49,18 @@ class Paths:
             if step > rules.highest_step:
                 return None
             return rules.vault_cost if step else rules.step_cost
+        # People get over a low wall or up a step, but not over a low wall on top of a step.
         return rules.vault_cost if barrier.crossable and not step else None
 
     def _extra(self, a: Position, b: Position) -> int:
         return max(self._grid.terrain_at(a).cost, self._grid.terrain_at(b).cost)
 
     def _open_corner(self, tile: Position, dx: int, dy: int) -> bool:
+        """Say whether a diagonal step is possible.
+
+        Four tiles meet at that corner. The other two have to be free to stand on, and nothing may
+        be on any of the four edges between them. So nobody squeezes past the end of a wall.
+        """
         grid = self._grid
         beside = Position(tile.x + dx, tile.y, tile.level)
         ahead = Position(tile.x, tile.y + dy, tile.level)
@@ -79,10 +85,29 @@ class Paths:
         budget: int | None = None,
         avoid: frozenset[Position] = frozenset(),
     ) -> dict[Position, tuple[int, Position | None]]:
+        """Find the cheapest way from a tile to every tile that somebody can get to.
+
+        Each tile comes with its cost and with the tile before it on the way. To get the whole way,
+        go back from tile to tile until the start, which has None. No way costs more than `budget`
+        or enters a tile in `avoid`.
+
+        This is Dijkstra's algorithm: go on from the cheapest tile found so far, and note for each
+        neighbor what it costs to come from here, if that is cheaper than what was known. A step
+        never costs less than 0, so nothing found later can make the tile in hand any cheaper. A
+        plain queue would find the ways with the fewest steps, but a longer way over easy ground
+        can cost less.
+
+        Often several ways cost the same, and both sim engines have to take the same one. The tile
+        before counts that is the cheapest to get to, and of equally cheap ones the first position.
+        Two details below see to that: the heap sorts by cost and then by position, and a way that
+        costs just as much does not replace the one that was there first.
+        """
         found: dict[Position, tuple[int, Position | None]] = {start: (0, None)}
         queue = [(0, start)]
         while queue:
             cost, tile = heapq.heappop(queue)
+            # `heapq` cannot change an entry. When a cheaper way to a tile turns up, the tile goes
+            # in a second time, and this skips the old entry.
             if cost > found[tile][0]:
                 continue
             for target, step in self.neighbors(tile):
