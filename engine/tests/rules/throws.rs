@@ -2,7 +2,8 @@
 
 use xpired_engine::battle::battlefield::unit::Unit;
 use xpired_engine::battle::terrain_grid::TerrainGrid;
-use xpired_engine::events::{Event, Grenade, Order};
+use xpired_engine::bots::{HUNTER, next_order};
+use xpired_engine::events::{Event, Grenade, Order, TeamId};
 use xpired_engine::explosions::can_throw;
 use xpired_engine::map_data::{Edge, HIGH, LOW, MapData, ObstacleData, STOREY, WEST_EDGE};
 
@@ -120,6 +121,7 @@ fn a_grenade_flies_over_a_low_house_and_not_over_a_deep_or_a_high_one() {
         (1, false, 6),
         (1, true, 4),
         (2, false, 2),
+        // The rules say none, but a house that is 1 deep is narrow enough.
         (2, true, 1),
         (3, false, 0),
     ] {
@@ -146,6 +148,11 @@ fn a_ceiling_stops_an_arc_and_not_a_line() {
     assert!(can_throw(&grid(&map), at(1, 0), at(7, 0)));
     map.obstacles.push(wall(1, edge(4, 0, WEST_EDGE), HIGH));
     assert!(!can_throw(&grid(&map), at(1, 0), at(7, 0)));
+
+    // A ceiling over the thrower alone is no problem when the arc gets out below it.
+    let mut porch = field(9, 1, vec![wall(1, edge(4, 0, WEST_EDGE), HIGH)]);
+    porch.tiles.push(floor(upstairs(1, 0, 1), 10));
+    assert!(can_throw(&grid(&porch), at(1, 0), at(7, 0)));
 }
 
 #[test]
@@ -163,17 +170,24 @@ fn a_grenade_goes_along_any_line_of_sight_or_in_an_arc_from_the_own_tile() {
         ("No arc after leaning", with_front(vec![tower(4)]), SOLID),
         ("Nothing gets through", front(10, 6, TOWER), SOLID),
     ] {
-        // Somebody else sees the tile.
-        let units = vec![
-            soldier(1, at(3, 1)),
-            soldier(2, at(9, 1)),
-            alien(3, at(11, 1)),
-        ];
-        let fight = Fight::new(field(12, 3, obstacles), units, &[]);
+        // Somebody else sees the tile, and has nothing left to do. One grenade would kill the alien
+        // and hurt no friend.
+        let mut weak = alien(3, at(8, 1));
+        weak.hp = 1;
+        let units = vec![soldier(1, at(3, 1)), soldier(2, at(11, 1)), weak];
+        let mut fight = Fight::new(field(12, 3, obstacles), units, &[]);
         let answer = fight.0.check(&throw(8, 1));
         let answer =
             answer.map_or_else(|error| error.to_string(), |()| "It is allowed.".to_owned());
         assert_eq!(answer, expected, "{name}");
+        // A player is offered the same, and a bot asks for nothing that is refused.
+        fight.give(Order::Overwatch { unit: 2 });
+        let choices = fight.0.choices();
+        let mut throws = choices.iter().filter(|unit| unit.unit == 1);
+        let is_offered = throws.any(|unit| unit.throws.contains(&at(8, 1)));
+        assert_eq!(is_offered, expected != SOLID, "{name}");
+        let (order, _) = next_order(&fight.0.view(TeamId::Soldiers), &HUNTER);
+        assert_eq!(fight.0.check(&order), Ok(()), "{name}");
     }
 }
 
