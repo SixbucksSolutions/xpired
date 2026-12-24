@@ -69,14 +69,20 @@ for unit in units {
 let mut queue = BinaryHeap::from([Reverse((0, start))]);
 ```
 
-**Something for the compiler.** What it does, why here and nowhere else, and where the numbers are:
+**Something for the compiler.** Looking up `inline` tells the intern what it is, and leaves the real questions open: why
+here, and why only here?
 
 ```rust
-// `inline(always)` copies this function into the one that calls it, which saves the call. Lines of
-// sight are the hottest loop that we have, and without this a replay takes almost 10% longer. See
-// docs/speed.md before you do it anywhere else.
+// `inline(always)` tells the compiler to copy this function into the ones that call it. That saves
+// the call, and the compiler can simplify both together.
+//
+// Why here: this runs once for each tile of every line of sight, and almost all of the time of a
+// replay goes there. Without it, a replay takes about 10% longer.
+//
+// Why only here: the compiler decides well by itself almost everywhere. On the other small
+// functions of this loop, it brought nothing. docs/speed.md has the measurements.
 #[inline(always)]
-fn next(&mut self) -> Option<Step> {
+fn pass_floors(
 ```
 
 ## What a comment has to be
