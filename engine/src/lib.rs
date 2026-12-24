@@ -17,6 +17,15 @@
 //! in `src/xpired`, follows them too, and checks this one: `tests/compare_engines.py` compares
 //! their answers about maps, `tests/compare_maps.py` the maps they make, and
 //! `tests/compare_fights.py` the battles they play.
+//! `docs/adr/0003-python-engine-as-witness.md` says why there are two. When they disagree, follow
+//! `docs/adr/0003-python-engine-as-witness.md#when-they-disagree`.
+//!
+//! # Where to read on
+//!
+//! - `docs/architecture.md` has pictures of what happens on an order, and of what is inside a battle.
+//! - `docs/adr/0007-rust-for-the-wave-2-engine.md` says what a sim engine may not do, and why. It also
+//!   lists the libraries that we looked at and did not take, each with the reason.
+//! - `docs/speed.md` says where the time goes, what made it faster and what did not.
 //!
 //! # What has to stay true
 //!

@@ -146,9 +146,9 @@ class Witness:
     """A third answer to who sees whom, to judge the other two.
 
     The sim engines in Python and Rust check each other. That finds nothing when both are wrong in
-    the same way, which has happened with sight ("Where both sim engines are wrong" in
-    docs/rules.md). Sight has the most complicated rules, so they are written down here once more,
-    and this time only to be read beside docs/rules.md. This is much too slow for a battle.
+    the same way, which has happened with sight (docs/rules.md#where-both-sim-engines-are-wrong).
+    Sight has the most complicated rules, so they are written down here once more, and this time
+    only to be read beside docs/rules.md#sight. This is much too slow for a battle.
     `compare_engines.py` asks it about one or two tiles of each map.
 
     It counts in fractions, because a line crosses edges at times such as 1/6. A `float` rounds

@@ -433,8 +433,8 @@ def compare_rough_maps(rust: RustEngine, count: int) -> None:
             if obstacle.starts_open is not None:
                 judge.use_door(obstacle.id)
         # Both sim engines get it wrong when a wall on the ground level without any ground is
-        # destroyed. See "Where both sim engines are wrong" in docs/rules.md. So these walls come
-        # last, and `slow_sight.py` is not asked after that.
+        # destroyed, see docs/rules.md#where-both-sim-engines-are-wrong. So these walls come last,
+        # and `slow_sight.py` is not asked after that.
         unlucky = [
             obstacle.id
             for obstacle in grid.obstacles.values()

@@ -729,7 +729,7 @@ def _fill_pockets(land: _Land) -> None:
 
 
 def problem_with(terrain: Terrain) -> str | None:
-    """Say why a map cannot be used, or return None when it can. See "Maps" in `docs/rules.md`.
+    """Say why a map cannot be used, or return None when it can. See `docs/rules.md#maps`.
 
     `reach` has, for every tile that somebody can get to, what the way there costs and the tile
     before it. So the last loop walks back from the aliens to the soldiers, one tile at a time.

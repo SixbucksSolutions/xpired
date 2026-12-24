@@ -53,7 +53,11 @@ A comment that helps does one or more of these:
 - **It says what the pieces stand for.** What a bit, a pair of numbers or a unit of time means here.
 - **It shows a small example** with real numbers, when words alone get long.
 - **It points to where the rest is:** the rule in [rules.md](docs/rules.md), the measurement in
-  [speed.md](docs/speed.md), the decision in [an ADR](docs/adr).
+  [speed.md](docs/speed.md), the decision in [an ADR](docs/adr), the big picture in
+  [architecture.md](docs/architecture.md). The ADRs also say what we did not choose, and why.
+
+A pointer names the file, and the heading as an anchor: `docs/rules.md#movement`. It MUST NOT name a line, in a
+document or in code, because the next edit moves the line and nobody notices. For code, name the file and the function.
 
 ## Examples
 

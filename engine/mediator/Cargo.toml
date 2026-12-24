@@ -8,6 +8,7 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+# docs/adr/0007-rust-for-the-wave-2-engine.md#crates says why each of these is here.
 [dependencies]
 getrandom = { version = "0.4.4", default-features = false }
 serde.workspace = true

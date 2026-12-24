@@ -697,8 +697,8 @@ fn structures(
         .collect()
 }
 
-/// Say whether an obstacle carries the building. `docs/rules.md` has the rule, under "Buildings
-/// that collapse".
+/// Say whether an obstacle carries the building. The rule is in
+/// `docs/rules.md#buildings-that-collapse`.
 ///
 /// A low wall counts and a low thing on a tile does not, so a window does and a stone altar does
 /// not.

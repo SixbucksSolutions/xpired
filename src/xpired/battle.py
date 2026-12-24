@@ -1,4 +1,8 @@
-"""The rules of a battle. Orders go in, events come out."""
+"""The rules of a battle. Orders go in, events come out.
+
+docs/rules.md has them in words, and decides who is right. The sim engine in Rust has to come to the
+same events.
+"""
 
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass, replace

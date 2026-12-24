@@ -1,4 +1,7 @@
-"""Movement: where a unit can go from a tile, and what it costs."""
+"""Movement: where a unit can go from a tile, and what it costs.
+
+The rules are in docs/rules.md#movement.
+"""
 
 import heapq
 from collections.abc import Iterable

@@ -5,6 +5,9 @@ knew of the others. It never uses chance, so the same situation always gets the 
 
 The sim engine in Rust has to choose the same. `engine/src/bots.rs` says for each function which of
 several equally good choices it takes.
+
+How a bot chooses is no rule, and can change at any time. The numbers below are not in the set of
+rules for that reason. See docs/adr/0006-old-saves-keep-working.md.
 """
 
 from collections.abc import Iterator, Mapping

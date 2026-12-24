@@ -1,4 +1,6 @@
 //! Cover: what the things around a tile take off the chance to hit somebody on it.
+//!
+//! The rules are in `docs/rules.md#cover`.
 
 use std::cmp::Reverse;
 

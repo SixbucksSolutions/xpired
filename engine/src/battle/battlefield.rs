@@ -34,8 +34,12 @@ pub(super) struct Battlefield {
     ///
     /// Looking around is most of the work in a battle, and after a step only one unit has moved. So
     /// the others keep what they saw. Whenever the ground changes, all of this is thrown away,
-    /// because a wall that is gone can matter to somebody far from it. `docs/speed.md` says what a
-    /// finer way would save.
+    /// because a wall that is gone can matter to somebody far from it. What a finer way
+    /// would save is in `docs/speed.md#worth-another-look`.
+    ///
+    /// Any answer that is remembered can be out of date, so the sim engine works things out again
+    /// wherever it can. `docs/adr/0007-rust-for-the-wave-2-engine.md#decision` asks for that, and for a
+    /// test that compares what is remembered with a fresh answer.
     views: BTreeMap<u32, (Position, Tiles)>,
 }
 
@@ -65,7 +69,7 @@ pub(super) struct Landing {
 /// together, and what comes out has to be in order and without repeats. Sorting such a list was once
 /// half of the time with many units. With bits, `add` puts 64 tiles together at once, and nothing has
 /// to be sorted: the spots are in the order of their positions already, so reading the bits from the
-/// first to the last gives that order.
+/// first to the last gives that order. `docs/speed.md#where-the-time-goes` has the story.
 ///
 /// The numbers of the tiles change when a building falls. `Battlefield::views` is thrown away then.
 #[derive(Clone, Debug)]

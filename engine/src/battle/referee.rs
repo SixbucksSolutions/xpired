@@ -1,4 +1,6 @@
 //! Carries out orders, runs the turns and writes down what happens.
+//!
+//! The rules are in `docs/rules.md#turns` and `docs/rules.md#the-order-of-events`.
 
 use crate::events::{EndReason, Event, Order, Outcome, TeamId};
 

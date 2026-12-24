@@ -717,7 +717,7 @@ fn judged(plan: &Plan) -> Result<Option<Problem>, GeneratorError> {
 
 #[test]
 fn a_map_is_thrown_away_when_it_would_play_badly() -> Outcome {
-    // The limits are in `docs/rules.md`, under "Maps". A straight step costs 2, and a squad has 4
+    // The limits are in `docs/rules.md#maps`. A straight step costs 2, and a squad has 4
     // soldiers or 5 aliens. Its middle is the third one in the list.
     let cases = [
         (

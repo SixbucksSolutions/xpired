@@ -34,7 +34,7 @@ const SOLDIER: char = 'S';
 const ALIEN: char = 'A';
 const LOW_WALL: char = 's';
 
-// When a map can be played, for `problem_with`. `docs/rules.md` has the rules, under "Maps".
+// When a map can be played, for `problem_with`. The rules are in `docs/rules.md#maps`.
 
 /// In tiles. Aliens see 11 tiles, so nobody sees an enemy before the first move.
 const SAFE_DISTANCE: i32 = 13;
@@ -902,7 +902,7 @@ fn fill_pockets(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     Ok(())
 }
 
-/// Why the generator throws a map away. `docs/rules.md` has the limits, under "Maps".
+/// Why the generator throws a map away. The limits are in `docs/rules.md#maps`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Problem {
     /// A squad has more or fewer starting tiles than it needs.

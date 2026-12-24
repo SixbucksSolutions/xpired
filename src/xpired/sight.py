@@ -1,8 +1,8 @@
 """Line of sight: what a unit on one tile can see.
 
 Sight is mutual, because a line is always followed from the same one of its two ends. See
-docs/rules.md for the rules, and docs/adr/0005-sight-with-real-heights.md for how a whole view is
-worked out.
+docs/rules.md#sight for the rules, and docs/adr/0005-sight-with-real-heights.md for how a whole view
+is worked out.
 """
 
 from collections.abc import Iterable
@@ -466,8 +466,8 @@ class Sight:
     def forget_around(self, edges: tuple[Edge, ...]) -> None:
         """Update the slices after something on these edges changed, and forget what it can affect.
 
-        Following lines is what takes the most time in a battle, see docs/speed.md. So this keeps
-        what the change cannot reach:
+        Following lines is what takes the most time in a battle, see
+        docs/speed.md#where-the-time-goes. So this keeps what the change cannot reach:
 
         - `_visible` keeps the views of units that are too far away.
         - `_straight` keeps all of its views, and `_outdated` notes which edges changed. When
@@ -629,7 +629,7 @@ class Sight:
                 continue
             # The two directions along the wall. The order counts, because the first of several
             # equally good lines is taken. For a wall in the north it is west and then east, and
-            # docs/rules.md has the rest.
+            # docs/rules.md#leaning has the rest.
             for side_x, side_y in ((dy, dx), (-dy, -dx)):
                 lean = Position(tile.x + side_x, tile.y + side_y, tile.level)
                 clear = edge_beside(tile, side_x, side_y) not in self._grid.barriers

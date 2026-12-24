@@ -6,6 +6,10 @@
 //!
 //! Wherever several choices are equally good, the documentation of the function says which one it
 //! takes. The sim engine in Python has to take the same one.
+//!
+//! How a bot chooses is no rule. It can change at any time, even for battles that are saved, because
+//! a save has the orders that a bot gave, and not how it chose them. See
+//! `docs/adr/0006-old-saves-keep-working.md`.
 
 use std::cmp::Reverse;
 

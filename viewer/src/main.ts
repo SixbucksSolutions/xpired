@@ -1,6 +1,7 @@
 /**
  * Where the page in the browser starts. It connects every button and key to what `session.ts` does.
- * Read that file next: its top says what happens between a click and the next picture.
+ * Read that file next: its top says what happens between a click and the next picture. What happens
+ * behind the server is in `docs/architecture.md#what-happens-on-every-order`, with a picture.
  *
  * If you know Rust and Python, most of TypeScript reads like them. These things do not:
  *

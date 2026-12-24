@@ -2,6 +2,8 @@
 
 Obstacles matter to everybody else through the edges they are on. A crate is on the four
 edges around its tile, so walls and crates share one set of rules.
+
+docs/adr/0004-map-format.md says why a tile does not know what stands on it.
 """
 
 from collections.abc import Collection, Iterable

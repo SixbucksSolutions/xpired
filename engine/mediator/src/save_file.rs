@@ -35,6 +35,8 @@ use crate::problem::{Problem, ProblemKind};
 ///
 /// It MUST go up when the layout of a save, an event or the logic of a rule changes. Otherwise, an
 /// old save would be called damaged, or be blamed on a mistake in the game.
+///
+/// `docs/adr/0006-old-saves-keep-working.md` says what we promise about old saves.
 pub const FORMAT: u32 = 16;
 
 /// In bytes, for reading only the first two lines. They are much shorter than this. A file that is

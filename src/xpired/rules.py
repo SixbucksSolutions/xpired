@@ -3,6 +3,9 @@
 A battle saves the whole set beside its map and its units, and keeps it until the end. A new
 version of the game can then change the rules for new battles only. What belongs to one weapon,
 grenade, unit, obstacle, link or kind of ground is saved there instead.
+
+docs/rules.md says what the rules do with these numbers, and docs/adr/0006-old-saves-keep-working.md
+what we promise about old battles.
 """
 
 from dataclasses import asdict, dataclass

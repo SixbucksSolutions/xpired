@@ -32,6 +32,12 @@
 //! for the player. A disk that is full is no `Problem`, because the battle can go on without a save.
 //! It is in the `notices` of the next answer, and the game has to show those too.
 //!
+//! # Where to read on
+//!
+//! - `docs/architecture.md#what-happens-on-every-order` shows with a picture who calls whom.
+//! - `docs/architecture.md#what-a-save-holds` goes through a save line by line.
+//! - `docs/rules.md` has the rules of a battle.
+//!
 //! # How to read these pages without knowing Rust
 //!
 //! - `Result<Opened, Problem>` is one of the two: an `Opened` when it worked, or a `Problem`.

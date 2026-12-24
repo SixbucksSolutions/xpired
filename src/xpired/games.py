@@ -3,6 +3,8 @@
 The person commands the soldiers and gets only what the soldiers know. A game is
 saved after every order, and its save is an ordinary recording. Loading one runs
 its orders again, so a loaded battle continues exactly as it would have.
+
+In Rust, the `SimMediator` does all this. docs/architecture.md#who-is-who has both side by side.
 """
 
 import json

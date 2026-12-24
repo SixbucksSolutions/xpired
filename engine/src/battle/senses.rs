@@ -99,7 +99,7 @@ impl Referee<'_> {
     /// There are four answers, in this order: nothing, because the event is the business of another
     /// team; nothing, because it happened to somebody out of view; another event with less in it;
     /// or the same event, in which 0 can stand for a unit that the team does not see.
-    /// `docs/rules.md` has this under "What a team knows".
+    /// The rules for this are in `docs/rules.md#what-a-team-knows`.
     ///
     /// Whoever adds an event has to decide here who may learn of it. Without a line in here,
     /// everybody learns all of it.

@@ -1,6 +1,10 @@
 //! Movement: where a unit can go from a tile, and what it costs.
 //!
 //! The map does not know the units, so nobody is in the way here unless the caller says so.
+//!
+//! The rules are in `docs/rules.md#movement`. There are libraries that find paths, and we do not use
+//! one. The best of them leaves open which of two equally cheap ways it gives, and both sim engines
+//! have to give the same. `docs/adr/0007-rust-for-the-wave-2-engine.md#crates` lists them.
 
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;

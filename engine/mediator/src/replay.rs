@@ -1,4 +1,7 @@
 //! Plays the battle of a save again, and keeps what came of a battle so far.
+//!
+//! `docs/adr/0006-old-saves-keep-working.md` says why a save has the orders, and not how the battle
+//! stands.
 
 use std::collections::BTreeMap;
 

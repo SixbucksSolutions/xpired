@@ -577,8 +577,8 @@ def _structures(
 def _is_support(obstacle: ObstacleData) -> bool:
     """Say whether part of a building carries it.
 
-    The rule is in `docs/rules.md`, under "Buildings that collapse". Only the ground floor counts,
-    because everything above it stands on that.
+    The rule is in `docs/rules.md#buildings-that-collapse`. Only the ground floor counts, because
+    everything above it stands on that.
     """
     if obstacle.starts_open is not None:
         return False
