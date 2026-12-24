@@ -4,20 +4,25 @@ If the code that writes a checksum also checked it, both could be wrong in the s
 """
 
 import json
+import re
 import subprocess
 import sys
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
+from time import perf_counter
 from typing import Any
 from uuid import uuid4
 
 import pytest
 
+from landscapes import with_floors, with_hills
 from rare_fights import Refused, rare_fights
 from rust_engine import ENGINE
 from rust_engine import text as to_json
+from test_games import LOAD_LIMIT_SECONDS, path_to, with_three_floors
 from xpired import codec
 from xpired.battle import Battle
 from xpired.events import (
@@ -26,9 +31,12 @@ from xpired.events import (
     BattleStarted,
     BuildingCollapsed,
     EndTurn,
+    Move,
     Order,
     OrderGiven,
 )
+from xpired.games import choices_for
+from xpired.scenario import new_battle
 
 SAVE_FORMAT = 16
 
@@ -146,3 +154,59 @@ def test_rust_opens_saves_that_python_wrote(battles: Battles) -> None:
         assert battles.run("check", save.name).startswith("The save is fine.")
     listed = battles.run("list").splitlines()
     assert sum(line.startswith("Battle ") for line in listed) == saves
+
+
+def with_more_floors(setup: BattleStarted) -> BattleStarted:
+    return replace(setup, map=with_floors(setup.map))
+
+
+def everybody_walks(setup: BattleStarted) -> list[Order]:
+    """Let everybody walk as far as they can with every action, which takes the longest to replay.
+
+    Both teams look around after every step, and nobody may die before the time is up.
+    """
+    battle = Battle(setup)
+    orders: list[Order] = []
+
+    def give(order: Order) -> None:
+        battle.submit(order)
+        orders.append(order)
+
+    while not battle.ended:
+        for unit in battle.living(battle.active):
+            while unit.actions:
+                choices = choices_for(battle, unit)
+                farthest = max(choices.steps, key=lambda step: (step.cost, step.to))
+                give(Move(unit.id, path_to(choices, farthest.to)))
+        give(EndTurn())
+    return orders
+
+
+@pytest.mark.timing
+@pytest.mark.parametrize(
+    "start",
+    [lambda: with_more_floors(new_battle(32)), with_three_floors],
+    ids=["more floors", "three floors"],
+)
+def test_rust_loads_and_starts_the_longest_battles_in_time(
+    battles: Battles, start: Callable[[], BattleStarted]
+) -> None:
+    setup = start()
+    setup = replace(setup, map=with_hills(setup.map))
+    tough = replace(setup, units=tuple(replace(each, hp=500) for each in setup.units))
+    orders = everybody_walks(tough)
+    walks = [order for order in orders if isinstance(order, Move)]
+    ends = 2 * setup.max_turns
+    assert len(orders) == len(setup.units) * setup.max_turns * setup.rules.actions_per_turn + ends
+    assert sum(len(walk.path) for walk in walks) > 5 * len(walks)
+    write_save(battles.folder, tough, orders)
+    (save,) = battles.folder.iterdir()
+
+    tries = [re.findall(r"(\d+) ms", battles.run("time", save.name)) for _ in range(3)]
+    load, again = (min(map(int, times)) / 1000 for times in zip(*tries, strict=True))
+    assert load < LOAD_LIMIT_SECONDS
+    assert again < LOAD_LIMIT_SECONDS
+    # A new battle also needs a map. This even plays it to its end.
+    before = perf_counter()
+    battles.run("play", setup.seed)
+    assert perf_counter() - before < LOAD_LIMIT_SECONDS
