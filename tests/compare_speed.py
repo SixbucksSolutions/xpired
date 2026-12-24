@@ -46,7 +46,7 @@ WHOLE = "whole"
 MEMORY = "memory"
 
 # The battle that is started in new processes and made larger.
-SEED = 1
+SEED = 32
 NEW_PROCESSES = 3
 TURNS = 10
 # How often a larger battle counts, after a first time that does not.
