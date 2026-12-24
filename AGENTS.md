@@ -22,6 +22,18 @@ folder keeps its older name, `XSpired`.
 - Cards MUST be worked in the board's triage order, which `localswim card
   triage-order` prints. A card moves to In Progress when someone starts it, and
   to Ready For Review when Terry can try it.
+- The lane of a card says what has to happen next, and by whom:
+
+  | Lane | What it means |
+  | --- | --- |
+  | Backlog | It says too little to be worked on, or Terry holds it back. An agent MUST NOT start it. |
+  | Ready For Work | Everything about it is clear, and it is on deck. |
+  | In Progress | Somebody works on it. |
+  | Needs Terry | An agent works on it and cannot go on without something that only Terry can give. This is before Ready For Review. |
+  | Blocked | Neither an agent nor Terry can do anything now, for example while we wait for an answer to a bug that we reported to the makers of Unreal Engine 5. |
+  | Ready For Review | The work is done, and Terry can try it. |
+  | Completed | Terry has accepted it. |
+
 - A card that needs another host than usual says so in its first line, with a tag. Before starting any
   card, an agent MUST compare that with the host (`nproc`). If the host is too small, it MUST ask
   Terry before it starts. Whoever writes a card SHOULD add the tag when the work needs it.
