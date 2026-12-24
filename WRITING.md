@@ -33,9 +33,9 @@ TypeScript was not in those two years. Most of it reads like what they know, and
 
 ## The test
 
-Read the code without its comments, as the intern. Most logic is obvious, and gets no comment. Where you think **"What
-the hell is this?"**, write one. That is where an algorithm or a data structure comes up that the intern has not seen,
-and where the code looks more complicated than it has to be. Say **why it is like this**.
+Read the code without its comments, as the intern. Most logic is obvious, and gets no comment. Where you stop and think
+**"What on earth is this?"**, write one. That is where an algorithm or a data structure comes up that the intern has not
+seen, and where the code looks more complicated than it has to be. Say **why it is like this**.
 
 **If you are not sure why, ask Terry.** A reason that somebody guessed MUST NOT be written down as if it were known.
 Look in the history, in [speed.md](docs/speed.md) and in the [decisions](docs/adr) first. Put what is left on the
