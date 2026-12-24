@@ -10,9 +10,9 @@ How strict should Xpired's linters and type checkers be?
 
 ## Decision
 
-Linting is aggressively strict but sane: every rule is on, until all that it
-reports in our code is no mistake. This covers the three languages that Xpired
-is written in.
+Linting is aggressively strict but sane: every rule is on, and goes only when it
+reports things in our code and none of them is a mistake. This covers the three
+languages that Xpired is written in.
 
 | Language | Linter | Formatter | Type checker |
 | --- | --- | --- | --- |
@@ -23,9 +23,9 @@ is written in.
 - Each of them MUST have a linter, a formatter and, where one exists, a type
   checker. Each MUST start from its strictest setting, with every finished rule
   on. Rules a tool marks as preview or nursery MAY stay off.
-- A rule MUST stay on if anything it reports in our code is a real mistake. If
-  nothing is, it SHOULD be turned off. Code MUST NOT be made harder to read only
-  to satisfy a rule.
+- A rule MUST stay on if anything it reports in our code is a real mistake, or if
+  it reports nothing. If it reports only what is no mistake, it SHOULD be turned
+  off. Code MUST NOT be made harder to read only to satisfy a rule.
 - Every exemption MUST state its reason beside it, in the configuration or on
   the line it covers.
 - An exemption SHOULD be as narrow as it can be: one line before one file, and
