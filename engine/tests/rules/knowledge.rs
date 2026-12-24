@@ -271,6 +271,10 @@ fn spotting_an_enemy_tells_where_and_how_it_is_now() {
         overwatch: true,
     };
     assert_eq!(news(&fight).last(), Some(&sighted));
+    let view = fight.0.view(TeamId::Soldiers);
+    let enemies = view.enemies().iter();
+    let enemies = enemies.map(|enemy| (enemy.id(), enemy.hp(), enemy.is_on_overwatch()));
+    assert_eq!(enemies.collect::<Vec<_>>(), [(2, 2, true)]);
 }
 
 /// Let an alien walk north behind a wall that nothing breaks, and lose sight of it there.
