@@ -610,7 +610,8 @@ class Battle:
         """Damage obstacles, and return the events without recording them.
 
         `breaks` is the toughness that this attack can still damage, such as `ANYTHING` or
-        `EXPLOSIONS`.
+        `EXPLOSIONS`. An obstacle can be gone already: when somebody hides behind glass, the shot
+        shatters it on its way, before it could damage it as cover.
         """
         return [
             ObstacleDamaged(obstacle, amount, self.map.damage(obstacle, amount))

@@ -22,6 +22,8 @@ impl Referee<'_> {
     pub(super) fn damage(&mut self, obstacles: &[u32], amount: i32, breaks: i32) -> Vec<Damage> {
         let mut damage = Vec::new();
         for &obstacle in obstacles {
+            // It can be gone already. When somebody hides behind glass, the shot shatters it on its
+            // way, before it could damage it as cover.
             let there = self.battle.grid().obstacle(obstacle);
             if there.is_some_and(|there| there.data().toughness <= breaks)
                 && let Some(hp) = self.battlefield().damage(obstacle, amount)
