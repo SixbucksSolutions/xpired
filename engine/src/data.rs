@@ -1,8 +1,8 @@
 //! What a new battle is made of: places, themes, what each letter means, the squads and the rules.
 //!
 //! All of this is drawn and written in Python. `uv run xpired data` writes it to
-//! `engine/data/game.json`, which becomes a part of this library. A Python test fails when that file
-//! is out of date.
+//! `engine/data/game.json`, which becomes a part of this library. A Python test fails when that
+//! file is out of date.
 
 use std::collections::BTreeMap;
 use std::error::Error;
@@ -206,8 +206,8 @@ pub struct Game {
 }
 
 impl Game {
-    /// Read the text of the file. Check that the drawings of each place have the same size, and that
-    /// every place in a theme is there.
+    /// Read the text of the file. Check that the drawings of each place have the same size, and
+    /// that every place in a theme is there.
     ///
     /// # Errors
     ///

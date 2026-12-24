@@ -1,8 +1,8 @@
 //! Answers questions about a map or a battle, to compare the sim engine in Rust with the one in
 //! Python.
 //!
-//! It reads one question in JSON from each line and writes one line with the answer. A question that
-//! cannot be answered gets an error as its answer, and the program goes on. Programs in `tests` ask
+//! It reads one question in JSON from each line and writes one line with the answer. A question
+//! that cannot be answered gets an error as its answer, and the program goes on. Programs in `tests` ask
 //! the questions, such as `compare_engines.py` about maps and `compare_fights.py` about battles.
 //! There is one map and one battle at a time, and they have nothing to do with each other.
 

@@ -16,8 +16,8 @@ use crate::map_data::{
 pub const STAIRS: char = '/';
 /// A flat roof, which people can stand on.
 pub const ROOF: char = '^';
-/// In a drawing of what is above a floor, a hole, such as the one above some stairs. What is below it
-/// still counts as indoors.
+/// In a drawing of what is above a floor, a hole, such as the one above some stairs. What is below
+/// it still counts as indoors.
 pub const HOLE: char = 'O';
 
 /// In a relief, level ground. A digit from 1 to 9 is that much higher.
