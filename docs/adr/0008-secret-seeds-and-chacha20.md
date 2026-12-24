@@ -5,7 +5,7 @@
 Every battle grows from one number, its seed. This is about why a player must not find out that number, and how we
 make random numbers that do not give it away.
 
-BCP
+> The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in [BCP 14](https://www.rfc-editor.org/bcp/bcp14) [[RFC2119](https://www.rfc-editor.org/info/rfc2119/)] [[RFC8174](https://www.rfc-editor.org/info/rfc8174/)] when, and only when, they appear in all capitals, as shown here.
 
 ## Question
 
@@ -63,7 +63,8 @@ document in which a standard is written down.
 
 - The key is the seed as 32 bytes, the lowest one first. The seed 3 is a byte with a 3 and then 31 bytes with a 0, and
   the seed 258 begins with a 2 and a 1, because 258 = 2 + 1 × 256. Nothing is done to the seed before that.
-- The nonce says what the numbers are for: `map` or `battle`. Another nonce gives a completely different row. So
+- The nonce says what the numbers are for: `map` or `battle`, as letters with zeros after them up to 12 bytes. The numbers are taken
+  in their order, from the first one on, which has the counter 0 in the RFC. Another nonce gives a completely different row. So
   whoever sees the whole map, which everybody does, learns nothing about the rolls of the battle.
 - Both sim engines have it by hand, in about 40 lines each. Usually nobody should write a cipher by hand, because a
   small mistake can open it up. Here the RFC helps: it lists what has to come out for some keys. A test compares the

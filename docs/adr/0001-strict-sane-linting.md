@@ -6,53 +6,76 @@
 
 ## Question
 
-How strict should Xpired's linters and type checkers be?
+A linter reads code without running it, and reports what looks like a mistake. A type checker does the same for types, and a
+formatter puts the code into one style. All of them have hundreds of rules that can be on or off. How strict should ours be?
 
 ## Decision
 
-Linting is aggressively strict but sane: every rule is on, and goes only when it
-reports things in our code and none of them is a mistake. This covers the three
-languages that Xpired is written in.
+**Every rule is on. We turn one off only when it reports things in our code, and not one of them is a mistake.** That is what
+"strict but sane" means.
 
 | Language | Linter | Formatter | Type checker |
 | --- | --- | --- | --- |
 | Python | ruff | ruff | pyright, in strict mode |
-| TypeScript | Oxlint, with `oxlint-tsgolint` for rules that need types | Prettier | TypeScript 7 |
-| Rust | Clippy, with every finished group on | rustfmt | The compiler |
+| TypeScript | Oxlint. For rules that have to know the type of something, it uses `oxlint-tsgolint`. | Prettier | TypeScript 7 |
+| Rust | Clippy | rustfmt | The compiler |
 
-- Each of them MUST have a linter, a formatter and, where one exists, a type
-  checker. Each MUST start from its strictest setting, with every finished rule
-  on. Rules a tool marks as preview or nursery MAY stay off.
-- A rule MUST stay on if anything it reports in our code is a real mistake, or if
-  it reports nothing. If it reports only what is no mistake, it SHOULD be turned
-  off. Code MUST NOT be made harder to read only to satisfy a rule.
-- Every exemption MUST state its reason beside it, in the configuration or on
-  the line it covers.
-- An exemption SHOULD be as narrow as it can be: one line before one file, and
-  one file before the whole project.
-- A warning MUST fail the check, the same as an error.
-- Every check MUST pass before a push.
+### What this means for you
 
-Other files get what is cheap: Prettier also formats HTML, CSS and JSON, and ruff also checks the scripts that
-draw pictures. Nothing checks `play.ps1`.
+Run this before every push. It runs all of them, and all tests. Every check MUST pass, and a warning MUST fail the check, the
+same as an error:
+
+```bash
+uv run check.py
+```
+
+When a rule reports something, ask one question: **is it a real mistake?**
+
+| What the rule reports in all of our code | What happens to the rule |
+| --- | --- |
+| Nothing | It MUST stay on. It costs nothing, and may find something tomorrow. |
+| At least one real mistake | It MUST stay on. Correct the mistake. |
+| Only what is no mistake | It SHOULD be turned off. |
+
+Code MUST NOT be made harder to read only to satisfy a rule. When a rule is good and wrong in one place, make an exemption
+for that place:
+
+- It MUST say why, right beside it. In Python and Rust, that looks like this:
+
+  ```python
+  done = subprocess.run(  # noqa: S603  Nothing here comes from outside
+  ```
+
+  ```rust
+  #[expect(clippy::print_stdout, reason = "A command line prints")]
+  ```
+
+- It SHOULD be as small as it can be. One line is better than a whole file, and a file is better than the whole project.
+
+### What this means for our tools
+
+- Each language MUST have a linter, a formatter and, where one exists, a type checker. Each of them MUST start from its
+  strictest setting, with every finished rule on.
+- Rules that are not finished MAY stay off. Ruff calls those "preview", and Clippy and Oxlint call them "nursery".
+- Other files get what takes no extra work: Prettier also formats HTML, CSS and JSON, and ruff also checks the scripts that
+  draw pictures. Nothing checks `play.ps1`, the script that starts the game on Windows.
 
 ## Why
 
-A checker finds a class of mistake once and then keeps finding it. That matters
-more here than usual, because the rules of the game change often.
+A checker finds a kind of mistake once, and then keeps finding it for free. That matters more here than usual, because the
+rules of the game change often.
 
-Starting with everything on means each rule gets considered. Starting with a
-short list means nobody learns what the missing rules would have caught. On the
-first pass over the code, the full set found one function with 16 branches
-and a class whose fields were set outside its constructor. Both are fixed.
-It also asked for a docstring on every test, which was turned off.
+Most projects start with a short list of rules, and then nobody learns what the missing ones would have found. When we first
+turned everything on, it found a function with 16 branches, which nobody can keep in their head, and a class that got some of
+its fields only after it was made, so that it was not complete at first. Both were real, and both are fixed. It also
+wanted a docstring on every test. That was no mistake, so we turned it off.
 
-ESLint is the usual choice for TypeScript, but `typescript-eslint` 8.77 supports
-only TypeScript versions below 6.1. The viewer uses TypeScript 7, which Oxlint
-already supports, including the rules that need type information.
+**Why Oxlint for TypeScript?** Most projects use ESLint. It needs an extension for TypeScript, `typescript-eslint`, and
+version 8.77 of that works only with TypeScript below 6.1. We use TypeScript 7, and Oxlint already works with it.
 
 ## When to reopen
 
-A tool upgrade can bring new rules. Decide on each one when it arrives, using
-the same test. Reopen this decision if exemptions start to outnumber the
-problems the rules find, or if Oxlint falls behind a TypeScript release.
+- New versions of these tools bring new rules. Ask the same question about each one when it arrives. That does not reopen
+  the decision.
+- Reopen it if we have more exemptions than problems that the rules find, or if Oxlint does not work with a new version of
+  TypeScript.

@@ -1,7 +1,8 @@
 //! What one team knows of a battle, which is all that a bot gets.
 //!
 //! It would be less code to give a bot the whole `Battle` and to ask it not to peek. As it is, a bot
-//! that peeks does not compile. `docs/adr/0007-rust-for-the-wave-2-engine.md` asks for that.
+//! that peeks does not compile. See
+//! `docs/adr/0007-rust-for-the-wave-2-engine.md#what-follows-for-our-code`.
 
 use std::collections::BTreeSet;
 use std::fmt;

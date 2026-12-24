@@ -2,7 +2,8 @@
 //!
 //! For what can go wrong in a usual way, such as an order that is not allowed, the sim engine returns
 //! an error. A panic is something else: a mistake in our own code, which nobody could plan for.
-//! `docs/adr/0007-rust-for-the-wave-2-engine.md` says that it still MUST NOT end the game.
+//! `docs/adr/0007-rust-for-the-wave-2-engine.md#what-follows-for-our-code` says that it still MUST NOT
+//! end the game.
 
 use std::any::Any;
 use std::error::Error;
