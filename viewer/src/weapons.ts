@@ -2,7 +2,6 @@
 
 import type { Weapon } from "./events.ts";
 
-/** How to draw a shot. */
 export interface Trace {
   /** Where each line ends up, in tiles to the side of the target. */
   readonly spread: readonly number[];

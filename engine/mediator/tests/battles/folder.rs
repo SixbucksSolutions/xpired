@@ -1,5 +1,3 @@
-//! A folder for the battles of one test.
-
 use std::env::temp_dir;
 use std::fs;
 use std::path::{Path, PathBuf};

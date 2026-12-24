@@ -1,5 +1,3 @@
-/** What each kind of ground, wall and object looks like. */
-
 import { COLORS } from "./paint.ts";
 
 /** The color of each kind of ground, by its letter in the map. */

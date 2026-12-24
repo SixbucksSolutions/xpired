@@ -1,5 +1,3 @@
-/** What a grenade would do, as the sim engine works it out while somebody aims one. */
-
 import { sameTile } from "./command.ts";
 import type { Blast, ThrowGrenade } from "./events.ts";
 import type { BattleState } from "./state.ts";
@@ -28,12 +26,12 @@ export class BlastPreview {
     this.#answered = answered;
   }
 
-  /** What the aimed grenade would do. Null without an answer, or when no grenade is aimed. */
+  /** Null without an answer, or when no grenade is aimed. */
   get blast(): Blast | null {
     return this.#blast;
   }
 
-  /** Aim a grenade, or none. Aiming the same one again changes nothing. */
+  /** Aiming the same one again changes nothing. */
   aim(order: ThrowGrenade | null): void {
     if (sameThrow(order, this.#aimed)) {
       return;
@@ -58,7 +56,6 @@ export class BlastPreview {
   }
 }
 
-/** Return the units of the thrower's own side that a grenade would hurt. */
 export function friendsHurt(
   { units }: Blast,
   state: Pick<BattleState, "units">,
@@ -70,7 +67,6 @@ export function friendsHurt(
 
 const NAMES = new Intl.ListFormat("en", { type: "conjunction" });
 
-/** Warn about friends that a grenade would hurt, or return null if it hurts none. */
 export function describeFriends(
   blast: Blast,
   state: Pick<BattleState, "units">,
@@ -82,7 +78,6 @@ export function describeFriends(
   return names.length > 0 ? `Hurts your own ${NAMES.format(names)}!` : null;
 }
 
-/** Say how many tiles a grenade reaches on the floors that are not showing, or return null. */
 export function describeElsewhere({ tiles }: Blast, level: number): string | null {
   const counts = [
     ["below", tiles.filter((tile) => tile[2] < level).length],

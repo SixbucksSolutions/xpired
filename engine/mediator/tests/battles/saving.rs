@@ -1,5 +1,3 @@
-//! What is saved comes back as it was.
-
 use xpired_engine::battle::Battle;
 use xpired_engine::bots;
 use xpired_engine::events::{Event, Order};
@@ -127,7 +125,6 @@ fn bots_finish_a_battle_that_goes_back() -> Tested {
     let last = mediator.check(id)?.orders;
     for orders in [0, last / 4, last / 2] {
         assert!(mediator.load(id, only_bots(), Some(orders))?.is_over);
-        // They decide the same again.
         assert_eq!(without_time(&read_save(&folder, id)), without_time(&save));
         assert_eq!(mediator.check(id)?.log, Belonging::Yes);
     }

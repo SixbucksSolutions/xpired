@@ -5,7 +5,6 @@ import { floorNames } from "./floors.ts";
 import type { BattleState, Unit } from "./state.ts";
 import type { LogLine } from "./words.ts";
 
-/** How to show the squads: who is looking, and who can act if it is a person's turn. */
 export interface SquadView {
   readonly perspective: Perspective;
   readonly choices: readonly UnitChoices[];
@@ -85,7 +84,6 @@ function describeSave(summary: GameSummary): string {
   return `Game ${game}: turn ${turn}, ${over ? ending : "unfinished"}, ${savedAt(time)}`;
 }
 
-/** List the saved games, leaving out the one on screen. */
 export function showSaves(
   select: HTMLSelectElement,
   games: readonly GameSummary[],
@@ -102,7 +100,6 @@ export function showSaves(
   select.disabled = others.length === 0;
 }
 
-/** List the floors of a map from the top down, and stay on the same one if it is there. */
 export function listFloors(select: HTMLSelectElement, map: MapData): void {
   const names = floorNames(map);
   const level = Math.min(Number(select.value), names.length - 1);
@@ -111,7 +108,6 @@ export function listFloors(select: HTMLSelectElement, map: MapData): void {
   select.value = String(level);
 }
 
-/** Go some floors up or down, or stay if the map has no such floor. */
 export function changeFloor(select: HTMLSelectElement, change: number): void {
   const level = Number(select.value) + change;
   if (level >= 0 && level < select.options.length) {

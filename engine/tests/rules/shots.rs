@@ -1,5 +1,3 @@
-//! Shots: who can fire at whom, the chance to hit, the line they take and what they damage.
-
 use xpired_engine::battle::battlefield::unit::Unit;
 use xpired_engine::events::{Event, Order, ShotResult, TeamId, UnitSetup};
 use xpired_engine::map_data::{
@@ -23,7 +21,6 @@ fn shot_between(map: &MapData, start: Position, target: Position) -> Shot {
     shot
 }
 
-/// Let a soldier at (1, 1) fire at an alien on this tile, and return the chance to hit.
 fn chance_at(target: Position, change: impl Fn(&mut UnitSetup)) -> i32 {
     let mut shooter = soldier(1, at(1, 1));
     change(&mut shooter);
@@ -154,7 +151,6 @@ fn cover_takes_damage_when_it_stops_a_shot_and_always_from_a_weapon_that_tears()
         (vec![60], true),
     ] {
         for tears in [false, true] {
-            // Only what anything can break takes damage from a shot.
             for toughness in [ANYTHING, EXPLOSIONS, UNBREAKABLE] {
                 let mut fence = wall(1, edge(8, 1, WEST_EDGE), LOW);
                 fence.toughness = toughness;
@@ -184,7 +180,6 @@ fn the_ground_that_stops_a_shot_takes_no_damage_and_neither_does_a_wall_on_it() 
     assert_eq!(fight.wall_hp(1), Some(6));
 }
 
-/// Return the two ends of the line that a shot takes, and the cover it leaves.
 fn line_of(map: &MapData, start: Position, target: Position) -> ((Position, Position), i32) {
     let shot = shot_between(map, start, target);
     (shot.line, shot.cover)

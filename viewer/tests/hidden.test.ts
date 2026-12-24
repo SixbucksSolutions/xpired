@@ -21,14 +21,12 @@ const SIDES = ["soldiers", "aliens"] as const;
 const SCENE = { attack: null, heights: false, level: 1, plan: null };
 const SOMEWHERE_ELSE: Position = [0, 0, 0];
 
-/** Return the living units that a side does not see. */
 function hiddenFrom({ sight, units }: BattleState, side: Side): readonly Unit[] {
   return [...units.values()].filter(
     ({ hp, setup }) => hp > 0 && setup.side !== side && !sight[side].spotted.has(setup.id),
   );
 }
 
-/** Return everything that is drawn and written about a battle at some moment. */
 function screenOf(state: BattleState, perspective: Perspective): readonly string[] {
   const { map } = state;
   const { context, drawn } = paper(map);

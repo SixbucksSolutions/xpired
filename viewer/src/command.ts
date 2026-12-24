@@ -5,7 +5,6 @@ export function sameTile(one: Position, other: Position): boolean {
   return one[0] === other[0] && one[1] === other[1] && one[2] === other[2];
 }
 
-/** Return the tiles a unit walks through to reach a tile, or none if it cannot. */
 export function pathTo({ steps }: UnitChoices, tile: Position): readonly Position[] {
   const path: Position[] = [];
   let step = steps.find(({ to }) => sameTile(to, tile));
@@ -34,13 +33,11 @@ export function shotAt(
   return here ?? there[0] ?? null;
 }
 
-/** Return the order that throws a grenade at a tile, or null if it is not offered. */
 export function throwAt({ unit, throws }: UnitChoices, tile: Position): ThrowGrenade | null {
   const offered = throws.some((at) => sameTile(at, tile));
   return offered ? { type: "throw_grenade", unit, at: tile } : null;
 }
 
-/** Turn a click on a tile into an order, or null when it does not mean one. */
 export function orderAt(
   choices: UnitChoices,
   state: BattleState,
@@ -62,7 +59,6 @@ export function orderAt(
 /** An order that needs no target. A door is the first one beside the unit. */
 export type SimpleOrder = "overwatch" | "reload" | "use_door";
 
-/** Return an order that needs no target, or null if the unit is not allowed to do it. */
 export function simpleOrder(choices: UnitChoices, type: SimpleOrder): Order | null {
   const { unit, doors } = choices;
   if (type === "use_door") {
@@ -74,7 +70,6 @@ export function simpleOrder(choices: UnitChoices, type: SimpleOrder): Order | nu
 
 const COMPASS = ["north", "east", "south", "west"] as const;
 
-/** Return which side of a tile an edge is on. */
 export function sideOf([x, y]: Position, [column, row, , axis]: Edge): string {
   // Axis 0 is the west side of a tile and axis 1 the north side.
   const [before, after] = axis === 0 ? [3, 1] : [0, 2];
@@ -96,17 +91,12 @@ export function heldDoors(
   });
 }
 
-/** Return the next unit that can still act after the current one, or null if nobody can. */
 export function nextUnit(choices: readonly UnitChoices[], current: number | null): number | null {
   const start = choices.findIndex(({ unit }) => unit === current) + 1;
   const order = [...choices.slice(start), ...choices.slice(0, start)];
   return order.find(({ actions }) => actions > 0)?.unit ?? null;
 }
 
-/**
- * Keep the current unit while it can act, and move on to the next one when it cannot. When nobody
- * can act, return the first one, or null if there is none.
- */
 export function readyUnit(choices: readonly UnitChoices[], current: number | null): number | null {
   const kept = choices.find(({ unit }) => unit === current);
   if (kept !== undefined && kept.actions > 0) {

@@ -1,5 +1,3 @@
-//! Where a grenade can fly, and what it breaks on its way.
-
 use xpired_engine::battle::battlefield::unit::Unit;
 use xpired_engine::battle::terrain_grid::TerrainGrid;
 use xpired_engine::bots::{HUNTER, next_order};
@@ -23,7 +21,6 @@ const fn throw(x: i32, y: i32) -> Order {
     }
 }
 
-/// Put a wall between two columns, in every row of a map that is 3 tiles high.
 fn front(first_id: u32, x: i32, height: i32) -> Vec<ObstacleData> {
     let rows = (0..3).zip(first_id..);
     rows.map(|(y, id)| wall(id, edge(x, y, WEST_EDGE), height))

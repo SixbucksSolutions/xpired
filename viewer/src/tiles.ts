@@ -1,5 +1,3 @@
-/** Finds the tiles of a map by where they are. */
-
 import type { MapData, Position, Tile } from "./events.ts";
 import { tileNumber } from "./paint.ts";
 
@@ -26,7 +24,6 @@ function lookupOf(map: MapData): ReadonlyMap<number, Tile> {
   return lookup;
 }
 
-/** Return the tile at a position, or undefined if there is nothing. */
 export function tileAt(map: MapData, position: Position): Tile | undefined {
   const [x, y] = position;
   // A place outside the map would have the number of a tile inside it.

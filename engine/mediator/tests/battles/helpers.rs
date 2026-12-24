@@ -1,5 +1,3 @@
-//! Plays battles for a person who picks orders by chance.
-
 use std::fs;
 
 use uuid::Uuid;
@@ -56,7 +54,6 @@ pub(crate) const BREAK_THE_HUT: Order = Order::ThrowGrenade {
     },
 };
 
-/// Pick an order that is allowed.
 pub(crate) fn any_order(dice: &mut SeededRandom, choices: &[UnitChoices]) -> Order {
     let mut orders = vec![Order::EndTurn {}];
     for choice in choices {
@@ -95,7 +92,6 @@ fn pick<'list, Item>(dice: &mut SeededRandom, items: &'list [Item]) -> Option<&'
     items.get(usize::try_from(dice.roll(0, last)).ok()?)
 }
 
-/// Give this many orders, or fewer when the battle ends first, and return everything learned.
 pub(crate) fn play_on(
     mediator: &mut SimMediator,
     dice: &mut SeededRandom,

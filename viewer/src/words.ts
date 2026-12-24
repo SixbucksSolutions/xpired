@@ -20,7 +20,6 @@ export interface LogLine {
   readonly unseen: { readonly side: Side; readonly text: string } | null;
   readonly detail: string;
   readonly tone: "turn" | "order" | "good" | "bad" | "plain";
-  /** The sides that know this happened. */
   readonly knownTo: readonly Side[];
 }
 
@@ -55,12 +54,10 @@ export function describeToughness(toughness: number): string {
   return TOUGHNESS[toughness] ?? "";
 }
 
-/** Say when a building that is about to collapse comes down. */
 export function describeCollapse(side: Side): string {
   return `when the ${side} end their turn`;
 }
 
-/** Name the building a tile belongs to and warn if it is about to collapse, or return nothing. */
 export function buildingAt(state: BattleState, tile: Position): string {
   const number = state.map.structures.findIndex(({ tiles }) =>
     tiles.some((own) => sameTile(own, tile)),
@@ -74,7 +71,7 @@ function buildingName(state: BattleState, number: number): string {
   return state.map.structures[number]?.name ?? "Building";
 }
 
-/** Return a unit's name. What a side is told has the ID 0 for a unit that it does not see. */
+/** What a side is told has the ID 0 for a unit that it does not see. */
 function nameOf(state: BattleState, id: number): string {
   return state.units.get(id)?.setup.name ?? "Something";
 }
@@ -123,7 +120,6 @@ export function describeEnd(ended: BattleEnded): string {
   return `${SIDE_NAMES[ended.winner]} win in turn ${ended.turn}`;
 }
 
-/** Describe an event in a sentence, or return null if it is not worth a line. */
 export function describe(state: BattleState, event: Event): Line | null {
   switch (event.type) {
     case "turn_started": {

@@ -1,5 +1,3 @@
-//! What each team learns, remembers and forgets.
-
 use xpired_engine::events::{Event, Order, ShotResult, TeamId, UNKNOWN_UNIT, UnitSetup};
 use xpired_engine::map_data::{HIGH, NORTH_EDGE, ObstacleData, Position, UNBREAKABLE, WEST_EDGE};
 
@@ -7,7 +5,6 @@ use crate::helpers::{
     Fight, alien, at, door, edge, field, floor, hut, soldier, upstairs, wall, without_tiles,
 };
 
-/// Put a high wall across the first three rows of a map.
 fn screen() -> Vec<ObstacleData> {
     let ids = (1..).zip(0..3);
     ids.map(|(id, y)| wall(id, edge(4, y, WEST_EDGE), HIGH))

@@ -1,5 +1,3 @@
-//! What a player is offered, and what it gives away.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::iter::successors;
 
@@ -74,7 +72,6 @@ fn the_chance_that_is_offered_is_the_one_a_shot_has() {
     assert!(next.iter().all(|unit| unit.reload && unit.ammo == 3));
 }
 
-/// Compare what a unit is offered with what it may do.
 fn check_offer(battle: &Battle, unit: &UnitChoices) {
     let id = unit.unit;
     let is_allowed = |order: &Order| battle.check(order).is_ok();
@@ -203,7 +200,6 @@ fn every_choice_is_a_legal_order_and_every_path_is_offered() {
             assert_eq!(fight.0.check(&Order::UseDoor { unit: id, door }), Ok(()));
         }
         for step in &unit.steps {
-            // Follow the steps back to the unit.
             let mut path = vec![step.to];
             let mut last = step;
             while let Some(before) = unit.steps.iter().find(|each| each.to == last.before) {

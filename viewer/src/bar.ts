@@ -6,7 +6,6 @@ import { known } from "./state.ts";
 import { describeWeapon } from "./weapons.ts";
 import { describeCover, describeEnd } from "./words.ts";
 
-/** What the bar needs to know about the person's turn. */
 export interface Turn {
   readonly state: BattleState;
   readonly choices: UnitChoices;
@@ -40,14 +39,12 @@ function count(amount: number, one: string): string {
   return `${amount} ${one}${amount === 1 ? "" : "s"}`;
 }
 
-/** Show a line of text in place of the orders, with an optional button. */
 export function showNote(bar: HTMLElement, text: string, action?: [string, () => void]): void {
   const note = document.createElement("p");
   note.textContent = text;
   bar.replaceChildren(note, ...(action === undefined ? [] : [button(action[0], "", action[1])]));
 }
 
-/** Say how a battle that a person played ended. */
 export function showEnd(bar: HTMLElement, ending: BattleEnded): void {
   showNote(bar, `${describeEnd(ending)}. Turn off Fog of war to see what you missed.`);
 }

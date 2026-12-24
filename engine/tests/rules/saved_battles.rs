@@ -33,7 +33,7 @@ A rule, an event or the layout of a recording has changed. Battles that people h
   Does tests/test_recordings.py say something else about this file? Then the two sim engines
   disagree. Stop, and follow \"When they disagree\" in docs/adr/0003-python-engine-as-witness.md.";
 
-/// Return the name and the text of every saved battle. The viewer has one of its own.
+/// The viewer has one of its own.
 fn saved_battles() -> Result<Vec<(String, String)>, Box<dyn Error>> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut paths = vec![root.join("../viewer/tests/battle.jsonl")];
@@ -48,7 +48,6 @@ fn saved_battles() -> Result<Vec<(String, String)>, Box<dyn Error>> {
     read.collect()
 }
 
-/// Run a saved battle again. If it goes another way now, say where and what to do.
 fn check(saved: &str) -> Result<(), String> {
     let recording = read(saved).map_err(|error| {
         if saved.starts_with(&format!(
@@ -141,7 +140,6 @@ fn the_saved_battles_have_everything_that_they_are_for() -> Result<(), Box<dyn E
     Ok(())
 }
 
-/// One order, with the battle before and after it.
 struct Played<'battle> {
     before: &'battle Battle,
     after: &'battle Battle,

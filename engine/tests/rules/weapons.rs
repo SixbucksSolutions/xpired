@@ -8,7 +8,6 @@ use crate::helpers::{Fight, RULES, alien, at, edge, field, setup, shots, soldier
 
 const WEAPONS: [&str; 4] = ["Rifle", "Shotgun", "Sniper rifle", "Autocannon"];
 
-/// Return a weapon as somebody in the squad carries it.
 fn weapon(name: &str) -> Weapon {
     let units = game().map_or_default(|game| game.units.as_slice());
     let mut weapons = units.iter().map(|unit| &unit.weapon);

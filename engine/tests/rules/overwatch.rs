@@ -1,5 +1,3 @@
-//! Who fires at somebody that moves, and when.
-
 use xpired_engine::battle::battlefield::unit::Unit;
 use xpired_engine::events::{Event, Order, TeamId, UnitSetup};
 use xpired_engine::map_data::{HIGH, LOW, WEST_EDGE};
@@ -12,7 +10,6 @@ const fn overwatch(unit: u32) -> Order {
     Order::Overwatch { unit }
 }
 
-/// Write down who fires, who gets where, and what breaks or hurts, in the order it happens.
 #[expect(
     clippy::wildcard_enum_match_arm,
     reason = "The rest does not matter here"

@@ -49,7 +49,7 @@ export function pointUnder(canvas: HTMLCanvasElement, map: MapData, event: Mouse
   ];
 }
 
-/** Say whether a side can see a unit. Its own units and the dead always count. */
+/** Its own units and the dead always count. */
 export function canSee(state: BattleState, perspective: Perspective, unit: Unit): boolean {
   return (
     perspective === "everything" ||
@@ -74,7 +74,6 @@ function drawDead(context: CanvasRenderingContext2D, unit: Unit, level: number):
   context.globalAlpha = 1;
 }
 
-/** Mark a unit on another floor with an arrow for each floor that it is higher or lower. */
 function drawFloorsAway(context: CanvasRenderingContext2D, unit: Unit, level: number): void {
   const away = unit.position[2] - level;
   const [x, y] = center(unit.position);
@@ -139,7 +138,6 @@ function drawUnit(context: CanvasRenderingContext2D, scene: Scene, unit: Unit): 
   drawFloorsAway(context, unit, level);
 }
 
-/** Mark where each enemy was last seen, until somebody can see that the tile is empty. */
 function drawLastSeen(context: CanvasRenderingContext2D, { state, level }: Scene): void {
   context.strokeStyle = COLORS.aliens;
   context.fillStyle = COLORS.aliens;

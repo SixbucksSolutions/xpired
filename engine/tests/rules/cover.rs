@@ -1,5 +1,3 @@
-//! What protects somebody, and how well.
-
 use xpired_engine::battle::terrain_grid::TerrainGrid;
 use xpired_engine::cover::{Cover, cover_against, cover_around};
 use xpired_engine::map_data::{HIGH, LOW, LOW_COVER, NORTH_EDGE, POOR_COVER, Position, WEST_EDGE};
@@ -20,7 +18,6 @@ const fn from_the_ground(amount: i32) -> Cover {
     }
 }
 
-/// Make ground that is 0 high in the first two columns, and this high in the other three.
 fn beside_a_step(height: i32) -> TerrainGrid {
     grid(&raise(field(5, 3, vec![]), |tile| {
         if tile.x > 1 { height } else { 0 }

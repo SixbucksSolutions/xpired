@@ -28,7 +28,6 @@ struct Published {
     block: String,
 }
 
-/// What a generator gives, starting with some block.
 #[derive(Deserialize)]
 struct Stream {
     seed: Seed,

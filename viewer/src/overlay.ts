@@ -5,7 +5,6 @@ import { COLORS, FULL_CIRCLE, TILE, center, drawLabel, drawWarning, fillTile } f
 import type { BattleState } from "./state.ts";
 import { known } from "./state.ts";
 
-/** What the person is about to do. */
 export interface Plan {
   readonly choices: UnitChoices;
   readonly throwing: boolean;
@@ -33,7 +32,7 @@ const SIDES = [
   [-1, 0],
 ] as const;
 
-/** Tint the tiles a unit can move or throw to. Units are drawn on top of this. */
+/** Units are drawn on top of this. */
 export function drawReach(context: CanvasRenderingContext2D, plan: Plan, level: number): void {
   const { choices, throwing } = plan;
   const tiles = throwing ? choices.throws : choices.steps.map(({ to }) => to);
@@ -62,10 +61,6 @@ function rowsBeside(marked: readonly Position[]): readonly [first: number, secon
   return top >= 2 ? [top, top - 1] : [bottom + 2, bottom + 3];
 }
 
-/**
- * Mark where a grenade would hurt people on the floor of its target, and everybody known to stand
- * in its blast. A label counts the tiles on other floors.
- */
 function drawBlast(
   context: CanvasRenderingContext2D,
   state: BattleState,
@@ -104,7 +99,6 @@ function drawBlast(
   }
 }
 
-/** Mark each side of a tile that has cover. The better the cover, the longer the mark. */
 function drawCover(
   context: CanvasRenderingContext2D,
   tile: Position,
@@ -146,10 +140,6 @@ function drawPath(
   context.setLineDash([]);
 }
 
-/**
- * Show the chances to hit, and what a click on the tile under the pointer would do. While somebody
- * aims a grenade, show only what that would do.
- */
 export function drawAim(
   context: CanvasRenderingContext2D,
   state: BattleState,
