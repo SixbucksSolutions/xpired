@@ -4,7 +4,7 @@ import type { MapData, Position, Rules } from "./events.ts";
 import { COLORS, TILE } from "./paint.ts";
 import { HEIGHT, RISE, UP, tileAt, tilesOn } from "./tiles.ts";
 
-/** Which way is up on a slope, in the order the engine counts directions. */
+/** Which way is up on a slope, in the order that a tile counts them in its `up`. */
 const WAYS_UP = [
   { name: "north", dx: 0, dy: -1 },
   { name: "east", dx: 1, dy: 0 },
@@ -38,7 +38,10 @@ export function slopeAt(map: MapData, position: Position): Slope | undefined {
   return { low: tile[HEIGHT], rise: tile[RISE], up };
 }
 
-/** Return how high a tile is at a side or a corner, or in the middle when both numbers are 0. */
+/**
+ * Return how high a tile is at a side or a corner, or in the middle when both numbers are 0. It is
+ * null where there is no tile.
+ */
 export function heightToward(map: MapData, tile: Position, dx: number, dy: number): number | null {
   const slope = slopeAt(map, tile);
   if (slope === undefined) {

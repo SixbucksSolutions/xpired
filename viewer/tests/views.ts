@@ -1,7 +1,8 @@
 /**
  * Prints what the viewer shows of battles, for `tests/test_viewer.py` to compare with the battles.
  *
- * Each line of input is a battle, with how much of it had happened after each order.
+ * Each line of input is a battle, with how much of it had happened at the start and after each
+ * order.
  */
 
 import { readFileSync } from "node:fs";

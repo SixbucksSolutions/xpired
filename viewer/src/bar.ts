@@ -63,7 +63,10 @@ function simple(type: SimpleOrder, choices: UnitChoices, controls: Controls): ((
   );
 }
 
-/** Show everything the selected unit can do. */
+/**
+ * Show the selected unit and a button for each order except a move, which needs a click on the map.
+ * What the unit cannot do now is disabled, and shots it does not have are left out.
+ */
 export function showOrders(bar: HTMLElement, turn: Turn, controls: Controls): void {
   const { state, choices, throwing, unfinished } = turn;
   const { unit, actions, ammo, grenades } = choices;

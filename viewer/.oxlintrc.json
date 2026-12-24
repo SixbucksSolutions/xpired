@@ -1,6 +1,6 @@
 {
   // ADR0001: every category is on except nursery, whose rules are unfinished.
-  // Each exemption says why it costs more than it gives.
+  // The comment above an exemption says why.
   "plugins": ["typescript", "unicorn", "oxc", "import", "promise"],
   "categories": {
     "correctness": "error",
@@ -22,7 +22,7 @@
     "typescript/explicit-member-accessibility": ["error", { "accessibility": "no-public" }],
     // Functions that call each other cannot all come first
     "no-use-before-define": ["error", { "functions": false }],
-    // One module has to tie the parts of the page together
+    // `session.ts` ties the parts of the page together, and one test needs almost as many
     "import/max-dependencies": ["error", { "ignoreTypeImports": true, "max": 12 }],
     "no-void": ["error", { "allowAsStatement": true }],
     "sort-imports": ["error", { "ignoreDeclarationSort": true }],
@@ -30,7 +30,7 @@
     // Modules need some way to export. This project uses named exports.
     "import/no-named-export": "off",
     "import/prefer-default-export": "off",
-    // Exports read best beside the code they belong to
+    // An export stands at the code it belongs to, and not in a list at the end of the file
     "import/exports-last": "off",
     "import/group-exports": "off",
 
@@ -39,24 +39,27 @@
     "typescript/consistent-return": "off",
     "init-declarations": "off",
 
-    // Length and branch counts punish a flat list of cases, which is easy to read
+    // What these report is mostly a flat list: a case for each event, the lines of a drawing or
+    // the checks of a test
     "complexity": "off",
     "max-lines-per-function": "off",
     "max-statements": "off",
 
-    // Recordings use null for "none"
+    // This project uses null for "none", as recordings do
     "unicorn/no-null": "off",
-    // Drawing is mostly numbers that mean something only where they are used
+    // Drawings and tests are full of numbers that mean something only where they are used
     "no-magic-numbers": "off",
-    // Browser objects are never read-only, so this flags nearly every function
+    // Browser objects and the state of a battle can change, so this reports most functions
+    // that take one
     "typescript/prefer-readonly-parameter-types": "off",
     // Related fields belong together more than they belong in alphabetical order
     "sort-keys": "off",
     // These are ordinary parts of the language
     "no-ternary": "off",
     "no-undefined": "off",
-    // A function that returns a promise is marked async even when it only passes one on
+    // `typescript/promise-function-async` wants async on functions that only pass a promise on
     "require-await": "off",
+    // These are ordinary parts of the language too
     "oxc/no-async-await": "off",
     "oxc/no-optional-chaining": "off",
     "oxc/no-rest-spread-properties": "off"

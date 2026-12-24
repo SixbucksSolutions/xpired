@@ -5,7 +5,7 @@ import { FULL_CIRCLE, TILE, center, fillTile } from "./paint.ts";
 import { heightToward, slopeAt } from "./relief.ts";
 import { TERRAIN, tileAt, tilesOn } from "./tiles.ts";
 
-/** Lines are at odd heights, so that level ground, which is mostly even, never lies on one. */
+/** The distance between lines. They are at odd heights, because most level ground is at even ones. */
 const INTERVAL = 2;
 const LINE = "#33230f";
 const STRENGTH = 0.8;
@@ -208,7 +208,7 @@ function colorTile(context: CanvasRenderingContext2D, map: MapData, tile: Positi
   context.globalAlpha = 1;
 }
 
-/** Color everything but water by its height. */
+/** Color the ground by its height, except where nobody can stand, such as water. */
 export function colorHeights(context: CanvasRenderingContext2D, map: MapData, level: number): void {
   const passable = new Set(map.terrain.filter((kind) => kind.passable).map(({ letter }) => letter));
   for (const tile of tilesOn(map, level)) {

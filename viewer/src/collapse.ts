@@ -36,7 +36,7 @@ export function collapse(state: BattleState, { building, rubble }: BuildingColla
   function below(position: Position): Position {
     return gone.has(String(position)) ? [position[0], position[1], 0] : position;
   }
-  // Whoever was up there is on the ground now. The engine says where, if anybody saw it.
+  // Whoever was up there is on the ground now. The sim engine says where, if anybody saw it.
   for (const unit of state.units.values()) {
     unit.position = below(unit.position);
   }

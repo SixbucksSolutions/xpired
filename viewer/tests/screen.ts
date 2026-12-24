@@ -27,7 +27,7 @@ export function paper(map: MapData): {
       return true;
     },
   });
-  // The drawing code uses nothing else of a context.
+  // The drawing code reads nothing else of a context. Everything it calls or sets is written down.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return { context: context as unknown as CanvasRenderingContext2D, drawn };
 }
@@ -78,7 +78,10 @@ export class Part {
   }
 }
 
-/** Return an empty part of a page, as the test reads it and as the viewer fills it. */
+/**
+ * Return an empty part of a page, as the test reads it and as the viewer fills it. From then on,
+ * `document` creates such parts too.
+ */
 export function emptyPart(): { readonly part: Part; readonly element: HTMLElement } {
   Object.assign(globalThis, { document: { createElement: (): Part => new Part() } });
   const part = new Part();

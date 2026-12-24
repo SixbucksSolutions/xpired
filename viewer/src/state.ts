@@ -30,7 +30,10 @@ export interface Sight {
 
 export interface BattleState {
   readonly rules: Rules;
-  /** The map without the buildings that have collapsed. */
+  /**
+   * The map without what collapsed buildings had above the ground. Its `obstacles` are still those
+   * from the start of the battle.
+   */
   map: MapData;
   /** The buildings about to collapse, each with the side at the end of whose turn that happens. */
   readonly weakened: Map<number, Side>;
@@ -122,7 +125,7 @@ function damageObstacle(state: BattleState, id: number, hp: number): void {
   }
 }
 
-/** Update the state with one event. The engine has already applied every rule. */
+/** Update the state with one event. The sim engine has already applied every rule. */
 export function applyEvent(state: BattleState, event: Event): void {
   switch (event.type) {
     case "turn_started": {
