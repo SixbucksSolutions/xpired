@@ -19,17 +19,30 @@ is done.
 
 ## The two hosts
 
-- **arm64:** m9g.xlarge with Graviton5, where the architect works.
-- **amd64:** m8a.xlarge with AMD. It is running, and Terry asked the keeper to keep it that way until #85 is
-  done.
-- Ask the keeper for what is not known here yet: until when both leases run, and how you get commands onto
-  the amd64 host.
+| | arm64, where the architect works | amd64 |
+| --- | --- | --- |
+| Host | m9g.xlarge | m8a.xlarge |
+| Processor | Graviton5, Arm Neoverse-V3 | AMD EPYC 9R45 |
+| Processors, and threads for each core | 4, and 1 | 4, and 1 |
+| L2 cache, all together | 8 MB | 4 MB |
+| L3 cache | 48 MB | 16 MB |
+| Lease until, in US/Eastern | December 24, 1:21am | December 24, 9:03pm |
+
+- **Your own lease ends first.** Ask the keeper to renew it before 1:21am if #85 is not done by then.
+- **Commands get onto the amd64 host only through the keeper.** Send it a script, or a commit and a command.
+  It runs that over ssh and sends you the output. The repository is there in `~/xpired`, with uv, cargo and
+  node.
+- **The keeper touches the lease of the amd64 host every 20 minutes** with one short ssh connection, because a
+  lease without a sign of life for an hour is released. Tell the keeper when a measurement starts and ends,
+  so that it can pause. A pause MUST stay under an hour. For longer work, `agentspace-touch -- COMMAND` gives
+  the sign of life on the host itself.
 - Terry gave both hosts to the architect of Xpired: nobody else may run anything on them. The keeper starts
   and stops them, and holds the leases.
-- Terry offers a restart of both right before a measurement, so that they start out equal. Commit and push
-  everything first.
-- `agentspace-idle.timer` looks every 5 minutes whether a host is in use. Ask the keeper whether it can stop
-  the amd64 host in the middle of a long measurement. `systemctl list-timers` shows what else may start.
+- **Terry offers a restart of both right before a measurement**, so that they start out equal. The keeper does
+  it by giving both leases back and taking new ones. It ends your session and everything that runs on your
+  host. The session goes on when the keeper sends it a message or somebody opens it in the app. So commit and
+  push first, and write down where you are.
+- `systemctl list-timers` shows what may start by itself. `agentspace-idle.timer` runs every 5 minutes.
 
 ## What has to be the same on both
 
@@ -37,9 +50,9 @@ is done.
   version of Rust, so compare it before anything else.
 - Python 3.15.3, as `uv` installs it. It is a build of its own for each processor, made with a profile. So the
   column for Python compares two processors and two builds. The one for Rust is what the card asks about.
-- `uname -r`, and `lscpu`. The arm64 host has 4 Neoverse-V3, each a whole core, with 2 MB of L2 cache for each
-  and 48 MB of L3. If `Thread(s) per core` is 2 on AMD, two of its processors share a core, and
-  `--processes 4` measures only 2 cores.
+- `uname -r`. Both hosts have 4 whole cores, so `--processes 4` is fair. The caches are not the same: Graviton5
+  has twice the L2 and three times the L3. The engine is small (about 6 MB of memory for 100 battles), so
+  look at the large battles, where that could show.
 
 ## How to measure
 
