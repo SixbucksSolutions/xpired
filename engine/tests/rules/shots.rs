@@ -296,7 +296,7 @@ fn everything_about_a_shot_happens_in_its_order() {
     let mut units = vec![alien(2, at(8, 3)), alien(3, at(10, 3))];
     for unit in &mut units {
         unit.sight = 3;
-        unit.hp = 4;
+        unit.hp = 3;
     }
     units.push(shooter);
     let mut fight = Fight::new(field(12, 5, obstacles), units, &[1, 100, 4]);
@@ -325,6 +325,7 @@ fn everything_about_a_shot_happens_in_its_order() {
             team: TeamId::Soldiers,
             unit: 3,
         },
+        // All of the damage counts, although it is more than the alien had left.
         Event::UnitDamaged {
             unit: 2,
             amount: 4,
@@ -444,9 +445,10 @@ fn a_refused_order_says_the_first_reason_against_it() {
             assert_eq!(fight.refusal(order), expected);
         }
     }
-    // None of these would be possible with actions left either.
+    // With actions left, all of these but the overwatch would have another reason against them.
     for order in [
         Order::Shoot { unit: 3, target: 2 },
+        overwatch(3),
         Order::Reload { unit: 3 },
         Order::Move {
             unit: 3,

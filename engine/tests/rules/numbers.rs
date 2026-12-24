@@ -424,6 +424,14 @@ fn every_number_of_the_rules_has_its_limits() {
             assert_eq!(is_fine(name, number), expected, "{number} as {name}");
         }
     }
+    // The highest chance ends at the lowest one, which is 5 above. Even without that, it is not 0.
+    let without_chance = Rules {
+        lowest_chance: 0,
+        highest_chance: 0,
+        ..RULES
+    };
+    let error = TerrainGrid::new(&map, without_chance).err();
+    assert!(error.is_some_and(|error| error.to_string().contains("highest_chance of 0")));
     // `names` leaves out the version, which has limits too.
     assert_eq!(limits.len(), names().len() + 1);
 }

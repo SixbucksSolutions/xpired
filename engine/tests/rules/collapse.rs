@@ -2,7 +2,7 @@ use xpired_engine::battle::terrain_grid::{Building, PendingCollapse};
 use xpired_engine::cover::cover_around;
 use xpired_engine::events::{EndReason, Event, Order, TeamId, UnitSetup};
 use xpired_engine::map_data::{EXPLOSIONS, HIGH, LOW, LOW_COVER, MapData, ObstacleData, Position};
-use xpired_engine::sight::can_see;
+use xpired_engine::sight::{can_see, visible_from};
 
 use crate::helpers::{
     Fight, a_crate, alien, at, door, edge, floor, hurt, hut, names, raise, setup, soldier, upstairs,
@@ -328,19 +328,19 @@ fn people_walk_see_and_hide_where_a_building_stood() {
     assert_eq!(refusal(&fight, &cross), no_way("(6, 5, 0)", "(5, 5, 0)"));
     fight.throw(1, at(3, 4));
     assert!(!can_see(fight.0.grid(), at(8, 4), at(4, 4)));
-    // Unit 6 is right behind the eastern wall, and does not move before it falls.
-    let sees_inside = |fight: &Fight| {
-        let view = fight.0.remembered_view(6);
-        view.is_some_and(|(_, tiles)| tiles.contains(&at(5, 4)))
-    };
-    assert!(!sees_inside(&fight));
+    // Unit 6 is right behind the eastern wall, and does not move before it falls. Whatever it saw
+    // before must not count any more.
+    let view = |fight: &Fight| fight.0.remembered_view(6).map(|(_, tiles)| tiles);
+    let before = view(&fight);
     fight.end_turn();
     let events = fight.end_turn();
     assert_eq!(names(&events)[2], "SightChanged");
     assert_eq!(refusal(&fight, &climb), no_way("(4, 6, 0)", "(4, 5, 1)"));
     assert_eq!(refusal(&fight, &cross), None);
     assert!(can_see(fight.0.grid(), at(8, 4), at(4, 4)));
-    assert!(sees_inside(&fight));
+    let now = visible_from(fight.0.grid(), at(6, 5), 10);
+    assert!(now.contains(&at(5, 4)) && !before.is_some_and(|tiles| tiles.contains(&at(5, 4))));
+    assert_eq!(view(&fight), Some(now));
     assert_eq!(cover_around(fight.0.grid(), at(5, 4)), [0, 20, 0, 0]);
 }
 

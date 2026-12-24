@@ -126,7 +126,8 @@ fn moves_reloads_and_doors_cost_one_action_and_everything_else_costs_all() {
         vec![(shoot(), 0)],
         vec![(reload(), 1), (walk(2), 0)],
         vec![(walk(1), 1), (use_door(), 0)],
-        vec![(use_door(), 1), (throw, 0)],
+        vec![(throw, 0)],
+        vec![(use_door(), 1), (walk(2), 0)],
         vec![(Order::Overwatch { unit: 1 }, 0)],
     ];
     for orders in turns {
