@@ -173,7 +173,9 @@ nobody had thought of was half of it. **Measure before changing anything.**
 
 ## AMD against Graviton5
 
-**We SHOULD lease AMD for writing code, and Graviton5 for long runs of many battles and for measuring.**
+**We lease Graviton5 for everything.** It is the better one for long runs of many battles and for measuring.
+For writing code, the numbers speak for AMD, but Terry decided on December 23, 2026, to keep Graviton5 there
+too.
 
 Measured on December 23, 2026, after ChaCha20 (#84), at commit `0a4583e`, with nothing else running and both
 hosts freshly started. Both ran the same script at the same time, three rounds of everything, and played
