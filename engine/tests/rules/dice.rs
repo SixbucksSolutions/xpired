@@ -83,7 +83,7 @@ fn seeds_give_the_numbers_of_openssl() {
             continue;
         }
         let expected = numbers(&stream.numbers);
-        assert!(expected.len() > 16, "This has to reach the second block");
+        assert!(expected.len() > 32, "This has to reach the third block");
         let mut random = SeededRandom::new(stream.seed, stream.purpose);
         let found: Vec<u32> = repeat_with(|| whole_number(&mut random))
             .take(expected.len())
