@@ -153,6 +153,12 @@ fn a_ceiling_stops_an_arc_and_not_a_line() {
     map.obstacles.push(wall(1, edge(4, 0, WEST_EDGE), HIGH));
     assert!(!can_throw(&grid(&map), at(1, 0), at(7, 0)));
 
+    // Above column 4, the arc comes in at 21, climbs to 24 and leaves at 21 again. So it goes
+    // through a ceiling at 22, although it is below that on both sides of the tile.
+    let mut middle = field(9, 1, vec![wall(1, edge(4, 0, WEST_EDGE), HIGH)]);
+    middle.tiles.push(floor(upstairs(4, 0, 1), 22));
+    assert!(!can_throw(&grid(&middle), at(1, 0), at(7, 0)));
+
     // A ceiling over the thrower alone is no problem when the arc gets out below it. It is 9 high
     // at the end of that tile, and the ceiling is 10 high.
     let mut porch = field(9, 1, vec![wall(1, edge(4, 0, WEST_EDGE), HIGH)]);
@@ -213,7 +219,7 @@ fn a_throw_is_refused_with_the_first_reason_against_it() {
     };
     assert_eq!(fight.refusal(none), "Unit 3 has no grenades.");
     let too_far = "That tile is too far to throw to.";
-    let unseen = "Nobody on this side can see that tile.";
+    let unseen = "Nobody on this team can see that tile.";
     // The grenade flies 7 tiles. (9, 1) is 8 away, and (8, 2) is a little more than 7. No soldier
     // sees any of these, but the distance comes first.
     assert_eq!(fight.refusal(throw(9, 1)), too_far);

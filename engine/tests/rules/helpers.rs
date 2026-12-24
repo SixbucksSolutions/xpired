@@ -359,14 +359,18 @@ impl Fight {
     /// Return why an order is refused, after checking that it changed nothing.
     pub(crate) fn refusal(&mut self, order: Order) -> String {
         // A `Battle` cannot be compared with `==`, but `Debug` prints what is in it, apart from a
-        // few secrets such as the seed.
-        let before = format!("{:?}", self.0);
+        // few secrets such as the seed. The dice are one of those.
+        let state = |battle: &Battle| (format!("{battle:?}"), battle.rolls_left());
+        let before = state(&self.0);
         let refused = self.0.submit(order);
-        assert_eq!(format!("{:?}", self.0), before);
+        assert_eq!(state(&self.0), before);
         refused.map_or_else(|error| error.to_string(), |_| "It is allowed.".to_owned())
     }
 
+    /// Return the health of somebody, which is 0 for the dead. An ID that nobody ever had stops the
+    /// test, because it would look like somebody dead.
     pub(crate) fn hp(&self, unit: u32) -> i32 {
+        assert!(self.0.team_of(unit).is_some(), "Nobody has the ID {unit}.");
         self.0.unit(unit).map_or(0, Unit::hp)
     }
 
@@ -377,7 +381,12 @@ impl Fight {
         self.0.unit(unit).map(Unit::position).or(died)
     }
 
+    /// Return the health of an obstacle, or None when it is gone. An ID that was never on the map
+    /// stops the test, because it would look like something that broke.
     pub(crate) fn wall_hp(&self, id: u32) -> Option<i32> {
+        let mut obstacles = self.0.setup().map.obstacles.iter();
+        let was_there = obstacles.any(|obstacle| obstacle.id == id);
+        assert!(was_there, "No obstacle has the ID {id}.");
         self.0.grid().obstacle(id).map(Obstacle::hp)
     }
 }
@@ -395,9 +404,11 @@ impl Drop for Fight {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct Shot {
     pub unit: u32,
+    pub target: u32,
     pub line: (Position, Position),
     pub chance: i32,
     pub cover: i32,
+    pub roll: i32,
     pub result: ShotResult,
 }
 
@@ -405,19 +416,23 @@ pub(crate) fn shots(events: &[Event]) -> Vec<Shot> {
     let shot = |event: &Event| {
         if let Event::ShotFired {
             unit,
+            target,
             start,
             end,
             chance,
             cover,
+            roll,
             result,
             ..
         } = event
         {
             Some(Shot {
                 unit: *unit,
+                target: *target,
                 line: (*start, *end),
                 chance: *chance,
                 cover: *cover,
+                roll: *roll,
                 result: *result,
             })
         } else {

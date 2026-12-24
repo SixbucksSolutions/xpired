@@ -17,11 +17,20 @@ from rust_engine import STOPPED, Program
 SHOT = "unit.ammo -= 1"
 
 
+# Reads only the start of a question. It stops when that asks for it, and answers "Here" otherwise.
+STOPS = """
+import os
+if b"stop" not in os.read(0, 20):
+    print("Here", flush=True)
+    os.read(0, 1)
+"""
+
+
 def test_a_program_that_stops_is_started_again() -> None:
     # No pipe has room for a question this long, so writing it fails when the program is gone.
-    questions = [{"ask": "x" * 1_000_000}, {"ask": "short"}]
-    with Program([sys.executable, "-c", ""]) as program:
-        assert [program.ask(question) for question in questions] == [STOPPED, STOPPED]
+    questions = [{"ask": "stop" + "x" * 1_000_000}, {"ask": "go on"}]
+    with Program([sys.executable, "-c", STOPS]) as program:
+        assert [program.ask(question) for question in questions] == [STOPPED, "Here"]
 
 
 def played_by_bots() -> Fight:

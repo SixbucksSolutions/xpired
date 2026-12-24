@@ -22,6 +22,10 @@ fn tough(mut unit: UnitSetup) -> UnitSetup {
     unit
 }
 
+const fn is_end(event: &Event) -> bool {
+    matches!(event, Event::BattleEnded { .. })
+}
+
 fn actions(fight: &Fight) -> Option<u32> {
     fight.0.unit(1).map(Unit::actions)
 }
@@ -57,18 +61,26 @@ fn both_teams_take_turns_until_time_runs_out() {
 
 #[test]
 fn the_team_with_somebody_left_wins() {
-    let mut weak = alien(2, at(6, 0));
-    weak.hp = 2;
-    let units = vec![soldier(1, at(0, 0)), weak];
-    let mut fight = Fight::new(field(8, 1, vec![]), units, &[1, 100, 2]);
-    let events = fight.shoot(1, 2);
-    let end = Event::BattleEnded {
-        winner: Some(TeamId::Soldiers),
-        reason: EndReason::Eliminated,
-        turn: 1,
-    };
-    let killed = Event::UnitKilled { unit: 2, by: 1 };
-    assert!(events.ends_with(&[killed, end]));
+    // The soldier throws at the alien, and then, in another battle, at their own feet. So a team can
+    // also win in the turn of the other one.
+    for (target, dead, winner) in [
+        (at(6, 0), 2, TeamId::Soldiers),
+        (at(0, 0), 1, TeamId::Aliens),
+    ] {
+        let mut units = vec![soldier(1, at(0, 0)), alien(2, at(6, 0))];
+        for unit in &mut units {
+            unit.hp = 3;
+        }
+        let mut fight = Fight::new(field(8, 1, vec![]), units, &[]);
+        let events = fight.throw(1, target);
+        let end = Event::BattleEnded {
+            winner: Some(winner),
+            reason: EndReason::Eliminated,
+            turn: 1,
+        };
+        let killed = Event::UnitKilled { unit: dead, by: 1 };
+        assert!(events.ends_with(&[killed, end]));
+    }
 }
 
 #[test]
@@ -84,6 +96,9 @@ fn nobody_wins_when_the_last_of_both_teams_die_together() {
         reason: EndReason::Eliminated,
         turn: 1,
     };
+    // Nobody is said to have won after the first of the two deaths either.
+    let ends = events.iter().filter(|event| is_end(event));
+    assert_eq!(ends.collect::<Vec<_>>(), [&end]);
     assert_eq!(events.last(), Some(&end));
 }
 
@@ -91,8 +106,8 @@ fn nobody_wins_when_the_last_of_both_teams_die_together() {
 fn moves_reloads_and_doors_cost_one_action_and_everything_else_costs_all() {
     let way_out = door(1, edge(1, 0, WEST_EDGE), false);
     let units = vec![soldier(1, at(1, 0)), tough(alien(2, at(7, 0)))];
-    // The only shot is a miss.
-    let mut fight = Fight::new(field(8, 1, vec![way_out]), units, &[100]);
+    // Both shots are misses.
+    let mut fight = Fight::new(field(8, 1, vec![way_out]), units, &[100, 100]);
     let walk = |x| Order::Move {
         unit: 1,
         path: row(&[x]),
@@ -108,9 +123,11 @@ fn moves_reloads_and_doors_cost_one_action_and_everything_else_costs_all() {
     // One line for each turn: the orders, each with how many actions are left after it.
     let turns = [
         vec![(shoot(), 0)],
+        vec![(shoot(), 0)],
         vec![(reload(), 1), (walk(2), 0)],
         vec![(walk(1), 1), (use_door(), 0)],
-        vec![(use_door(), 1), (throw, 0)],
+        vec![(throw, 0)],
+        vec![(use_door(), 1), (walk(2), 0)],
         vec![(Order::Overwatch { unit: 1 }, 0)],
     ];
     for orders in turns {
@@ -127,8 +144,26 @@ fn moves_reloads_and_doors_cost_one_action_and_everything_else_costs_all() {
         fight.end_turn();
         assert_eq!((actions(&fight), theirs(&fight)), (Some(2), Some(0)));
     }
-    // The clip is full again after the reload.
+    // The clip is full again after the reload, although two shots were gone.
     assert_eq!(fight.0.unit(1).map(Unit::ammo), Some(4));
+}
+
+#[test]
+fn a_reload_fills_the_weapon_from_empty_and_from_half_full() {
+    // The clip of a rifle holds 4.
+    for fired in [4, 2] {
+        let units = vec![soldier(1, at(0, 0)), alien(2, at(7, 0))];
+        let mut fight = Fight::new(field(8, 1, vec![]), units, &vec![100; fired]);
+        let ammo = |fight: &Fight| fight.0.unit(1).map(Unit::ammo);
+        for left in (0..4).rev().take(fired) {
+            fight.shoot(1, 2);
+            assert_eq!(ammo(&fight), Some(left));
+            fight.end_turn();
+            fight.end_turn();
+        }
+        fight.give(Order::Reload { unit: 1 });
+        assert_eq!(ammo(&fight), Some(4), "After {fired} shots");
+    }
 }
 
 #[test]

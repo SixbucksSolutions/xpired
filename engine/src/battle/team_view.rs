@@ -4,7 +4,7 @@
 //! that peeks does not compile. See
 //! `docs/adr/0007-rust-for-the-wave-2-engine.md#what-follows-for-our-code`.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::events::{BattleSetup, TeamId, UnitSetup, Weapon};
@@ -92,6 +92,29 @@ impl fmt::Debug for Enemy<'_> {
 ///     view.enemies()[0].hp()
 /// }
 /// ```
+///
+/// Where the team last knew of enemies is a list of tiles, without IDs. When somebody fires from the
+/// dark, everybody learns from which tile, and nobody learns who it was. So this does not compile:
+///
+/// ```compile_fail,E0308
+/// # use xpired_engine::battle::team_view::TeamView;
+/// # use xpired_engine::map_data::Position;
+/// fn who_fired(view: &TeamView<'_>, from: Position) -> Option<u32> {
+///     let mut known = view.last_known().iter();
+///     known.find_map(|&(id, tile)| (tile == from).then_some(id))
+/// }
+/// ```
+///
+/// This is the same without the ID, and it does compile:
+///
+/// ```
+/// # use xpired_engine::battle::team_view::TeamView;
+/// # use xpired_engine::map_data::Position;
+/// fn did_somebody_fire(view: &TeamView<'_>, from: Position) -> bool {
+///     let mut known = view.last_known().iter();
+///     known.any(|&tile| tile == from)
+/// }
+/// ```
 #[derive(Clone)]
 pub struct TeamView<'battle> {
     // `'battle` says that a view borrows from the battle. As long as somebody holds one, the
@@ -100,7 +123,10 @@ pub struct TeamView<'battle> {
     team: TeamId,
     turn: u32,
     grid: &'battle TerrainGrid,
+    // This is private, and nothing hands it out, because it has the ID of whoever fired from the
+    // dark.
     knowledge: &'battle BattlefieldKnowledge,
+    last_known: BTreeSet<Position>,
     squad: Vec<&'battle Unit>,
     enemies: Vec<Enemy<'battle>>,
     unsafe_tiles: BTreeSet<Position>,
@@ -114,7 +140,9 @@ impl fmt::Debug for TeamView<'_> {
         f.debug_struct("TeamView")
             .field("team", &self.team)
             .field("turn", &self.turn)
-            .field("knowledge", &self.knowledge)
+            .field("sight", &self.sight())
+            .field("last_known", &self.last_known)
+            .field("last_seen", &self.last_seen())
             .field("squad", &self.squad)
             .field("enemies", &self.enemies)
             .field("unsafe_tiles", &self.unsafe_tiles)
@@ -140,6 +168,7 @@ impl<'battle> TeamView<'battle> {
             turn,
             grid: battlefield.grid(),
             knowledge,
+            last_known: knowledge.last_known().values().copied().collect(),
             squad: battlefield.units_of(team).collect(),
             enemies: in_view
                 .filter_map(|&enemy| battlefield.unit(enemy))
@@ -166,10 +195,31 @@ impl<'battle> TeamView<'battle> {
         self.grid
     }
 
-    /// Return which tiles the team sees, and where it last knew of enemies.
+    /// List the tiles that the team sees now, in the order of their positions.
     #[must_use]
-    pub const fn knowledge(&self) -> &'battle BattlefieldKnowledge {
-        self.knowledge
+    pub fn sight(&self) -> &'battle [Position] {
+        self.knowledge.sight()
+    }
+
+    /// Say whether the team sees a tile now.
+    #[must_use]
+    pub fn sees(&self, tile: Position) -> bool {
+        self.knowledge.sees(tile)
+    }
+
+    /// Return when each tile went out of view, as [`BattlefieldKnowledge::last_seen`] does.
+    #[must_use]
+    pub const fn last_seen(&self) -> &'battle BTreeMap<Position, usize> {
+        self.knowledge.last_seen()
+    }
+
+    /// Return where the team knows or believes living enemies to be, also those in view. See
+    /// [`BattlefieldKnowledge::last_known`].
+    ///
+    /// It does not say who is where, because the team may not know that.
+    #[must_use]
+    pub const fn last_known(&self) -> &BTreeSet<Position> {
+        &self.last_known
     }
 
     /// List the team's own living units, in the order of their IDs.

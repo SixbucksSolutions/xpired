@@ -57,8 +57,7 @@ impl Error for BadSeedError {}
 
 /// Why the rules do not allow an order right now.
 ///
-/// The text about a shot can name an enemy that nobody on the team sees. The `SimMediator` refuses
-/// such a shot first, with a text of her own.
+/// The text says nothing that the team that moves does not know, so whoever commands it can read it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct IllegalOrderError(String);
 

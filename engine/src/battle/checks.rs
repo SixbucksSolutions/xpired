@@ -1,10 +1,8 @@
 //! Which orders the rules allow.
 //!
-//! A refusal tells a team nothing that it does not know, unless it is about a shot. Then it says
-//! whether an enemy is alive, and can name them, even when nobody on the team sees them. The
-//! `SimMediator` refuses such a shot before it gets here.
-//!
-//! Somebody unseen who is in the way stops a move or a door only when it is tried.
+//! A refusal tells a team nothing that it does not know. So every check here MUST go by what the team
+//! that moves knows, and not by what is true. Somebody unseen who is in the way stops a move or a
+//! door only when it is tried.
 
 use crate::errors::IllegalOrderError;
 use crate::events::Order;
@@ -113,12 +111,13 @@ impl Battle {
     }
 
     fn check_shot(&self, unit: &Unit, target: u32) -> Answer {
-        let mut enemies = self.state.battlefield.enemies_of(self.team_moving());
-        let is_enemy = |team| enemies.any(|enemy| enemy == team);
+        // Somebody unseen, somebody dead and an ID that nobody has all get the same answer. It comes
+        // before the one about the weapon, so that they get it with an empty weapon too.
+        let is_in_view = self.known(self.team_moving()).spotted().contains(&target);
         let enemy = self
             .unit(target)
-            .filter(|_| self.team_of(target).is_some_and(is_enemy))
-            .ok_or_else(|| format!("Unit {target} is not a living enemy."))?;
+            .filter(|_| is_in_view)
+            .ok_or_else(|| "The target is not an enemy in view.".to_owned())?;
         check_weapon(unit)?;
         demand(self.can_target(unit.id(), target), || {
             let (name, other) = (&unit.setup().name, &enemy.setup().name);
@@ -136,7 +135,7 @@ impl Battle {
             "That tile is too far to throw to.".to_owned()
         })?;
         demand(self.known(self.team_moving()).sees(at), || {
-            "Nobody on this side can see that tile.".to_owned()
+            "Nobody on this team can see that tile.".to_owned()
         })?;
         // Every team knows the whole map, so this reason gives nothing away.
         demand(can_throw(self.grid(), unit.position(), at), || {

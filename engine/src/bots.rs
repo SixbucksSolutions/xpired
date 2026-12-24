@@ -269,13 +269,13 @@ impl Mind<'_> {
     /// List where an enemy was last known to stand in the way of a closed door. The door cannot
     /// open while somebody is there.
     fn held_tiles(&self) -> Vec<Position> {
-        let known = self.view.knowledge().last_known();
+        let known = self.view.last_known();
         self.view
             .grid()
             .obstacles()
             .filter(|obstacle| obstacle.is_open() != Some(true))
             .filter_map(|door| door.data().swings_into)
-            .filter(|tile| known.values().any(|at| at == tile))
+            .filter(|tile| known.contains(tile))
             .collect()
     }
 
@@ -290,7 +290,7 @@ impl Mind<'_> {
         let farthest = u64::from(grenade.reach).pow(2);
         let count_at = |at: Position| {
             let is_possible = unit.position().distance_squared(at) <= farthest
-                && view.knowledge().sees(at)
+                && view.sees(at)
                 && can_throw(view.grid(), unit.position(), at);
             if !is_possible {
                 return None;
@@ -481,7 +481,7 @@ impl Mind<'_> {
         if let Some(nearest) = enemies.min_by_key(nearness) {
             return (nearest, "Closing in for a better shot");
         }
-        let known = view.knowledge().last_known().values().copied();
+        let known = view.last_known().iter().copied();
         if let Some(nearest) = known.min_by_key(nearness) {
             return (nearest, "Heading for an enemy's last known position");
         }
@@ -497,17 +497,16 @@ impl Mind<'_> {
     /// position. When everything is in view, it is the first of the usual places again.
     fn place_to_search(&self) -> Position {
         let (view, here) = (self.view, self.unit.position());
-        let knowledge = view.knowledge();
-        let seen = knowledge.last_seen();
+        let seen = view.last_seen();
         let places = usual_places(view).map(|tile| open_tile_near(view.grid(), tile, here));
-        let is_new = |tile: &Position| !knowledge.sees(*tile) && !seen.contains_key(tile);
+        let is_new = |tile: &Position| !view.sees(*tile) && !seen.contains_key(tile);
         if let Some(place) = places.into_iter().find(is_new) {
             return place;
         }
         let [first, ..] = places;
         reach(view.grid(), here, None, &[])
             .iter()
-            .filter(|stop| !knowledge.sees(stop.tile))
+            .filter(|stop| !view.sees(stop.tile))
             // `None` comes before every `Some`, so tiles that nobody has ever seen go first.
             .min_by_key(|stop| (seen.get(&stop.tile), stop.cost, stop.tile))
             .map_or(first, |stop| stop.tile)
@@ -519,8 +518,8 @@ impl Mind<'_> {
     ///
     /// Whoever is behind such a door can still open it, because it swings toward them.
     fn before_held_door(&self, path: &[Position]) -> usize {
-        let (grid, known) = (self.view.grid(), self.view.knowledge().last_known());
-        let is_taken = |tile| known.values().any(|&at| at == tile);
+        let (grid, known) = (self.view.grid(), self.view.last_known());
+        let is_taken = |tile| known.contains(&tile);
         // Pairs up every tile of the path with the one before it.
         let starts = [self.unit.position()]
             .into_iter()

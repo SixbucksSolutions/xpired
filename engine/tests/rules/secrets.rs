@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 use xpired_engine::battle::Battle;
+use xpired_engine::battle::battlefield::unit::{Fallen, Unit};
 use xpired_engine::bots::{CAREFUL, HUNTER, next_order};
 use xpired_engine::events::{BattleSetup, Event, Order, Outcome, TeamId, UNKNOWN_UNIT};
 use xpired_engine::map_data::{HIGH, Position, WEST_EDGE};
@@ -43,6 +44,8 @@ struct Listener {
     own: BTreeSet<u32>,
     /// Where everybody is that the team sees, itself included, and their hp.
     people: BTreeMap<u32, (Position, i32)>,
+    /// The numbers of all tiles in view.
+    tiles: BTreeSet<u32>,
 }
 
 impl Listener {
@@ -55,6 +58,14 @@ impl Listener {
             let is_known =
                 |id| id == UNKNOWN_UNIT || self.own.contains(&id) || self.people.contains_key(&id);
             assert!(named.is_none_or(is_known), "{:?}: {told}", self.team);
+        }
+        if let Event::OrderGiven { team, .. }
+        | Event::SightChanged { team, .. }
+        | Event::EnemySighted { team, .. }
+        | Event::UnitLost { team, .. }
+        | Event::UnitRevealed { team, .. } = event
+        {
+            assert_eq!(*team, self.team, "{told}");
         }
         match event {
             Event::TeamBriefed(briefing) => {
@@ -76,14 +87,16 @@ impl Listener {
             Event::UnitLost { unit, .. } | Event::UnitKilled { unit, .. } => {
                 self.people.remove(unit);
             }
-            Event::OrderGiven { team, .. } | Event::SightChanged { team, .. } => {
-                assert_eq!(*team, self.team, "{told}");
+            Event::SightChanged { gained, lost, .. } => {
+                self.tiles.retain(|tile| !lost.contains(tile));
+                self.tiles.extend(gained);
             }
             Event::BattleStarted(_) | Event::UnitSpotted { .. } => {
                 unreachable!("Nobody is told this: {told}");
             }
             // The names in these were checked above, and everybody may know the rest.
-            Event::TurnStarted { .. }
+            Event::OrderGiven { .. }
+            | Event::TurnStarted { .. }
             | Event::UnitRevealed { .. }
             | Event::ShotFired { .. }
             | Event::GrenadeExploded { .. }
@@ -109,6 +122,7 @@ fn the_news_of_a_team_is_exactly_what_it_sees() {
             team,
             own: BTreeSet::new(),
             people: BTreeMap::new(),
+            tiles: BTreeSet::new(),
         });
         loop {
             for listener in &mut listeners {
@@ -128,6 +142,12 @@ fn the_news_of_a_team_is_exactly_what_it_sees() {
                 // What the listener put together from the news has to be what the team sees now. So
                 // nothing was left out either.
                 assert_eq!(listener.people, seen, "Seed {seed}, {:?}", listener.team);
+                let (width, height) = battle.grid().size();
+                let number = |tile: &Position| tile.x + width * (tile.y + height * tile.level);
+                let sight = battle.known(listener.team).sight().iter().map(number);
+                let sight: BTreeSet<_> =
+                    sight.filter_map(|tile| u32::try_from(tile).ok()).collect();
+                assert_eq!(listener.tiles, sight, "Seed {seed}, {:?}", listener.team);
             }
             if battle.is_over() {
                 break;
@@ -147,36 +167,33 @@ fn the_news_of_a_team_is_exactly_what_it_sees() {
     assert!(unnamed.is_superset(&expected.into()), "{unnamed:?}");
 }
 
+/// No battle in here has anybody with this ID or a higher one.
+const TOO_HIGH_ID: u32 = 20;
+
 /// Ask for everything that whoever commands the soldiers can find out without giving an order. The
 /// answers are text.
+///
+/// - `places` are tiles where somebody hidden could be. They are asked about too.
 fn ask_everything(battle: &Battle, places: &BTreeSet<Position>) -> Vec<String> {
     let view = battle.view(TeamId::Soldiers);
     let mut answers: Vec<String> = [CAREFUL, HUNTER]
         .map(|temper| format!("{:?}", next_order(&view, &temper)))
         .into();
+    let units = battle.setup().units.iter();
+    assert!(units.map(|unit| unit.id).max() < Some(TOO_HIGH_ID));
     let choices = battle.choices();
     answers.push(format!("{choices:?}"));
+    // This leaves out when a tile went out of view. That is counted in events, and those of the
+    // aliens count too.
+    answers.push(format!("{:?} {:?}", view.sight(), view.last_known()));
+    let (enemies, starts) = (view.enemies(), view.starts());
+    answers.push(format!("{enemies:?} {starts:?} {:?}", view.unsafe_tiles()));
     for unit in view.squad() {
         let (id, here) = (unit.id(), unit.position());
-        let mut orders = vec![
-            Order::Overwatch { unit: id },
-            Order::Reload { unit: id },
-            Order::Shoot {
-                unit: id,
-                target: UNKNOWN_UNIT,
-            },
-            Order::Shoot {
-                unit: id,
-                target: id,
-            },
-        ];
-        // Not a shot at an enemy out of view, because that refusal tells its name, and whether it
-        // is alive.
-        let enemies = view.enemies().iter();
-        orders.extend(enemies.map(|enemy| Order::Shoot {
-            unit: id,
-            target: enemy.id(),
-        }));
+        let mut orders = vec![Order::Overwatch { unit: id }, Order::Reload { unit: id }];
+        // This has everybody, dead or alive, and IDs that nobody ever had. It does not come from
+        // the setup, because the one of the other battle can have somebody more.
+        orders.extend((UNKNOWN_UNIT..TOO_HIGH_ID).map(|target| Order::Shoot { unit: id, target }));
         let doors = battle.grid().doors_beside(here);
         orders.extend(
             doors
@@ -219,11 +236,12 @@ fn ask_everything(battle: &Battle, places: &BTreeSet<Position>) -> Vec<String> {
 /// answer tells them something that their team does not know.
 ///
 /// They get the same orders in both. In the first battle the aliens move, and in the second one
-/// they wait. Sooner or later, the soldiers see a difference, and this stops. It returns how many
-/// times the two were compared, and the first news that differ.
+/// they wait. Sooner or later, the soldiers see a difference, and this stops. That comes before
+/// anybody hidden is close enough to be in the way. Whether a refusal gives those away is in
+/// `nobody_finds_out_by_asking_who_is_behind_a_door_or_in_the_dark`.
+///
+/// It returns how many times the two were compared, and the first news that differ.
 fn compare(first: BattleSetup, second: BattleSetup) -> (usize, Option<Event>) {
-    let places = first.units.iter().chain(&second.units);
-    let places: BTreeSet<_> = places.map(|unit| unit.position).collect();
     let ((mut one, mut news), (mut other, mut same)) = (start(first), start(second));
     for compared in 0.. {
         let (told, expected) = (
@@ -237,6 +255,8 @@ fn compare(first: BattleSetup, second: BattleSetup) -> (usize, Option<Event>) {
         if one.is_over() {
             return (compared, None);
         }
+        let everybody = one.units().into_iter().chain(other.units());
+        let places: BTreeSet<_> = everybody.map(Unit::position).collect();
         assert_eq!(
             ask_everything(&one, &places),
             ask_everything(&other, &places)
@@ -327,6 +347,41 @@ fn nobody_finds_out_by_asking_who_is_behind_a_door_or_in_the_dark() {
 }
 
 #[test]
+fn a_shot_at_somebody_unseen_is_refused_in_the_same_words_dead_or_alive_or_never_there() {
+    // Each soldier has another reason why they could not fire anyway: none, a weapon that needs
+    // more actions than anybody has, and one without ammunition. If one of these came first for
+    // somebody who is alive, and later for somebody who is dead, it would tell the two apart.
+    let mut slow = soldier(3, at(0, 1));
+    slow.weapon.actions = 3;
+    let mut empty = soldier(5, at(0, 2));
+    empty.weapon.clip = 0;
+    let mut units = vec![soldier(1, at(0, 0)), slow, empty];
+    for unit in &mut units {
+        unit.sight = 2;
+    }
+    // Unit 4 dies from its own grenade, and unit 2 is too far away to be hurt. Nobody has the ID 9.
+    let mut doomed = alien(4, at(8, 0));
+    doomed.hp = 3;
+    units.extend([doomed, alien(2, at(15, 2))]);
+    let mut fight = Fight::new(field(16, 3, vec![]), units, &[]);
+    let refusals = |fight: &mut Fight, target| {
+        [1, 3, 5].map(|unit| fight.refusal(Order::Shoot { unit, target }))
+    };
+    let expected = [1, 3, 5].map(|_| "The target is not an enemy in view.".to_owned());
+    for target in [2, 4, 9, UNKNOWN_UNIT] {
+        assert_eq!(refusals(&mut fight, target), expected, "Unit {target}");
+    }
+    fight.end_turn();
+    fight.throw(4, at(8, 0));
+    fight.end_turn();
+    let dead: Vec<u32> = fight.0.fallen().map(Fallen::id).collect();
+    assert_eq!(dead, [4]);
+    for target in [2, 4, 9, UNKNOWN_UNIT] {
+        assert_eq!(refusals(&mut fight, target), expected, "Unit {target}");
+    }
+}
+
+#[test]
 fn what_somebody_does_out_of_view_is_no_news_and_their_grenade_names_nobody() {
     let mut victim = soldier(1, at(0, 0));
     victim.hp = 3;
@@ -334,11 +389,17 @@ fn what_somebody_does_out_of_view_is_no_news_and_their_grenade_names_nobody() {
     for unit in [&mut victim, &mut friend] {
         unit.sight = 3;
     }
-    let units = vec![victim, friend, alien(2, at(8, 0)), alien(4, at(9, 0))];
+    let mut other = alien(4, at(9, 0));
+    // So the aliens see other tiles after its step, which is no news either.
+    other.sight = 1;
+    let mut thrower = alien(2, at(8, 0));
+    thrower.sight = 8;
+    let units = vec![victim, friend, thrower, other];
     let mut fight = Fight::new(field(12, 6, vec![]), units, &[]);
     fight.end_turn();
     let before = fight.learned_by(TeamId::Soldiers).len();
     fight.walk(2, &[at(7, 0)]);
+    fight.walk(4, &[at(10, 0)]);
     fight.give(Order::Overwatch { unit: 2 });
     fight.end_turn();
     fight.end_turn();

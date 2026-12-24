@@ -230,7 +230,7 @@ fn a_refusal_does_not_say_who_is_out_there() -> Tested {
     for target in [2, 3, 7] {
         let shot = mediator.order(id, SOLDIERS, Order::Shoot { unit: 1, target });
         let message = shot.err().map(|problem| problem.message);
-        let expected = "Nobody on this team sees that target.";
+        let expected = "The target is not an enemy in view.";
         assert_eq!(message.as_deref(), Some(expected));
     }
     // It is the same when somebody tries to give orders to them.
