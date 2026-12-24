@@ -43,6 +43,14 @@ use self::terrain_grid::TerrainGrid;
 
 /// One battle, from its setup to its end. Only orders can change it.
 ///
+/// [`new`](Self::new) starts it, [`submit`](Self::submit) carries out one order after the other, and
+/// [`is_over`](Self::is_over) says when to stop. In between, [`choices`](Self::choices) lists what
+/// the team that moves can do.
+///
+/// Whoever holds a `Battle` can find out everything about it. What a person or a bot may know is in
+/// [`Outcome::learned`], [`choices`](Self::choices), [`preview`](Self::preview) and
+/// [`view`](Self::view).
+///
 /// It keeps no events, because the setup and the orders give all of them again.
 #[derive(Clone, Debug)]
 pub struct Battle {
@@ -58,7 +66,7 @@ pub struct Battle {
 struct BattleState {
     random: SeededRandom,
     turn: Turn,
-    /// How many events there were so far. It dates when a tile was in view last.
+    /// How many events there were so far. It dates when a tile was last in view.
     event_count: usize,
     battlefield: Battlefield,
 }
@@ -72,11 +80,13 @@ struct Turn {
 }
 
 impl Battle {
-    /// Start a battle, and return it with what happened first.
+    /// Start a battle, and return it with what happened first: the first team begins its turn, and
+    /// everybody looks around.
     ///
     /// # Errors
     ///
-    /// Returns what is wrong when the setup makes no sense.
+    /// Returns what is wrong with the setup, such as a number outside its limits, a unit on a tile
+    /// where nobody can stand, or only one team.
     pub fn new(setup: BattleSetup) -> Result<(Self, Outcome), BadSetupError> {
         let random = SeededRandom::new(setup.seed, Purpose::Battle);
         Self::with_random(setup, random)
@@ -89,7 +99,7 @@ impl Battle {
     ///
     /// # Errors
     ///
-    /// Returns what is wrong when the setup makes no sense.
+    /// The same as for [`new`](Self::new).
     #[cfg(feature = "loaded-dice")]
     pub fn with_rolls(
         setup: BattleSetup,
@@ -133,12 +143,12 @@ impl Battle {
 
     /// Run a battle again from its setup and orders.
     ///
-    /// It returns what happened at the start and after each order, one after the other. That is what
-    /// this sim engine makes of them. The caller can compare it with what happened before.
+    /// It returns what happened at the start and after each order, one after the other. Whether that
+    /// is the same as when the battle was played is for the caller to compare.
     ///
     /// # Errors
     ///
-    /// Returns what is wrong when the setup makes no sense, or when an order is not allowed.
+    /// Returns what is wrong with the setup, or why the first order that is not allowed is not.
     pub fn replay(
         setup: BattleSetup,
         orders: Vec<Order>,
@@ -174,6 +184,7 @@ impl Battle {
         &self.orders
     }
 
+    /// Return the map as it is now. It does not say who stands where.
     #[must_use]
     pub const fn grid(&self) -> &TerrainGrid {
         self.state.battlefield.grid()
@@ -252,8 +263,8 @@ impl Battle {
         self.grid().unsafe_tiles()
     }
 
-    /// List what each living unit of the team that moves can do now. Once the battle is over, that
-    /// is nobody.
+    /// List what each living unit of the team that moves can do now, in the order of their IDs. Once
+    /// the battle is over, the list is empty.
     #[must_use]
     pub fn choices(&self) -> Vec<UnitChoices> {
         if self.is_over() {
@@ -278,7 +289,8 @@ impl Battle {
 
     /// Return where a unit was when it last looked around and what it saw, if that is remembered.
     ///
-    /// It is forgotten as soon as anything on the map changes. A test compares it with a fresh look.
+    /// It is forgotten as soon as anything on the map changes. This is for the test that compares it
+    /// with a fresh look.
     #[must_use]
     pub fn remembered_view(&self, unit: u32) -> Option<(Position, Vec<Position>)> {
         self.state.battlefield.remembered_view(unit)

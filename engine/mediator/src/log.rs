@@ -1,7 +1,11 @@
-//! The log of a battle: everything that a replay cannot tell.
+//! The log of a battle, for finding out later what went wrong.
 //!
-//! It is one file with a JSON object on each line, and it is only ever added to. Loading a battle
-//! never needs it.
+//! It is one file with a JSON object on each line, and it is only ever added to. It has what a save
+//! does not: every event, which build of the game it was, why a bot gave an order, what was refused,
+//! and every crash. Loading a battle never needs it.
+//!
+//! It gives away everything about a battle, so a game MUST NOT show it to a player who is still
+//! playing.
 
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read as _, Seek as _, SeekFrom, Write as _};
@@ -16,40 +20,67 @@ use crate::checksum::Checksum;
 use crate::problem::Problem;
 use crate::save_file::{bad_setup, check_file, json_line, setup_checksum};
 
-/// One line of a log. Times are in milliseconds since the start of 1970, in UTC.
+/// One line of a log. In every one of them, `at` is a time in milliseconds since the start of 1970,
+/// in UTC.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Entry {
     /// The first line says which battle this is.
     Battle {
+        /// The same as in the label of the save.
         battle_id: Uuid,
         /// The checksum of the third line of a save, which holds the setup.
         setup_checksum: Checksum,
     },
-    /// Somebody started the battle or loaded it, and it has this many orders now.
+    /// Somebody started the battle or loaded it.
     Opened {
+        /// When that was.
         at: i64,
-        /// The build of the game.
+        /// The build of the game, as [`SimMediator::new`](crate::mediator::SimMediator::new) got it.
         build: String,
+        /// How many orders the battle had then. After going back, that is fewer than before.
         orders: usize,
     },
-    /// Somebody gives an order. This is written before it is carried out.
+    /// Somebody gives an order. This is written before it is carried out, so that an order that
+    /// crashes the sim engine is in the log.
     Order {
         /// Counts from 1. One that was refused gives its number to the next.
         number: usize,
+        /// The team that gives it.
         team: TeamId,
+        /// What it says.
         order: Order,
-        /// Why a bot gives it.
+        /// Why a bot gives it. A person does not say.
         why: Option<String>,
     },
-    /// What came of the order.
-    Events { number: usize, events: Vec<Event> },
-    /// Why the order was not allowed.
-    Refused { number: usize, why: String },
-    /// The sim engine panicked, or a bot broke the rules. The battle was thrown away.
-    Crashed { at: i64, message: String },
-    /// Something else went wrong, such as loading or saving.
-    Failed { at: i64, message: String },
+    /// What came of an order, with everything that happened and not only what one team learned.
+    Events {
+        /// The number of the order.
+        number: usize,
+        /// In the order in which they happened.
+        events: Vec<Event>,
+    },
+    /// An order was not allowed.
+    Refused {
+        /// The number of the order.
+        number: usize,
+        /// What the rules, or the `SimMediator`, have against it.
+        why: String,
+    },
+    /// The sim engine panicked, or a bot broke the rules. The battle was closed.
+    Crashed {
+        /// When that was.
+        at: i64,
+        /// What the sim engine said, or what the bot did wrong.
+        message: String,
+    },
+    /// Loading or saving did not work.
+    Failed {
+        /// When that was.
+        at: i64,
+        /// What the player was told, and any detail.
+        message: String,
+    },
 }
 
 /// The log of a battle that is open.
@@ -142,25 +173,30 @@ fn write_line(file: &mut File, entry: &Entry) -> io::Result<()> {
     file.write_all(line.as_bytes())
 }
 
-/// Whether a save and a log are about the same battle.
+/// Whether a save and a log are about the same battle, with the same orders.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Belonging {
+    /// The log has every order of the save.
     Yes,
+    /// The log is about another battle, or was never at the orders of this save.
     No,
-    /// Some orders are missing in the log, and the others do not decide it.
+    /// There is no log, it does not begin with which battle it is about, or it lacks some orders and
+    /// the others fit.
     CannotTell,
 }
 
-/// Say whether a save and a log belong together.
+/// Say whether a save and a log belong together. Both are given as the bytes of the whole file.
 ///
-/// The battle ID and the checksum of the setup have to match. Then, going through the log from the
-/// top, there is a list of orders. An order adds one, and a load cuts the list to the length of that
-/// save. If the list is ever equal to the orders in the save, they belong together.
+/// The battle ID and the checksum of the setup have to match. Then this goes through the log from the
+/// top, and keeps a list of the orders so far. An order adds one, or takes the place of a refused
+/// one. A line about loading cuts the list to the number of orders that the battle had then. If the
+/// list is ever equal to the orders in the save, they belong together.
 ///
 /// # Errors
 ///
-/// Returns what is wrong with the save when nobody can read it.
+/// Returns what is wrong with the save when its lines cannot be read. The battle is not played again
+/// for this, so a save with an order that is not allowed gives no error.
 pub fn do_they_belong(save: &[u8], log: &[u8]) -> Result<Belonging, Problem> {
     let save = check_file(save)?;
     let setup = save.read_setup()?;

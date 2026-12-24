@@ -13,44 +13,68 @@ use crate::map_data::{DIRECTIONS, Position};
 use crate::paths;
 use crate::shots::{critical_chance, has_shot, shot_odds};
 
-/// A tile a unit can reach. Follow `before` back to the unit to get the path.
+/// A tile that a unit can reach with one move.
+///
+/// To get the `path` of the order, start here and look up the step whose `to` is this `before`, and so
+/// on, until `before` is where the unit stands.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 pub struct Step {
     pub to: Position,
+    /// The tile before this one on the cheapest way there.
     pub before: Position,
+    /// What the whole way costs.
     pub cost: u32,
-    /// To the north, east, south and west.
+    /// The cover that the unit would have there, to the north, east, south and west. Each is what it
+    /// takes off an enemy's chance to hit, and 0 when there is none.
     pub cover: [i32; 4],
 }
 
+/// An enemy that a unit can shoot now, and what the odds are.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 pub struct ShotChoice {
+    /// The ID of the enemy.
     pub target: u32,
+    /// The chance to hit in percent, with everything counted in, the cover too.
     pub chance: i32,
+    /// The chance in percent that a hit is critical.
     pub critical: i32,
+    /// What the target's cover takes off the chance.
     pub cover: i32,
+    /// Whether the target has less than low cover against this shot.
     pub flanked: bool,
 }
 
-/// Everything one unit is allowed to do now.
+/// Everything that one unit can do now, as far as its team knows.
+///
+/// Every choice in here is an order that the rules allow. Two can turn out differently, because the
+/// team does not know better: a move ends early when somebody unseen is in the way, and so can a door
+/// be blocked.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[expect(
     clippy::module_name_repetitions,
     reason = "The Python engine calls it that too"
 )]
 pub struct UnitChoices {
+    /// The ID of the unit.
     pub unit: u32,
+    /// How many actions it has left in this turn.
     pub actions: u32,
+    /// How many shots are left in its weapon.
     pub ammo: u32,
+    /// The grenades that it still carries. It throws the first one next.
     pub grenades: Vec<Grenade>,
-    /// In the order of the tiles they lead to.
+    /// Where it can walk with one action, in the order of the tiles.
     pub steps: Vec<Step>,
-    /// In the order of the targets' IDs.
+    /// Whom it can shoot, in the order of their IDs.
     pub shots: Vec<ShotChoice>,
+    /// Where its next grenade can explode.
     pub throws: Vec<Position>,
+    /// Whether it can go on overwatch.
     pub overwatch: bool,
+    /// Whether it can reload.
     pub reload: bool,
-    /// The doors beside it that it can open or close. Nothing its team knows of is in their way.
+    /// The IDs of the doors beside it that it can open or close. Nothing its team knows of is in
+    /// their way.
     pub doors: Vec<u32>,
 }
 
@@ -59,11 +83,11 @@ pub struct UnitChoices {
 pub struct Blast {
     /// Everywhere people would be hurt, on any level, after the walls have broken.
     pub tiles: Vec<Position>,
-    /// Who stands there, friends and enemies alike.
+    /// The IDs of those who stand there, friends and enemies in view alike.
     pub units: Vec<u32>,
 }
 
-/// List what a unit of a team can do now.
+/// List what a unit can do now. It has to be on the team that `view` belongs to.
 #[must_use]
 #[expect(
     clippy::module_name_repetitions,

@@ -1,4 +1,4 @@
-//! Who fights: the squads, on a different map for every seed.
+//! Makes the setup of a new battle: the usual squads, on a map for its seed.
 
 use crate::data::{Game, GeneratorError, game};
 use crate::events::{BattleSetup, TeamId};
@@ -28,7 +28,8 @@ pub fn new_battle(seed: Seed) -> Result<BattleSetup, GeneratorError> {
 ///
 /// # Errors
 ///
-/// Returns what is wrong with the data.
+/// Returns what is wrong with the data, such as a place that cannot be drawn, or squads that do not
+/// have as many units as the map has starts.
 pub fn battle_from(data: &Game, seed: Seed) -> Result<BattleSetup, GeneratorError> {
     let terrain = generate(data, seed)?;
     let mut soldiers = terrain.soldiers.into_iter();

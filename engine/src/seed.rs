@@ -1,4 +1,4 @@
-//! The number that decides everything about a battle that nobody orders.
+//! The number that decides everything about a battle that nobody orders: the map and the dice.
 
 #![expect(
     clippy::little_endian_bytes,
@@ -13,9 +13,10 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::errors::BadSeedError;
 
-/// A whole number from 0 to 2^256 - 1, with its lowest byte first.
+/// A whole number from 0 to 2^256 - 1.
 ///
-/// As text it has nothing but the digits 0 to 9, and there is exactly one way to write each.
+/// As text, and in JSON, it has nothing but the digits 0 to 9, without a 0 in front. JSON has it in
+/// quotes, because many programs round a number that long. As 32 bytes, the lowest one comes first.
 ///
 /// `Debug` does not show it, because the text of a crash can reach a player.
 #[derive(Clone, Copy, Eq, PartialEq)]

@@ -8,14 +8,18 @@ use serde::Serialize;
 /// Why the `SimMediator` could not do what she was asked for.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub struct Problem {
+    /// What a program can decide by, such as whether to offer the player another save.
     pub kind: ProblemKind,
-    /// What to tell the player.
+    /// What to tell the player, in whole sentences.
     pub message: String,
-    /// What a developer wants to know, if there is more to say.
+    /// What a developer wants to know, if there is more to say. A player does not need it.
     pub detail: Option<String>,
 }
 
-/// The first five are the questions that loading a save asks, in this order.
+/// What kind of problem it is.
+///
+/// The first five are the questions that loading a save asks, in this order. The first one with the
+/// wrong answer is the problem. In JSON, the names are written like `replay_checksum`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 #[expect(
@@ -23,27 +27,30 @@ pub struct Problem {
     reason = "Every problem has a kind, and other things may have one too"
 )]
 pub enum ProblemKind {
-    /// Is the file intact? If not, the file is to blame.
+    /// Is the file intact? If not, it is damaged, or somebody changed it.
     File,
-    /// Can this sim engine open it? If not, it belongs to another version.
+    /// Can this sim engine open it? If not, another version of the game made it.
     Format,
-    /// Does its setup make sense? From here on, the file is intact, and the game is to blame.
+    /// Can a battle start from its setup? If not, there is a mistake in the game. That goes for the
+    /// next two as well, because the file is intact.
     Setup,
-    /// Is every order allowed?
+    /// Do the rules allow every order in it?
     Replay,
-    /// Did it come out the same?
+    /// Did the same things happen as when it was played?
     ReplayChecksum,
-    /// The sim engine panicked, or a bot broke the rules. The game is to blame.
+    /// There is a mistake in the game: the sim engine panicked, a bot gave an order that the rules do
+    /// not allow, or no battle came out of a seed. An open battle in which it happens is closed.
     Crash,
     /// The rules do not allow this order right now. Nothing has changed.
     Refused,
-    /// Nobody started or loaded this battle, or it was thrown away after a crash.
+    /// Nobody started or loaded this battle, or it was closed, also by a crash.
     NotOpen,
-    /// There is no such save, or it has fewer orders.
+    /// There is no such save, or it has fewer orders than somebody wanted to go back to.
     Missing,
-    /// The disk refused.
+    /// The system did not let the save or the folder be read. When something cannot be written, that
+    /// is a notice and no problem.
     Disk,
-    /// The caller asked for something that makes no sense, such as a team without a player.
+    /// Whoever called made a mistake, such as leaving a team without a player.
     Mistake,
 }
 

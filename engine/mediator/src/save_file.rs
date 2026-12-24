@@ -1,4 +1,5 @@
-//! What a save file looks like, and the first three questions that loading one asks.
+//! What a save file looks like, and the first two questions that loading one asks: whether the file
+//! is intact, and whether this version can open it.
 //!
 //! Each line is one JSON object and ends with a single line feed, on every system:
 //!
@@ -11,8 +12,13 @@
 //! {"file_checksum":{"algo":"sha2-256","value":"..."}}
 //! ```
 //!
+//! There is one `order` line for each order so far, those of every team. Loading starts the battle
+//! from its setup and carries them out again.
+//!
 //! `file_checksum` covers every byte in the lines above it. `replay_checksum` covers every event
 //! from the start of the battle on, one in JSON on each line. The events are not in the file.
+//!
+//! A player who reads the file learns the seed and where every enemy starts.
 
 use std::borrow::Cow;
 use std::fmt;
@@ -25,22 +31,28 @@ use xpired_engine::events::{BattleSetup, Order, TeamId};
 use crate::checksum::Checksum;
 use crate::problem::{Problem, ProblemKind};
 
-/// The version of the save files that are read and written here.
+/// The version of the save files that are read and written here. No other one can be opened.
 ///
-/// It goes up when the layout, the events or the logic of a rule changes.
+/// It MUST go up when the layout of a save, an event or the logic of a rule changes. Otherwise, an
+/// old save would be called damaged, or be blamed on a mistake in the game.
 pub const FORMAT: u32 = 16;
 
 /// The first two lines are much shorter than this. Whatever is longer is no save.
 const LONGEST_START: u64 = 4096;
 
-/// What the list of saves shows. No battle depends on it.
+/// What the list of saves shows. It is there so that nobody has to play a battle again for a list.
+///
+/// The rules never read it.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Label {
+    /// The battle keeps it for as long as it exists. It has to be the name of the folder too.
     pub battle_id: Uuid,
-    /// The last turn that began.
+    /// The number of the last turn that began, counted from 1.
     pub turn: u32,
+    /// Whether the battle had ended when it was saved.
     pub is_over: bool,
+    /// The team that won. It is empty while the battle goes on, and when nobody won.
     pub winner: Option<TeamId>,
     /// In milliseconds since the start of 1970, in UTC.
     pub saved_at: i64,
@@ -137,7 +149,7 @@ pub(crate) fn check_file(bytes: &[u8]) -> Result<IntactSave<'_>, Problem> {
     // Every line has an end, so nothing comes after the last one.
     lines.pop();
     check_format(lines.first().copied().unwrap_or_default())?;
-    // JSON allows this between two values and nowhere else.
+    // JSON would accept this at the end of a line, even when the checksum is right.
     if above.contains('\r') {
         return Err(damaged("A line does not end with a single line feed."));
     }

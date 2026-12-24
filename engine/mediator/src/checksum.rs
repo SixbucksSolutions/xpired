@@ -1,4 +1,6 @@
 //! Checksums, all of them SHA2-256.
+//!
+//! A checksum is a short text that comes out differently when even one byte is different.
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
@@ -56,6 +58,7 @@ impl From<Value> for String {
 }
 
 impl Checksum {
+    /// Work out the checksum of some bytes. `sha256sum` gives the same digits.
     #[must_use]
     pub fn of(bytes: &[u8]) -> Self {
         let mut hasher = Hasher::default();
@@ -63,7 +66,7 @@ impl Checksum {
         hasher.checksum()
     }
 
-    /// Return the 64 hexadecimal digits.
+    /// Return the checksum as 64 hexadecimal digits in lower case, as it is in the files.
     #[must_use]
     pub fn digits(self) -> String {
         self.value.into()

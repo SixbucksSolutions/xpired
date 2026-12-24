@@ -6,18 +6,21 @@ use serde::{Deserialize, Serialize};
 use xpired_engine::bots::{CAREFUL, HUNTER, Temper};
 use xpired_engine::events::TeamId;
 
-/// Who gives the orders of a team.
+/// Who gives the orders of a team. In JSON, it is `person`, `careful_bot` or `hunter_bot`.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Player {
+    /// Somebody who plays the game. Nothing happens until their order comes.
     Person,
-    /// A bot that stays in cover and waits for a good shot.
+    /// A bot that avoids tiles where it is easy to hit. While it sees nobody, most of its units move
+    /// once in a turn and then go on overwatch.
     CarefulBot,
-    /// A bot that closes in.
+    /// A bot that cares half as much about being hit. While it sees nobody, most of its units use all
+    /// of their actions to close in.
     HunterBot,
 }
 
-/// Who plays which team. Every team in the battle needs a player.
+/// Who plays which team: a table with one player for each team. Every team in the battle needs one.
 pub type Players = BTreeMap<TeamId, Player>;
 
 impl Player {
@@ -31,14 +34,17 @@ impl Player {
     }
 }
 
-/// The usual way to play: a person has the soldiers, and a bot hunts them with the aliens.
+/// The usual way to play: a person has the soldiers, and a [`Player::HunterBot`] has the aliens.
 #[must_use]
 pub fn person_against_bot() -> Players {
     let (soldiers, aliens) = (TeamId::Soldiers, TeamId::Aliens);
     [(soldiers, Player::Person), (aliens, Player::HunterBot)].into()
 }
 
-/// Bots play the battle to its end, with careful soldiers against aliens that hunt them.
+/// Nobody has to do anything: a [`Player::CarefulBot`] has the soldiers, and a
+/// [`Player::HunterBot`] has the aliens.
+///
+/// With these players, a battle is over as soon as it was started or loaded.
 #[must_use]
 pub fn only_bots() -> Players {
     let (soldiers, aliens) = (TeamId::Soldiers, TeamId::Aliens);

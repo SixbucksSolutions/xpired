@@ -1,4 +1,4 @@
-//! Runs a battle again from its save, and what came of a battle so far.
+//! Plays the battle of a save again, and keeps what came of a battle so far.
 
 use std::collections::BTreeMap;
 

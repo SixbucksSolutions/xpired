@@ -1,4 +1,4 @@
-//! Everything that one team can base a decision on.
+//! What one team knows of a battle, which is all that a bot gets.
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -12,7 +12,8 @@ use super::battlefield::unit::Unit;
 use super::battlefield_knowledge::BattlefieldKnowledge;
 use super::terrain_grid::TerrainGrid;
 
-/// An enemy that somebody sees. Its ammunition and what it has thrown are not to be seen.
+/// An enemy in view. How many shots and grenades it has left is not to be seen, so nothing here says
+/// it.
 #[derive(Clone, Copy)]
 pub struct Enemy<'battle> {
     unit: &'battle Unit,
@@ -29,6 +30,7 @@ impl<'battle> Enemy<'battle> {
         self.unit.position()
     }
 
+    /// Return the health that it has left.
     #[must_use]
     pub const fn hp(self) -> i32 {
         self.unit.hp()
@@ -44,13 +46,14 @@ impl<'battle> Enemy<'battle> {
         &self.unit.setup().weapon
     }
 
+    /// Return what it takes to work out the odds of a shot by this enemy.
     #[must_use]
     pub const fn shooter(self) -> Shooter<'battle> {
         self.unit.shooter()
     }
 }
 
-/// This shows only what everybody may ask an enemy for.
+/// This shows only what the methods give, so that printing an enemy gives nothing away.
 impl fmt::Debug for Enemy<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Enemy")
@@ -67,7 +70,8 @@ impl fmt::Debug for Enemy<'_> {
 ///
 /// A bot gets this and nothing else. It holds the team's own units and the enemies in view, and
 /// nothing in it leads to anybody else. All teams know the map and which buildings are about to
-/// fall. This does not compile, because the battle and its units are out of reach:
+/// fall. This does not compile, because `unit` is private and would tell how many shots an enemy has
+/// left:
 ///
 /// ```compile_fail,E0616
 /// fn peek(view: &xpired_engine::battle::team_view::TeamView<'_>) -> usize {
@@ -147,11 +151,13 @@ impl<'battle> TeamView<'battle> {
         self.turn
     }
 
+    /// Return the map as it is now. It does not say who stands where.
     #[must_use]
     pub const fn grid(&self) -> &'battle TerrainGrid {
         self.grid
     }
 
+    /// Return which tiles the team sees, and where it last knew of enemies.
     #[must_use]
     pub const fn knowledge(&self) -> &'battle BattlefieldKnowledge {
         self.knowledge
