@@ -20,6 +20,12 @@ from compare_battles import digest_of, fingerprint_of, listed, result
 from rust_engine import ENGINE, RustEngine, text
 from seeds import spread
 
+# These two numbers stand nowhere else. The first covers 600 battles, all events after the setup.
+# The second covers 200 saves, from the line of the setup to the replay_checksum.
+#
+# A hash such as SHA2-256 turns a text of any length into a short number. When one letter of the
+# text is another one, so is the number. So one number is enough to check hundreds of battles, but
+# it cannot tell which of them changed.
 BATTLES = "6a8b64a9680c18fc"
 SAVES = "f9761196df67aba3ff41d918606011aef041c15da254cfc0083e265097a0af59"
 
@@ -33,10 +39,12 @@ Rules, maps, bots, random numbers or saves have changed, or this computer gives 
 
 
 def battles_in_rust() -> str:
+    """Return the fingerprint that tests/compare_battles.py prints, from battles played in Rust."""
 
     def digest(seed: int) -> str:
         setup = json.loads(rust.ask({"ask": "new_battle", "seed": str(seed)}))
         rust.ask({"ask": "start_battle", "setup": setup})
+        # The first event holds the map and the rules.
         events = json.loads(rust.ask({"ask": "play"}))["events"][1:]
         return digest_of("".join(f"{text(event)}\n" for event in events))
 
@@ -61,6 +69,7 @@ def saves_in_rust() -> str:
             command = [ENGINE / "target" / "release" / name, "--folder", folder, "play", str(seed)]
             subprocess.run(command, stdout=subprocess.DEVNULL, check=True)  # noqa: S603  Same here
             (save,) = folder.glob("*/save.jsonl")
+            # The ID of the battle, the time and the checksum of the file are never the same.
             _, _, *lines, _ = save.read_bytes().splitlines(keepends=True)
             whole.update(b"".join(lines).removesuffix(b"\n"))
     return whole.hexdigest()

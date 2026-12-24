@@ -22,6 +22,8 @@ from xpired.scenario import new_battle
 
 
 class Clock:
+    """Keeps how many nanoseconds each kind of work took, every time it was done."""
+
     def __init__(self) -> None:
         self.times: defaultdict[str, list[int]] = defaultdict(list)
 
@@ -72,6 +74,7 @@ def _play(clock: Clock, setup: BattleStarted) -> str:
 
 
 def _give_orders(clock: Clock, events: list[Event]) -> str:
+    """Give the recorded orders again, and list after each one what can be done next."""
     battle = Battle(_setup(events))
 
     def give(given: OrderGiven) -> list[UnitChoices]:

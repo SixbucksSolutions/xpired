@@ -44,6 +44,8 @@ from xpired.map_data import (
 from xpired.places.place import GAP, LONGEST, SAME, STAIR, Place, draw
 from xpired.themes import THEMES
 
+# Every place in every file. `pkgutil` lists the files in the folder, so that nobody can forget to
+# add a new one here.
 FOUND = [
     (module.name, place)
     for module in pkgutil.iter_modules(xpired.places.__path__)
@@ -55,6 +57,8 @@ FOUND = [
 def test_no_two_places_are_the_same() -> None:
     names = [(file, place.name) for file, place in FOUND]
     assert sorted(names) == sorted(set(names))
+    # All ways to turn or mirror each drawing. If two places had one in common, they would be the
+    # same place, and all of them together would have fewer.
     ways = [{tuple(turn(place.rows, way)) for way in range(WAYS)} for _, place in FOUND]
     assert sum(map(len, ways)) == len({drawing for facing in ways for drawing in facing})
 
@@ -118,6 +122,7 @@ def test_a_place_has_a_drawing_for_every_floor() -> None:
         draw("Hall", HALL[0], HALL[1] + "+\n", roof=True)
     hall = draw("Hall", *HALL, roof=True)
     assert hall.ground == (SAME + INDOORS + 2 * STAIRS + INDOORS, SAME + 4 * INDOORS)
+    # There is a hole over the stairs and over part of the room, and a terrace in the corner.
     assert hall.roof == (
         NOTHING + INDOORS + 2 * HOLE + INDOORS,
         NOTHING + HOLE + 2 * INDOORS + ROOF,
@@ -136,6 +141,7 @@ def test_stairs_need_a_hole_above_them() -> None:
 )
 def test_a_place_is_drawn_without_mistakes(place: Place) -> None:
     problems = [*misplaced_letters(place)]
+    # A map of a place whose letters are wrong says little about what else is.
     if not problems:
         data = whole_map(place)
         problems += [
@@ -149,6 +155,12 @@ def test_a_place_is_drawn_without_mistakes(place: Place) -> None:
 
 
 def misplaced_letters(place: Place) -> Iterator[str]:
+    """List every letter that means nothing where it is, as when a row is shifted.
+
+    In a drawing, tiles are at odd columns of odd rows. An edge between two tiles has one odd number
+    and one even one, and a corner has two even ones. All checks in this file use that.
+    `xpired/drawing.py` explains more.
+    """
     height, width = len(place.rows), len(place.rows[0])
     if height % 2 == 0 or width % 2 == 0:
         yield f"{width} columns and {height} rows are not whole tiles with their edges"
@@ -160,6 +172,7 @@ def misplaced_letters(place: Place) -> Iterator[str]:
             for x, letter in enumerate(row):
                 where = f"{letter} in column {x} of row {y} on level {level}"
                 if letter == JOINT and x % 2 != y % 2:
+                    # The two tiles that a joint is between. They have to be the same thing.
                     sides = {
                         _letter(rows, x - y % 2, y - x % 2),
                         _letter(rows, x + y % 2, y + x % 2),
@@ -177,19 +190,25 @@ def _letters_at(rows: Sequence[str], x: int, y: int, level: int) -> Collection[s
         return WALLS
     if level == 0:
         return {"+", GRASS, *ARROWS, *HEIGHTS} if _letter(rows, x + 1, y + 1, "") else {"+", GRASS}
+    # Upstairs, only stairs slope.
     return {"+", GRASS, *(ARROWS if _letter(rows, x + 1, y + 1) == STAIR else "")}
 
 
 def bad_doors(place: Place) -> Iterator[str]:
+    """List every door that is in no wall, in no building or blocked."""
     for level, (rows, roof) in enumerate(zip(pages_of(place), roofs_of(place), strict=True)):
         for x, y in _edges_with(rows, DOORS):
             where = f"The door in column {x} of row {y} on level {level}"
+            # In which direction the wall of the door runs: 1, 0 is from west to east. So the
+            # corners at its two ends are one step along that, and the tiles on its two sides are
+            # one step across.
             along_x, along_y = x % 2, y % 2
             for end in (-1, 1):
                 corner_x, corner_y = x + end * along_x, y + end * along_y
                 around = {_letter(rows, corner_x + dx, corner_y + dy) for dx, dy in DIRECTIONS}
                 if not (around - {rows[y][x]}) & (WALLS.keys() - DOORS):
                     yield f"{where} has no wall beside it"
+                # Nobody could go through it if something stood right behind it.
                 if _letter(rows, x + end * along_y, y + end * along_x) in {*BLOCKS, WATER, GAP}:
                     yield f"{where} is blocked"
             if not any(is_covered(roof, at) for at in _beside(x, y)):
@@ -197,6 +216,7 @@ def bad_doors(place: Place) -> Iterator[str]:
 
 
 def open_edges_upstairs(place: Place) -> Iterator[str]:
+    """List where somebody could walk off an upper floor. A gap can lead out to a roof."""
     for level, storey in enumerate(place.upper, start=1):
         below = roofs_of(place)[level - 1]
         for x, y in _edges_with(storey.marks, {" ", JOINT}):
@@ -206,6 +226,7 @@ def open_edges_upstairs(place: Place) -> Iterator[str]:
 
 
 def walls_through_a_floor(place: Place) -> Iterator[str]:
+    """List the walls beside stairs that stick out through the floor above."""
     pages, roofs = pages_of(place), roofs_of(place)
     high = {letter for letter in WALLS if WALLS[letter].height >= HIGH}
     for level, rows in enumerate(pages):
@@ -219,6 +240,7 @@ def walls_through_a_floor(place: Place) -> Iterator[str]:
 
 
 def doors_to_a_single_tile(data: MapData) -> Iterator[str]:
+    """List the doors where furniture leaves no way to go on without using them again."""
     paths = BattleMap(data).paths
     for door in data.obstacles:
         if door.starts_open is not None and door.edge is not None:
@@ -235,6 +257,7 @@ def unreachable_parts(place: Place, data: MapData) -> Iterator[str]:
     reached = battle_map.paths.reach(Position(0, 0, 0))
     if missed := battle_map.floors - battle_map.blocked - set(reached):
         yield f"Nobody can get to {sorted(missed)}, counted with a tile around the place"
+    # Every floor has somewhere to stand, and so has a flat roof.
     for level, roof in enumerate(roofs_of(place), start=1):
         letters = set("".join(roof)) - {NOTHING, HOLE, STEEP_ROOF}
         found = {battle_map.tiles[at].terrain for at in reached if at.level == level}
@@ -243,6 +266,7 @@ def unreachable_parts(place: Place, data: MapData) -> Iterator[str]:
 
 
 def pages_of(place: Place) -> list[Sequence[str]]:
+    """Return the drawings of a place, from the ground up."""
     return [place.rows, *(storey.marks for storey in place.upper)]
 
 
@@ -260,6 +284,7 @@ def _letter(rows: Sequence[str], x: int, y: int, outside: str = " ") -> str:
 
 
 def _edges_with(rows: Sequence[str], letters: Collection[str]) -> Iterator[tuple[int, int]]:
+    """List where some letters are between two tiles. On tiles, the same ones mean blocks."""
     for y, row in enumerate(rows):
         for x in range(1 - y % 2, len(row), 2):
             if row[x] in letters:
@@ -267,10 +292,12 @@ def _edges_with(rows: Sequence[str], letters: Collection[str]) -> Iterator[tuple
 
 
 def _beside(x: int, y: int) -> tuple[tuple[int, int], tuple[int, int]]:
+    """Return the tiles on both sides of an edge, counted in tiles and not in letters."""
     return (x // 2, y // 2), (x // 2 - y % 2, y // 2 - x % 2)
 
 
 def whole_map(place: Place) -> MapData:
+    """Return a map with nothing but a place, and one tile of grass around it."""
     ground = [row.replace(SAME, GRASS) for row in place.ground]
     upper = [
         Storey(_surrounded(marks, " ", 2), _surrounded(relief, LEVEL), _surrounded(roof, NOTHING))

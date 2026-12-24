@@ -23,6 +23,8 @@ SHOT = "unit.ammo -= 1"
 
 
 def with_mistake(wrong: str) -> Engines:
+    """Put a sim engine in Python with a mistake in the place of the one in Rust."""
+
     def start() -> Program:
         return python_program("battle.py", SHOT, wrong, compare_speed.PYTHON_PROGRAM)
 
@@ -71,6 +73,7 @@ def test_larger_battles_keep_everything_else() -> None:
     crowded = more_units(small, 3)
     assert len(crowded.units) == 3 * len(small.units)
     assert replace(crowded, units=small.units) == small
+    # A battle refuses two units on the same tile, or with the same ID.
     for setup in (small, large, crowded):
         Battle(setup)
 

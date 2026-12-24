@@ -35,6 +35,9 @@ class Result(NamedTuple):
 
 
 def digest_of(recording: str) -> str:
+    # `recording` is one text and not a list of lines. So this puts a line feed between all of its
+    # letters, which does no harm. A change would give every battle another hash, and
+    # tests/check_fingerprints.py would need new numbers.
     return sha256("\n".join(recording).encode()).hexdigest()
 
 
@@ -48,6 +51,7 @@ def fingerprint_of(battles: str) -> str:
 
 def result(seed: int) -> Result:
     fight = play(new_battle(seed))
+    # The first event holds the map and the rules, which can change without changing the battle.
     events = fight.events[1:]
     digest = digest_of(codec.to_lines(events))
     happened = Counter(type(event).__name__ for event in events)

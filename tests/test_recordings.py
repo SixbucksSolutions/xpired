@@ -20,6 +20,10 @@ from xpired.map_data import MapData
     "file", [*sorted(RECORDINGS.glob("*.jsonl")), FOR_THE_VIEWER], ids=lambda x: x.stem
 )
 def test_saved_battles_go_as_they_do_in_rust(file: Path) -> None:
+    """Fail when a rule changes and `FORMAT` does not.
+
+    `engine/tests/rules/saved_battles.rs` checks the same files, and says what to do about it.
+    """
     saved = file.read_text(encoding="utf-8")
     now = to_lines(replay(from_lines(saved)).events)
     for number, (before, after) in enumerate(zip(saved.split("\n"), now.split("\n"), strict=False)):
@@ -28,6 +32,7 @@ def test_saved_battles_go_as_they_do_in_rust(file: Path) -> None:
 
 
 def test_text_is_written_as_it_is_and_read_again() -> None:
+    # Some of these end a line for Python, but not in a recording.
     why = "\u00e4\u2028\u2029\u0085 \U0001f600"
     events = [OrderGiven("soldiers", EndTurn(), why), Reloaded(1)]
     text = to_lines(events)
@@ -77,6 +82,7 @@ def test_a_tile_is_saved_as_a_short_row() -> None:
     saved = encode(data)
     assert saved["tiles"] == [[0, 0, 0, GRASS, 0, 0, 0]]
     assert decode(MapData, saved) == data
+    # One number too few, a number for the letter of the ground, and a letter for the height.
     for row in ([0, 0, 0, GRASS, 0, 0], [0, 0, 0, 1, 0, 0, 0], [0, 0, 0, GRASS, GRASS, 0, 0]):
         with pytest.raises(BadRecordingError):
             decode(MapData, saved | {"tiles": [row]})
