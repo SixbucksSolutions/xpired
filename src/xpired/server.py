@@ -1,12 +1,12 @@
-"""The engine's local network port.
+"""What the browser game asks for, over HTTP and in JSON.
 
-GET  /api/battles              List the battles fought since the engine started
+GET  /api/battles              List the battles fought since the server started
 POST /api/battles {"seed": "7"} Fight a battle and return its summary. Without a seed, send {}
 GET  /api/battles/ID/events    Return a battle's recording, one event per line
 
 Two bots fight those battles. A person plays a game, one order at a time:
 
-GET  /api/games                List the saved games, newest first
+GET  /api/games                List the saved games. The one saved last comes first
 POST /api/games {}             Start a game and return what the soldiers know and can do
 POST /api/games {"seed": "7"}  Do the same with a seed that the person chose
 POST /api/games {"again": 5}   Start the same battle as game 5 again, as a new game
@@ -15,10 +15,10 @@ POST /api/games/ID/orders      Give an order and return what the soldiers learne
 POST /api/games/ID/preview     Return what a grenade would do. Send the order that would throw it
 GET  /api/games/ID/events      Return the full recording, once the battle is over
 
-Without a seed, the engine chooses one at random. It tells the seed only of a battle that is over,
+Without a seed, the server chooses one at random. It tells the seed only of a battle that is over,
 because whoever knows it knows where the aliens start and what every die will roll.
 
-The engine listens on this computer only.
+The server listens on this computer only.
 """
 
 import json
@@ -110,7 +110,7 @@ class Handler(BaseHTTPRequestHandler):
         self._answer(self._post)
 
     def _answer(self, respond: Callable[[list[str]], None]) -> None:
-        """Answer a request, turning anything the caller got wrong into a clear reply."""
+        """Answer a request. What the caller got wrong becomes a status and a message."""
         if not self._from_this_computer():
             return
         try:

@@ -18,7 +18,7 @@ type Reader = Callable[[Any], Any]
 
 
 class BadRecordingError(ValueError):
-    """The text is not a recording this version can read."""
+    """This version cannot read the text of a recording or of a request."""
 
 
 def encode(value: Any) -> Any:
@@ -139,7 +139,10 @@ def _dataclass_reader(cls: Any) -> Reader:
 
 
 def to_lines(events: Iterable[Event]) -> str:
-    """Write one line for each event. Text is not escaped, so that every engine writes the same."""
+    """Write one line for each event.
+
+    Letters outside of ASCII are not escaped, so that both sim engines write the same.
+    """
 
     def line(event: Event) -> str:
         return json.dumps(encode(event), separators=(",", ":"), ensure_ascii=False) + "\n"
@@ -148,7 +151,7 @@ def to_lines(events: Iterable[Event]) -> str:
 
 
 def lines_of(text: str) -> list[str]:
-    """Split a recording into its lines. A name can hold other marks that end a line elsewhere."""
+    """Split a recording into lines. A name can hold marks where `splitlines` would split too."""
     return text.removesuffix("\n").split("\n") if text else []
 
 
