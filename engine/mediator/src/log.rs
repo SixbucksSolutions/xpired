@@ -2,7 +2,7 @@
 //!
 //! It is one file with a JSON object on each line, and it is only ever added to. It has what a save
 //! does not: every event, which build of the game it was, why a bot gave an order, what was refused,
-//! and every crash. Loading a battle never needs it.
+//! a call that meant another battle, and every crash. Loading a battle never needs it.
 //!
 //! It gives away everything about a battle, so a game MUST NOT show it to a player who is still
 //! playing.

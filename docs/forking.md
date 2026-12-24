@@ -136,13 +136,15 @@ fn main() -> Result<(), Problem> {
         now = mediator.order(battle.battle_id, TeamId::Soldiers, Order::EndTurn {})?;
         println!("{} things happened", now.events.len());
     }
-    Ok(())
+    mediator.close(battle.battle_id)
 }
 ```
 
 `now.events` is what your graphics show, and `now.choices` what the player can do next. The battle is saved after
-every order. In a copy of this repository, the next command opens the documentation of everything your game can call.
-It does not expect you to know much Rust:
+every order. One battle is open at a time, so starting or loading another one closes the first. If it could not be
+saved, that is refused until your player agrees, and the documentation shows how to ask. In a copy of this
+repository, the next command opens the documentation of everything your game can call. It does not expect you to
+know much Rust:
 
 ```bash
 cargo doc --no-deps --workspace --open --manifest-path engine/Cargo.toml

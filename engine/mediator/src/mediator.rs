@@ -114,8 +114,8 @@ pub struct CheckedSave {
 /// costs nothing. It is different when the last save did not work, for example because the disk is
 /// full. Then every call that would close the battle has [`ProblemKind::Unsaved`] as its answer,
 /// until the game has asked the player and called
-/// [`close_without_saving`](Self::close_without_saving). The next order of a person tries to save
-/// everything again.
+/// [`close_without_saving`](Self::close_without_saving). As long as the battle goes on, the next order
+/// of a person tries to save everything again.
 ///
 /// The calls about the open battle still want its ID. A program that asks for another battle has mixed
 /// something up. She refuses that with [`ProblemKind::NotOpen`], and writes it into the log of the open
@@ -134,7 +134,8 @@ pub struct SimMediator {
     /// Has one folder for each battle.
     folder: PathBuf,
     build: String,
-    /// The one battle that is being played. `replace` puts it here, and a crash takes it away.
+    /// The slot for the one battle that is being played. `replace` puts it in here, and closing it or a
+    /// crash takes it out.
     open_battle: Option<OpenBattle>,
 }
 
@@ -159,8 +160,8 @@ impl SimMediator {
 
     /// Start a battle on a new map, and let the bots play until a person has to decide.
     ///
-    /// The battle that was open is closed, unless there is a problem with one of the first two kinds
-    /// below. [`One battle at most`](Self#one-battle-at-most) has more about that.
+    /// As soon as the new battle is ready to be played, the one that was open is closed.
+    /// [One battle at most](Self#one-battle-at-most) has more about that.
     ///
     /// The seed is random, and the answer does not have it, because whoever knows the seed can work
     /// out the map, the enemies and every roll of the dice. The save has it.
@@ -170,7 +171,8 @@ impl SimMediator {
     /// - [`ProblemKind::Mistake`]: A team has no player.
     /// - [`ProblemKind::Unsaved`]: The battle that is open could not be saved, and would be lost.
     /// - [`ProblemKind::Crash`]: There is a mistake in the game, or the system has no random numbers.
-    ///   If a bot ran into the mistake, the battle that was open is closed, and the new one is too.
+    ///   If a bot ran into the mistake, no battle is open any more, and both have their saves. Otherwise,
+    ///   the one that was open still is. [`update`](Self::update) shows which of the two it was.
     ///
     /// A battle that cannot be saved starts anyway, and `notices` says so.
     pub fn start_random(&mut self, players: Players) -> Result<Opened, Problem> {
@@ -250,9 +252,9 @@ impl SimMediator {
     /// gives the next one, and then they are gone. Only when bots play every team, the end of the
     /// battle is saved right here, because no order of a person ever would.
     ///
-    /// The battle that was open is closed, also when it is the same one, as for going back. If the save
-    /// cannot be loaded, the open battle stays as it is.
-    /// [`One battle at most`](Self#one-battle-at-most) has more about that.
+    /// The battle that was open is closed. To go back in the open battle, load it like any other. If the
+    /// save cannot be loaded, the open battle stays as it is.
+    /// [One battle at most](Self#one-battle-at-most) has more about that.
     ///
     /// # Errors
     ///
