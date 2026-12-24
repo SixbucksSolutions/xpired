@@ -1,15 +1,15 @@
 """How to draw a place.
 
 `xpired/drawing.py` explains how a drawing works and lists what every letter means. A dot is
-a tile outside a building that has to stay open. A ~ is water, which nobody can walk on, and
+an empty tile outside a building, under the open sky. A ~ is water, which nobody can walk on, and
 boats beside it float. An L is a tile with a ladder to the roof. In a drawing with a roof,
 everything else is under that roof. To put something outside next to a building, such as a car or
 a well, draw a dot in the corner above it and to its left. A dot between two tiles with the same
 letter makes them one thing. These are a wall with a table and a parked car:
 
-    -+.+
-    d|v
-    -+ +
+    +-. +
+     d|v
+    +-+ +
 
 The corner above and to the left of a tile can also say how high the ground is there, in the
 letters of a relief (see `xpired/drawing.py`): a digit for higher ground, a `-` for a ditch and an
@@ -33,21 +33,20 @@ it. It can also be the upper half of a tall room. These are two floors of a hous
 the first row and go up to the right, from a room with a table to one with a bed:
 
     +->->-+-+    +-+-+-+-+
-    |  U U  |    |  : :  |
-    +       +    +       +
-    |  d    |    |i     u|
+    |  U U  |    |u : :  |
+    +       +    +  i i  +
+    |d      |    |       |
     +-+(+-+-+    +-+w+-+-+
 
-People can get on the lower stair from its side as well. The sides of stairs have to be open or
-against an outer wall, because a wall there stands on the stairs and so sticks out through the
-floor above.
+People can get on the lower stair from its side as well. A high wall beside stairs stands on them
+and so sticks out through the floor above. It has to be an outer wall, or have a wall right above it
+on that floor.
 
 The roof is flat and has a low wall around it. Nobody can stand on a `steep` one, such as the roof
 of a tent, so nothing should lead up to it. An L leads to the roof beside it, however high that is,
 and stairs on the top floor come out on the roof.
 
-What the ground is made of does not matter to the roof. Indoor ground is a plain floor unless
-`floor` says something else, such as `floor=DIRT` for a stable.
+The ground under a roof is a plain floor unless `floor` says something else, such as `floor=DIRT`.
 """
 
 from collections.abc import Callable
@@ -71,7 +70,7 @@ from xpired.drawing import (
     Storey,
 )
 
-# A place has to fit between the two starting areas, whichever way it faces.
+# In tiles. A place has to fit between the two starting areas, whichever way it faces.
 LONGEST = 9
 # Ground that a place does not change.
 SAME = " "

@@ -1,4 +1,4 @@
-"""The industrial park: long sheds, wide doors and the machines and stock inside them."""
+"""The buildings of an industrial park, from a pump house to a power station."""
 
 from xpired.places.place import draw
 

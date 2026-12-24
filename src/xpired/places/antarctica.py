@@ -1,4 +1,4 @@
-"""A research station in Antarctica: warm, narrow modules with few doors and open snow between."""
+"""A research station in Antarctica: its buildings, a field camp and what is stored in the snow."""
 
 from xpired.drawing import DECK, DEEP_SNOW, SNOW, TRACK
 from xpired.places.place import draw

@@ -1,4 +1,4 @@
-"""The yards of an industrial park: open ground where whatever is stored makes the lanes."""
+"""The yards of an industrial park: places without a roof, from a tank farm to a substation."""
 
 from xpired.places.place import draw
 
