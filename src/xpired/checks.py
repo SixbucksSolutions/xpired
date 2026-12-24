@@ -39,6 +39,8 @@ def check_map(data: MapData) -> None:
         _problems_of_links(data),
         _problems_of_buildings(data),
     )
+    # The checks are generators, so they stop at the first problem, and nothing after it is worked
+    # out.
     for problem in problems:
         raise ValueError(problem)
 

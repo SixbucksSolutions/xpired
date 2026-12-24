@@ -33,11 +33,18 @@ class BattleMap(Grid):
     @override
     def collapse(self, number: int) -> tuple[ObstacleData, ...]:
         rubble = super().collapse(number)
+        # A collapse is rare, so this starts over instead of working out what stays the same.
         self.paths = Paths(self)
         self.sight = Sight(self)
         return rubble
 
     def without(self, obstacles: Iterable[int]) -> BattleMap:
+        """Return a map where these obstacles are gone, and leave this one as it is.
+
+        `copy` makes a new map that shares every dict and set with this one. So whatever `damage`
+        changes in place needs a copy of its own here. The rest, such as the tiles, can be shared.
+        `Paths` and `Sight` point back to their map, so the new map needs new ones.
+        """
         other = copy(self)
         other.obstacles = dict(self.obstacles)
         other.obstacle_hp = dict(self.obstacle_hp)
