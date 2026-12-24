@@ -1,4 +1,4 @@
-# ADR0004 · Describe a map as tiles, obstacles, links and structures
+# ADR0004 · Describe a map as tiles, obstacles, links and buildings
 
 **Accepted · 2026-12-22**
 
@@ -22,8 +22,9 @@ A map is a list of four kinds of things. They are described in [`map_data.py`](.
 - **Obstacles** are things in the way. A crate stands on a tile and a truck on several. A wall, a fence or a door stands on
   the edge between two tiles.
 - **Links** are ladders and stairs, each with what it costs to use it.
-- **Structures** are buildings. Each lists the tiles, obstacles and links that belong to it. It also says which obstacles
-  carry it, which we call its [**supports**](../glossary.md#support), and how many of those have to be left. With fewer, it collapses.
+- **Buildings** each list the tiles, obstacles and links that belong to them. A building also says which obstacles carry it, which
+  we call its [**supports**](../glossary.md#support), and how many of those have to be left. With fewer, it collapses. The code still
+  calls a building `Structure`, and the JSON has them under `structures`. Both are older than the word that we use now.
 
 ### An example
 
@@ -83,7 +84,7 @@ tile, and 1 for its north side. The other two sides need no number, because the 
 next. At the end of the map, there is no next tile, and we write the edge as if there were one: the wall in the east of the hut is
 at `[5, 0, 0, 0]`.
 
-The hut is a structure. The wall and door numbers in it are the IDs of the obstacles. It has five walls on the ground that carry it,
+The hut is a building. The wall and door numbers in it are the IDs of the obstacles. It has five walls on the ground that carry it,
 and collapses when fewer than three are left:
 
 ```json
@@ -103,7 +104,7 @@ A ladder from the grass to that roof would be a link, with the tiles at its two 
   in the map's list. Both sim engines refuse a map that breaks this.
 - The map generator MUST list tiles by level, then Y, then X, so that the same map is always saved
   as the same text. Rules MUST NOT depend on that order, because a map from somebody else may have another one.
-- A tile MUST NOT know which obstacles, links or structures it belongs to. They know their
+- A tile MUST NOT know which obstacles, links or buildings it belongs to. They know their
   tiles, so an obstacle or a link can disappear without a change to the tiles.
 
 ### Rules for everybody who writes a rule of the game
@@ -118,8 +119,8 @@ A ladder from the grass to that roof would be a link, with the tiles at its two 
 
 - A rule MUST NOT use a level to work out how high a tile is, because a hill on level 0 can be higher than a roof on
   level 1. `height` says it. Only the map generator may, because it decides how high its storeys are.
-- Movement, sight and cover MUST NOT read structures. When a building collapses, its tiles, obstacles and links change, and
-  they read those. So they need to know nothing about buildings.
+- Movement, sight and cover MUST NOT read `structures`, the map's list of buildings. When a building collapses,
+  its tiles, obstacles and links change, and they read those. So they need to know nothing about the building.
 
 ### Glass
 
