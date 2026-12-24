@@ -1,8 +1,15 @@
 r"""Play the same battles in the Python engine and the Rust engine, and print where they disagree.
 
-    uv run python tests/compare_fights.py --first 0 --seeds 100 --rough 1000
+    uv run python tests/compare_fights.py --short
+    uv run python tests/compare_fights.py --long
 
-A seed takes a few seconds, so run a few parts with different first seeds at the same time.
+`check.py` runs the short list, which takes about a minute on 8 processors. The long list has ten
+times as many battles. It MUST pass before a change to a sim engine is merged (ADR0003). Both have
+the same battles every time, and the long list has all of the short one. For other battles, such as
+a first look for a new rule, say which:
+
+    uv run python tests/compare_fights.py --first 50000 --seeds 100 --rough 1000 --whole 50
+
 `--python-only` plays everything without the Rust engine, to find out what comes up. To see that a
 mistake is found, compare the Python engine with itself after changing a piece of its code:
 
@@ -32,10 +39,11 @@ import json
 import sys
 import time
 from collections.abc import Callable, Iterable, Iterator, Sequence
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import replace
 from functools import partial
 from itertools import chain
-from typing import Any, NamedTuple, cast
+from typing import Any, Literal, NamedTuple, cast
 
 from battle_answers import PLAYERS, TEMPERS, BattleAnswers, answer_line, python_program
 from bot_counts import CountingBot
@@ -551,8 +559,76 @@ def _is_same_start(rust: Program | None, what: str, setup: Json) -> bool:
     return False
 
 
+# Which battles are played, and by whom
+
+
+type Kind = Literal["rough", "seeds", "whole"]
+type Mistake = tuple[str, str, str]
+
+
+class Part(NamedTuple):
+    """Battles of one kind that one process plays, by their numbers."""
+
+    kind: Kind
+    numbers: range
+
+
+# How many battles of each kind are in the short list. The long one has ten times as many.
+SHORT: dict[Kind, int] = {"rough": 4000, "seeds": 16, "whole": 800}
+LONG: dict[Kind, int] = {kind: 10 * many for kind, many in SHORT.items()}
+# How many of them one process plays before it gets others, which takes some seconds.
+AT_A_TIME: dict[Kind, int] = {"rough": 100, "seeds": 1, "whole": 20}
+# Every generated battle in which the engines ever disagreed goes here, so that the short list has
+# it from then on. For rough battle 123, that is Part("rough", range(123, 124)).
+KEPT: tuple[Part, ...] = ()
+
+
+def parts_of(many: dict[Kind, int], first: int = 0) -> Iterator[Part]:
+    """Split battles into parts that take about as long as each other."""
+    for kind, count_of_kind in many.items():
+        numbers = range(first, first + count_of_kind)
+        size = AT_A_TIME[kind]
+        for start in range(0, len(numbers), size):
+            yield Part(kind, numbers[start : start + size])
+
+
+def _program(mistake: Mistake | None, *, python_only: bool) -> Program | None:
+    if mistake is not None:
+        return python_program(*mistake)
+    return None if python_only else RustEngine()
+
+
+def play_part(
+    part: Part | None, mistake: Mistake | None, *, python_only: bool
+) -> tuple[int, dict[str, int]]:
+    """Compare some battles, and return how often the engines disagreed and what came up.
+
+    Without a part, these are the odd setups and the battles that are written by hand.
+    """
+    # A process plays one part after another.
+    for what in COVERED:
+        COVERED[what] = 0
+    rust = _program(mistake, python_only=python_only)
+    try:
+        if part is None:
+            fights = chain(scripted_fights(), extreme_fights())
+            failed = compare_odd_setups(rust) + compare(rust, fights)
+        else:
+            play = {"rough": rough_fights, "seeds": generated_fights, "whole": whole_fights}
+            failed = compare(rust, play[part.kind](part.numbers))
+    finally:
+        if rust:
+            rust.stop()
+    return failed, dict(COVERED)
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    lists = parser.add_mutually_exclusive_group()
+    lists.add_argument("--short", action="store_true", help="play the list that check.py plays")
+    lists.add_argument("--long", action="store_true", help="play ten times as many")
     parser.add_argument("--first", type=int, default=0, help="the first seed, and rough battle")
     parser.add_argument("--seeds", type=int, default=0, help="how many seeds to compare")
     parser.add_argument("--rough", type=int, default=0, help="how many small random battles")
@@ -565,23 +641,30 @@ def main() -> None:
         help="compare with a Python engine in which this code in src/xpired is wrong",
     )
     options = parser.parse_args()
-    if options.mistake is not None:
-        rust = python_program(*options.mistake)
+    if options.short or options.long:
+        parts = [*KEPT, *parts_of(LONG if options.long else SHORT)]
     else:
-        rust = None if options.python_only else RustEngine()
-    first: int = options.first
-    numbers = range(first, first + options.rough)
-    seeds = range(first, first + options.seeds)
-    whole = whole_fights(range(first, first + options.whole))
-    fights = chain(
-        scripted_fights(), extreme_fights(), rough_fights(numbers), generated_fights(seeds), whole
-    )
-    failed = compare_odd_setups(rust) + compare(rust, fights)
-    if rust:
-        rust.stop()
-    for what, times in COVERED.items():
+        many = {"rough": options.rough, "seeds": options.seeds, "whole": options.whole}
+        parts = [*parts_of(cast("dict[Kind, int]", many), options.first)]
+    mistake = options.mistake and cast("Mistake", tuple(options.mistake))
+    failed = 0
+    covered = dict.fromkeys(COVERED, 0)
+    with ProcessPoolExecutor() as pool:
+        running = [
+            pool.submit(play_part, part, mistake, python_only=options.python_only)
+            for part in (None, *parts)
+        ]
+        for done in as_completed(running):
+            disagreements, came_up = done.result()
+            failed += disagreements
+            for what, times in came_up.items():
+                covered[what] += times
+            if failed >= MOST_FAILURES:
+                pool.shutdown(cancel_futures=True)
+                break
+    for what, times in covered.items():
         print(f"{what}: {times}")
-    missing = [what for what, times in COVERED.items() if not times]
+    missing = [what for what, times in covered.items() if not times]
     if missing:
         print("This compared too little, because these never came up:")
         print("\n".join(f"  {what}" for what in missing))

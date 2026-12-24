@@ -38,7 +38,7 @@ struct Stream {
 }
 
 fn facts() -> Facts {
-    serde_json::from_str(include_str!("../../../tests/dice.json"))
+    serde_json::from_str(include_str!("dice.json"))
         .unwrap_or_else(|error| unreachable!("{error}"))
 }
 

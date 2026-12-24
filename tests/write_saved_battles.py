@@ -2,6 +2,9 @@
 
     uv run python tests/write_saved_battles.py
 
+The sim engine in Rust says what happens in them. The one in Python has to say the same, or this
+writes nothing (ADR0003).
+
 They are what notices a rule that changes without a new FORMAT, which would break the battles that
 people have saved. So this refuses to change a file whose FORMAT is still the same. There are two:
 
@@ -21,10 +24,10 @@ from pathlib import Path
 from typing import Any, NamedTuple
 from uuid import UUID
 
-from rust_engine import ENGINE
+from rust_engine import ENGINE, RustEngine, verdict
 from rust_engine import text as to_json
 from xpired import codec
-from xpired.battle import Battle, IllegalOrderError
+from xpired.battle import Battle
 from xpired.events import FORMAT, BattleStarted, Order, OrderGiven
 
 ROOT = ENGINE.parent
@@ -36,6 +39,13 @@ FOR_THE_VIEWER = ROOT / "viewer" / "tests" / "battle.jsonl"
 
 class CannotWriteError(Exception):
     """A file has to stay as it is, or somebody has to change it by hand first."""
+
+
+class Played(NamedTuple):
+    """A battle that went the same in both sim engines, and the events that Rust gave."""
+
+    battle: Battle
+    events: str
 
 
 class Written(NamedTuple):
@@ -103,11 +113,11 @@ def save_of(battle: Battle, battle_id: str) -> bytes:
     return above + to_json({"file_checksum": checksum(above)}).encode() + b"\n"
 
 
-def play_again(path: Path) -> Battle:
+def play_again(path: Path, rust: RustEngine) -> Played:
     """Run a recording of any FORMAT again. Only its setup and its orders matter, and no event."""
     lines = [json.loads(line) for line in codec.lines_of(path.read_text(encoding="utf-8"))]
     try:
-        battle = Battle(codec.decode(BattleStarted, lines[0] | {"format": FORMAT}))
+        setup = codec.decode(BattleStarted, lines[0] | {"format": FORMAT})
         given = [
             (number, codec.decode(Order, line["order"]), line["why"])
             for number, line in enumerate(lines, start=1)
@@ -117,15 +127,32 @@ def play_again(path: Path) -> Battle:
         raise CannotWriteError(
             f"{path.name}: {error}\n  Give its setup and its orders the new layout by hand first."
         ) from error
+    events = _events_of(path, rust.ask({"ask": "start_battle", "setup": setup}))
     for number, order, why in given:
-        try:
+        answer = rust.ask({"ask": "submit", "order": order, "why": why})
+        events += _events_of(path, answer, f" in line {number}")
+    known_good = "".join(to_json(event) + "\n" for event in events)
+    differs = CannotWriteError(f"{path.name}: Python plays it in another way.\n  {verdict(1)}")
+    try:
+        battle = Battle(setup)
+        for _, order, why in given:
             battle.submit(order, why)
-        except IllegalOrderError as error:
-            raise CannotWriteError(
-                f"{path.name}: The order in line {number} is not allowed any more: {error}\n"
-                "  Change that order in the file, or delete the orders from there on."
-            ) from error
-    return battle
+    except ValueError as error:
+        raise differs from error
+    if codec.to_lines(battle.events) != known_good:
+        raise differs
+    return Played(battle, known_good)
+
+
+def _events_of(path: Path, answer: str, where: str = "") -> list[dict[str, Any]]:
+    """Return the events in an answer of the Rust engine, or say why it refused."""
+    found: dict[str, Any] = json.loads(answer)
+    if "events" not in found:
+        raise CannotWriteError(
+            f"{path.name}: The setup or an order{where} is not allowed any more: {answer}\n"
+            "  Change it in the file, or delete the orders from there on."
+        )
+    return found["events"]
 
 
 def format_of(path: Path) -> int | None:
@@ -140,13 +167,14 @@ def write(added: Path | None) -> int:
     """Write every file that changes, or none if one of them must not change."""
     sources = [*sorted(RECORDINGS.glob("*.jsonl")), FOR_THE_VIEWER]
     files: list[Written] = []
-    for source in [*sources, *([added] if added else [])]:
-        battle = play_again(source)
-        path = RECORDINGS / source.name if source == added else source
-        files.append(Written(path, FORMAT, codec.to_lines(battle.events)))
-        if source != FOR_THE_VIEWER:
-            save = save_of(battle, id_for(source.stem))
-            files.append(Written(SAVES / source.name, save_format(), save.decode()))
+    with RustEngine() as rust:
+        for source in [*sources, *([added] if added else [])]:
+            battle, events = play_again(source, rust)
+            path = RECORDINGS / source.name if source == added else source
+            files.append(Written(path, FORMAT, events))
+            if source != FOR_THE_VIEWER:
+                save = save_of(battle, id_for(source.stem))
+                files.append(Written(SAVES / source.name, save_format(), save.decode()))
     changed = [
         file
         for file in files

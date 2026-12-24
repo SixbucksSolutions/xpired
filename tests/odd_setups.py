@@ -4,11 +4,13 @@ All engines have to refuse the same ones. The limits themselves are in `xpired/c
 `xpired/rules.py`.
 """
 
+import json
 from collections.abc import Iterator
 from dataclasses import fields, replace
 from itertools import product
 
 from helpers import crate, door, field, ground, ladder, pane, unit, wall, with_tiles
+from rust_engine import ENGINE
 from xpired import codec
 from xpired.checks import FARTHEST_SIGHT, LONGEST_SIDE
 from xpired.drawing import GRASS, ROOF, TERRAIN, WATER
@@ -41,6 +43,11 @@ from xpired.rules import (
 _SIZE = 8
 _CRATE, _DOOR, _WEST_WALL, _EAST_WALL = 1, 2, 3, 4
 _TOP = Position(6, 6, 1)
+
+# Texts that are no seed. The tests in Rust use the same ones.
+_BAD_SEEDS: list[str] = json.loads(
+    (ENGINE / "tests" / "rules" / "dice.json").read_text(encoding="utf-8")
+)["bad_seeds"]
 
 # Numbers around every limit there is, and around the largest ones that fit into 32 bits.
 _NUMBERS = (
@@ -110,6 +117,8 @@ def bad_setups() -> Iterator[tuple[str, BattleStarted]]:
     yield "only aliens", replace(good, units=(alien,))
     yield "nobody", replace(good, units=())
     yield "no turns", replace(good, max_turns=0)
+    for text in _BAD_SEEDS:
+        yield f"the seed {text!r}", replace(good, seed=text)
     yield "a unit that is dead already", replace(good, units=(soldier, replace(alien, hp=0)))
     weapon = replace(alien.weapon, damage_low=3, damage_high=2)
     yield (
