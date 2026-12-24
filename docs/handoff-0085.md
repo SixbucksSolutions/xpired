@@ -44,6 +44,28 @@ is done.
   push first, and write down where you are.
 - `systemctl list-timers` shows what may start by itself. `agentspace-idle.timer` runs every 5 minutes.
 
+## The plan that Terry approved
+
+Terry approved it on December 23, with a restart of both hosts right before the measurement.
+
+- Branch `p3/pepsi` has `bench`, which is never merged: `run.sh` and two small programs in Rust. It is checked
+  out in `~/pepsi` on both hosts, next to `~/xpired` with `main`.
+- `run.sh prepare` builds and tries everything. `run.sh measure` does the real thing in about an hour:
+  a first `check.py` that does not count, and then three rounds of everything. What it finds goes to
+  `~/pepsi-results`, in a folder for each processor. `progress.txt` there ends with "Done".
+- `battles` plays with the Rust engine alone, on 1 or 4 processors. `compare_speed.py` also has Python at work,
+  most of the time, so its full host says little about long runs in Rust.
+- After the restart: `cd ~ && agentspace-touch -- ~/pepsi/bench/run.sh measure`, on both hosts at the same
+  time. The architect starts it on arm64, and the keeper on amd64. Nobody does anything else until both are
+  done.
+
+What decides was settled before anything was measured. For writing code, it is how long `check.py` takes. For
+long runs of many battles, it is battles for a dollar. For measuring, it is the smallest spread.
+
+Prices from the price list of AWS on December 23, on demand, for Linux in us-east-2: $0.19568 an hour for
+m9g.xlarge and $0.24344 for m8a.xlarge. AMD has to be more than 24.4% faster to win on battles for a dollar.
+The same list says 3.3 GHz for Graviton5 and "up to 4.5 GHz" for the EPYC 9R45.
+
 ## What has to be the same on both
 
 - The commit, and `rustc -vV`: 1.100.1 with LLVM 23.1.5 on the arm64 host. The repository does not pin a
