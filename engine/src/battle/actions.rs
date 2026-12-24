@@ -1,4 +1,6 @@
 //! What units do: they move, use doors, fire and throw grenades.
+//!
+//! In which order things happen is a rule: `docs/rules.md#the-order-of-events`.
 
 use crate::events::{Event, Order, ShotResult};
 use crate::explosions::{blast_tiles, glass_in_the_way, obstacles_in_blast};

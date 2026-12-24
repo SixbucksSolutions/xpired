@@ -1,4 +1,6 @@
 //! What breaks, what falls down and who gets hurt.
+//!
+//! The rules are in `docs/rules.md#explosions` and `docs/rules.md#buildings-that-collapse`.
 
 use crate::events::{EndReason, Event};
 use crate::map_data::UNBREAKABLE;

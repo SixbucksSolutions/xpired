@@ -257,7 +257,7 @@ def extreme_setups() -> Iterator[tuple[str, BattleStarted]]:
     """Make battles whose rules and people have the largest or the smallest numbers allowed.
 
     No sum may get too large for a sim engine when they are played. Python has no largest number,
-    and Rust stops at once when one does not fit (docs/speed.md).
+    and Rust stops at once when one does not fit (docs/speed.md#compiler-options).
     """
     good = _good()
     most = Rules(

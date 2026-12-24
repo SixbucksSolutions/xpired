@@ -1,4 +1,7 @@
 //! The set of rules that a battle starts with, and keeps until its end.
+//!
+//! They could be constants, which would be simpler. But then an update of the game would change the
+//! battles that somebody has begun. `docs/adr/0006-old-saves-keep-working.md` has the whole reason.
 
 use serde::{Deserialize, Serialize};
 

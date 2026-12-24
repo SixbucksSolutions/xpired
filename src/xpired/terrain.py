@@ -192,6 +192,7 @@ class _Land:
         itself, then the one before it with a random one of those that are left, and so on. Every
         order is equally likely. `random.shuffle` would not do, because all chance has to come from
         our own dice, and the sim engine in Rust has to get the same order.
+        https://en.wikipedia.org/wiki/Fisher%E2%80%93Yates_shuffle
         """
         order = list(items)
         for last in range(len(order) - 1, 0, -1):
@@ -215,6 +216,7 @@ class _Land:
         neighbors in. The first end that comes out has the cheapest way of all, because everything
         still in the heap costs at least as much. `came_from` has the tile before each settled one,
         so following it from the end gives the way.
+        https://en.wikipedia.org/wiki/Dijkstra%27s_algorithm
 
         **Why ways wind.** On open land where all tiles cost the same, the cheapest way is as short
         as it can be. So a `winding` way first rolls a price from 1 to 9 for every tile of the map,
@@ -700,7 +702,7 @@ def _fill_pockets(land: _Land) -> None:
 
     A flood fill finds them: start with the tile of a soldier, go on to every open tile beside a
     tile that was reached, and repeat that until nothing new turns up. What it never reached is a
-    pocket, and gets something put on it, row by row.
+    pocket, and gets something put on it, row by row. https://en.wikipedia.org/wiki/Flood_fill
 
     It takes no diagonal steps and does not have to. A diagonal step is only allowed where two
     straight ones around the corner are too. It does not look at heights either. `problem_with`
@@ -727,7 +729,7 @@ def _fill_pockets(land: _Land) -> None:
 
 
 def problem_with(terrain: Terrain) -> str | None:
-    """Say why a map cannot be used, or return None when it can. See "Maps" in `docs/rules.md`.
+    """Say why a map cannot be used, or return None when it can. See `docs/rules.md#maps`.
 
     `reach` has, for every tile that somebody can get to, what the way there costs and the tile
     before it. So the last loop walks back from the aliens to the soldiers, one tile at a time.

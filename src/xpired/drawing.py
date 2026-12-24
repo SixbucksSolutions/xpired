@@ -577,8 +577,8 @@ def _structures(
 def _is_support(obstacle: ObstacleData) -> bool:
     """Say whether part of a building carries it.
 
-    The rule is in `docs/rules.md`, under "Buildings that collapse". Only the ground floor counts,
-    because everything above it stands on that.
+    The rule is in `docs/rules.md#buildings-that-collapse`. Only the ground floor counts, because
+    everything above it stands on that.
     """
     if obstacle.starts_open is not None:
         return False
@@ -609,6 +609,7 @@ def _room_size(tile: Position, walls: set[Edge], indoors: set[Position]) -> int:
 
     This is a flood fill: start with one tile, add every tile beside it unless something is on the
     edge in between, do the same for each of those, and stop when nothing new turns up.
+    https://en.wikipedia.org/wiki/Flood_fill
     """
     if tile not in indoors:
         return len(indoors) + 1

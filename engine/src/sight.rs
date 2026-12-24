@@ -1,7 +1,11 @@
-//! Line of sight: what a unit on one tile can see. The rules are in `docs/rules.md`.
+//! Line of sight: what a unit on one tile can see. The rules are in `docs/rules.md#sight`.
 //!
 //! Every line is followed from tile to tile, and nothing is remembered. A grenade can fly in an arc,
 //! which passes through the same tiles as a straight line and differs only in its heights.
+//!
+//! This is the simple way, and in Rust it is fast enough. Python needs a cleverer one, which the top
+//! of `src/xpired/sight.py` explains. `docs/adr/0005-sight-with-real-heights.md#why` says why we do not
+//! use shadowcasting, which many games have.
 
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
@@ -214,7 +218,7 @@ fn find_lines(
 }
 
 /// List the tiles that a unit can lean into to look around something high beside it. The rules are
-/// in `docs/rules.md`, under "Leaning".
+/// in `docs/rules.md#leaning`.
 ///
 /// The order decides which of several equally good lines a shot takes, so it is part of the rules.
 fn leans<'grid>(grid: &'grid TerrainGrid, spot: &Spot) -> Vec<&'grid Spot> {
@@ -489,7 +493,8 @@ struct Slips {
 // about a tenth longer.
 //
 // Why only here: on the other small functions of this loop it brought nothing more, and every copy
-// makes the program larger. Read docs/speed.md, and measure, before you put it anywhere else.
+// makes the program larger. Read `docs/speed.md#dry-holes`, and measure, before you put it
+// anywhere else.
 #[expect(
     clippy::inline_always,
     reason = "A replay takes about a tenth longer without it, as the comment above explains"

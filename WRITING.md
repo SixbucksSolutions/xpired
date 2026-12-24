@@ -43,13 +43,22 @@ board.
 
 A comment that helps does one or more of these:
 
-- **It gives the thing its name.** "This is Dijkstra's algorithm" can be looked up. A link to a good page MAY follow.
+- **It gives the thing its name.** "This is Dijkstra's algorithm" can be looked up. A link to a good page SHOULD follow,
+  and Wikipedia is fine.
+- **It starts from zero.** Whoever wrote the clever part understands it, and forgets what it takes to get there. Bits
+  that stand for a map are hard for people with 20 years of experience too. The top of
+  [sight.py](src/xpired/sight.py) goes there in four small steps.
 - **It says why.** Why not the simpler way that the intern would have taken, what breaks without this line, what was
   tried.
 - **It says what the pieces stand for.** What a bit, a pair of numbers or a unit of time means here.
 - **It shows a small example** with real numbers, when words alone get long.
 - **It points to where the rest is:** the rule in [rules.md](docs/rules.md), the measurement in
-  [speed.md](docs/speed.md), the decision in [an ADR](docs/adr).
+  [speed.md](docs/speed.md), the decision in [an ADR](docs/adr), the big picture in
+  [architecture.md](docs/architecture.md). The ADRs also say what we did not choose, and why.
+
+A pointer names the file, and the heading as an anchor: `docs/rules.md#movement`. It MUST NOT name a line, in a
+document or in code, because the next edit moves the line and nobody notices. For code, name the file and the function.
+[`test_links.py`](tests/test_links.py) fails when a pointer in the code leads nowhere.
 
 ## Examples
 
@@ -65,6 +74,7 @@ for unit in units {
 
 ```rust
 // This is Dijkstra's algorithm: go on from the cheapest tile found so far, until none is left.
+// https://en.wikipedia.org/wiki/Dijkstra%27s_algorithm
 // `BinaryHeap` gives the largest first, and `Reverse` turns that around.
 let mut queue = BinaryHeap::from([Reverse((0, start))]);
 ```

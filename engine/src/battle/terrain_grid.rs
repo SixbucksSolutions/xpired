@@ -6,6 +6,9 @@
 //!
 //! Ladders and stairs name tiles by their numbers. A tile's number is its place in
 //! [`TerrainGrid::spots`], counted from 0. The numbers change when a building collapses.
+//!
+//! `docs/adr/0004-map-format.md` says why a tile does not know what stands on it, and what else we
+//! could have done.
 #![expect(
     clippy::indexing_slicing,
     reason = "The indexes are made here, or `new` has checked them, or a caller got them from here"

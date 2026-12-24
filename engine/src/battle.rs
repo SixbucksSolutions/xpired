@@ -13,6 +13,10 @@
 //!
 //! Wherever something happens to several units, obstacles or buildings, it happens in the order of
 //! their numbers, from the lowest to the highest.
+//!
+//! Some of this looks more complicated than it has to be: no events are kept, the grid does not say
+//! who stands on a tile, and nothing asks for "the other team". The reasons are in
+//! `docs/architecture.md#what-is-inside-a-battle`.
 
 mod actions;
 pub mod battlefield;

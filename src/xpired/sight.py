@@ -1,8 +1,8 @@
 """Line of sight: what a unit on one tile can see.
 
 Sight is mutual, because a line is always followed from the same one of its two ends. See
-docs/rules.md for the rules, and docs/adr/0005-sight-with-real-heights.md for how a whole view is
-worked out.
+docs/rules.md#sight for the rules, and docs/adr/0005-sight-with-real-heights.md for how a whole view
+is worked out.
 """
 
 from collections.abc import Iterable
@@ -23,18 +23,88 @@ from xpired.map_data import (
 
 # How this file works
 # -------------------
-# The simple way is to walk along a line from tile to tile, and to ask at each border whether what
-# is there is as high as the line. The sim engine in Rust does that. In Python it is too slow, so
-# this file packs what is in the way into large numbers, and tests a whole line with a few `&`.
+# Take your time with this one. It is one of the hardest parts of the project, and nobody gets it at
+# first sight. Four small steps lead to it.
 #
-# A slice is one number that says what blocks sight at one whole height, or less than 1 above it, on
-# the whole map. Python's numbers can have as many bits as we like, and each tile gets three: is its
+# The simple way is to walk along a line from tile to tile, and to ask at each border whether what
+# is there is as high as the line. The sim engine in Rust does that. In Python it is too slow,
+# because one look around follows hundreds of lines. So this file asks about all borders on the way
+# in a single step.
+#
+# Step 1: many answers in one number
+#
+# Take a hallway of 8 tiles from west to east. Two walls run across it: one at the west side of tile
+# 2 and one at the west side of tile 5. Somebody looks from tile 3 to tile 7. Write down two things
+# about the west side of every tile, 1 for yes and 0 for no:
+#
+#     West side of tile            0 1 2 3 4 5 6 7
+#     Is a wall there?             0 0 1 0 0 1 0 0    walls
+#     Does the line cross it?      0 0 0 0 1 1 1 1    line
+#     Both?                        0 0 0 0 0 1 0 0    walls & line
+#
+# Each row of ones and zeros can be read as one binary number, and that is how we keep it. This is
+# called a bit set or a bit array (https://en.wikipedia.org/wiki/Bit_array). Chess programs do the
+# same with their board (https://en.wikipedia.org/wiki/Bitboard).
+#
+# `&` compares two numbers digit by digit, and gives 1 only where both have a 1. So the last row
+# says which walls the line runs into. We do not even have to look which ones they are: if the whole
+# number is 0, the line is clear, and if it is anything else, something is in the way. That is one
+# `&` in the place of a loop with 8 questions, and it stays one `&` for a whole map.
+#
+# These are all the operations here (https://en.wikipedia.org/wiki/Bitwise_operation):
+#
+#     a & b      What is in both
+#     a | b      What is in at least one of them
+#     a & ~b     What is in `a` and not in `b`
+#     1 << 5     The number in which only digit 5 is 1
+#     a >> 5     All digits move down by 5 places, so digit 5 becomes digit 0
+#
+# A digit of a binary number is called a bit, and so the code below says bit. They count from 0.
+# Python prints bit 0 on the right, as in any number. The rows here have it on the left, so that
+# they run from west to east.
+#
+# Step 2: one number for each height
+#
+# Walls are not equally high, and a line can climb. So there is such a number for every whole
+# height, and it says what blocks sight at that height. We call it a slice, as if somebody cut the
+# map into thin layers. A line that climbs passes through several slices, and has a number to
+# compare with each.
+#
+# Step 3: two shortcuts with `|` and `&`
+#
+# Say that the wall at 2 is a high one and the wall at 5 a low one. One person stands in a ditch,
+# with their eyes at height 2, and the eyes of the other one are at 6. The line between them never
+# leaves the heights from 2 to 6, so only these slices matter:
+#
+#     West side of tile            0 1 2 3 4 5 6 7
+#     Slice 2                      0 0 1 0 0 1 0 0
+#     Slice 3                      0 0 1 0 0 1 0 0
+#     Slice 4                      0 0 1 0 0 0 0 0
+#     Slice 5                      0 0 1 0 0 0 0 0
+#     Slice 6                      0 0 1 0 0 0 0 0
+#     All of them with |           0 0 1 0 0 1 0 0    anything: blocked at one height at least
+#     All of them with &           0 0 1 0 0 0 0 0    walls: blocked at every height
+#
+# With these two, 85 of 100 lines are settled at once (measured at the start of 40 battles), and
+# nobody has to know how the line climbs:
+#
+#     From 2 to 4, it crosses      0 0 0 1 1 0 0 0    Nothing of `anything`, so it is clear
+#     From 1 to 4, it crosses      0 0 1 1 1 0 0 0    One of `walls`, so it is blocked
+#     From 3 to 7, it crosses      0 0 0 0 1 1 1 1    One of `anything`, but none of `walls`
+#
+# The last line may pass above the low wall or not. Only such lines are followed slice by slice.
+# `_all_between` makes the two numbers, and `_follow` asks the questions.
+#
+# Step 4: the whole map in one number
+#
+# The real map has rows too, and more than walls on west sides. So each tile gets three bits: is its
 # west edge blocked, is its north edge, and is there a floor? They go from north to south, one
-# column after the other. `_bit` says which bit is which.
+# column after the other. `_bit` says which bit is which. A slice of a usual map has about 2,500 of
+# them, and Python's numbers can be as long as we like.
 #
 # Example: a row of four tiles, a wall on the west edge of the tile x=3, and a unit on x=1 whose
-# eyes are at height 6. Can it see x=3? Here is the slice for height 6, with its lowest bit on the
-# left. A column has room for two rows here, and three bits each.
+# eyes are at height 6. Can it see x=3? Here is the slice for height 6, with bit 0 on the left. A
+# column has room for two rows here, and three bits each.
 #
 #                                x=-1     x=0      x=1      x=2      x=3
 #     The slice                  000 000  000 000  000 000  000 000  100 000
@@ -44,11 +114,10 @@ from xpired.map_data import (
 # The line crosses two west edges. `moved & line` is not 0, so the wall is in the way. The third
 # number is the same for every line to a tile 2 to the east at the same height, wherever it starts.
 # That is why the slice moves and the line does not: `_line` works each one out once, and `@cache`
-# keeps it.
+# keeps it. To move the slice is a single `>>`, which shifts the whole map at once. `_moved` does
+# that.
 #
-# A line that climbs passes through several slices, and has such a number for each. A floor that
-# slopes is at no single height, so `_meets_slope` checks those one by one. `_follow` looks at a
-# whole view, and has two shortcuts that settle most lines before any slice is tested.
+# A floor that slopes is at no single height, so `_meets_slope` checks those one by one.
 #
 # docs/adr/0005-sight-with-real-heights.md has the decision, and what we did not choose.
 _FLOOR = 2
@@ -397,8 +466,8 @@ class Sight:
     def forget_around(self, edges: tuple[Edge, ...]) -> None:
         """Update the slices after something on these edges changed, and forget what it can affect.
 
-        Following lines is what takes the most time in a battle, see docs/speed.md. So this keeps
-        what the change cannot reach:
+        Following lines is what takes the most time in a battle, see
+        docs/speed.md#where-the-time-goes. So this keeps what the change cannot reach:
 
         - `_visible` keeps the views of units that are too far away.
         - `_straight` keeps all of its views, and `_outdated` notes which edges changed. When
@@ -412,7 +481,7 @@ class Sight:
 
         changed = {(edge.x, edge.y, edge.axis) for edge in edges}
         bits = sum(1 << _bit(*edge, self._rows) for edge in changed)
-        # Take these edges out of every slice, and put them back in as they are now.
+        # Take these edges out of every slice (`& ~bits`), and put them back in as they are now.
         self._slices = {height: old & ~bits for height, old in self._slices.items()}
         self._place_edges(changed)
         # Where somebody can lean depends on the edges around the tile and around the one to lean
@@ -560,7 +629,7 @@ class Sight:
                 continue
             # The two directions along the wall. The order counts, because the first of several
             # equally good lines is taken. For a wall in the north it is west and then east, and
-            # docs/rules.md has the rest.
+            # docs/rules.md#leaning has the rest.
             for side_x, side_y in ((dy, dx), (-dy, -dx)):
                 lean = Position(tile.x + side_x, tile.y + side_y, tile.level)
                 clear = edge_beside(tile, side_x, side_y) not in self._grid.barriers
@@ -632,6 +701,7 @@ class Sight:
         return tuple(found)
 
     def _is_blocked(self, edge: Edge, height: int) -> bool:
+        # Move the bit of this edge down to place 0, and cut off all others with `& 1`.
         bit = _bit(edge.x, edge.y, edge.axis, self._rows)
         return bool(self._slices.get(height, 0) >> bit & 1)
 
@@ -702,7 +772,8 @@ class Sight:
         """Return the tiles at the end of these rays that are in view, and those that are not.
 
         Two quick questions settle most of them. Both use all slices between the two pairs of eyes
-        at once, because the line stays between those heights:
+        at once, because the line stays between those heights. Step 3 at the top of this file has an
+        example with numbers:
 
         1. Is nothing on the way at any of these heights? Then the line is clear.
         2. Is there an edge on the way that is blocked at all of them? Then it is blocked.
@@ -747,6 +818,8 @@ class Sight:
         """
         low, high = key = (min(a, b), max(a, b))
         if key not in self._between:
+            # `|` collects what is in any of the slices, so it starts with nothing. `&` keeps only
+            # what is in all of them, so it starts with the first one.
             anything = slopes = 0
             walls = self._slices.get(low, 0)
             for height in range(low, high + 1):

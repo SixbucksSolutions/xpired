@@ -2,6 +2,8 @@
 //!
 //! The chance that a player is offered, the one a bot expects and the one a shot has all come from
 //! [`shot_odds`].
+//!
+//! The rules are in `docs/rules.md#shots`.
 
 use crate::battle::terrain_grid::{Spot, TerrainGrid};
 use crate::cover::{Cover, cover_against};

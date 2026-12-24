@@ -12,7 +12,7 @@ export interface Recording {
 
 /**
  * The same number as `FORMAT` in `src/xpired/events.py`. It goes up when old recordings no longer
- * work.
+ * work. `docs/adr/0006-old-saves-keep-working.md` says what we promise about old battles.
  */
 const FORMAT = 15;
 

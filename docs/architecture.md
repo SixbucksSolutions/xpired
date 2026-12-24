@@ -105,6 +105,7 @@ For every test, ask which mistake it would find that nothing else finds. One tha
 | Somebody learns what their team does not know | `secrets.rs`, `knowledge.rs` and `views.rs` among the written tests, and `test_games.py` and `test_server.py` for the browser |
 | The browser shows something that is not true | `test_viewer.py`, and [`viewer/tests`](../viewer/tests) |
 | A place is drawn wrong | `test_places.py` |
+| A link in a document, or a pointer in a comment, leads to something that is gone | `test_links.py` |
 
 Python has written tests only for what Rust does not have, such as the browser's games and the drawings of places.
 

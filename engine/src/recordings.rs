@@ -19,6 +19,9 @@ use crate::rules::Rules;
 use crate::seed::Seed;
 
 /// The version of the recordings that this sim engine writes, and the only one that it reads.
+///
+/// `docs/adr/0006-old-saves-keep-working.md` says what we promise about old battles, from version 1.0
+/// of the game on.
 pub const FORMAT: u32 = 15;
 
 /// What it takes to run a recorded battle again.

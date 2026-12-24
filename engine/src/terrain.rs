@@ -34,7 +34,7 @@ const SOLDIER: char = 'S';
 const ALIEN: char = 'A';
 const LOW_WALL: char = 's';
 
-// When a map can be played, for `problem_with`. `docs/rules.md` has the rules, under "Maps".
+// When a map can be played, for `problem_with`. The rules are in `docs/rules.md#maps`.
 
 /// In tiles. Aliens see 11 tiles, so nobody sees an enemy before the first move.
 const SAFE_DISTANCE: i32 = 13;
@@ -867,9 +867,11 @@ fn has_cover_nearby(land: &Land<'_>, (x, y): Square, distance: i32) -> bool {
 
 /// Fill tiles that nobody can get to, such as a gap in the middle of a thicket.
 ///
-/// This is a flood fill: start on one tile, go to all its open neighbors, then to theirs, until
+/// This is a [flood fill]: start on one tile, go to all its open neighbors, then to theirs, until
 /// there is nothing new. `reached` has every tile seen so far, and `queue` those whose neighbors
 /// are still to be looked at. Whatever is not in `reached` at the end is cut off.
+///
+/// [flood fill]: https://en.wikipedia.org/wiki/Flood_fill
 ///
 /// It starts from a soldier, and ignores heights and diagonal steps. `problem_with` checks later
 /// with the real rules of movement. Each tile that is filled rolls for what goes there, row by row.
@@ -900,7 +902,7 @@ fn fill_pockets(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     Ok(())
 }
 
-/// Why the generator throws a map away. `docs/rules.md` has the limits, under "Maps".
+/// Why the generator throws a map away. The limits are in `docs/rules.md#maps`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Problem {
     /// A squad has more or fewer starting tiles than it needs.

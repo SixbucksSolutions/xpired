@@ -9,6 +9,8 @@ surface it is, counted from the ground up, and not how high it is.
 
 Obstacles, links and structures know which tiles they belong to. A tile knows nothing about
 them, so an obstacle or a link can disappear without a change to the tiles.
+
+docs/adr/0004-map-format.md has the reasons, and what else we could have done.
 """
 
 from collections.abc import Iterator

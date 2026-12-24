@@ -34,8 +34,12 @@ pub(super) struct Battlefield {
     ///
     /// Looking around is most of the work in a battle, and after a step only one unit has moved. So
     /// the others keep what they saw. Whenever the ground changes, all of this is thrown away,
-    /// because a wall that is gone can matter to somebody far from it. `docs/speed.md` says what a
-    /// finer way would save.
+    /// because a wall that is gone can matter to somebody far from it. What a finer way
+    /// would save is in `docs/speed.md#worth-another-look`.
+    ///
+    /// Any answer that is remembered can be out of date, so the sim engine works things out again
+    /// wherever it can. `docs/adr/0007-rust-for-the-wave-2-engine.md#decision` asks for that, and for a
+    /// test that compares what is remembered with a fresh answer.
     views: BTreeMap<u32, (Position, Tiles)>,
 }
 
@@ -56,7 +60,7 @@ pub(super) struct Landing {
 }
 
 /// A set of tiles, with one bit for each tile of the map: 1 when the tile is in the set. This is
-/// called a bit set.
+/// called a bit set or a [bit array](https://en.wikipedia.org/wiki/Bit_array).
 ///
 /// The bits go by the number that a tile has in `TerrainGrid::spots`. With 64 to a word, tile 70 is
 /// bit 6 of `words[1]`, because 70 = 1 * 64 + 6. A map with 671 tiles needs 11 words.
@@ -65,7 +69,7 @@ pub(super) struct Landing {
 /// together, and what comes out has to be in order and without repeats. Sorting such a list was once
 /// half of the time with many units. With bits, `add` puts 64 tiles together at once, and nothing has
 /// to be sorted: the spots are in the order of their positions already, so reading the bits from the
-/// first to the last gives that order.
+/// first to the last gives that order. `docs/speed.md#where-the-time-goes` has the story.
 ///
 /// The numbers of the tiles change when a building falls. `Battlefield::views` is thrown away then.
 #[derive(Clone, Debug)]
@@ -89,7 +93,12 @@ impl Tiles {
         }
     }
 
-    /// Add all the tiles of another set. A bit is 1 afterward if it was 1 in either of them.
+    /// Add all the tiles of another set. A bit is 1 afterward if it was 1 in either of them. This is
+    /// what `|` does, for all 64 bits of a word at once:
+    ///
+    /// - One soldier sees the tiles 1 and 2:   `0 1 1 0 0 0`
+    /// - Another one sees the tiles 2 and 4:   `0 0 1 0 1 0`
+    /// - With `|`, both together see 1, 2, 4:  `0 1 1 0 1 0`
     fn add(&mut self, others: &Self) {
         for (word, other) in self.words.iter_mut().zip(&others.words) {
             *word |= other;
@@ -102,6 +111,7 @@ impl Tiles {
         for (spots, &word) in grid.spots().chunks(BITS).zip(&self.words) {
             let seen = spots.iter().enumerate();
             positions.extend(
+                // Move the bit of this tile down to place 0, and cut off all others with `& 1`.
                 seen.filter(|&(bit, _)| (word >> bit) & 1 == 1)
                     .map(|(_, spot)| spot.position()),
             );

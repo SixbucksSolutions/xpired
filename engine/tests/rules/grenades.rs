@@ -220,7 +220,7 @@ fn an_obstacle_on_another_level_needs_a_line_of_sight_from_before_the_explosion(
     }
 }
 
-/// This rule will change, as `docs/rules.md` says under "Decided, but not built yet".
+/// This rule will change, see `docs/rules.md#decided-but-not-built-yet`.
 #[test]
 fn a_wall_does_not_protect_the_obstacles_behind_it_on_the_same_level() {
     // Three walls that nothing can break are between the explosion and the crate. From the middle,

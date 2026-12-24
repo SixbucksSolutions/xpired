@@ -174,7 +174,7 @@ def python_program(module: str, right: str, wrong: str, program: Path = Path(__f
     A comparison that finds nothing is good news only if it would find something. To know that, we
     make a mistake on purpose, such as a shot that takes two rounds instead of one, and look whether
     the comparison notices. If it does not, there is a hole in it. This is called mutation testing,
-    and works for every test.
+    and works for every test. https://en.wikipedia.org/wiki/Mutation_testing
 
     `right` is the code to replace, in the file `module` of `src/xpired`. The mistake goes into a
     copy of that folder, so the real code never changes. PYTHONPATH makes the new program find the

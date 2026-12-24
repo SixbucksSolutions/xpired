@@ -568,9 +568,9 @@ fn a_ceiling_right_below_the_top_of_an_arc_stops_it() {
     }
 }
 
-/// This is a mistake that `docs/rules.md` admits. The test reads that document, and expects the
-/// mistake for as long as it is there. Whoever corrects it takes it out there, and turns this into
-/// a test of the rule.
+/// This is a mistake that `docs/rules.md#where-both-sim-engines-are-wrong` admits. The test reads
+/// that document, and expects the mistake for as long as it is there. Whoever corrects it takes it
+/// out there, and turns this into a test of the rule.
 #[test]
 fn ground_that_is_not_there_blocks_once_a_wall_beside_it_is_gone() {
     let rules = include_str!("../../../docs/rules.md");

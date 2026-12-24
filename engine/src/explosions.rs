@@ -1,4 +1,6 @@
 //! Grenades: where they can fly, what they break and whom they hurt.
+//!
+//! The rules are in `docs/rules.md#grenades`.
 
 use std::collections::BTreeSet;
 
@@ -73,8 +75,8 @@ pub fn obstacles_in_blast(grid: &TerrainGrid, center: Position, grenade: &Grenad
 /// List the tiles where a grenade would hurt people after the explosion has broken what it can, in
 /// the order of their positions. This changes nothing.
 ///
-/// It leaves out that glass walls break on the way there, which is a mistake. `docs/rules.md` has it
-/// under "Where both sim engines are wrong".
+/// It leaves out that glass walls break on the way there, which is a mistake. See
+/// `docs/rules.md#where-both-sim-engines-are-wrong`.
 #[must_use]
 pub fn danger_zone(grid: &TerrainGrid, center: Position, grenade: &Grenade) -> Vec<Position> {
     let would_break = |id: &u32| {
