@@ -46,9 +46,8 @@ pub struct ShotChoice {
 
 /// Everything that one unit can do now, as far as its team knows.
 ///
-/// Every choice in here is an order that the rules allow. Two can turn out differently, because the
-/// team does not know better: a move ends early when somebody unseen is in the way, and so can a door
-/// be blocked.
+/// Every choice in here is an order that the rules allow. Somebody unseen can still be in the way.
+/// Then a move ends early, or a door stays as it is.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[expect(
     clippy::module_name_repetitions,

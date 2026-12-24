@@ -62,7 +62,8 @@ pub struct Weapon {
     pub reach: u32,
     /// What it takes from the health of the target's cover, when it damages that.
     pub cover_damage: i32,
-    /// Whether every shot damages the target's cover, even one that hits or misses.
+    /// Whether every shot damages the target's cover, whatever comes of it. Other weapons do that only
+    /// when the cover stops the shot.
     pub tears: bool,
 }
 

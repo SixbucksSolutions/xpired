@@ -279,6 +279,10 @@ ties included. The comments in [`bots.rs`](../engine/src/bots.rs) describe it be
   if ground were there. `tests/slow_sight.py` has it right. While such a wall still stands, it blocks below its
   foot too, for the same reason, and there `slow_sight.py` follows the sim engines. None of 1,500 generated maps
   has such a wall.
+- The preview of a grenade, and what a bot expects, leave out that a glass wall breaks on the way. Without the
+  glass, somebody at the target could lean out, so the explosion can damage an obstacle on another level that the
+  preview does not count. Then it can also hurt somebody whom the preview shows as safe. This never came up in 17
+  million throws on 34,000 generated maps.
 
 ## Decided, but not built yet
 

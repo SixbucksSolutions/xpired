@@ -35,7 +35,7 @@ These rules go with it:
 - The map generator MUST list tiles by level, then Y, then X, so that the same map is always saved
   as the same text. Rules MUST NOT depend on that order.
 - A tile MUST NOT know which obstacles, links or structures it belongs to. They know their
-  tiles, so any of them can disappear without a change to the tiles.
+  tiles, so an obstacle or a link can disappear without a change to the tiles.
 - Rules MUST read the answers a terrain type or an obstacle gives, and MUST NOT check its
   name or letter.
 - Movement, sight and cover MUST NOT read structures. A building that collapses changes the tiles,
