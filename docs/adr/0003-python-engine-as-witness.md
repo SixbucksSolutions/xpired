@@ -38,6 +38,9 @@ hide what.
 Where the rules are silent, Terry decides whatever a player could notice. The architect decides the rest, such as
 which of two equally good tiles a bot takes. Maps and bots are no exception.
 
+For now, the architect MAY decide what a player could notice too. Terry is fine with any reasonable decision, as
+long as it is written down and consistent (December 24, 2026).
+
 From version 1.0 on, a fix is for new battles only. A battle that started before it keeps the rules it started
 with, the mistake included ([ADR0006](0006-old-saves-keep-working.md)). So nobody has to fear deciding.
 

@@ -273,19 +273,12 @@ ties included. The comments in [`bots.rs`](../engine/src/bots.rs) describe it be
 - When a wall on the ground level that has no ground on either side is destroyed, its edge still blocks sight as
   if ground were there. `tests/slow_sight.py` has it right. None of 1,500 generated maps has such a wall.
 
-## Chosen by the architect
+## Decided, but not built yet
 
-Terry decided most rules, and has not looked at these one by one. Any of them can change:
-
-- A building that is about to collapse warns both teams, and falls at the end of the other team's next turn.
-- Outer doors open into the building. Trying a door that turns out to be blocked costs the action.
-- A soldier who dies in the blast that opens a wall still tells the squad what is behind it.
-- Somebody who spots an enemy on the way keeps walking.
-- An explosion breaks what it can before it hurts anybody.
-- `throw_height` is 24, which is about as high as a hand grenade really flies.
+- Whatever still stands after an explosion will protect the obstacles behind it too, and not only people
+  (#87). Until then, the rule above holds in both sim engines.
 
 ## Open questions
 
-- An explosion protects people behind a wall, but it still damages the obstacles there. Is that what we want?
 - When an enemy fires from out of sight, a person is told the tile, but the viewer leaves no marker there. How
   much should a person learn from a shot?
