@@ -82,7 +82,19 @@ impl Listener {
             Event::BattleStarted(_) | Event::UnitSpotted { .. } => {
                 unreachable!("Nobody is told this: {told}");
             }
-            _ => {}
+            // The names in these were checked above, and everybody may know the rest.
+            Event::TurnStarted { .. }
+            | Event::UnitRevealed { .. }
+            | Event::ShotFired { .. }
+            | Event::GrenadeExploded { .. }
+            | Event::ObstacleDamaged { .. }
+            | Event::BuildingWeakened { .. }
+            | Event::BuildingCollapsed { .. }
+            | Event::DoorUsed { .. }
+            | Event::DoorBlocked { .. }
+            | Event::OverwatchSet { .. }
+            | Event::Reloaded { .. }
+            | Event::BattleEnded { .. } => {}
         }
     }
 }

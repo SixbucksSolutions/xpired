@@ -114,7 +114,7 @@ fn a_bot_knows_what_to_do_in_odd_situations() {
 }
 
 /// Let a bot command the soldiers until they win. The only alien gets these orders and then waits.
-fn hunt(what: &str, setup: BattleSetup, orders: &[Order]) {
+fn hunt(what: &str, setup: &BattleSetup, orders: &[Order]) {
     for temper in TEMPERS {
         let Ok((mut battle, _)) = Battle::new(BattleSetup {
             max_turns: 40,
@@ -150,7 +150,7 @@ fn a_bot_finds_and_defeats_whoever_only_waits() {
         soldier(2, at(3, 9)),
         weak(upstairs(5, 4, 1)),
     ];
-    hunt("On a roof", setup(hut(12), squad), &[]);
+    hunt("On a roof", &setup(hut(12), squad), &[]);
 
     // Nobody can see into this room from any place where a bot looks first.
     let room = vec![
@@ -160,12 +160,12 @@ fn a_bot_finds_and_defeats_whoever_only_waits() {
         door(1, edge(9, 5, NORTH_EDGE), false),
     ];
     let squad = vec![soldier(1, at(1, 18)), soldier(2, at(3, 18)), weak(at(9, 4))];
-    hunt("In a closed room", setup(field(20, 20, room), squad), &[]);
+    hunt("In a closed room", &setup(field(20, 20, room), squad), &[]);
 
     let behind = vec![soldier(1, at(3, 1)), weak(at(11, 0))];
     hunt(
         "Behind a door",
-        setup(field(12, 3, front(at(4, 1))), behind),
+        &setup(field(12, 3, front(at(4, 1))), behind),
         &[],
     );
 
@@ -180,7 +180,7 @@ fn a_bot_finds_and_defeats_whoever_only_waits() {
         start.rules.actions_per_turn = actions;
         hunt(
             "Not behind the door any more",
-            start,
+            &start,
             slice::from_ref(&leave),
         );
     }
@@ -192,7 +192,7 @@ fn a_bot_finds_and_defeats_whoever_only_waits() {
     ];
     hunt(
         "Two snipers without anybody to cover",
-        setup(open(), pair),
+        &setup(open(), pair),
         &[],
     );
 
@@ -203,7 +203,7 @@ fn a_bot_finds_and_defeats_whoever_only_waits() {
     blind.sight = 1;
     hunt(
         "A sniper with a poor shot",
-        setup(open(), vec![poor, blind]),
+        &setup(open(), vec![poor, blind]),
         &[],
     );
 }
@@ -311,10 +311,10 @@ fn in_whole_battles_bots_get_what_they_expect_and_somebody_wins() {
 
 #[test]
 fn a_bot_hurts_nobody_of_its_own_squad_with_a_grenade() {
-    let throws = |friend: Position, blast: i32, obstacles: Vec<ObstacleData>| {
+    let throws = |friend: Position, blast: u32, obstacles: Vec<ObstacleData>| {
         let mut thrower = soldier(1, at(1, 3));
         let mut grenade = frag();
-        grenade.blast = blast.unsigned_abs().into();
+        grenade.blast = blast;
         thrower.grenades = vec![grenade];
         let mut target = alien(9, at(6, 3));
         target.hp = 1;
