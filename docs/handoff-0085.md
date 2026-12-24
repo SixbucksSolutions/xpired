@@ -1,0 +1,120 @@
+# Handoff for #85: AMD against Graviton5
+
+**December 23, 2026**
+
+> The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in [BCP 14](https://www.rfc-editor.org/bcp/bcp14) [[RFC2119](https://www.rfc-editor.org/info/rfc2119/)] [[RFC8174](https://www.rfc-editor.org/info/rfc8174/)] when, and only when, they appear in all capitals, as shown here.
+
+This is for the architect who takes over #85. The card says what to measure and when it is done. Here is
+only what the card does not say. Everything else is in [handoff.md](handoff.md). Delete this file when #85
+is done.
+
+## Where things stand
+
+- #85 is In Progress, and nothing is measured on AMD yet. #84 waits for Terry's review.
+- The results are known to be the same on both: at commit `8d357c1`, whose files are those of `31dce3b`, the
+  600 battles have the fingerprint `9a18c7b4d55a1ecf` on Linux/arm64, Linux/amd64 and Windows/amd64. So this
+  card is about speed only.
+- `docs/speed.md` is older than ChaCha20. Its tables stay as a record of their day, and both hosts have to be
+  measured again.
+
+## The two hosts
+
+- **arm64:** m9g.xlarge with Graviton5, where the architect works.
+- **amd64:** m8a.xlarge with AMD. It is running, and Terry asked the keeper to keep it that way until #85 is
+  done.
+- Ask the keeper for what is not known here yet: until when both leases run, and how you get commands onto
+  the amd64 host.
+- Terry gave both hosts to the architect of Xpired: nobody else may run anything on them. The keeper starts
+  and stops them, and holds the leases.
+- Terry offers a restart of both right before a measurement, so that they start out equal. Commit and push
+  everything first.
+- `agentspace-idle.timer` looks every 5 minutes whether a host is in use. Ask the keeper whether it can stop
+  the amd64 host in the middle of a long measurement. `systemctl list-timers` shows what else may start.
+
+## What has to be the same on both
+
+- The commit, and `rustc -vV`: 1.100.1 with LLVM 23.1.5 on the arm64 host. The repository does not pin a
+  version of Rust, so compare it before anything else.
+- Python 3.15.3, as `uv` installs it. It is a build of its own for each processor, made with a profile. So the
+  column for Python compares two processors and two builds. The one for Rust is what the card asks about.
+- `uname -r`, and `lscpu`. The arm64 host has 4 Neoverse-V3, each a whole core, with 2 MB of L2 cache for each
+  and 48 MB of L3. If `Thread(s) per core` is 2 on AMD, two of its processors share a core, and
+  `--processes 4` measures only 2 cores.
+
+## How to measure
+
+- **Nothing else may run, no subagents either.** A measurement on one host does not disturb the other, so
+  both can run at the same time.
+- Build first and measure after that: `cargo build --release --locked --workspace` in `engine`.
+- `tests/compare_speed.py --save FILE` writes the processor, the kernel and the commit into the file.
+  `--compare` takes the files of two hosts just as well as those of two commits. Its lines have to come from
+  the same battles, and it says so when they do not.
+- Three runs on each host, and more if they differ by more than the two processors do. Say how much they
+  differ. A difference that is smaller than that is none.
+- **ChaCha20 alone** is not in any tool of ours. The card expects a large difference from vector
+  instructions. That was before #84 chose plain code, which uses none, so the compiler decides now. A small
+  program outside the repository measures it, with the engine as a library and the same release profile. It
+  gave 9.51 to 9.52 nanoseconds for a roll in five runs on the arm64 host:
+
+  ```toml
+  [package]
+  name = "rolls"
+  version = "0.0.0"
+  edition = "2024"
+  [dependencies]
+  xpired-engine = { path = "/home/ubuntu/xpired/engine" }
+  [profile.release]
+  overflow-checks = true
+  ```
+
+  ```rust
+  use std::{hint::black_box, time::Instant};
+  use xpired_engine::{seed::Seed, seeded_random::{Purpose, SeededRandom}};
+
+  fn main() {
+      const ROLLS: u32 = 50_000_000;
+      for _ in 0..5 {
+          let mut random = SeededRandom::new(Seed::from(7), Purpose::Battle);
+          let start = Instant::now();
+          let mut sum = 0_i64;
+          for _ in 0..ROLLS {
+              sum += i64::from(random.roll(black_box(1), black_box(100)));
+          }
+          let nanoseconds = start.elapsed().as_secs_f64() * 1e9 / f64::from(ROLLS);
+          println!("{nanoseconds:.2} ns for a roll, sum {sum}");
+      }
+  }
+  ```
+
+  The sum has to be 2524980334 on both. A battle rolls about 30 times and a map about 2,000 times, so this
+  hardly matters for the game: it is a fact about the processors.
+- **Code for one processor:** `RUSTFLAGS="-C target-cpu=native"` with a `CARGO_TARGET_DIR` of its own, so
+  that the usual build stays. `compare_speed.py` always starts the usual one, so look at how
+  `tests/rust_engine.py` finds the program. The results MUST stay the same with it.
+- **`check.py`:** the first run also builds, so it does not count. Measure one after a change to a file in
+  `engine/src` as well, because that is what somebody who works on the engine waits for.
+- **The price of an hour** has to come from the price list of AWS on the day, for on-demand and in the region
+  of the hosts. Do not take it from memory.
+
+## Numbers of the arm64 host after ChaCha20
+
+One run with seeds 0 to 99 and one process, with nothing else running. It is there to check a new setup, and
+does not replace the three runs. Averages in milliseconds:
+
+| Work | Python | Rust |
+| --- | --- | --- |
+| Make the map | 32.6 | 1.03 |
+| Start the battle | 11.2 | 0.55 |
+| Two bots play it to the end | 122.8 | 8.56 |
+| Replay the recorded orders | 43.6 | 6.71 |
+| Load a battle before its last order | 49.2 | 7.56 |
+| An order and the choices after it | 1.82 | 0.17 |
+
+`check.py` took 2 minutes and 14 seconds, with everything built except for what had just changed.
+
+## Working with Terry
+
+- Terry thinks highly of Graviton5 and expects that AMD may be a beast. That is a reason to measure it with
+  care, and not an answer. If AMD wins, say so plainly.
+- Tell Terry in a few sentences how you will measure and what could make it unfair, before the long runs.
+- Terry prefers subagents only where work is easy to split. Here, hardly any of it is.

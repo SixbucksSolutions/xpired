@@ -25,8 +25,9 @@ Paused.
 
 ## What comes next
 
-**#84, hiding the seed of a battle and making it impossible to guess, is built and waits for Terry's review.
-#85, the benchmark on AMD, starts only when Terry has approved it.** After them come documents (#76),
+**Pick up here: #85, the benchmark of AMD against Graviton5. It is In Progress and has a
+[handoff of its own](handoff-0085.md).** #84, which hides the seed of a battle and makes it impossible to
+guess, is built and waits for Terry's review. After them come documents (#76),
 tests (#77), comments (#78), tech debt (#79) and planning (#80), in the triage order. Nothing else
 starts until Terry says so. Moving the browser game to Rust (#74) is Terry's favorite for the planning.
 
