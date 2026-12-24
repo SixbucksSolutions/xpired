@@ -250,7 +250,9 @@ fn ask_everything(battle: &Battle, places: &BTreeSet<Position>) -> Vec<String> {
 /// They get the same orders in both. In the first battle the aliens move, and in the second one
 /// they wait. Sooner or later, the soldiers see a difference, and this stops. That comes before
 /// anybody hidden is close enough to be in the way. Whether a refusal gives those away is in
-/// `nobody_finds_out_by_asking_who_is_behind_a_door_or_in_the_dark`. It returns how many times the two were compared, and the first news that differ.
+/// `nobody_finds_out_by_asking_who_is_behind_a_door_or_in_the_dark`.
+///
+/// It returns how many times the two were compared, and the first news that differ.
 fn compare(first: BattleSetup, second: BattleSetup) -> (usize, Option<Event>) {
     let ((mut one, mut news), (mut other, mut same)) = (start(first), start(second));
     for compared in 0.. {
