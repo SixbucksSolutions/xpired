@@ -118,7 +118,6 @@ def view_for(battle: Battle, side: Side) -> View:
 
 
 def worth(shooter: UnitSetup, odds: ShotOdds) -> int:
-    """Return the hit chance of a shot, scaled by how hard the weapon hits."""
     weapon = shooter.weapon
     return odds.chance * (weapon.damage_low + weapon.damage_high) // (2 * TYPICAL_DAMAGE)
 
@@ -151,7 +150,6 @@ class Bot:
         return EndTurn(), "Everyone has acted"
 
     def _order_for(self, unit: Unit, view: View) -> tuple[Order, str] | None:
-        """Choose an order, or None when the unit has nothing useful left to do."""
         if unit.position in view.unsafe and (way_out := self._leave(unit, view)):
             return way_out
         # Loading a weapon that never holds anything is not an order anybody can carry out.
@@ -192,7 +190,6 @@ class Bot:
         return self._wait(unit, "No good shot, waiting for one")
 
     def _leave(self, unit: Unit, view: View) -> tuple[Order, str] | None:
-        """Take the shortest way out of a building, or return None if there is no time for it."""
         speed = unit.setup.speed
         taken = view.occupied | view.held
         reach = view.map.paths.reach(unit.position, unit.actions * speed, taken)
@@ -251,7 +248,6 @@ class Bot:
         return Move(unit.id, path), f"Better position, {best_chance}% shot from there"
 
     def _value(self, unit: Unit, tile: Position, view: View) -> tuple[int, int]:
-        """Score a tile by the best shot from it and the worst shot at it."""
         chance = shot = danger = 0
         for enemy in view.enemies:
             if has_shot(view.map, unit.setup, tile, enemy.position):
@@ -305,7 +301,6 @@ class Bot:
 
     @staticmethod
     def _keeps_up(unit: Unit, view: View) -> bool:
-        """Say whether a sniper is close enough to somebody who scouts ahead."""
         return any(
             friend.setup.weapon.actions < view.map.rules.actions_per_turn
             and distance_squared(unit.position, friend.position) <= SNIPER_GAP**2
@@ -342,7 +337,6 @@ class Bot:
 
 
 def _open_tile_near(battle_map: BattleMap, tile: Position, here: Position) -> Position:
-    """Return the nearest open tile on the ground, or `here` when nobody can stand on any of it."""
     if battle_map.standable(tile):
         return tile
     ground = (t for t in battle_map.floors if t.level == 0 and battle_map.standable(t))
@@ -379,7 +373,6 @@ def _part_before_held_door(
 
 
 def play(setup: BattleStarted) -> Battle:
-    """Let two bots fight a battle to the end."""
     battle = Battle(setup)
     bots = {
         "soldiers": Bot(setup, "soldiers", CAREFUL),

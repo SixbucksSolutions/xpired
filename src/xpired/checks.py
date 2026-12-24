@@ -32,7 +32,6 @@ FARTHEST_SIGHT = 100
 
 
 def check_map(data: MapData) -> None:
-    """Raise a ValueError if a map contradicts itself or is far larger than any we want."""
     problems = chain(
         _problems_of_land(data),
         _problems_of_tiles(data),
@@ -151,7 +150,6 @@ def _problems_of_buildings(data: MapData) -> Iterator[str]:
 
 
 def check_unit(unit: UnitSetup) -> None:
-    """Raise a ValueError if a unit, its weapon or a grenade has a number outside its limits."""
     weapon = unit.weapon
     values = [
         ("ID", unit.id, UNKNOWN_UNIT + 1, LARGEST_NUMBER),

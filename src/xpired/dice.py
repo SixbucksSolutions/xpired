@@ -12,7 +12,7 @@ from typing import Literal
 SEED_BITS = 256
 MAX_SEED = (1 << SEED_BITS) - 1
 
-# What random numbers are for. The same seed gives other numbers for each of these.
+# The same seed gives other numbers for each of these.
 type Purpose = Literal["map", "battle"]
 
 _MASK = (1 << 32) - 1
@@ -30,7 +30,6 @@ _BAD_SEED = "A seed is a whole number from 0 to 2^256 - 1, without anything but 
 
 
 def block(key: bytes, counter: int, nonce: bytes) -> list[int]:
-    """Return the 16 numbers of one block, each with 32 bits."""
     if not 0 <= counter < _BLOCKS:
         raise OverflowError(f"There is no block {counter}.")
     start = [*_CONSTANTS, *unpack("<8I", key), counter, *unpack("<3I", nonce)]
@@ -50,12 +49,10 @@ def block(key: bytes, counter: int, nonce: bytes) -> list[int]:
 
 
 def _turn(number: int, bits: int) -> int:
-    """Move the bits of a number to the left. Those that fall off come back on the right."""
     return (number << bits | number >> (32 - bits)) & _MASK
 
 
 def numbers(seed: int, purpose: Purpose, first_block: int = 0) -> Iterator[int]:
-    """Return one number with 32 bits after another, and raise an error after the last block."""
     key, nonce = seed.to_bytes(32, "little"), purpose.encode().ljust(12, b"\0")
     counter = first_block
     while True:
@@ -64,8 +61,6 @@ def numbers(seed: int, purpose: Purpose, first_block: int = 0) -> Iterator[int]:
 
 
 class Dice:
-    """Rolls that are the same for the same seed and purpose."""
-
     def __init__(self, seed: int, purpose: Purpose) -> None:
         _check(seed)
         self._numbers = numbers(seed, purpose)

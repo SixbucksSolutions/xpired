@@ -107,8 +107,6 @@ class _Box(NamedTuple):
 
 
 class _Site(NamedTuple):
-    """Where a building stands, and how it faces."""
-
     place: Place
     rows: list[str]
     ground: list[str]
@@ -119,8 +117,6 @@ class _Site(NamedTuple):
 
 
 class _Land:
-    """A map while it is being laid out."""
-
     def __init__(self, dice: Dice, theme: Theme, width: int, height: int) -> None:
         self.dice = dice
         self.theme = theme
@@ -145,7 +141,6 @@ class _Land:
         return self.marks[2 * tile[1] + 1][2 * tile[0] + 1]
 
     def free(self, tile: Tile) -> bool:
-        """Say whether something solid may be put on a tile."""
         x, y = tile
         return (
             self.inside(tile)
@@ -155,7 +150,6 @@ class _Land:
         )
 
     def on_street(self, tile: Tile) -> bool:
-        """Say whether a tile is part of a straight street, including its pavement."""
         x, y = tile
         return any(
             left <= x <= right and top <= y <= bottom for left, top, right, bottom in self.streets
@@ -400,7 +394,6 @@ def _add_stream(land: _Land) -> bool:
 
 
 def _covered(site: _Site) -> dict[Tile, str]:
-    """Return the tiles under the roof of a building, each with the letter of that roof."""
     above = zip(site.box.tiles(), "".join(site.roof), strict=True)
     return {tile: letter for tile, letter in above if letter != NOTHING}
 
@@ -439,7 +432,6 @@ def _spread(land: _Land, site: _Site, drawing: Sequence[str], scale: int = 1) ->
 
 
 def _doorsteps(land: _Land, site: _Site) -> list[Tile]:
-    """Return the tiles right outside the doors and gaps of a building."""
     steps: list[Tile] = []
     covered = _covered(site)
     for x, y in site.box.tiles():
@@ -593,7 +585,6 @@ def _fill_pockets(land: _Land) -> None:
 
 
 def problem_with(terrain: Terrain) -> str | None:
-    """Say why a map would play badly, or return None when it is fine."""
     battle_map = BattleMap(terrain.map)
     soldiers, aliens = terrain.soldiers, terrain.aliens
     if len(soldiers) != SOLDIERS or len(aliens) != ALIENS:
@@ -660,7 +651,6 @@ def _lay_out(dice: Dice, theme: Theme) -> Terrain:
 
 
 def generate(seed: int) -> Terrain:
-    """Return the map for a seed. The same seed always gives the same map."""
     dice = Dice(seed, "map")
     theme = THEMES[dice.roll(0, len(THEMES) - 1)]
     problem = None

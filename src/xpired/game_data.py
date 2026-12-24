@@ -27,7 +27,7 @@ NOWHERE = Position(0, 0, 0)
 
 
 def generate() -> str:
-    """Return the file. Long lists have one item on each line, so a small change stays small."""
+    """Long lists have one item on each line, so a small change stays small."""
     drawn = _places()
     keys = {place: key for key, place in drawn.items()}
     data = {
@@ -65,7 +65,6 @@ def _theme(theme: Theme, keys: dict[Place, str]) -> dict[str, object]:
 
 
 def _lines(value: object) -> str:
-    """Write JSON that breaks a line only where a value would be too long for it."""
     text = json.dumps(value, separators=(",", ":"), ensure_ascii=False)
     if len(text) <= LONGEST_LINE:
         return text

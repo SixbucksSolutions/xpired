@@ -53,7 +53,6 @@ def _alien(unit_id: int, name: str, position: Position) -> UnitSetup:
 
 
 def squads(soldiers: Iterable[Position], aliens: Iterable[Position]) -> tuple[UnitSetup, ...]:
-    """Return everybody who fights, given where each squad starts."""
     return (
         *(
             _soldier(number, name, position, weapon)
@@ -71,7 +70,6 @@ def squads(soldiers: Iterable[Position], aliens: Iterable[Position]) -> tuple[Un
 
 
 def new_battle(seed: int) -> BattleStarted:
-    """Set up the battle for a seed. The same seed always gives the same one."""
     terrain = generate(seed)
     return BattleStarted(
         format=FORMAT,

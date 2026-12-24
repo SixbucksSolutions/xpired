@@ -56,7 +56,7 @@ DIAGONALS = ((1, -1), (1, 1), (-1, 1), (-1, -1))
 
 
 def edge_beside(tile: Position, dx: int, dy: int) -> Edge:
-    """Return the edge on one side of a tile. Exactly one of dx and dy is nonzero."""
+    """Exactly one of dx and dy is nonzero."""
     if dx:
         return Edge(tile.x + (dx > 0), tile.y, tile.level, WEST_EDGE)
     return Edge(tile.x, tile.y + (dy > 0), tile.level, NORTH_EDGE)
@@ -147,7 +147,6 @@ class ObstacleData:
 
 
 def edges_of(obstacle: ObstacleData) -> Iterator[Edge]:
-    """List the edges an obstacle is on: its own, or the outer sides of its tiles."""
     if obstacle.edge is not None:
         yield obstacle.edge
     for tile in obstacle.tiles:

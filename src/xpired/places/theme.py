@@ -24,7 +24,6 @@ class Theme(NamedTuple):
     # Whether the roads are straight streets instead of tracks that wander over the land. When
     # `road` is water, these are canals with bridges made of `path`.
     streets: bool = False
-    # What stands on the streets.
     parked: str = ""
     # How many of each a map tries to fit in, from the first number up to the second. There can be
     # fewer when there is no room. The main place is not one of `more_places`.

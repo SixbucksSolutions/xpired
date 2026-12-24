@@ -114,7 +114,6 @@ class Rules:
     rubble_toughness: int
 
 
-# What a new battle starts with.
 RULES = Rules(
     version=3,
     actions_per_turn=2,
@@ -195,7 +194,6 @@ _MOST = {
 
 
 def check_rules(rules: Rules) -> None:
-    """Raise a ValueError if a number is outside its limits or contradicts another one."""
     values: dict[str, int] = asdict(rules)
     for name, value in values.items():
         if value < (0 if name in _MAY_BE_ZERO else 1):

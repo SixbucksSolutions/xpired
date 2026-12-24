@@ -104,7 +104,6 @@ def _by_water(rows: tuple[str, ...], x: int, y: int) -> bool:
 
 
 def _covered(rows: tuple[str, ...], x: int, y: int) -> bool:
-    """Say whether a tile in the drawing of a building is under its roof."""
     outside = rows[y][x] in (GRASS, LADDER) or rows[y - 1][x - 1] == GRASS
     return not outside and not _wet(rows, x, y)
 
@@ -159,7 +158,6 @@ def draw(
 
 
 def _above(page: tuple[str, ...], upper: tuple[str, ...] | None, top: str, x: int, y: int) -> str:
-    """Return what is above a tile, given the drawing of the next floor if there is one."""
     if not _covered(page, x, y):
         return NOTHING
     if upper is None or not _covered(upper, x, y):

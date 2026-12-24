@@ -110,7 +110,6 @@ class Handler(BaseHTTPRequestHandler):
         self._answer(self._post)
 
     def _answer(self, respond: Callable[[list[str]], None]) -> None:
-        """Answer a request. What the caller got wrong becomes a status and a message."""
         if not self._from_this_computer():
             return
         try:
@@ -163,7 +162,7 @@ class Handler(BaseHTTPRequestHandler):
         return False
 
     def _read_json(self) -> object:
-        """Read the request's JSON. A web page on another site cannot send this type unasked."""
+        # A web page on another site cannot send this type unasked.
         if self.headers.get_content_type() != "application/json" or len(self._body) > MAX_BODY:
             raise codec.BadRecordingError(f"Send JSON of at most {MAX_BODY} characters.")
         try:
@@ -202,7 +201,6 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def _seed_in(body: object, or_else: str = "") -> int:
-    """Return the seed that a request asks for, or a random one if it is empty."""
     if body == {}:
         return secrets.randbits(SEED_BITS)
     match body:
