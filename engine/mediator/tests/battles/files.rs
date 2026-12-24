@@ -7,7 +7,7 @@ use serde_json::Value;
 use uuid::Uuid;
 use xpired_engine::battle::Battle;
 use xpired_engine::events::Order;
-use xpired_mediator::log::{Belonging, Entry};
+use xpired_mediator::log::{Belonging, Entry, do_they_belong};
 use xpired_mediator::players::{only_bots, person_against_bot};
 use xpired_mediator::problem::ProblemKind;
 use xpired_mediator::save_file::FORMAT;
@@ -305,6 +305,57 @@ fn a_log_goes_on_after_half_a_line() -> Tested {
     let log = fs::read_to_string(&path)?;
     assert!(log.starts_with(&format!("{half}\n{{\"opened\"")));
     assert_eq!(mediator.check(id)?.log, Belonging::Yes);
+    Ok(())
+}
+
+/// A number that no battle can have comes from a damaged log. If the list of its orders got that
+/// long, this would run out of memory or panic.
+#[test]
+fn a_log_with_an_absurd_number_gets_an_answer() -> Tested {
+    let folder = Folder::new();
+    let mut mediator = mediator(&folder);
+    let id = mediator
+        .start_from(doomed_hut(), person_against_bot())?
+        .battle_id;
+    for _ in 0..3 {
+        mediator.order(id, SOLDIERS, Order::EndTurn {})?;
+    }
+    let save = read_save(&folder, id);
+    let right = log_of(&folder, id)?;
+    let is_order = |entry: &Entry| matches!(entry, Entry::Order { .. });
+    let orders: Vec<usize> = (0..right.len()).filter(|&at| is_order(&right[at])).collect();
+    let [_, second, .., last] = orders[..] else {
+        return Err(format!("{right:?}").into());
+    };
+    let answer = |log: &[Entry]| -> Result<Belonging, Box<dyn Error>> {
+        let lines = log.iter().map(serde_json::to_string);
+        let lines = lines.collect::<Result<Vec<_>, _>>()?;
+        Ok(do_they_belong(
+            save.as_bytes(),
+            lines.join("\n").as_bytes(),
+        )?)
+    };
+    assert_eq!(answer(&right)?, Belonging::Yes);
+    for absurd in [1_000_000_000_000_000_000, usize::MAX] {
+        let changed = |line: usize| {
+            let mut log = right.clone();
+            if let Entry::Opened { orders: number, .. } | Entry::Order { number, .. } =
+                &mut log[line]
+            {
+                *number = absurd;
+            }
+            log
+        };
+        // The orders after it have their right numbers, and all of them are there.
+        assert_eq!(answer(&changed(1))?, Belonging::Yes);
+        // The next order has its right number, so only this one is missing.
+        assert_eq!(answer(&changed(second))?, Belonging::CannotTell);
+        // Nothing after it says that the battle ever had as many orders as the save.
+        assert_eq!(answer(&changed(last))?, Belonging::No);
+        let mut opened = right[..last].to_vec();
+        opened.push(changed(1)[1].clone());
+        assert_eq!(answer(&opened)?, Belonging::No);
+    }
     Ok(())
 }
 
