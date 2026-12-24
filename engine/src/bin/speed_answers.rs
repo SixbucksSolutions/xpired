@@ -1,9 +1,10 @@
-//! Measures the engine on one battle after another, next to another engine.
+//! Measures the sim engine in Rust on one battle after another, to compare it with the one in
+//! Python.
 //!
 //! It reads one question in JSON from each line and writes one line with the answer.
-//! `tests/compare_speed.py` asks them, and `tests/speed_answers.py` does the same for the Python
-//! engine. The clock runs only while the engine works, and not while a question or an answer is on
-//! its way.
+//! `tests/compare_speed.py` asks them, and `tests/speed_answers.py` does the same for the sim
+//! engine in Python. The clock runs only while the sim engine works, and not while a question or an
+//! answer is on its way.
 
 use std::collections::BTreeMap;
 use std::error::Error;

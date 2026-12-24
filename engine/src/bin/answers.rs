@@ -1,8 +1,10 @@
-//! Answers questions about a map or a battle, so that another engine can compare its own answers.
+//! Answers questions about a map or a battle, to compare the sim engine in Rust with the one in
+//! Python.
 //!
-//! It reads one question in JSON from each line and writes one line with the answer.
-//! `tests/compare_engines.py` asks them. There is one map and one battle at a time, and they have
-//! nothing to do with each other.
+//! It reads one question in JSON from each line and writes one line with the answer. A question
+//! that cannot be answered gets an error as its answer, and the program goes on. Programs in
+//! `tests` ask the questions, such as `compare_engines.py` about maps and `compare_fights.py` about
+//! battles. There is one map and one battle at a time, and they have nothing to do with each other.
 
 use std::borrow::Cow;
 use std::collections::BTreeSet;
@@ -139,7 +141,8 @@ struct Learned<'loaded> {
     aliens: Vec<RecordedEvent<'loaded>>,
 }
 
-/// Everything about a battle that can change. Every list is sorted.
+/// What changes during a battle, and what each team knows. Every list is in the order of its IDs or
+/// positions.
 #[derive(Serialize)]
 struct State {
     turn: u32,
@@ -304,7 +307,7 @@ fn answer<'loaded>(
     })
 }
 
-/// List the glass that breaks on each way between two tiles that is open.
+/// List the glass that breaks on the way between each pair of tiles, or None where it is blocked.
 fn broken_on(
     grid: &TerrainGrid,
     pairs: &[(Position, Position)],

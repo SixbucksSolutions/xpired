@@ -11,12 +11,13 @@ use crate::map_data::DIRECTIONS;
 
 /// Where there is no tile at all, or nothing on it.
 pub const NOTHING: char = ' ';
-/// Slopes, by which way is up, in the order of `DIRECTIONS`.
+/// The letters of slopes that rise to the north, east, south and west, in the order of
+/// [`DIRECTIONS`].
 pub const ARROWS: [char; 4] = ['^', '>', 'v', '<'];
 /// How many ways a drawing can face: four turns, each with a mirrored version.
 pub const WAYS: i32 = 8;
 
-/// A tile on the ground, or a place in a drawing: X, then Y. They are in that order too.
+/// A tile on the ground, or a place in a drawing: X, then Y. Squares are sorted by X, then Y.
 pub type Square = (i32, i32);
 
 /// A rectangle of letters.
@@ -109,7 +110,7 @@ impl Drawing {
         self.places().zip(self.letters.iter().copied())
     }
 
-    /// Copy all of a smaller drawing into this one.
+    /// Copy another drawing into this one, blanks included. What does not fit is left out.
     pub fn stamp(&mut self, left: i32, top: i32, other: &Self) {
         for ((x, y), letter) in other.letters() {
             self.set(left + x, top + y, letter);
@@ -144,7 +145,7 @@ impl Drawing {
     }
 }
 
-/// How to turn or mirror a drawing. The first of these that is set also happens first.
+/// How to turn or mirror a drawing. What is set happens in the order of these fields.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Way {
     /// Rows become columns, and columns become rows.
@@ -182,13 +183,13 @@ impl Way {
     }
 }
 
-/// Say whether a number is odd. In a drawing with edges, those of tiles are.
+/// Say whether a number is odd. In a drawing with edges, tiles are at odd columns and odd rows.
 #[must_use]
 pub const fn is_odd(number: i32) -> bool {
     number & 1 == 1
 }
 
-/// Return which way an arrow points, or None for every other letter.
+/// Return which way an arrow points, as one of the [`DIRECTIONS`], or None for every other letter.
 #[must_use]
 pub fn direction_of(letter: char) -> Option<(i32, i32)> {
     let number = ARROWS.into_iter().position(|arrow| arrow == letter)?;

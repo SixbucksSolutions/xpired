@@ -28,7 +28,8 @@ pub struct Area {
 }
 
 impl Area {
-    /// Return how many tiles are between two areas. It is below 0 when they overlap.
+    /// Return how many tiles are between two areas. It is 0 when they touch, even if only at a
+    /// corner, and below 0 when they overlap.
     #[must_use]
     pub fn gap(self, other: Self) -> i32 {
         let across = (self.left - other.right).max(other.left - self.right);
@@ -41,7 +42,7 @@ impl Area {
         (self.left..=self.right).contains(&x) && (self.top..=self.bottom).contains(&y)
     }
 
-    /// Return this area with a border around it.
+    /// Return this area with a border of so many tiles around it.
     #[must_use]
     pub const fn grown(self, border: i32) -> Self {
         Self {
@@ -61,7 +62,7 @@ impl Area {
 /// A place that stands on the land.
 #[derive(Clone, Debug)]
 pub struct Site<'data> {
-    /// The key of the place in the data.
+    /// The key of the place in [`Game::places`].
     pub key: &'data str,
     /// The place, turned the way it faces.
     pub place: Place,
@@ -211,7 +212,7 @@ impl<'data> Land<'data> {
         self.random.roll(1, 100) <= percent
     }
 
-    /// Pick one of the letters in a text.
+    /// Pick one of several letters. One that is there twice is twice as likely.
     ///
     /// # Errors
     ///
@@ -220,14 +221,14 @@ impl<'data> Land<'data> {
         pick(self.random, letters).copied()
     }
 
-    /// Say how hard it is to cross each tile, so that a way over them winds.
+    /// Roll a price from 1 to 9 for each tile, row by row, so that the cheapest way winds.
     pub fn roughness(&mut self) -> BTreeMap<Square, i32> {
         self.tiles()
             .map(|tile| (tile, self.random.roll(1, 9)))
             .collect()
     }
 
-    /// Say that every tile is as hard to cross as an average one.
+    /// Give every tile the price 5, the average of [`Land::roughness`], and roll nothing.
     #[must_use]
     pub fn even_ground(&self) -> BTreeMap<Square, i32> {
         self.tiles().map(|tile| (tile, 5)).collect()
@@ -262,13 +263,16 @@ pub fn shuffled<T>(random: &mut SeededRandom, items: Vec<T>) -> Vec<T> {
     order
 }
 
-/// Find the cheapest way from one of several tiles to another. It is listed from its end.
+/// Find the cheapest way from any of the `starts` to any of the `ends`, without diagonal steps.
 ///
-/// - `prices` says what each tile of the land costs.
-/// - `extra` adds to the price of a tile, or rules it out by returning None.
+/// The tiles are listed backward, from the end to the start, and both are part of the list. It is
+/// empty when there is no way.
+///
+/// - `prices` says what each tile of the land costs, at least 1. The first tile of a way is free.
+/// - `extra` adds to the price of a tile, or rules it out by returning None. It is never below 0.
 ///
 /// Of ways that cost the same, the one wins whose last tile comes first by X and then Y. The same
-/// goes for the tile before each tile. There may be no way, and then the answer is empty.
+/// goes for the tile before each tile.
 pub fn cheapest_way<Extra>(
     prices: &BTreeMap<Square, i32>,
     starts: &[Square],
