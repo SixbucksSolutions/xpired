@@ -4,7 +4,9 @@ use xpired_engine::battle::battlefield::unit::Unit;
 use xpired_engine::events::{EndReason, Event, Order, TeamId, UnitSetup};
 use xpired_engine::map_data::{Position, WEST_EDGE};
 
-use crate::helpers::{Fight, alien, at, door, edge, field, setup, soldier, without_tiles};
+use crate::helpers::{
+    Fight, alien, at, door, edge, field, hut, setup, soldier, upstairs, without_tiles,
+};
 
 const fn moved(unit: u32, to: Position) -> Event {
     Event::UnitMoved { unit, to }
@@ -56,6 +58,35 @@ fn both_teams_take_turns_until_time_runs_out() {
     assert!(fight.0.is_over());
     assert_eq!(fight.refusal(Order::EndTurn {}), "The battle is over.");
     assert_eq!(fight.0.choices(), []);
+}
+
+#[test]
+fn a_building_that_is_due_falls_before_time_runs_out() {
+    let on_the_roof = alien(2, upstairs(5, 5, 1));
+    for (hp, winner, reason) in [
+        (3, None, EndReason::TurnLimit),
+        (2, Some(TeamId::Soldiers), EndReason::Eliminated),
+    ] {
+        let mut falling = on_the_roof.clone();
+        falling.hp = hp;
+        let mut short = setup(hut(12), vec![soldier(1, at(0, 4)), falling]);
+        short.max_turns = 1;
+        let mut fight = Fight::from_setup(short, &[]);
+        fight.throw(1, at(3, 4));
+        assert_eq!(fight.0.unsafe_tiles().len(), 8);
+        fight.end_turn();
+        let events = fight.end_turn();
+        let is_fall = |event: &Event| matches!(event, Event::BuildingCollapsed { .. });
+        assert!(events.get(1).is_some_and(is_fall));
+        // The fall costs 2, which can still decide who wins.
+        let turn = 1;
+        let end = Event::BattleEnded {
+            winner,
+            reason,
+            turn,
+        };
+        assert_eq!(events.last(), Some(&end));
+    }
 }
 
 #[test]

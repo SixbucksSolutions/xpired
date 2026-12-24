@@ -67,6 +67,10 @@ fn the_chance_that_is_offered_is_the_one_a_shot_has() {
             .iter()
             .all(|unit| unit.steps.is_empty() && unit.throws.is_empty())
     );
+    fight.end_turn();
+    fight.end_turn();
+    let next = fight.0.choices();
+    assert!(next.iter().all(|unit| unit.reload && unit.ammo == 3));
 }
 
 #[test]
