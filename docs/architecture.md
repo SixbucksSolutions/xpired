@@ -1,9 +1,27 @@
 # How Xpired is built
 
-This is for whoever wants to change the code. [The README](../README.md) shows the big parts in one picture.
-Everybody here calls the `SimMediator` "she".
+This is for whoever wants to change the code. Everybody here calls the `SimMediator` "she".
 
 > The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in [BCP 14](https://www.rfc-editor.org/bcp/bcp14) [[RFC2119](https://www.rfc-editor.org/info/rfc2119/)] [[RFC8174](https://www.rfc-editor.org/info/rfc8174/)] when, and only when, they appear in all capitals, as shown here.
+
+## The idea
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="pictures/who-is-who-dark.svg">
+  <img alt="The screen and the bots send orders to the SimMediator, which passes them on to the sim engine. The sim engine decides what happens. The SimMediator tells each side only what it learned." src="pictures/who-is-who-light.svg">
+</picture>
+
+The sim engine decides what happens, and does not know how a battle looks. The screen shows what happened, and
+knows no rules. So 3D graphics can take the place of the browser page without touching a rule. The `SimMediator`
+stands between them, and makes sure that nobody learns more than their side has seen.
+
+Every battle grows from one number, its seed. The same seed and the same orders always give the same battle, on
+every computer. So the start and the orders are enough to bring back a whole battle.
+
+**There are two sim engines, and they check each other.** The browser game uses the one in Python for now. The one
+in Rust is [about 16 times as fast](speed.md), and will take over later. Every test run plays the same battles on
+both, and the smallest difference counts as an error
+([ADR0003](adr/0003-python-engine-as-witness.md)).
 
 ## Who is who
 
@@ -118,4 +136,4 @@ when a color or a position in the browser is off. None of these is a rule.
 - [adr](adr): the big decisions, and what we did not choose.
 - [speed.md](speed.md): how fast it is, and what is worth trying.
 - [posters](posters): every field of a save and every type, to print on paper.
-- [pictures.py](pictures/pictures.py) draws the pictures here and in the README.
+- [pictures.py](pictures/pictures.py) draws the pictures here.

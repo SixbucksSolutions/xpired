@@ -115,4 +115,32 @@ above its target hits more often.
   look back at it in the same way.
 - **Open recording** shows a battle from a file, such as one that `uv run xpired battle` saved.
 
+## Where you fight
+
+Every building is designed by hand, and the land around it is random. So the same farmhouse may stand by a creek
+in one battle and in the woods in the next.
+
+| Place | What a fight there is like |
+| --- | --- |
+| Farm | Stone walls, hedges and trees, and sometimes a stream with only a few crossings |
+| Town | Shops and homes along straight streets, with parked cars for cover |
+| Industrial park | Lanes between containers and warehouses with few windows |
+| Alaskan antenna field | Long lanes between the masts, and dense spruce forest around them |
+| Andean village | Low stone walls everywhere, so whoever attacks always has one more to climb |
+| Antarctic station | Open snow without cover, and warm buildings with two or three doors |
+| Australian outback | Fences to climb around the sheds, and bare red dirt between them |
+| Chinese courtyard lanes | High blank walls, so a court stays a secret until a squad is inside it |
+| Desert highway | Motels and diners along the road, and open desert between them |
+| Desert test range | Huge hangars, canvas that tears open, and a cold laboratory with four ways in |
+| Dutch polder | Canals stop feet but not bullets, so bridges and locks decide the fight |
+| East African savanna | Cover comes in islands of rocks and trees, with long dashes between them |
+| Greek island village | Few small windows, so squads use doors, passages and the flat roofs |
+| Honolulu neighborhood | Wooden houses, open carports and low walls of lava rock |
+| Italian lagoon city | Canals nobody can walk, and small bridges everybody wants to hold |
+| Japanese old town | Paper walls that hide a squad until the first hit |
+| Moroccan old city | Thick mud walls and short views, with flat roofs that look down into the courts |
+| Secret submarine base | A black channel through the rock, crossed on bridges or over the submarine |
+| Singapore housing estate | Open ground floors under the buildings, and canals under the streets |
+| Thai river village | Wooden houses on posts, reached by narrow boardwalks over the water |
+
 The exact rules are in [rules.md](rules.md).
