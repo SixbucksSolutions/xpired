@@ -11,8 +11,10 @@ formatter puts the code into one style. All of them have hundreds of rules that 
 
 ## Decision
 
-**Every finished rule is on. We turn one off only when it reports things in our code, and not one of them is a mistake.** That is
-what "strict but sane" means.
+**Every finished rule is on that adds more value than work, in every language that we use.** We start with all of them on, and turn
+one off only when it reports things in our code, and not one of them is a mistake. That is what "strict but sane" means.
+
+Terry, December 24, 2026: "We want to be as aggressively strict as possible without going masochistic."
 
 | Language | Linter | Formatter | Type checker |
 | --- | --- | --- | --- |
@@ -53,6 +55,12 @@ for that place:
 
 - It SHOULD be as small as it can be. One line is better than a whole file, and a file is better than the whole project.
 
+**A stop for the impossible is right, and gets an exemption.** Clippy does not like `expect`, `panic!` and
+`unreachable!`. That makes it easier to go on quietly with a default, and then a wrong battle goes on without a word. So
+where something cannot happen unless our own code has a mistake, the code MUST stop, with an exemption that says why it
+cannot happen. This is only for what no caller can cause. A bad setup, a damaged save or an order that is not allowed
+MUST stay an ordinary error.
+
 ### What this means for our tools
 
 - Each language MUST have a linter, a formatter and, where one exists, a type checker. Each of them MUST start from its
@@ -77,6 +85,6 @@ version 8.77 of that works only with TypeScript below 6.1. We use TypeScript 7, 
 ## When to reopen
 
 - New versions of these tools bring new rules. Ask the same question about each one when it arrives. That does not reopen
-  the decision.
+  the decision. The versions are pinned, so new rules arrive only in a commit that moves to a new version, and never by surprise.
 - Reopen it if we have more exemptions than problems that the rules find, or if Oxlint does not work with a new version of
   TypeScript.
