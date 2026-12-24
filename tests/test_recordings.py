@@ -68,7 +68,10 @@ def test_what_a_side_learned_is_no_recording(side: Side) -> None:
         "[]",
         '{"type":"unknown"}',
         '{"type":"unit_moved","unit":1}',
+        '{"type":"unit_moved","unit":1,"to":[1,2,0],"from":[1,1,0]}',
         '{"type":"unit_moved","unit":"one","to":[1,2,0]}',
+        # For Python, `True` is a kind of 1.
+        '{"type":"unit_moved","unit":true,"to":[1,2,0]}',
         '{"type":"unit_moved","unit":1,"to":[1,2]}',
     ],
 )

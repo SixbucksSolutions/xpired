@@ -55,7 +55,7 @@ OTHER = Rules(
 # of these again. The fingerprint is a hash of all numbers of the balance. It cannot say which one
 # changed, but no change gets past it.
 VERSION = 3
-FINGERPRINT = "981927ad470455c9"
+FINGERPRINT = "e7013927534f3916"
 
 
 def test_the_version_goes_up_when_the_balance_changes() -> None:
@@ -66,9 +66,11 @@ def test_the_version_goes_up_when_the_balance_changes() -> None:
         # Where units start is up to the map, and no question of balance.
         tuple(replace(unit, position=Position(0, 0, 0)) for unit in setup.units),
         tuple(TERRAIN.values()),
-        tuple(WALLS.values()),
-        tuple(BLOCKS.values()),
-        PARAPET,
+        # How much cover something gives, and whether people get over it, follows from the rest.
+        tuple(
+            (kind, kind.cover, kind.crossable)
+            for kind in (*WALLS.values(), *BLOCKS.values(), PARAPET)
+        ),
         FEWEST_SUPPORTS,
         LADDER_COST,
         STAIRS_COST,
