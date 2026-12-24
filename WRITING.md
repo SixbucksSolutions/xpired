@@ -58,6 +58,7 @@ A comment that helps does one or more of these:
 
 A pointer names the file, and the heading as an anchor: `docs/rules.md#movement`. It MUST NOT name a line, in a
 document or in code, because the next edit moves the line and nobody notices. For code, name the file and the function.
+[`test_links.py`](tests/test_links.py) fails when a pointer in the code leads nowhere.
 
 ## Examples
 

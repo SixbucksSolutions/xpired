@@ -1,4 +1,4 @@
-"""Every link in a document leads to a file and a heading that are there."""
+"""Every link in a document, and every pointer in the code, leads to something that is there."""
 
 import re
 import subprocess
@@ -20,6 +20,15 @@ _LINK = re.compile(
 )
 _HEADING = re.compile(r"^#{1,6} +(.+?)[ #]*$", re.MULTILINE)
 _ON_THE_WEB = re.compile(r"[a-z]+:")
+# What a comment points to, such as docs/rules.md#movement or ADR0004. A line number belongs to the
+# match, so that it can be refused.
+_POINTER = re.compile(
+    r"""(?<![\w./-])((?:docs|engine|src|tests|viewer)/[\w./-]*\.\w+)(\#[\w-]+|:\d+)?
+    |ADR\ ?(\d{4})
+    """,
+    re.VERBOSE,
+)
+_SOURCES = (".css", ".html", ".oxlintrc.json", ".ps1", ".py", ".rs", ".toml", ".ts")
 
 
 def test_every_link_leads_somewhere() -> None:
@@ -57,6 +66,39 @@ lines](<gone too.md>)
     ]
 
 
+def test_every_pointer_in_the_code_leads_somewhere() -> None:
+    files = _files_of_the_project()
+    documents = {name: _read(name) for name in files if name.endswith(".md")}
+    # The mistakes on purpose in this file are the only ones allowed.
+    this = PurePosixPath("tests", Path(__file__).name)
+    sources = {name: _read(name) for name in files - {str(this)} if name.endswith(_SOURCES)}
+    broken = list(_broken_pointers(sources, documents, files))
+    assert not broken, "\n".join(broken)
+
+
+def test_a_broken_pointer_is_found() -> None:
+    documents = {"docs/a.md": "# What is new?\n", "docs/adr/0001-first.md": "# First\n"}
+    sources = {
+        "viewer/src/x.ts": """// See docs/a.md#what-is-new, docs/a.md. Or `tests/y.ts`: ADR0001.
+// docs/gone.md docs/a.md#gone ADR0002 tests/gone.ts
+// docs/a.md:12 viewer/src/x.ts:3 viewer/src/x.ts#L3
+""",
+    }
+    broken = [
+        "docs/gone.md",
+        "docs/a.md#gone",
+        "ADR0002",
+        "tests/gone.ts",
+        "docs/a.md:12",
+        "viewer/src/x.ts:3",
+        "viewer/src/x.ts#L3",
+    ]
+    files = {*documents, *sources, "viewer/tests/y.ts"}
+    assert list(_broken_pointers(sources, documents, files)) == [
+        f"viewer/src/x.ts: {pointer}" for pointer in broken
+    ]
+
+
 def _files_of_the_project() -> set[str]:
     """List what git knows and what is new, by the names that they have on every system."""
     listed = subprocess.run(
@@ -90,6 +132,34 @@ def _broken_links(documents: dict[str, str], files: set[str]) -> Iterator[str]:
             is_there = target in files | folders
             if not is_there or (heading and heading not in headings.get(target, {heading})):
                 yield f"{name}: {link}"
+
+
+def _broken_pointers(
+    sources: dict[str, str], documents: dict[str, str], files: set[str]
+) -> Iterator[str]:
+    """List the pointers in the code that lead to no file or no heading, or that name a line.
+
+    The next edit moves a line, and then the pointer is wrong without anybody noticing. So
+    WRITING.md asks for headings.
+
+    A path can start at the top of the project, at any folder that the source file is in, or in
+    `viewer`, because that is where Node.js runs.
+    """
+    headings = {name: _headings(text) for name, text in documents.items()}
+    decisions = {PurePosixPath(name).name[:4] for name in files if name.startswith("docs/adr/")}
+    for name, text in sources.items():
+        for found in _POINTER.finditer(text):
+            path, place, decision = found.groups()
+            if decision:
+                is_there = decision in decisions
+            else:
+                starts = (*PurePosixPath(name).parents, PurePosixPath("viewer"))
+                target = next((at for start in starts if (at := str(start / path)) in files), None)
+                is_there = target is not None and (
+                    not place or place.removeprefix("#") in headings.get(target, ())
+                )
+            if not is_there:
+                yield f"{name}: {found[0]}"
 
 
 def _headings(text: str) -> set[str]:
