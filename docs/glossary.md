@@ -159,6 +159,10 @@ A kind of map, such as a farm or a Greek island village. It says which places ca
 
 ## What is kept
 
+### Campaign
+
+Several battles that belong together and are played one after the other. There is none in Xpired yet, only single battles.
+
 ### Save
 
 The setup and all orders of a battle, in a file. Loading it plays the orders again. See

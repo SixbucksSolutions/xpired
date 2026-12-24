@@ -22,6 +22,9 @@ and the orders after it would make no sense. Somebody planned with what the game
 The promise starts at version 1.0 of the game, because until then we have to be free to change direction. Carrying every
 experiment along would slow down all the work after it.
 
+**From then on, it has no end.** Whoever opens a save from version 1.0 many years later can still go on with it. So we never throw
+away what an old battle needs.
+
 ## Two kinds of changes
 
 Everything here rests on this difference:
@@ -38,24 +41,26 @@ Everything here rests on this difference:
 Old saves keep working, from version 1.0 on. In this list, "version" means a version of the game, unless it says something
 else.
 
-- A new version MUST open every battle saved by version 1.0 or later, and the battle MUST
-  continue under the rules it started with. A new battle gets the newest rules.
+- A new version MUST open every battle saved by version 1.0 or later, however old it is.
+- **A battle locks its version of the sim engine and its rules when it begins.** It MUST continue with both until its end. A new
+  battle gets the newest ones.
 - **When a number changes:** a battle MUST save the whole set of rules it started with, and keep it until the end. Then the
   change reaches new battles only. What belongs to one weapon, grenade, unit, obstacle, ladder or kind of ground is not in
   that set. It is saved with the weapon, the unit and so on, and the same goes for it.
-- **When the logic of a rule changes:** the sim engine of the last release MUST be kept, and the game
-  MUST use it for the battles that started with it. So the game would then come with two sim engines, an old one and a new
-  one.
+- **When the logic of a rule changes,** that makes a new version of the sim engine. Each version MUST ship as a library of its
+  own, and the game MUST use it for the battles that started with it. We MUST NOT delete any of them. So after the first such
+  change, the game comes with two sim engines, and after the second one with three.
 - **When we correct a mistake in a rule,** that is a change to its logic too. It MUST NOT change a battle that started
-  before the fix: that battle keeps the mistake until its end, and only new battles get the fix.
+  before the fix: that battle keeps the mistake until its end, and only new battles get the fix. Only Terry MAY allow an
+  exception, one case at a time.
 - **When we change how bots choose,** nothing has to be kept. A save has the orders that a bot gave, and loading carries out those.
   Nobody asks the bot again. So how it chooses is no rule, and it can change at any time.
 - `check.py` MUST replay a saved battle from every version since 1.0.
 
-**Two of these do not exist yet:** keeping an old sim engine, and replaying saves of old versions. Nobody has worked out how
-the `SimMediator` can talk to several sim engines. One part of that is `FORMAT`, which is below. Today, a save with another `FORMAT` is
-refused. After version 1.0, it must not be. It will probably say which sim engine to use, or how to read an older layout, but
-nobody has decided that. All of this has to be ready before the logic of a rule changes for the first time after version 1.0 (#56).
+**Two of these do not exist yet:** keeping an old sim engine, and replaying saves of old versions. How the `SimMediator` talks to
+several sim engines is still open, and nobody has built it. One part of that is `FORMAT`, which is below. Today, a save with
+another `FORMAT` is refused. After version 1.0, it must not be. It will probably say which sim engine to use, or how to read an
+older layout, but nobody has decided that. All of this has to be ready before the logic of a rule changes for the first time after version 1.0 (#56).
 
 **Before version 1.0, nothing is promised,** even for versions that other people can already play. Any change MAY make old
 saves unreadable, as long as their `FORMAT` goes up, which the next part explains.
@@ -86,7 +91,7 @@ battles.
 ## What it costs
 
 Most changes to the balance only change a number, and cost nothing. After version 1.0, a release with a change to the logic
-means one more old sim engine to ship with the game. It draws nothing and opens no files, so it is small.
+means one more old sim engine to ship with the game, for good. It draws nothing and opens no files, so it is small.
 
 | Option | Why not |
 | --- | --- |
@@ -97,5 +102,5 @@ means one more old sim engine to ship with the game. It draws nothing and opens 
 
 ## When to reopen
 
-Look at this again before a release that would have more than 5 old sim engines in it. Nobody measured that number. It is a
-reason to look, and does not decide anything.
+The number of old sim engines is no reason to do so. We first wanted to look at this again before a release with more than 5 of
+them. On December 24, 2026, Terry decided that old saves work forever, however many sim engines that takes.
