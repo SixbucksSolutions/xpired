@@ -61,6 +61,12 @@ CHECKS = (
         ROOT,
         "uv run python tests/compare_maps.py --seeds 300 --partly",
     ),
+    # The numbers that ADR0008 wants to be the same everywhere.
+    Check(
+        "Same battles on every computer",
+        ROOT,
+        "uv run python tests/check_fingerprints.py",
+    ),
     Check("Viewer lint", VIEWER, "npm run --silent lint"),
     Check("Viewer format", VIEWER, "npm run --silent format:check"),
     Check("Viewer types", VIEWER, "npm run --silent typecheck"),
