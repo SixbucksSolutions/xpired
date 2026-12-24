@@ -1,8 +1,15 @@
 # How Xpired is built
 
-This is for whoever wants to change the code. Everybody here calls the `SimMediator` "she".
+This is where to begin when you want to change the code. It shows the parts, and follows one shot from the click to the save.
+
+Xpired is a turn-based game: four soldiers, whom the player commands, fight five aliens on a map made of tiles. If you have
+not played it yet, [do that first](../README.md#play). One battle is enough, and then you know what all of this is about.
 
 > The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in [BCP 14](https://www.rfc-editor.org/bcp/bcp14) [[RFC2119](https://www.rfc-editor.org/info/rfc2119/)] [[RFC8174](https://www.rfc-editor.org/info/rfc8174/)] when, and only when, they appear in all capitals, as shown here.
+
+**A few words come up everywhere,** and mean something special here: unit, team, order, event, setup, seed, sim engine, `SimMediator`,
+bot, UI subsystem and Adapter. [The glossary](glossary.md#the-basics) explains them in three minutes. We call the `SimMediator` "she", so
+"she saves the battle" means that part of the program. A number such as #74 is a [card](glossary.md#card) on our board.
 
 ## The idea
 
@@ -11,16 +18,25 @@ This is for whoever wants to change the code. Everybody here calls the `SimMedia
   <img alt="The screen and the bots send orders to the SimMediator, which passes them on to the sim engine. The sim engine decides what happens. The SimMediator tells each side only what it learned." src="pictures/who-is-who-light.svg">
 </picture>
 
-The sim engine decides what happens, and does not know how a battle looks. The screen shows what happened, and
-knows no rules. So 3D graphics can take the place of the browser page without touching a rule. The `SimMediator`
-stands between them, and makes sure that nobody learns more than their side has seen.
+**The sim engine decides, and the screen shows.** The sim engine does not know how a battle looks. The screen shows what
+happened, and knows no rules. So 3D graphics can take the place of the browser page, and nobody has to touch a rule. The
+`SimMediator` stands between them, and makes sure that nobody learns more than their team has seen.
 
-Every battle grows from one number, its seed. The same seed and the same orders always give the same battle, on
-every computer. So the start and the orders are enough to bring back a whole battle.
+**The same setup and the same orders always give the same battle, on every computer.** A battle is played by a program that
+only calculates: with the same orders, the seed 7 gives the same map, the same rolls and the same end on your laptop and on
+everybody else's. Much of what looks strict here is there to protect this. The sim engine never reads the clock and
+never depends on the order of a hash map, because both are different in every run. It uses only whole numbers, because
+fractions such as 0.1 are rounded, and not always in the same way.
 
-**There are two sim engines, and they check each other.** The browser game uses the one in Python for now. The one
-in Rust is [about 16 times as fast](speed.md), and will take over later. Every test run plays the same battles on
-both, and the smallest difference counts as an error
+We get a lot for it:
+
+- A save needs only the setup and the orders. To load it, we play the battle again.
+- When a player reports a mistake, we can see it happen again.
+- Two programs can check each other, and that is the next point.
+
+**There are two sim engines.** The browser game uses the one in Python for now. The one in Rust is
+[about 16 times as fast](speed.md), and will take over later. Every test run plays the same battles on both, and the smallest
+difference counts as a mistake. That finds a lot, because two programs written separately rarely go wrong in the same way
 ([ADR0003](adr/0003-python-engine-as-witness.md)).
 
 ## Who is who
@@ -29,18 +45,28 @@ both, and the smallest difference counts as an error
 | --- | --- | --- | --- |
 | Sim engine | [`engine`](../engine) | [`battle.py`](../src/xpired/battle.py) and what it uses | Decides what happened. It opens no files, reads no clock and does not know how a battle is drawn. |
 | `SimMediator` | [`engine/mediator`](../engine/mediator) | [`games.py`](../src/xpired/games.py) does her work | Runs the turns, saves, loads and, in Rust, writes logs. |
-| Adapter | Comes with #74 | [`server.py`](../src/xpired/server.py) | Turns what a UI subsystem speaks, such as HTTP and JSON, into calls. |
-| UI subsystem | [`viewer`](../viewer), in the browser | The same | Shows a battle and takes the clicks. |
+| Adapter | Does not exist yet (#74) | [`server.py`](../src/xpired/server.py) | Takes what the page in the browser sends over HTTP, and calls the right function of the `SimMediator`, or of `games.py`. |
 
-**The browser game still runs on Python.** Moving it to Rust is #74 on the board. In Rust, `battles` is a small
-program that plays, lists and checks battles without a UI:
+The page in the browser is in [`viewer`](../viewer), and is written in TypeScript. It talks to `server.py`.
+
+**Where to look for a rule.** Most files have the same names in both languages, so you can compare them side by side:
+
+| Question | In [`src/xpired`](../src/xpired) | In [`engine/src`](../engine/src) |
+| --- | --- | --- |
+| What happens on an order? | `battle.py` | `battle.rs`, and the folder `battle` |
+| Where can a unit go? | `paths.py` | `paths.rs` |
+| Who sees whom? | `sight.py` | `sight.rs` |
+| What stands where, and what protects whom? | `grid.py` | `battle/terrain_grid.rs`, `cover.rs` |
+| Does a shot hit? What does a grenade do? | `battle.py` | `shots.rs`, `explosions.rs` |
+| What does a bot do? | `bots.py` | `bots.rs` |
+| How is a map made? | `terrain.py`, and the folder `places` | `terrain.rs`, `land.rs` |
+
+**The browser game still runs on Python.** Moving it to Rust is #74. In Rust, `battles` is a small program without a page.
+This lets two bots play a battle and saves it:
 
 ```bash
-cargo run --release --manifest-path engine/Cargo.toml -p xpired-mediator --bin battles
+cargo run --release --manifest-path engine/Cargo.toml -p xpired-mediator --bin battles play
 ```
-
-In the terms of design patterns, the `SimMediator` is a Mediator, `Battle` is a Facade, and an order is a
-Command. The sim engine is the Functional Core, and everything around it the Imperative Shell.
 
 ## What happens on every order
 
@@ -49,13 +75,60 @@ Command. The sim engine is the Functional Core, and everything around it the Imp
   <img alt="An order goes from the UI subsystem to the SimMediator and on to the sim engine, which checks it, carries it out and returns everything that happened. The SimMediator lets the bots play, saves the battle, and answers with what the person's team learned and can do now." src="pictures/one-order-light.svg">
 </picture>
 
-- An order that is not allowed changes nothing, and the answer says why.
-- `Battle::submit` returns two things: all events, and what each team learned. The second one cannot be made
-  from the first later, because it depends on what the team saw at that moment.
-- A UI gets only plain data about its own team. All events would give away where hidden enemies are.
-- A bot chooses from a `TeamView`, which has only what its team knows. A bot that peeks does not compile.
-- If the sim engine panics, the `SimMediator` throws the battle away, because it may be half changed. The save
-  is still there.
+This is how it is in Rust, and how it will be once the browser game runs on it. Today, the same steps happen in Python, and a
+table below has both. The picture is about any order, and calls the soldier Vega.
+
+Take a real shot, from the battle with the seed 38. The soldiers are the units 1 to 4, and the aliens 5 to 9. Unit 4 shoots at
+unit 6, an alien 16 tiles away:
+
+1. **The player clicks.** The UI subsystem sends the order `{"type":"shoot","unit":4,"target":6}` to the `SimMediator`.
+2. **She passes it to the sim engine,** to a function called `Battle::submit`.
+3. **The sim engine checks it.** If a shot were not allowed, nothing would change, and the answer would say why.
+4. **It carries the order out and returns what happened,** as events:
+
+   ```text
+   shot_fired       Unit 4 at unit 6. The chance was 80, the roll was 36, so it is a hit, and a critical one
+   unit_revealed    The aliens learn that somebody is at (3, 2), because everybody notices where a shot comes from
+   unit_damaged     Unit 6 loses 6 and has 0 left
+   unit_killed      Unit 6, by unit 4
+   sight_changed    The aliens lose sight of two tiles that only unit 6 saw
+   ```
+
+5. **It also returns what each team learned,** which is less. No alien sees unit 4, not even the one that was shot. So they learn
+   where the shot came from, and not who fired it. In all of their events, unit 4 is replaced by "unit 0", which stands for
+   somebody they do not know:
+
+   ```text
+   For the soldiers:  shot_fired by unit 4, unit_damaged, unit_killed
+   For the aliens:    shot_fired by unit 0, unit_revealed for unit 0, unit_damaged, unit_killed by unit 0, sight_changed
+   ```
+
+   This cannot be worked out later from the full list, because it depends on what a team saw at that very moment.
+6. **She lets the bots play, if it is their turn now, and saves the battle.** After a shot it is still the player's turn, so she only
+   saves.
+7. **The player gets what their team learned,** and a list of what each unit can do now. The page draws that, and never has
+   to know a rule.
+
+To follow it in the code, begin here:
+
+| Step | In Rust | In Python, as the browser game does it today |
+| --- | --- | --- |
+| 1 | No page yet (#74) | `giveOrder` in [`viewer/src/engine.ts`](../viewer/src/engine.ts) sends it, and `do_POST` in `server.py` gets it |
+| 2 | `SimMediator::order` in [`mediator.rs`](../engine/mediator/src/mediator.rs) | `Games.give` in `games.py` |
+| 3 | `Battle::submit` in [`battle.rs`](../engine/src/battle.rs), and then [`checks.rs`](../engine/src/battle/checks.rs) | `Battle.submit` and `_check_shot` in `battle.py` |
+| 4 | `fire` in [`actions.rs`](../engine/src/battle/actions.rs) | `_fire` in `battle.py` |
+| 5 | [`senses.rs`](../engine/src/battle/senses.rs) | `_as_known_to` in `battle.py` |
+| 6 | `let_bots_play` and `save` in [`open_battle.rs`](../engine/mediator/src/open_battle.rs) | `Games.give` in `games.py` |
+
+Two things are built so that nobody can cheat, not even by accident:
+
+- **A page gets only what its own team knows.** If it got everything, anybody who opens the tools of the browser could read
+  where the hidden aliens are.
+- **A bot chooses from a `TeamView`.** That is a type of its own, which has no field and no function for what the team does
+  not know. So in Rust, a bot that peeks does not even compile. In Python, only the comparison with Rust would notice.
+
+**What if the sim engine has a mistake and panics?** Usually a panic ends the program. The `SimMediator` catches it, and
+throws the battle away, because it may be half changed. The player is told, and can load the save from before that order.
 
 ## What is inside a battle
 
@@ -64,24 +137,35 @@ Command. The sim engine is the Functional Core, and everything around it the Imp
   <img alt="A battle holds its BattleSetup, the orders so far and its BattleState. The state has the random numbers, the turn and the Battlefield, which is the TerrainGrid and the teams." src="pictures/inside-a-battle-light.svg">
 </picture>
 
-These are the names in Rust. Some choices look more complicated than they have to be. Each has a reason:
+These are the names in Rust. Some things are not done in the way that you would probably choose first. Here is why:
 
-- **A battle keeps no events.** The setup and the orders give every one of them again.
-- **The `TerrainGrid` does not say who stands on a tile.** Bots get the whole grid, and would see hidden
-  enemies. The `Battlefield` answers that.
-- **Only the `Battlefield` moves or places units.** So a living unit is always on exactly one tile.
-- **A unit knows only the team it started on, a falling building names the team it waits for, and nothing asks
-  for "the other team".** That leaves room for more than two teams, and for units that change teams.
-- **Whether a battle is over is worked out and not stored.** So the two can never disagree.
-- **What happens to several units goes by their IDs, across all teams.** Going through one team after the other
-  looks right in ordinary battles and is wrong. Only what the teams see is worked out for one after the other.
+- **A battle keeps no list of its events.** You would expect one. But the setup and the orders give every event again, so it
+  would only be a second copy that can be wrong.
+- **The `TerrainGrid` does not say who stands on a tile.** A field for that on each tile would be handy. But bots get the whole
+  grid, because everybody knows the map, and they would find the hidden enemies in it. So you ask the `Battlefield` instead.
+- **Only the `Battlefield` can move a unit.** Then there is one place that makes sure that a living unit is always on exactly
+  one tile, and never two units on the same.
+- **Nothing asks for "the other team".** Today there are two, so that would work. We want to allow three teams later, and
+  units that change to another team. For the same reason:
+  - A unit knows only the team it started on. Which team it belongs to now is up to the `Battlefield`.
+  - When a building is about to collapse, it stands until the other team has had a turn to get out. The building remembers
+    the name of that team, and not "the other one".
+- **Whether a battle is over is worked out whenever somebody asks,** from who is still alive and which turn it is. There is no field `is_over` in
+  a battle, because it could say "no" when the last alien is dead already.
+- **When something happens to several units, it goes by their IDs, across all teams.** Say that a grenade hurts two
+  soldiers with the IDs 1 and 3, and two aliens with the IDs 2 and 5. Then the order is 1, 2, 3, 5. It is easy to write one loop
+  over the soldiers and then one over the aliens, which gives 1, 3, 2, 5. In our battles, the soldiers always have the lowest IDs,
+  so nobody would notice until somebody makes another kind of battle. [The rules](rules.md#everywhere) say which
+  order is right. One thing goes team by team, what they see, because that belongs to a team and not to a unit.
 
 ## What a save holds
 
-A save has the start of a battle and every order since. Loading plays the orders again. So going back to an
-earlier order needs no second save.
+This is about the saves of the `SimMediator`, in Rust. The browser game has [an older kind](#the-saves-of-the-browser-game).
 
-It is a text file with one JSON object on each line:
+**A save is the start of a battle and every order since. Loading plays the orders again.** So a player can also go back to
+an earlier order, without a save from back then: we simply play fewer of them.
+
+It is a text file with one JSON object on each line. `...` stands for more:
 
 ```text
 {"format":16}
@@ -92,34 +176,58 @@ It is a text file with one JSON object on each line:
 {"file_checksum":{"algo":"sha2-256","value":"..."}}
 ```
 
-Loading asks five questions, in this order:
+| Line | What it is |
+| --- | --- |
+| `format` | The version of the file format. It goes up when [old saves cannot be read any more](adr/0006-old-saves-keep-working.md#three-numbers-that-go-up). |
+| `label` | What the list of saves shows, such as the turn and who won. The list reads only these first two lines, so it is quick. The label repeats what the orders say anyway. So a rule MUST NOT depend on it: a battle works out for itself whether it is over. |
+| `battle_setup` | How the battle started. The seed is text and not a number, because [many programs round large numbers](adr/0008-secret-seeds-and-chacha20.md#decision). |
+| `order` | One line for each order, here a unit that goes on overwatch, which means that it waits for somebody to come into view |
+| `replay_checksum`, `file_checksum` | See below |
 
-1. **Is the file intact?** `file_checksum` is the SHA2-256 of every byte in the lines above it.
-2. **Can this sim engine open it?** The format decides.
-3. **Does the setup make sense?**
-4. **Is every order allowed?**
-5. **Did it come out the same?** `replay_checksum` is the SHA2-256 of all events, which are not in the file. If
-   it is wrong, the file is fine and the rules have changed.
+A **checksum** is a short number worked out from a long text. When a single letter of the text changes, the checksum comes out
+completely different. So you can write it down, work it out again later, and compare. Ours is made with SHA2-256, a well-known
+way to do that ([Wikipedia](https://en.wikipedia.org/wiki/SHA-2)).
 
-The list of saves reads only the first two lines. A rule MUST NOT depend on the label.
+Loading asks five questions, in this order. At the first "no", it stops and tells the player what is wrong:
 
-Beside each save is a log. It also has what a replay cannot tell: which build it was, why a bot gave an order,
-what was refused, and every crash. No battle needs its log to load.
+1. **Is the file intact?** `file_checksum` covers every byte in the lines above it. A damaged file is noticed here.
+2. **Can this sim engine open it?** The `format` has to be the one that it knows.
+3. **Does the setup make sense?** Two units on the same tile would not, for example.
+4. **Is every order allowed?** Nobody can move after they died, for example.
+5. **Did it come out the same?** `replay_checksum` covers all events, which are not in the file. We have just played the battle
+   again, so we have its events, and can work the checksum out once more. (When she saves, she has the events too, because the battle
+   was just played.) The file is fine, because of question 1. So if this
+   one is wrong, the rules have changed since the battle was saved.
 
-The browser game has an older kind of save, which is a recording with every event. Its format has a number of its
-own. [ADR0006](adr/0006-old-saves-keep-working.md) says what we promise about old saves.
+**Beside each save is a log.** No battle needs it to load. It has what playing the orders again cannot tell: which build of
+the game it was, why a bot gave an order, what was refused, and every crash. Both files are in a folder that has the ID of the
+battle as its name.
+
+### The saves of the browser game
+
+They are recordings: one file with every event, and not only with the orders. That is from before the `SimMediator`. Its
+format has a number of its own.
+
+[ADR0006](adr/0006-old-saves-keep-working.md) says what we promise about old saves.
 
 ## How it is tested
 
-For every test, ask which mistake it would find that nothing else finds. One that finds none goes.
+This runs everything. It takes about a minute and a half on a computer with 8 processors, and longer on a smaller one:
+
+```bash
+uv run check.py
+```
+
+**For every test, ask which mistake it would find that nothing else finds.** If the answer is none, we delete the test. So each
+kind of test has its own job:
 
 | Which mistake | What notices it |
 | --- | --- |
-| A rule is broken | The written tests in [`engine/tests/rules`](../engine/tests/rules), one file for each part of [the rules](rules.md). `cargo test` has to notice it alone. |
-| A rule changes, and saved battles break | Small [saved battles](../engine/tests/recordings) with everything that is rare. Both sim engines and the `SimMediator` have to play them exactly as they did. |
-| The two sim engines differ | `compare_fights.py`, `compare_engines.py` and `compare_maps.py` in [`tests`](../tests) |
-| Both see something that the rules do not allow | [`slow_sight.py`](../tests/slow_sight.py), a third program for sight alone |
-| Another computer gives other battles | [`check_fingerprints.py`](../tests/check_fingerprints.py), and [`clippy.toml`](../engine/clippy.toml), which forbids whatever is not the same everywhere |
+| A rule is broken | The written tests in [`engine/tests/rules`](../engine/tests/rules), one file for each part of [the rules](rules.md). `cargo test` has to notice it alone, without a comparison with Python. |
+| A rule changes, and saved battles break | Small [saved battles](../engine/tests/recordings) in which rare things happen, such as a fall by two floors. Both sim engines and the `SimMediator` have to play them exactly as they did. |
+| The two sim engines differ | `compare_maps.py`, `compare_engines.py` and `compare_fights.py` in [`tests`](../tests). [ADR0003](adr/0003-python-engine-as-witness.md#how-they-are-compared) says what each of them compares. |
+| Both sim engines are wrong in the same way about who sees whom | [`slow_sight.py`](../tests/slow_sight.py), a third program for sight alone |
+| Another computer gives other battles | [`check_fingerprints.py`](../tests/check_fingerprints.py) plays 600 battles and boils them down to one number, which has to be the same everywhere. And [`clippy.toml`](../engine/clippy.toml) forbids what can differ between computers, such as the clock. |
 | Somebody learns what their team does not know | `secrets.rs`, `knowledge.rs` and `views.rs` among the written tests, and `test_games.py` and `test_server.py` for the browser |
 | The browser shows something that is not true | `test_viewer.py`, and [`viewer/tests`](../viewer/tests) |
 | A place is drawn wrong | `test_places.py` |
@@ -127,13 +235,25 @@ For every test, ask which mistake it would find that nothing else finds. One tha
 
 Python has written tests only for what Rust does not have, such as the browser's games and the drawings of places.
 
-Nothing notices when both sim engines lay out land in the same odd way, when a bot chooses worse than it could, or
-when a color or a position in the browser is off. None of these is a rule.
+**What no test notices:** when both sim engines make the same ugly map, when a bot chooses worse than it could, or when a color
+or a position in the browser is off. So look at those yourself after a change.
+
+## Names from the book of design patterns
+
+If you know [design patterns](https://en.wikipedia.org/wiki/Software_design_pattern), which are names for solutions that come
+up again and again, these say the same in short. If you do not, you miss nothing:
+
+- The `SimMediator` is a **Mediator**: the others talk to her, and not to each other.
+- `Battle` is a **Facade**: one simple front for many parts behind it.
+- An order is a **Command**: something to do, as data that can be saved and done again.
+- The sim engine is a **Functional Core**, which only calculates. Everything around it is the **Imperative Shell**, which reads
+  files, talks to the network and draws.
 
 ## More
 
+- [glossary.md](glossary.md): the words that mean something special here.
 - [rules.md](rules.md): the rules of a battle. They decide which sim engine is right.
-- [adr](adr): the big decisions, and what we did not choose.
+- [adr](adr/README.md): the big decisions, and what we did not choose.
 - [speed.md](speed.md): how fast it is, and what is worth trying.
 - [posters](posters): every field of a save and every type, to print on paper.
 - [pictures.py](pictures/pictures.py) draws the pictures here.

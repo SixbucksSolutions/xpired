@@ -38,8 +38,8 @@ pub(super) struct Battlefield {
     /// would save is in `docs/speed.md#worth-another-look`.
     ///
     /// Any answer that is remembered can be out of date, so the sim engine works things out again
-    /// wherever it can. `docs/adr/0007-rust-for-the-wave-2-engine.md#decision` asks for that, and for a
-    /// test that compares what is remembered with a fresh answer.
+    /// wherever it can. `docs/adr/0007-rust-for-the-wave-2-engine.md#what-follows-for-our-code` asks
+    /// for that, and for a test that compares what is remembered with a fresh answer.
     views: BTreeMap<u32, (Position, Tiles)>,
 }
 

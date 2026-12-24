@@ -6,121 +6,167 @@
 
 ## Question
 
-The sim engine in Rust ([ADR0007](0007-rust-for-the-wave-2-engine.md)) does everything that the first one, in
-Python, does. What happens to the one in Python?
+The sim engine is the part of Xpired that knows the rules. We wrote it in Python first, and then a second one in Rust
+([ADR0007](0007-rust-for-the-wave-2-engine.md)), which does everything that the first one does and will be in the finished
+game. What happens to the one in Python?
 
 ## Decision
 
-It stays, and it checks the one in Rust. Both play the same battles, and every battle has to come out the same.
+**It stays, as a [witness](../glossary.md#witness).** In a trial, a witness tells what happened, independently of everybody else. Here, both sim
+engines play the same battles, and every battle has to come out exactly the same. When it does not, something is wrong.
 
 Terry, December 24, 2026: "Rust is authoritative and what we will ship to customers. Python is an excellent
-witness." So written tests of the rules MUST be in Rust, where `cargo test` has to notice a broken rule without
-help from Python.
+witness." So Rust is the one that has to be right in the end. It does not mean that Rust is always right: when the two disagree, the
+[written rules](../rules.md) decide.
 
-The sim engine in Python MUST NOT have tests of its own. Only the comparison with Rust checks it: both get the same
-battle and the same orders, and the event log from Python MUST be byte for byte the one from Rust. This is about the
-sim engine only. What else Python does, such as the browser's games, the server and the drawings of places, keeps its
-tests.
+## Why
 
-- Given the same setup and orders, both sim engines MUST produce the same events, in the same order and with
-  the same numbers.
-- A change to the rules MUST reach both in the same commit.
-- `check.py` MUST compare the two, and MUST fail when they disagree.
-- A difference MUST be fixed before a push. An explanation is not enough.
-- The sim engine in Rust MAY add things that do not change an event, such as other ways to store or search the
-  map.
+Two programs written separately rarely make the same mistake. So a mistake in one of them shows up as a battle that
+ends differently, and we even see the first event that went wrong. The first one that we found this way was in Python: two
+people could see each other through the ground, exactly where two slopes meet.
 
-### When they disagree
+This works only because the same setup and the same orders always give the same battle. Python also stays the quickest place
+to try out a new rule.
 
-**Everything else stops.** Nobody wins by default, not even Rust, although it is the one that we ship. A
-disagreement is proof that something is wrong, and both sim engines are suspects until somebody knows what. A default
-would hide it.
+**What it cannot do:** when both agree, that is no proof that they are right. Both can be wrong in the same way.
+[The rules](../rules.md#where-both-sim-engines-are-wrong) list what we know of. For sight, which has the most complicated
+rules, there is a third program for that reason, `tests/slow_sight.py`.
 
-This is about every disagreement that nobody expected. While somebody writes a new rule on a branch, and only one
-sim engine has it so far, the two differ on purpose.
+**The price** is that every rule is written twice. And when the written rules do not say what should happen in some case,
+nobody can push until somebody has decided.
 
-1. Stop. No other change to the sim engines goes into `main` until this is over. Whoever finds it MUST tell the
-   architect at once, and the architect tells Terry.
-2. Save the smallest case that shows it, with the orders and both results. It becomes a test.
-3. Find the root cause: what is wrong, since when, which battles and saves it touches, and why no test noticed it
-   earlier. A fix MUST NOT go into `main` before that is known.
-4. Write down the plan that makes both agree again, on a card with priority P0: what changes in which sim engine, which
-   test in Rust would have noticed it, and what happens to saves. The plan MUST name the class of mistakes that this
-   one belongs to, and what will stop the others.
-5. Go on with other work only when both agree again and `check.py` passes.
-
-To say what is wrong, ask [the written rules](../rules.md), and not the code. For one setup and the same orders, they
-MUST allow exactly one result:
-
-| The rules allow | Then |
+| Option | Why not |
 | --- | --- |
-| Exactly one result | A sim engine that gives another one is wrong and MUST be fixed. That can be both. |
-| More than one result, or they say nothing | The mistake is in the rules. Somebody MUST decide, and write it down so that only one result is left, before any code changes. |
-| Exactly one result, and it makes the game unbalanced | Terry changes the rule, and then both sim engines follow. |
+| Drop the Python sim engine | Nothing independent would check the other one. |
+| Save some battles once, and compare only with those | They show only what somebody thought of, and every change to the rules makes them out of date. |
+| Keep Python, but let it fall behind | A witness that disagrees for known reasons gets ignored. |
 
-Balance is measured and not felt: over many seeds, soldiers should win between half and two thirds of the battles that
-`compare_battles.py` plays.
+## When you change a rule
 
-Where the rules are silent, Terry decides whatever a player could notice. The architect decides the rest, such as
-which of two tiles with the same score a bot takes. Maps and bots are no exception.
+1. Write it down in [rules.md](../rules.md) first. That document decides who is right.
+2. Write a test for it in Rust, in [`engine/tests/rules`](../../engine/tests/rules), and see it fail.
+3. Write the rule in Rust and in Python. Both MUST be in the same commit.
+4. Run all checks. They also compare the two sim engines, and MUST fail when those disagree:
 
-For now, the architect MAY decide what a player could notice too. Terry is fine with any reasonable decision, as
-long as it is written down and consistent (December 24, 2026).
+   ```bash
+   uv run check.py
+   ```
 
-From version 1.0 on, a fix is for new battles only. A battle that started before it keeps the rules it started
-with, the mistake included ([ADR0006](0006-old-saves-keep-working.md)). So nobody has to fear deciding.
+5. Before the change is merged, run the long comparison. It takes 9 minutes on 8 processors, and MUST pass:
 
-It MUST NOT matter which of the two is easier to change. Once people play with Rust, that will always be Python,
-because no save depends on it.
+   ```bash
+   uv run python tests/compare_fights.py --long
+   ```
 
-### How they are compared
+[AGENTS.md](../../AGENTS.md) has more steps, for example which numbers have to go up.
 
-- The expected events MUST come from Rust, in the [saved battles](../../engine/tests/recordings) too.
-  `write_saved_battles.py` writes those, and refuses when Python plays them in another way.
-- Every run MUST play the same battles, from fixed seeds. Nobody can then call a failure bad luck, and anybody can
-  repeat it. The seeds MUST be spread over the whole range from 0 to 2^256 - 1, with both ends, and MUST also have
-  short ones among them, because we promise that any seed works.
-- A generated battle in which the two ever disagreed MUST stay in the short list for good.
-- Battles between bots are not enough, because bots seldom do what is rare. The comparison MUST also use random
+**While you work on it, the two may disagree.** That is what you expect, as long as only one of them has your rule. A
+difference that you did not expect is [something else](#when-they-disagree). Either way, it MUST be gone before a push. To explain it is not enough.
+
+**Where the tests go:**
+
+- Tests that somebody writes for one rule MUST be in Rust. `cargo test` has to notice a broken rule without help from
+  Python, because Rust is what we ship.
+- The sim engine in Python MUST NOT have tests of its own. They would check the same rules a second time, and somebody
+  would have to change them with every rule. The comparison does more: the list of events from Python MUST be the one from
+  Rust, byte for byte, with the same numbers in the same order. This is about the sim engine only. What else Python does,
+  such as the browser's games, the server and the drawings of places, keeps its tests.
+
+The sim engine in Rust MAY have things that Python does not, as long as they change no event, such as another way to store
+or search the map.
+
+## How they are compared
+
+Three programs in [`tests`](../../tests) do it:
+
+| Program | What it compares |
+| --- | --- |
+| `compare_maps.py` | The maps that both make from the same seed |
+| `compare_engines.py` | Answers about one map: who sees whom, what a step costs, what cover there is |
+| `compare_fights.py` | Whole battles, order by order |
+
+- **Nothing is left to luck.** Every run MUST play the same battles, from the same seeds. So nobody can call a failure bad
+  luck, and anybody can repeat it.
+- **The seeds MUST be spread over the whole range,** from 0 to 2^256 - 1, with both ends. That is the
+  [range we promise](0008-secret-seeds-and-chacha20.md#decision). There MUST also be small ones such as 7, which people
+  type.
+- **Battles between bots are not enough,** because bots seldom do what is rare. The comparison MUST also use random
   legal orders, orders that are not allowed, and maps made for rare things.
-- It MUST count how often each thing on its list came up, and fail when one never did. That once showed that no
-  door had ever been closed.
-- A test SHOULD be able to say what the dice roll, and MUST then fail when some of those rolls are left over.
+- **It MUST count what came up.** The comparison has a list of things that have to happen in it, such as "a door closes", and
+  fails when one never did. That once showed that no door had ever been closed in any battle. So nobody had checked
+  that rule at all, and everything had looked fine.
+- **A battle in which the two ever disagreed MUST be played in every run from then on,** if it came from the map generator. For
+  that, add its seed to `KEPT` in `compare_fights.py`.
+- **What is expected MUST come from Rust,** in the [saved battles](../../engine/tests/recordings) too.
+  `write_saved_battles.py` writes those, and stops without writing anything when Python plays them in another way.
+- **A written test SHOULD be able to say what the dice roll.** It then gives a list, such as 50 for "it hits" and 3 for the damage,
+  and MUST fail when a roll is left over at the end. If the 3 was never used, the rule forgot to roll for damage.
 
-`compare_engines.py`, `compare_fights.py` and `compare_maps.py` in [`tests`](../../tests) do this. There are two
-lists of battles:
+There are two lists of battles, a short one for every day and a long one:
 
-| List | Battles | On 8 processors | When |
+| Command | Battles | On 8 processors | When |
 | --- | --- | --- | --- |
 | `compare_fights.py --short` | About 4,800 | A minute | `check.py` runs it before every push. |
 | `compare_fights.py --long` | About 48,000 | 9 minutes | It MUST pass before a change to a sim engine is merged. |
 
 A run MUST NOT take longer than 15 minutes on 8 processors, because nobody waits for one that does.
 
-A mistake that shows in 1 of 1,000 battles gets past the short list about once in 100 times. One that shows in 1 of
-10,000 gets past it 6 times in 10, and past the long list once in 100 times. No number of battles finds what never
-comes up in them, which is why the comparison counts it.
+**How much do they find?** That depends on how rare a mistake is:
 
-## Why
+| The mistake shows in | The short list misses it | The long list misses it |
+| --- | --- | --- |
+| 1 of 1,000 battles | Once in 100 times | Practically never |
+| 1 of 10,000 battles | 6 times in 10 | Once in 100 times |
+| No battle in the list, because what it needs never comes up | Always | Always. That is why the comparison counts what came up. |
 
-Two programs written separately rarely make the same mistake. A bug in one of them shows up as a battle that
-ends differently, along with the first event that went wrong. The first one they found was in Python: a line of
-sight could slip through the ground where two slopes meet.
+## When they disagree
 
-This works because a battle has one seed, uses only whole numbers and records everything that happens. Python
-also stays the quickest place to try out a new rule.
+This is about a disagreement that nobody expected.
 
-That both agree is no proof that they are right. [One mistake about sight](../rules.md#where-both-sim-engines-are-wrong)
-is in both, and only a third program, `tests/slow_sight.py`, shows it.
+**Everything else stops.** Nobody wins by default, not even Rust, although it is the one that we ship. A
+disagreement is proof that something is wrong, and both sim engines are suspects until somebody knows what. If we always
+believed Rust, we would hide the mistakes in Rust.
 
-The price is that every rule is written twice, and that a hole in the rules can hold up a push until somebody
-decides.
+1. **Stop.** No other change to the sim engines goes into `main` until this is over. Whoever finds it MUST tell the
+   architect at once, and the architect tells Terry. The architect is whoever plans the work and merges the changes, usually
+   an AI agent. If you do not know who it is, ask Terry, who leads the project.
+2. **Save the smallest case that shows it,** with the orders and both results. `compare_fights.py` does that for you: it
+   leaves out orders, people and parts of the map for as long as the two still disagree, and saves what is left in
+   `engine/target/disagreements`. Once it has the right answer in it, the file moves to
+   [`engine/tests/saved`](../../engine/tests/saved), and is a test from then on. (That folder has questions with their answers. The
+   whole battles that notice a changed rule are in `engine/tests/recordings`.)
+3. **Find the root cause:** what is wrong, since when, which battles and saves it touches, and why no test noticed it
+   earlier. A fix MUST NOT go into `main` before that is known.
+4. **Write down the plan** that makes both agree again, on a card with priority P0, which is the highest: what changes in
+   which sim engine, which test in Rust would have noticed it, and what happens to saves. The plan MUST also say what kind of
+   mistake this is, and what will stop others of that kind. "This wall was rounded down" is one mistake. "Numbers below 0 are
+   rounded differently in Python and Rust" is the kind.
+5. **Go on with other work** only when both agree again and `check.py` passes.
 
-| Option | Why not |
+**Who is wrong?** Ask [the written rules](../rules.md), and not the code. For one setup and the same orders, they
+MUST allow exactly one result:
+
+| The rules allow | Then |
 | --- | --- |
-| Drop the Python sim engine | Nothing independent would check the other one. |
-| Compare only saved recordings | They show only what somebody thought of, and every change to the rules makes them out of date. |
-| Keep Python, but let it fall behind | A witness that disagrees for known reasons gets ignored. |
+| Exactly one result | A sim engine that gives another one is wrong and MUST be fixed. It can be that both are wrong. |
+| More than one result, or they say nothing | The mistake is in the rules. Somebody MUST decide, and write it down so that only one result is left, before any code changes. |
+| Exactly one result, and it makes the game unfair to play | Terry changes the rule, and then both sim engines follow. |
+
+It MUST NOT matter which of the two is easier to change. Python will be the easier one as soon as people play with Rust. A save is
+played again by the sim engine in Rust, so a change there can break somebody's battle, and a change in Python cannot. That is no
+reason to say that Python is wrong.
+
+## Who decides when the rules say nothing
+
+- **Today,** the architect MAY decide everything. Terry is fine with any reasonable decision, as
+  long as it is written down and consistent (December 24, 2026).
+- **Later,** Terry decides whatever a player could notice, also about maps and bots. The architect decides the rest, such as which
+  of two equally good tiles a bot takes.
+- Nobody has to be afraid of deciding wrong. From version 1.0 on, a change is for new battles only, and a battle that has
+  started keeps the rules it started with, the mistake included
+  ([ADR0006](0006-old-saves-keep-working.md)). So we can always correct it later.
+- Whether the game is fair is measured and not felt. The soldiers, whom the player commands, should win between half and
+  two thirds of the battles that bots play against each other in `compare_battles.py`.
 
 ## When to reopen
 

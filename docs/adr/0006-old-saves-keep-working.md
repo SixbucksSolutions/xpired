@@ -6,69 +6,96 @@
 
 ## Question
 
-A saved battle holds its start and every order, and loading it plays the orders again. If the
-rules have changed since, the same orders lead to a different battle. What happens to
-somebody's saves when the game is updated?
+A save does not hold how a battle stands. It holds the start and every order, and
+[loading plays them all again](../architecture.md#what-a-save-holds). So when we change a rule, the same orders can lead
+to another battle. What happens to somebody's saves when the game is updated?
+
+## Why this matters
+
+Starting a battle is a promise that you can come back to it whenever you like. An update must not break it.
+
+**That goes for fixes as well,** which sounds wrong at first. Say that a soldier lived through turn 5 only because of a
+mistake in our code. The player has gone on since then, and has given that soldier orders in turns 6 and 7. Now we correct
+the mistake. If the fix reached the old battle too, the soldier would be dead in turn 5 the next time the save is opened,
+and the orders after it would make no sense. Somebody planned with what the game did, and not with what we meant.
+
+The promise starts at version 1.0 of the game, because until then we have to be free to change direction. Carrying every
+experiment along would slow down all the work after it.
+
+## Two kinds of changes
+
+Everything here rests on this difference:
+
+- **A number of the rules.** One is how many actions a unit has. Another is that overwatch leaves 70 percent of the chance to hit, so
+  that 50 becomes 35. All of these are together in one set of rules, [`rules.py`](../../src/xpired/rules.py). A battle saves the
+  whole set, like this: `"rules":{"version":3,"actions_per_turn":2,"close_range":5, ...}`. So an old battle simply goes on
+  with its own numbers, and a change costs nothing.
+- **The logic of a rule,** which is the code that uses the numbers. An example is that cover counts only on the sides that
+  face the shooter. No number in a save can bring back the old code.
 
 ## Decision
 
-They keep working, from version 1.0 on.
+Old saves keep working, from version 1.0 on. In this list, "version" means a version of the game, unless it says something
+else.
 
 - A new version MUST open every battle saved by version 1.0 or later, and the battle MUST
   continue under the rules it started with. A new battle gets the newest rules.
-- A battle MUST save the whole versioned set of rules it started with, and keep it until the end.
-  Changing the rules then changes new battles only.
-- The version is a name for people. It MUST go up when anything about the balance of a new battle
-  changes, weapons, cover and ladders included. A rule or a bot MUST NOT read it, and loading a
-  battle MUST NOT use it to look anything up.
-- When the logic of a rule changes, the sim engine of the last release MUST be kept, and the game
-  MUST use it for the battles that started with it.
-- A fix for a mistake in a rule is a change to its logic too. It MUST NOT change a battle that started
+- **When a number changes:** a battle MUST save the whole set of rules it started with, and keep it until the end. Then the
+  change reaches new battles only. What belongs to one weapon, grenade, unit, obstacle, ladder or kind of ground is not in
+  that set. It is saved with the weapon, the unit and so on, and the same goes for it.
+- **When the logic of a rule changes:** the sim engine of the last release MUST be kept, and the game
+  MUST use it for the battles that started with it. So the game would then come with two sim engines, an old one and a new
+  one.
+- **When we correct a mistake in a rule,** that is a change to its logic too. It MUST NOT change a battle that started
   before the fix: that battle keeps the mistake until its end, and only new battles get the fix.
+- **When we change how bots choose,** nothing has to be kept. A save has the orders that a bot gave, and loading carries out those.
+  Nobody asks the bot again. So how it chooses is no rule, and it can change at any time.
 - `check.py` MUST replay a saved battle from every version since 1.0.
 
-Before version 1.0 nothing is promised, even for versions that other people can already play.
-Any change MAY make old saves unreadable, as long as their format goes up. There are two numbers for
-that, both called `FORMAT`: one for the recordings of Python and the browser, and one for the saves of the
-`SimMediator`. [AGENTS.md](../../AGENTS.md) says where they are. A small set of saved battles has
-everything on the list in [`saved_battles.rs`](../../engine/tests/rules/saved_battles.rs), and makes `check.py` fail
-when a rule for any of it changes and a `FORMAT` does not.
+**Two of these do not exist yet:** keeping an old sim engine, and replaying saves of old versions. Nobody has worked out how
+the `SimMediator` can talk to several sim engines. One part of that is `FORMAT`, which is below. Today, a save with another `FORMAT` is
+refused. After version 1.0, it must not be. It will probably say which sim engine to use, or how to read an older layout, but
+nobody has decided that. All of this has to be ready before the logic of a rule changes for the first time after version 1.0 (#56).
 
-Keeping an old sim engine and replaying saves of old versions do not exist yet. Both have to be ready
-before the first change to a rule after version 1.0 (#56 on the board).
+**Before version 1.0, nothing is promised,** even for versions that other people can already play. Any change MAY make old
+saves unreadable, as long as their `FORMAT` goes up, which the next part explains.
 
-[`rules.py`](../../src/xpired/rules.py) describes the set of rules, which is part of the setup of a
-battle. What belongs to one weapon, grenade, unit, obstacle, link or kind of ground is
-saved there instead. A battle with a number outside its limits, such as a turn without actions, MUST NOT
-be opened. The limits are in `rules.py` and [`checks.py`](../../src/xpired/checks.py), and both sim engines have
-to refuse the same battles. What only a bot uses to choose an order is not a rule and is not saved.
+### Three numbers that go up
 
-## Why
+This is how it is today, before version 1.0:
 
-Starting a battle is a promise that you can come back to it whenever you like. An update must
-not break it.
+| Number | It goes up when | What it is for |
+| --- | --- | --- |
+| `version` in the set of rules | Anything about the balance of a new battle changes: a number of the rules, but also a weapon, cover or a ladder | A name for people, so that they can say "that was under version 3". A rule or a bot MUST NOT read it, and loading a battle MUST NOT use it to look anything up. The numbers themselves are in the save, so nothing needs the name. |
+| `FORMAT` of the recordings, which Python and the browser use | Old recordings can no longer be read, or no longer replay the same | A program that finds another number than its own says so and does not open the file. |
+| `FORMAT` of the saves of the `SimMediator` | The layout of a save, an event or the logic of a rule changes, a fix included | The same. The player is told that the save comes from an older or a newer version of the game. |
 
-That goes for fixes as well. Somebody planned with what the game did and not with what we meant. If a
-soldier lived through turn 5 because of our mistake, a fix that kills them the next time the save is
-opened does not help anybody.
+[AGENTS.md](../../AGENTS.md) says in which files the two `FORMAT`s are, and what to run after a change.
 
-The promise starts at version 1.0 because the game has to be free to change direction while it
-is being built. Carrying every experiment along would slow down all the work after it.
+It is easy to forget one. So there are small [saved battles](../../engine/tests/recordings) in which everything rare
+happens: somebody falls by two floors, a door swings toward its user, both teams lose their last unit at once.
+[`saved_battles.rs`](../../engine/tests/rules/saved_battles.rs) has the whole list. `check.py` plays them again, and fails
+when one of them goes another way although no `FORMAT` went up.
 
-Most changes to the balance only change a value in the set of rules, and those cost nothing once
-the set is in the save. A change to the logic costs more: each one after version 1.0 can mean one more old sim
-engine to ship. Such an engine draws nothing and opens no files, so it is small. But the `SimMediator` then has
-to talk to several versions of it, and nobody has worked out how. Bots can change at any time, because a
-save holds the orders they gave and not how they chose them.
+### What cannot be opened at all
+
+A battle with a number outside its limits MUST NOT be opened, for example one whose rules give units 0 actions in each turn.
+The limits are in `rules.py` and [`checks.py`](../../src/xpired/checks.py), and both sim engines have to refuse the same
+battles.
+
+## What it costs
+
+Most changes to the balance only change a number, and cost nothing. After version 1.0, a release with a change to the logic
+means one more old sim engine to ship with the game. It draws nothing and opens no files, so it is small.
 
 | Option | Why not |
 | --- | --- |
 | Refuse old saves | The players would lose their battles. |
-| Let a fix reach old battles too | The orders after it would lead to another battle, or would not be allowed any more. |
-| Save the state of the battle and continue under the new rules | The history could not be played again, and the numbers somebody planned with would change in the middle of a battle. |
-| Keep every version of a rule in one sim engine | Both sim engines would fill up with old rules, and every new rule would have to work with all of them. |
+| Let a fix reach old battles too | The orders after it would lead to another battle, or would not be allowed any more, as with the soldier above. |
+| Save how the battle stands, and continue under the new rules | Nobody could go back to an earlier turn or watch the battle again. And the numbers that somebody planned with would change in the middle of a battle. |
+| Keep every version of a rule in one sim engine, with an `if` for each | Both sim engines would fill up with old rules, and every new rule would have to work together with all of them. |
 
 ## When to reopen
 
-Look at this again before a release that would have more than 5 old sim engines in it. The number is a reason to
-look, and does not decide anything.
+Look at this again before a release that would have more than 5 old sim engines in it. Nobody measured that number. It is a
+reason to look, and does not decide anything.
