@@ -1,4 +1,4 @@
-"""Old lanes in a northern Chinese city: courtyard houses behind gray walls, and what is between."""
+"""Old lanes in a northern Chinese city: courtyard houses, small shops and walled yards."""
 
 from xpired.drawing import COBBLES, DIRT, GRASS, PAVEMENT
 from xpired.places.place import draw

@@ -1,4 +1,4 @@
-"""A village on a Thai canal: wooden houses on posts, boardwalks, boats, orchards and rice."""
+"""A village on a Thai canal: wooden houses by the water, boardwalks, boats, palms and rice."""
 
 from xpired.drawing import DECK, GRASS, WATER
 from xpired.places.place import BOAT, draw
