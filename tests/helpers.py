@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from dataclasses import replace
 
+from twins import Twin
 from xpired.battle import Battle
 from xpired.drawing import GRASS, LADDER_COST, ROOF, TERRAIN
 from xpired.events import FORMAT, BattleStarted, Side, UnitSetup, Weapon
@@ -139,7 +140,8 @@ def battle(
     max_turns: int = 10,
     rules: Rules = RULES,
 ) -> Battle:
-    return Battle(
+    """Start a battle. The Rust engine plays it again when the test is over."""
+    return Twin(
         BattleStarted(
             format=FORMAT,
             seed=str(seed),

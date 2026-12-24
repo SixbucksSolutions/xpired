@@ -7,6 +7,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from helpers import battle, ground, ladder, unit
+from twins import without_rust
 from xpired import terrain
 from xpired.battle import Battle, blast_tiles
 from xpired.battle_map import BattleMap
@@ -390,6 +391,7 @@ def test_a_grenade_damages_a_big_thing_once_and_it_disappears_all_at_once() -> N
         assert fight.map.blocked == {Position(x, 2, 0) for x in (2, 3, 4)}
         events = fight.submit(ThrowGrenade(1, Position(3, 3, 0)))
         assert [e for e in events if isinstance(e, ObstacleDamaged)] == [damaged]
+        without_rust(fight)
         fight.units[1].grenades = (FRAG,)
         fight.submit(EndTurn())
         fight.submit(EndTurn())

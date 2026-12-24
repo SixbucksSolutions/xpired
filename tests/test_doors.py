@@ -9,6 +9,7 @@ from hypothesis import strategies as st
 
 import slow_sight
 from helpers import battle, crate, door, field, ground, pane, unit, wall, with_tiles
+from twins import without_rust
 from xpired import codec, terrain
 from xpired.battle import Battle, IllegalOrderError, first_difference, replay
 from xpired.battle_map import BattleMap
@@ -417,6 +418,7 @@ def test_an_obstacle_where_a_door_swings_holds_it_until_it_is_gone(*, is_open: b
         fight.submit(UseDoor(1, DOOR))
     with pytest.raises(IllegalOrderError):
         fight.submit(Move(1, (EAST,)))
+    without_rust(fight)
     fight.map.damage(100, 99)
     assert choices_for(fight, fight.units[1]).doors == (DOOR,)
     assert door_events(fight.submit(UseDoor(1, DOOR)))

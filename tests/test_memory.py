@@ -6,6 +6,7 @@ import pytest
 
 from helpers import battle, door, field, ground, unit, wall
 from test_collapse import TARGET, village
+from twins import without_rust
 from xpired.battle import Battle
 from xpired.bots import HUNTER, Bot, view_for
 from xpired.events import (
@@ -68,6 +69,7 @@ def test_a_side_forgets_the_tile_once_it_sees_that_nobody_is_there() -> None:
     fight = behind_the_corner()
     fight.submit(Move(2, tuple(ground(x, 3) for x in (7, 8, 9, 10))))
     fight.submit(EndTurn())
+    without_rust(fight)
     fight.units[2].position = ground(11, 0)
     fight.submit(Move(1, tuple(ground(x, x + 1) for x in (3, 4))))
     assert ground(6, 4) not in fight.sight["soldiers"]
@@ -121,6 +123,7 @@ def test_nobody_can_tell_where_an_enemy_landed_out_of_sight(*, crowded: bool) ->
     fight.submit(EndTurn())
     assert 9 in fight.spotted["soldiers"]
     # The roof comes down at the moment when the soldier is too far away to see the ground there.
+    without_rust(fight)
     fight.units[1].position = ground(0, 13)
     fight.submit(EndTurn())
     assert 9 not in fight.spotted["soldiers"]

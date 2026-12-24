@@ -5,6 +5,7 @@ from dataclasses import replace
 import pytest
 
 from helpers import battle, field, ground, unit, wall
+from twins import without_rust
 from xpired.battle import Battle, shot_odds
 from xpired.battle_map import BattleMap
 from xpired.bots import HUNTER, Bot, view_for
@@ -89,6 +90,7 @@ def test_the_chance_offered_expected_and_used_is_the_same(target: Position) -> N
 
 def test_a_shot_on_overwatch_takes_the_same_line() -> None:
     fight = around_the_corner(IN_THE_EAST)
+    without_rust(fight)
     fight.units[2].position = ground(8, 3)
     fight.submit(Overwatch(1))
     fight.submit(EndTurn())

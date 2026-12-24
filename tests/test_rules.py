@@ -10,6 +10,7 @@ import pytest
 
 from helpers import battle, crate, field, ground, pane, unit, wall
 from test_collapse import TARGET, village
+from twins import without_rust
 from xpired import codec
 from xpired.battle import Battle, blast_tiles, can_throw, first_difference, replay, shot_odds
 from xpired.battle_map import BattleMap
@@ -175,6 +176,7 @@ def is_flanked(rules: Rules) -> bool:
 def critical_damage(rules: Rules) -> int:
     fight = duel(replace(rules, highest_chance=100), aim=200)
     sure = replace(RIFLE, critical=100, damage_low=3, damage_high=3)
+    without_rust(fight)
     fight.units[1].setup = replace(fight.units[1].setup, weapon=sure)
     return next(e.amount for e in fight.submit(Shoot(1, 2)) if isinstance(e, UnitDamaged))
 
