@@ -29,8 +29,8 @@ sees, and throws all of that away when anything on the map changes.
   collapses, everything starts over.
 
 `tests/slow_sight.py` follows the rules one step at a time, using fractions and none of this. It is the witness
-for both: `tests/test_sight.py` compares it with Python, and `tests/compare_engines.py` compares Python with
-Rust. `visible_from` and `sight_lines` work in different ways, and MUST agree.
+for both: `tests/compare_engines.py` asks all three the same questions, and fails when a rule about sight never
+decided anything. `visible_from` and `sight_lines` work in different ways, and MUST agree.
 
 ## Why
 

@@ -21,6 +21,7 @@ use xpired_engine::rules::Rules;
 use xpired_engine::scenario::new_battle;
 use xpired_engine::seed::Seed;
 use xpired_engine::seeded_random::{Purpose, SeededRandom};
+use xpired_engine::sight::{Flight, is_open, shattered_by};
 use xpired_engine::{paths, sight};
 
 #[derive(Deserialize)]
@@ -66,6 +67,12 @@ enum Question {
     },
     SightLines {
         pairs: Vec<(Position, Position)>,
+    },
+    /// Which glass breaks on the way from the first tile of each pair to the second one? The answer
+    /// is null when the way is blocked. Nobody leans here.
+    Flights {
+        pairs: Vec<(Position, Position)>,
+        arc: bool,
     },
     /// Use this battle from now on. What happened first, and who learned what of it?
     StartBattle {
@@ -113,6 +120,7 @@ enum Answer<'loaded> {
     Reach(Vec<(Position, u32, Option<Position>)>),
     Tiles(Vec<Position>),
     Lines(Vec<Vec<(Position, Position)>>),
+    Flights(Vec<Option<Vec<u32>>>),
     Learned(Learned<'loaded>),
     Refused { refused: String },
     Choices(Vec<UnitChoices>),
@@ -240,6 +248,7 @@ fn answer<'loaded>(
             let lines = pairs.iter().map(|&(a, b)| sight::sight_lines(grid, a, b));
             Answer::Lines(lines.collect())
         }
+        Question::Flights { pairs, arc } => Answer::Flights(broken_on(loaded.grid()?, &pairs, arc)),
         Question::StartBattle { setup } => {
             let (battle, start) = Battle::new(setup)?;
             loaded.battle = Some(battle);
@@ -293,6 +302,19 @@ fn answer<'loaded>(
             })
         }
     })
+}
+
+/// List the glass that breaks on each way between two tiles that is open.
+fn broken_on(
+    grid: &TerrainGrid,
+    pairs: &[(Position, Position)],
+    arc: bool,
+) -> Vec<Option<Vec<u32>>> {
+    let flight = if arc { Flight::Arc } else { Flight::Line };
+    let broken = |&(a, b): &(Position, Position)| {
+        is_open(grid, a, b, flight).then(|| shattered_by(grid, a, b, flight))
+    };
+    pairs.iter().map(broken).collect()
 }
 
 /// Put together what came of some orders.

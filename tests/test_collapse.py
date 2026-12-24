@@ -4,14 +4,13 @@ Most tests use one long hut on open ground. A grenade through its western window
 supports, and it needs 7 of them.
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from dataclasses import replace
 
 import pytest
 
-import slow_sight
 from helpers import battle, crate, ground, unit
-from landscapes import with_floors, with_hills
+from landscapes import with_floors
 from twins import without_rust
 from xpired import codec
 from xpired.battle import Battle, landing, replay
@@ -48,7 +47,6 @@ from xpired.map_data import (
     Edge,
     MapData,
     Position,
-    distance_squared,
 )
 from xpired.rules import RULES
 from xpired.terrain import generate
@@ -556,32 +554,6 @@ def test_a_bot_stays_out_of_a_building_that_is_about_to_collapse(temper: Temper)
     assert isinstance(tempted, Move)
     assert tempted.path[-1] in view.unsafe
     assert not (isinstance(order, Move) and view.unsafe & set(order.path))
-
-
-@pytest.mark.parametrize("change", [with_hills, with_floors])
-@pytest.mark.parametrize("seed", [3, 8, 19])
-def test_sight_and_paths_are_right_after_a_collapse(
-    seed: int, change: Callable[[MapData], MapData]
-) -> None:
-    data = change(generate(seed).map)
-    worn = BattleMap(data)
-    # Ask first, so that there are old answers to get wrong.
-    for tile in sorted(worn.floors)[::20]:
-        worn.sight.visible_from(tile, 9)
-        worn.paths.neighbors(tile)
-    building = data.structures[0]
-    for support in building.supports[::3]:
-        worn.damage(support, 99)
-    worn.collapse(0)
-    around = {(at.x + dx, at.y + dy) for at in building.tiles for dx in (-2, 2) for dy in (-2, 2)}
-    near = sorted(at for at in worn.tiles if at[:2] in around | {at[:2] for at in building.tiles})
-    assert near
-    for a in near[::5]:
-        assert worn.sight.visible_from(a, 9) == {
-            b for b in worn.tiles if distance_squared(a, b) <= 81 and worn.sight.can_see(a, b)
-        }
-        for b in near[::7]:
-            assert worn.sight.can_see(a, b) == slow_sight.sees(worn, a, b), (a, b)
 
 
 def test_nobody_is_shut_in_after_a_collapse() -> None:

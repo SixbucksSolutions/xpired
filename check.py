@@ -47,7 +47,7 @@ CHECKS = (
     Check(
         "Same answers in Python and Rust",
         ROOT,
-        "uv run python tests/compare_engines.py --seeds 3 --every 9 --rough 20",
+        "uv run python tests/compare_engines.py --seeds 3 --every 9 --rough 60",
     ),
     Check(
         "Same battles in Python and Rust",

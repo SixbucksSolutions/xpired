@@ -7,7 +7,6 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-import slow_sight
 from helpers import battle, crate, door, field, ground, pane, unit, wall, with_tiles
 from twins import without_rust
 from xpired import codec, terrain
@@ -47,9 +46,7 @@ from xpired.map_data import (
     WEST_EDGE,
     Edge,
     MapData,
-    ObstacleData,
     Position,
-    distance_squared,
 )
 from xpired.places.farm import CHAPEL
 from xpired.rules import RULES
@@ -181,27 +178,6 @@ def test_remembered_answers_are_right_after_doors_move(
         assert worn.paths.reach(corner) == fresh.paths.reach(corner)
         for tile in fresh.floors:
             assert worn.sight.sight_line(corner, tile) == fresh.sight.sight_line(corner, tile)
-
-
-@pytest.mark.parametrize("first", [0, 50])
-def test_sight_on_whole_maps_agrees_with_the_witness_when_doors_move(first: int) -> None:
-    def doors_of(battle_map: BattleMap) -> list[ObstacleData]:
-        return [o for o in battle_map.obstacles.values() if o.starts_open is not None]
-
-    maps = (BattleMap(generate(seed).map) for seed in range(first, first + 50))
-    battle_map = next(battle_map for battle_map in maps if len(doors_of(battle_map)) >= 4)
-    doors = doors_of(battle_map)
-    for _ in range(2):
-        for each in doors:
-            assert each.edge is not None
-            tile = Position(*each.edge[:3])
-            if tile not in battle_map.floors:
-                continue
-            near = {at for at in battle_map.tiles if distance_squared(tile, at) <= 36}
-            sees = {at for at in near if slow_sight.sees(battle_map, tile, at)}
-            assert battle_map.sight.visible_from(tile, 6) == sees
-        for each in doors:
-            battle_map.use_door(each.id)
 
 
 @pytest.mark.parametrize("is_open", [False, True])
