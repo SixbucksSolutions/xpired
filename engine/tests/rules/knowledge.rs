@@ -431,6 +431,7 @@ fn printing_what_a_team_sees_gives_no_secret_of_an_enemy_away() {
         unreachable!("One of the two is close enough to be seen.");
     };
     assert_eq!((enemy.id(), enemy.hp()), (2, 5));
+    assert!(!enemy.is_on_overwatch());
     for printed in [format!("{enemy:?}"), format!("{view:?}")] {
         assert!(printed.contains("Enemy { id: 2"), "{printed}");
         assert!(!printed.contains("Secret"), "{printed}");
