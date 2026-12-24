@@ -67,7 +67,8 @@ TRIES = 5
 # How many maps choose the first building after the main place only from those with several floors,
 # in percent. Others get one by chance.
 TALL = 35
-# Fewer than 1 layout in 100 is thrown away, so this many in a row means that a drawing is broken.
+# About 2 layouts in 100 are thrown away, and 8 in 100 in the worst theme, the spruce forest. So this
+# many in a row means that a drawing is broken.
 MOST_LAYOUTS = 50
 # How likely it is that something wants to park on an empty tile of a street, in percent.
 PARKED = 14
@@ -551,8 +552,7 @@ def _add_roads(land: _Land) -> None:
             return None
         # What it costs on top of the price of the tile. So a road looks for a ford, and builds a
         # bridge over deep water only if every other way is much longer. The bridge needs no code of
-        # its own: paving puts a road or a path where
-        # the water was.
+        # its own: paving puts a road or a path where the water was.
         return {FORD: 5, CREEK: 15, WATER: 40}.get(land.ground[y][x], 0)
 
     def pave(starts: Iterable[Tile], ends: set[Tile], surface: str) -> None:
@@ -738,7 +738,8 @@ def problem_with(terrain: Terrain) -> str | None:
         return "somebody has no place to start"
     if min(distance_squared(a, b) for a in soldiers for b in aliens) < SAFE_DISTANCE**2:
         return "the squads start too close together"
-    # The way between the middle units of both squads stands for the ways of all of them.
+    # One unit stands for each squad: the third soldier and the third alien, row by row. On a map
+    # that was turned on its side, that is the one in the middle. On the others, it can be any.
     start, end = soldiers[len(soldiers) // 2], aliens[len(aliens) // 2]
     reach = battle_map.paths.reach(start)
     if any(tile not in reach for tile in battle_map.floors if battle_map.standable(tile)):
