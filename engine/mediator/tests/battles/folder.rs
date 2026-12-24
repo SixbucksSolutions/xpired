@@ -18,7 +18,6 @@ impl Folder {
         &self.0
     }
 
-    /// Name a file in the folder of a battle.
     pub(crate) fn file(&self, id: Uuid, name: &str) -> PathBuf {
         self.0.join(id.to_string()).join(name)
     }

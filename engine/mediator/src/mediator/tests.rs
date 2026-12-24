@@ -30,7 +30,7 @@ type Tested = Result<(), Box<dyn Error>>;
 const SOLDIERS: TeamId = TeamId::Soldiers;
 const SHOT: Order = Order::Shoot { unit: 1, target: 2 };
 
-/// Two people who see each other from the start. No order but a shot rolls any dice.
+/// Two people who see each other from the start. Only shots roll any dice, also those on overwatch.
 fn duel() -> BattleSetup {
     let units = vec![soldier(1, at(0, 0)), alien(2, at(7, 0))];
     let mut duel = setup(field(8, 1, vec![]), units);
@@ -185,7 +185,7 @@ fn walk(mediator: &mut SimMediator, id: Uuid, from: usize, to: usize) -> Tested 
     Ok(())
 }
 
-/// This is the example on page 5 of the posters.
+/// This plays the example on the poster "What lives around a save".
 #[test]
 fn saves_and_logs_belong_together_after_going_back_and_after_a_crash() -> Tested {
     let folder = Folder::new();
@@ -202,7 +202,7 @@ fn saves_and_logs_belong_together_after_going_back_and_after_a_crash() -> Tested
 
     assert_eq!(mediator.load(id, two_people(), Some(30))?.battle_id, id);
     assert_eq!(read(id, "save.jsonl")?, with_50);
-    // Other orders than before: whoever is first only ends the turn.
+    // Other orders than before: both teams only end their turns.
     for team in [SOLDIERS, TeamId::Aliens].into_iter().cycle().take(10) {
         mediator.order(id, team, Order::EndTurn {})?;
     }
