@@ -20,12 +20,12 @@ step() {
   local name=$1 start end code
   shift
   { echo "== $name"; date -Is; cat /proc/loadavg /proc/pressure/cpu; head -1 /proc/stat; } >>"$out/around.txt"
-  start=$(date +%s.%N)
+  start=${EPOCHREALTIME/./}
   "$@" >"$out/$name.txt" 2>&1
   code=$?
-  end=$(date +%s.%N)
+  end=${EPOCHREALTIME/./}
   { head -1 /proc/stat; grep MHz /proc/cpuinfo; } >>"$out/around.txt"
-  say "$(printf '%s: %.1f s, exit %d' "$name" "$(echo "$end - $start" | bc)" "$code")"
+  say "$name: $(((end - start) / 1000)) ms, exit $code"
 }
 
 speed() { (cd "$1" && uv run python tests/compare_speed.py --seeds "$2" --processes "$3" --save "$4"); }
