@@ -1,3 +1,12 @@
+/**
+ * Prints what the page would show of some battles. This is a program and not a test:
+ * `tests/test_viewer.py` starts it, and compares the answers with what is true in the sim engine.
+ *
+ * Each line of the input is a battle with its events, and `counts` says how many of them had
+ * happened at the start and after each order. For each line, it prints a list of what one side sees
+ * at these points.
+ */
+
 import { readFileSync } from "node:fs";
 
 import type { Event, Position, Side } from "../src/events.ts";
@@ -8,6 +17,7 @@ import { applyEvent, stateAfter } from "../src/state.ts";
 
 interface Battle {
   readonly events: readonly Event[];
+  /** Whether these are the events that a player is told, and not everything that happened */
   readonly played: boolean;
   readonly side: Side;
   readonly counts: readonly number[];
@@ -46,6 +56,7 @@ function recordingOf({ events, played }: Battle): Recording {
 }
 
 for (const line of readFileSync(0, "utf8").trim().split("\n")) {
+  // `test_viewer.py` wrote these lines, so there is nothing to check.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   const battle = JSON.parse(line) as Battle;
   const { events } = battle;

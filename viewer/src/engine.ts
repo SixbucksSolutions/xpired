@@ -1,3 +1,10 @@
+/**
+ * Talks to the server in Python, `src/xpired/server.py`. The top of that file lists every address.
+ *
+ * Every function here returns a promise. When the server refuses something, the promise fails with
+ * an `Error` that has the server's own words, and `attempt` in `page.ts` shows them.
+ */
+
 import type { Blast, GameSummary, Order, PlayerUpdate, ThrowGrenade } from "./events.ts";
 
 const ENGINE_DOWN = "The engine is not answering. Start it with: uv run xpired serve";
@@ -19,6 +26,7 @@ function explanation(reply: unknown): string | null {
 async function ask(path: string, body?: object): Promise<string> {
   const options =
     body === undefined ? {} : { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(body) };
+  // `fetch` fails only when nobody answers. A refusal is an answer like any other, with `ok` false.
   const response = await fetch(path, options).catch(() => null);
   const text = (await response?.text()) ?? "";
   if (response?.ok !== true) {
@@ -27,6 +35,10 @@ async function ask(path: string, body?: object): Promise<string> {
   return text;
 }
 
+/**
+ * `reply is PlayerUpdate` tells the compiler: if this returns true, treat it as one from now on. It
+ * believes us, and only two fields are checked. The rest is up to the server.
+ */
 function isUpdate(reply: unknown): reply is PlayerUpdate {
   return typeof reply === "object" && reply !== null && "choices" in reply && "events" in reply;
 }
@@ -39,10 +51,12 @@ async function askForUpdate(path: string, body?: object): Promise<PlayerUpdate> 
   return reply;
 }
 
+/** What a person typed, still as text. Without it, the server chooses a seed at random. */
 export interface Seed {
   readonly seed?: string;
 }
 
+/** Lets two bots fight a whole battle, and returns its recording: one event on each line. */
 export async function fightBattle(seed: Seed): Promise<string> {
   const reply = parse(await ask("/api/battles", seed));
   if (typeof reply !== "object" || reply === null || !("id" in reply)) {
@@ -63,6 +77,7 @@ export async function loadGame(game: number): Promise<PlayerUpdate> {
   return askForUpdate(`/api/games/${game}`);
 }
 
+/** Returns only the events that are new. `startGame` and `loadGame` return all of them. */
 export async function giveOrder(game: number, order: Order): Promise<PlayerUpdate> {
   return askForUpdate(`/api/games/${game}/orders`, order);
 }
@@ -79,6 +94,10 @@ export async function previewThrow(game: number, order: ThrowGrenade): Promise<B
   return reply;
 }
 
+/**
+ * Everything that happened, also what the soldiers never saw. The server refuses until the battle
+ * is over.
+ */
 export async function gameRecording(game: number): Promise<string> {
   return ask(`/api/games/${game}/events`);
 }

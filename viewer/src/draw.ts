@@ -1,3 +1,8 @@
+/**
+ * Paints the whole map anew for every picture. `draw` at the end decides the order, and what is
+ * painted later covers what is there already. The top of `paint.ts` says how a canvas works.
+ */
+
 import { drawAttack } from "./attacks.ts";
 import { drawWarnings } from "./collapse.ts";
 import type { GrenadeExploded, MapData, ShotFired, Side } from "./events.ts";
@@ -10,19 +15,36 @@ import { otherSide } from "./state.ts";
 import type { Point } from "./terrain.ts";
 import { drawFog, drawLadders, drawObstacles, drawTiles } from "./terrain.ts";
 
+/** Whose knowledge the picture shows. "everything" is only for battles that nobody is playing. */
 export type Perspective = Side | "everything";
 
+/** Everything that a picture depends on. */
 export interface Scene {
   readonly map: MapData;
   readonly state: BattleState;
   readonly attack: GrenadeExploded | ShotFired | null;
   readonly perspective: Perspective;
+  /**
+   * The floor that the person looks at. Floors below it are painted darker, and those above are
+   * left out.
+   */
   readonly level: number;
+  /**
+   * What the selected soldier can do and where the person points, or null when nobody is choosing.
+   */
   readonly plan: Plan | null;
+  /** Whether to mark where the soldiers last saw each enemy. */
   readonly remember: boolean;
+  /** Whether to color the ground by its height, as `contours.ts` does. */
   readonly heights: boolean;
 }
 
+/**
+ * Makes the canvas large enough for a map. Three sizes meet here. Our drawing code counts in map
+ * pixels, 30 for each tile. The canvas stores `scale` real pixels for each of them, both across and
+ * down, so that lines stay sharp on a screen with very small pixels. The page then stretches the
+ * finished picture to the room that `style.css` gives it.
+ */
 export function prepareCanvas(canvas: HTMLCanvasElement, map: MapData): CanvasRenderingContext2D {
   const scale = Math.max(2, globalThis.devicePixelRatio);
   canvas.width = map.width * TILE * scale;
@@ -32,10 +54,18 @@ export function prepareCanvas(canvas: HTMLCanvasElement, map: MapData): CanvasRe
   if (context === null) {
     throw new Error("This browser cannot draw the map.");
   }
+  // From now on, the context multiplies every position and width by `scale` on its own.
   context.setTransform(scale, 0, 0, scale, 0, 0);
   return context;
 }
 
+/**
+ * Turns the place of the mouse into a place on the map, in tiles. The mouse is measured in pixels
+ * of the window, and how large the map is there depends on the window. So this asks where the
+ * canvas is now, works out how far across and down it the mouse is, from 0 to 1, and multiplies
+ * that by the size of the map. In the middle of a map with 25 columns, X is 12.5, which is in the
+ * column with the number 12.
+ */
 export function pointUnder(canvas: HTMLCanvasElement, map: MapData, event: MouseEvent): Point {
   const box = canvas.getBoundingClientRect();
   return [
@@ -44,6 +74,7 @@ export function pointUnder(canvas: HTMLCanvasElement, map: MapData, event: Mouse
   ];
 }
 
+/** A side always sees its own units, and everybody sees the dead. */
 export function canSee(state: BattleState, perspective: Perspective, unit: Unit): boolean {
   return (
     perspective === "everything" ||
@@ -68,6 +99,10 @@ function drawDead(context: CanvasRenderingContext2D, unit: Unit, level: number):
   context.globalAlpha = 1;
 }
 
+/**
+ * Draws an arrowhead for each floor between a unit and the floor on screen. They point up when the
+ * unit is higher.
+ */
 function drawFloorsAway(context: CanvasRenderingContext2D, unit: Unit, level: number): void {
   const away = unit.position[2] - level;
   const [x, y] = center(unit.position);
@@ -102,6 +137,7 @@ function drawUnit(context: CanvasRenderingContext2D, scene: Scene, unit: Unit): 
   context.beginPath();
   context.roundRect(x - 10, y - 11, 20, 20, side === "soldiers" ? 4 : 10);
   context.fill();
+  // A dashed outline says that the enemy does not see this unit.
   if (perspective === "everything" && !canSee(state, otherSide(side), unit)) {
     context.strokeStyle = COLORS.text;
     context.lineWidth = 1.5;
@@ -154,6 +190,11 @@ export function draw(context: CanvasRenderingContext2D, scene: Scene): void {
   context.fillStyle = COLORS.ink;
   context.fillRect(0, 0, map.width * TILE, map.height * TILE);
   for (let floor = 0; floor <= level; floor += 1) {
+    /*
+     * A half transparent dark layer goes over everything below each new floor. So somebody on a
+     * roof can still see the ground, only darker. There is a hole in the floor above stairs, so
+     * those are painted again on top of the layer.
+     */
     if (floor > 0) {
       context.fillStyle = "rgb(12 17 23 / 50%)";
       context.fillRect(0, 0, map.width * TILE, map.height * TILE);
@@ -173,6 +214,7 @@ export function draw(context: CanvasRenderingContext2D, scene: Scene): void {
     drawDead(context, unit, level);
   }
   const living = shown.filter(({ hp }) => hp > 0);
+  // People on other floors come first, so that whoever is on this floor covers them.
   const elsewhere = living.filter(({ position }) => position[2] !== level);
   for (const unit of [...elsewhere, ...living.filter((other) => !elsewhere.includes(other))]) {
     drawUnit(context, scene, unit);

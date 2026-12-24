@@ -10,6 +10,11 @@ function tilesAbove(map: MapData, building: number): ReadonlySet<string> {
   return new Set(tiles.filter((tile) => tile[2] > 0).map(String));
 }
 
+/**
+ * Returns a new map and never changes the old one, because `tiles.ts` counts on that. The building
+ * stays in the list, but without tiles. Events name buildings by their place in the list, and that
+ * would change for all later ones.
+ */
 function withoutBuilding(map: MapData, building: number, gone: ReadonlySet<string>): MapData {
   return {
     ...map,
@@ -21,6 +26,10 @@ function withoutBuilding(map: MapData, building: number, gone: ReadonlySet<strin
   };
 }
 
+/**
+ * Takes down the upper floors of a building with its obstacles, ladders and stairs. Supports that
+ * still stood come back as rubble, under the same IDs.
+ */
 export function collapse(state: BattleState, { building, rubble }: BuildingCollapsed): void {
   const gone = tilesAbove(state.map, building);
   for (const id of state.map.structures[building]?.obstacles ?? []) {
@@ -32,6 +41,10 @@ export function collapse(state: BattleState, { building, rubble }: BuildingColla
   function below(position: Position): Position {
     return gone.has(String(position)) ? [position[0], position[1], 0] : position;
   }
+  /*
+   * Everybody upstairs is on the ground now, straight below. Whoever lands somewhere else gets a
+   * `unit_moved` event later, if the side can see that.
+   */
   for (const unit of state.units.values()) {
     unit.position = below(unit.position);
   }
@@ -45,6 +58,10 @@ export function collapse(state: BattleState, { building, rubble }: BuildingColla
   state.weakened.delete(building);
 }
 
+/**
+ * Draws slanted lines over buildings that are about to collapse, also in the fog, because both
+ * sides are told about them.
+ */
 export function drawWarnings(
   context: CanvasRenderingContext2D,
   { map, state }: Scene,

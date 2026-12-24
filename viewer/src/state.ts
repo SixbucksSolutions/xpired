@@ -1,3 +1,10 @@
+/**
+ * The battle after some of its events: where everybody is, and what each side sees.
+ *
+ * The sim engine has applied every rule already. This only writes down what the events say, such as
+ * the hp that somebody has left, and never works out a hit or a line of sight.
+ */
+
 import { collapse } from "./collapse.ts";
 import type { Event, MapData, ObstacleData, Position, Rules, Side, UnitSetup } from "./events.ts";
 import { forgetEmptyTiles } from "./memory.ts";
@@ -13,19 +20,35 @@ export interface Unit {
 export interface Obstacle {
   readonly data: ObstacleData;
   hp: number;
+  /** Only a door can be open. */
   isOpen: boolean;
 }
 
 export interface Sight {
+  /** The numbers of the tiles that are in view now. `tileNumber` makes them. */
   readonly tiles: Set<number>;
+  /** These were in view at some time, or still are. */
   readonly explored: Set<number>;
+  /** The IDs of the enemies in view. */
   readonly spotted: Set<number>;
+  /**
+   * Where each enemy was when the side lost sight of them. An entry goes when the side sees that
+   * tile without them.
+   */
   readonly lastSeen: Map<number, Position>;
 }
 
 export interface BattleState {
   readonly rules: Rules;
+  /**
+   * When a building collapses, a new map without its upper floors takes the place of this one. Its
+   * list of obstacles stays as it was at the start. Use `obstacles` below instead.
+   */
   map: MapData;
+  /**
+   * Buildings that are about to collapse, by their place in `map.structures`. Each one falls when
+   * the turn of its side ends.
+   */
   readonly weakened: Map<number, Side>;
   readonly units: Map<number, Unit>;
   readonly obstacles: Map<number, Obstacle>;
@@ -86,6 +109,9 @@ function startTurn(state: BattleState, turn: number, side: Side): void {
   }
 }
 
+/**
+ * The unit stays in the list, because the map shows the dead. Its hp is 0 from the event before.
+ */
 function killUnit(state: BattleState, id: number): void {
   known(state.units, id).overwatch = false;
   for (const { lastSeen, spotted } of Object.values(state.sight)) {
@@ -114,6 +140,12 @@ function damageObstacle(state: BattleState, id: number, hp: number): void {
   }
 }
 
+/**
+ * `Event` is like an enum with data in Rust, and this is the `match`. Every kind of event has
+ * another text in its field `type`. Inside `case "unit_moved"`, the compiler knows that `event` is
+ * a `UnitMoved` and has a `to`. The kinds at the end change nothing. They are listed so that a
+ * linter can notice a new kind that is missing here.
+ */
 export function applyEvent(state: BattleState, event: Event): void {
   switch (event.type) {
     case "turn_started": {
@@ -155,6 +187,10 @@ export function applyEvent(state: BattleState, event: Event): void {
       break;
     }
     case "shot_fired": {
+      /*
+       * Nobody has the ID that the event names if the soldiers could not see who fired. It is 0
+       * then.
+       */
       const shooter = state.units.get(event.unit);
       if (event.reaction && shooter !== undefined) {
         shooter.overwatch = false;
@@ -201,6 +237,10 @@ export function applyEvent(state: BattleState, event: Event): void {
   }
 }
 
+/**
+ * Starts from the beginning every time, also when only one event is new. So it can go backward as
+ * easily as forward, and no event needs a way to be undone.
+ */
 export function stateAfter(recording: Recording, count: number): BattleState {
   const state = startState(recording);
   for (const event of recording.events.slice(0, count)) {

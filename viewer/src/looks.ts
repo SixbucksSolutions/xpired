@@ -1,5 +1,11 @@
+/**
+ * Colors and sizes of everything on the map. What is missing here is drawn in a plain way, and
+ * `tests/looks.test.ts` notices when that happens to something new.
+ */
+
 import { COLORS } from "./paint.ts";
 
+/** The color for each letter of terrain. `src/xpired/drawing.py` says what the letters mean. */
 export const GROUND: ReadonlyMap<string, string> = new Map([
   [".", COLORS.grass],
   ["_", COLORS.indoors],
@@ -25,6 +31,7 @@ export const GROUND: ReadonlyMap<string, string> = new Map([
 interface Look {
   readonly color: string;
   readonly round?: boolean;
+  /** How much of the width of its tile it fills, from 0 to 1. */
   readonly size: number;
 }
 
@@ -93,6 +100,10 @@ export const BLOCKS: ReadonlyMap<string, Look> = new Map<string, Look>([
 ]);
 export const PLAIN_BLOCK: Look = { color: COLORS.low, size: 0.7 };
 
+/**
+ * Color and width, in map pixels, of what stands on an edge. Plain walls are missing on purpose:
+ * `drawWall` has one look for high ones and one for low ones.
+ */
 export const WALLS: ReadonlyMap<string, readonly [color: string, width: number]> = new Map([
   ["berm", ["#77694c", 5]],
   ["fence", ["#9a7748", 2]],

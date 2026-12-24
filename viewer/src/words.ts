@@ -13,14 +13,18 @@ import type { BattleState } from "./state.ts";
 import { known, otherSide } from "./state.ts";
 
 export interface LogLine {
+  /** The line is shown once this many events have happened. */
   readonly count: number;
   readonly text: string;
+  /** What one side reads in place of `text`, because it did not see who did this. */
   readonly unseen: { readonly side: Side; readonly text: string } | null;
   readonly detail: string;
   readonly tone: "turn" | "order" | "good" | "bad" | "plain";
+  /** Which sides may read this line at all. */
   readonly knownTo: readonly Side[];
 }
 
+/** A `LogLine` without its `count`, which `writeLog` adds. `unseen` may be left out. */
 export type Line = Omit<LogLine, "count" | "unseen"> & Partial<Pick<LogLine, "unseen">>;
 
 const BOTH: readonly Side[] = ["soldiers", "aliens"];
@@ -34,6 +38,7 @@ const SHOT_RESULTS = {
 
 export const SIDE_NAMES = { aliens: "Aliens", soldiers: "Soldiers" } as const;
 
+/** The `toughness` of an obstacle is the index in this list. */
 const TOUGHNESS = ["anything can break it", "only explosions can break it", "nothing can break it"];
 
 export function describeCover(rules: Rules, cover: number): string {
@@ -67,6 +72,9 @@ function buildingName(state: BattleState, number: number): string {
   return state.map.structures[number]?.name ?? "Building";
 }
 
+/**
+ * During a game, the ID is 0 when the soldiers do not know which unit it was. Nobody has that ID.
+ */
 function nameOf(state: BattleState, id: number): string {
   return state.units.get(id)?.setup.name ?? "Something";
 }
@@ -74,6 +82,10 @@ function nameOf(state: BattleState, id: number): string {
 function describeShot(state: BattleState, shot: ShotFired): Line {
   const enemy = known(state.units, shot.target).setup.side;
   const { spotted, tiles } = state.sight[enemy];
+  /*
+   * During a game, the page is never told what the aliens see. So it must not claim that a soldier
+   * fired from the dark.
+   */
   const enemySightKnown = tiles.size > 0;
   const hidden = !state.units.has(shot.unit) || (enemySightKnown && !spotted.has(shot.unit));
   const reaction = shot.reaction ? " on overwatch" : "";

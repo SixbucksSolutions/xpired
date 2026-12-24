@@ -1,3 +1,17 @@
+/**
+ * What is on screen now, and what happens from a click to the next picture:
+ *
+ * 1. `clickMap` turns the click into a tile, and `orderAt` turns the tile into an order.
+ * 2. `give` sends the order to the server. This page knows no rules, so it cannot tell what will
+ *    happen. The answer has the new events, those of the aliens' turn included, and `choices`:
+ *    everything that each soldier can do next.
+ * 3. `findMoments` cuts the events into moments to pause at, and `playback` goes through them.
+ * 4. At each moment, `playback` calls `changed`, and that calls `show`. It works out the battle
+ *    from its first event up to this one, and paints the whole map anew.
+ *
+ * So the past is shown in the same way as the present, only with fewer events.
+ */
+
 import { showEnd, showNote, showOrders } from "./bar.ts";
 import { BlastPreview } from "./blast.ts";
 import type { SimpleOrder } from "./command.ts";
@@ -22,7 +36,9 @@ interface Shown {
   readonly recording: Recording;
   readonly log: readonly LogLine[];
   readonly context: CanvasRenderingContext2D;
+  /** The number of the game on the server, or null when two bots fought this battle. */
   readonly game: number | null;
+  /** The last answer of the server. Null as soon as nobody plays, also after the end of a game. */
   readonly update: PlayerUpdate | null;
 }
 
@@ -51,6 +67,7 @@ function perspective(): Perspective {
 }
 
 function choices(): readonly UnitChoices[] {
+  // `update` is about the newest moment, so in an older one nobody can do anything.
   const ready = playback.atEnd && !playback.playing && !waiting;
   return ready ? (shown?.update?.choices ?? []) : [];
 }
@@ -208,6 +225,7 @@ export function give(order: Order | null): void {
       open(longer, game, next);
       selected = readyUnit(next.choices, selected);
       waiting = false;
+      // Everything before this has been on screen already.
       const first = moments.findIndex(({ count }) => count > recording.events.length);
       playback.load(moments, first);
       playback.play();
@@ -256,6 +274,7 @@ export function hoverOver(event: MouseEvent | null): void {
     point && state ? describePlace(state.map, state, point, Number(page.level.value)) : "";
   const tile = event === null ? null : tileUnder(event);
   const same = tile !== null && hover !== null && sameTile(tile, hover);
+  // `same` is false when one of them is null. `tile !== hover` is there for when both are.
   if (!same && tile !== hover) {
     hover = tile;
     paint();

@@ -6,6 +6,7 @@ import { traceOf } from "./weapons.ts";
 
 const LABELS = { cover: "Cover", critical: "Critical", hit: "Hit", miss: "Miss" } as const;
 
+/** How many tiles behind the target a shot ends. Cover stops it in front of the target. */
 const PAST_TARGET = { cover: -0.5, critical: 0, hit: 0, miss: 1.8 } as const;
 
 function isHit({ result }: ShotFired): boolean {
@@ -17,6 +18,10 @@ function drawShot(context: CanvasRenderingContext2D, state: BattleState, shot: S
   const [startX, startY] = center(shot.start);
   const [endX, endY] = center(shot.end);
   const length = Math.max(1, Math.hypot(endX - startX, endY - startY));
+  /*
+   * [alongX, alongY] is an arrow that is 1 long and points to the target. Times 14, it goes 14 map
+   * pixels that way. Turned by 90 degrees, it is [-alongY, alongX], which goes to the side.
+   */
   const alongX = (endX - startX) / length;
   const alongY = (endY - startY) / length;
   const past = TILE * PAST_TARGET[shot.result];
@@ -30,6 +35,11 @@ function drawShot(context: CanvasRenderingContext2D, state: BattleState, shot: S
   for (const offset of spread) {
     const aside = TILE * (offset + (shot.result === "miss" ? 0.45 : 0));
     context.beginPath();
+    /*
+     * Somebody can lean out to fire, and the shot starts on the tile beside them then. So the line
+     * goes from the shooter to that tile first. After a hit, it also goes on to the target, who may
+     * have leaned out too.
+     */
     context.moveTo(...center(shooter?.position ?? shot.start));
     context.lineTo(startX, startY);
     context.lineTo(endX + alongX * past - alongY * aside, endY + alongY * past + alongX * aside);

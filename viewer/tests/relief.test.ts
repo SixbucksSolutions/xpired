@@ -4,6 +4,10 @@ import { test } from "node:test";
 import type { MapData, Tile } from "../src/events.ts";
 import { describeHeight, heightOf, stepsOn } from "../src/relief.ts";
 
+/**
+ * From west to east: a ditch, level ground, a slope up to the east, a hilltop, and a cliff down to
+ * level ground
+ */
 const HILL: MapData = {
   name: "Hill",
   width: 5,

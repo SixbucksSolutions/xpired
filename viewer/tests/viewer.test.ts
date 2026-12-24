@@ -1,3 +1,9 @@
+/**
+ * Most tests here use `battle.jsonl`, a whole battle between two bots with one event on each line.
+ * `tests/write_saved_battles.py` writes it again when the format of recordings changes. Some tests
+ * cut it short or add events of their own.
+ */
+
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -14,6 +20,10 @@ import type { LogLine } from "../src/words.ts";
 const TEXT = readFileSync(new URL("battle.jsonl", import.meta.url), "utf8");
 const recording = parseRecording(TEXT);
 
+/**
+ * All events of one kind. `Extract` picks the kinds of events whose `type` is the one asked for, so
+ * for "shot_fired" the compiler knows that these are shots.
+ */
 function allOf<Type extends Event["type"]>(type: Type): readonly Extract<Event, { type: Type }>[] {
   return recording.events.filter(
     (event): event is Extract<Event, { type: Type }> => event.type === type,
@@ -66,12 +76,14 @@ void test("A person playing is not told whether the enemy sees their soldiers", 
   const told = events.filter(
     (event) => !(event.type === "sight_changed" && event.side === "aliens"),
   );
+  // Whoever watches the whole recording may read that the aliens did not see the soldier who fired.
   assert.ok(shotsFromTheDark(writeLog(recording)).length > 0);
   assert.deepEqual(shotsFromTheDark(writeLog({ setup, events: told })), []);
 });
 
 void test("A side does not learn who fired from the dark", () => {
   const { setup, events } = recording;
+  // Without these events, nobody ever sees an enemy, so every shot comes from the dark.
   const unseen = events.filter(({ type }) => type !== "unit_spotted");
   const hidden = writeLog({ setup, events: unseen }).filter(({ text }) => / fires /u.test(text));
   assert.ok(hidden.length > 0);

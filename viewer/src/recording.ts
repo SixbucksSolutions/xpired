@@ -1,12 +1,25 @@
 import type { BattleStarted, Event, TeamBriefed } from "./events.ts";
 
+/**
+ * A battle as a list of events, the first of which holds the map and the units. It is either
+ * everything that happened, which starts with `battle_started`, or what the soldiers learned, which
+ * starts with `team_briefed` and has neither the seed nor the aliens.
+ */
 export interface Recording {
   readonly setup: BattleStarted | TeamBriefed;
   readonly events: readonly Event[];
 }
 
+/**
+ * The same number as `FORMAT` in `src/xpired/events.py`. It goes up when old recordings no longer
+ * work.
+ */
 const FORMAT = 15;
 
+/**
+ * Checks no more than that there is a `type`. The sim engine wrote the rest, and `format` says
+ * whether we can read it.
+ */
 function isEvent(value: unknown): value is Event {
   return typeof value === "object" && value !== null && "type" in value;
 }

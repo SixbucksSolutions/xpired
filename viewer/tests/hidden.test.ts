@@ -39,6 +39,11 @@ function screenOf(state: BattleState, perspective: Perspective): readonly string
   return [...drawn, ...lists];
 }
 
+/**
+ * Changes everything about an enemy who is out of sight, and paints the screen again. If a single
+ * line of it differs, the page has given something away. To see that the change would be noticed at
+ * all, the test also looks at the screen of somebody who sees everything.
+ */
 void test("Nothing on the screen depends on an enemy that a side does not see", () => {
   let compared = 0;
   for (let count = 1; count < recording.events.length; count += 15) {
@@ -112,6 +117,7 @@ void test("What a side does not see is dimmed, and what it never saw is dark", (
 });
 
 void test("A side reads only what it learned", () => {
+  // Without these events, nobody ever sees an enemy, so every shot comes from the dark.
   const events = recording.events.filter(({ type }) => type !== "unit_spotted");
   const log = writeLog({ ...recording, events });
   function read(perspective: Perspective, count = events.length): readonly Part[] {
