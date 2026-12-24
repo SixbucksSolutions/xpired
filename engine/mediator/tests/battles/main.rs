@@ -23,6 +23,7 @@ mod engine_helpers;
 mod files;
 mod folder;
 mod helpers;
+mod one_battle;
 mod playing;
 mod saved_battles;
 mod saving;
