@@ -10,7 +10,7 @@ use xpired_engine::battle::Battle;
 use xpired_engine::battle::battlefield::unit::Unit;
 use xpired_engine::bots::{CAREFUL, HUNTER, Temper, next_order, play};
 use xpired_engine::events::{BattleSetup, Event, Order, TeamId, UnitSetup};
-use xpired_engine::map_data::{HIGH, ObstacleData, Position, WEST_EDGE};
+use xpired_engine::map_data::{HIGH, NORTH_EDGE, ObstacleData, Position, WEST_EDGE};
 use xpired_engine::scenario::new_battle;
 use xpired_engine::seed::Seed;
 
@@ -151,6 +151,16 @@ fn a_bot_finds_and_defeats_whoever_only_waits() {
         weak(upstairs(5, 4, 1)),
     ];
     hunt("On a roof", setup(hut(12), squad), &[]);
+
+    // Nobody can see into this room from any place where a bot looks first.
+    let room = vec![
+        wall(2, edge(9, 4, WEST_EDGE), HIGH),
+        wall(3, edge(10, 4, WEST_EDGE), HIGH),
+        wall(4, edge(9, 4, NORTH_EDGE), HIGH),
+        door(1, edge(9, 5, NORTH_EDGE), false),
+    ];
+    let squad = vec![soldier(1, at(1, 18)), soldier(2, at(3, 18)), weak(at(9, 4))];
+    hunt("In a closed room", setup(field(20, 20, room), squad), &[]);
 
     let behind = vec![soldier(1, at(3, 1)), weak(at(11, 0))];
     hunt(
