@@ -36,7 +36,6 @@ Usage: battles [--folder FOLDER] COMMAND
 
 The battles are in the folder saves/battles unless you name another one.";
 
-/// Where `play` starts when nobody says which seed.
 const USUAL_SEED: &str = "3";
 
 type Answer = Result<(), Box<dyn Error>>;
@@ -104,7 +103,7 @@ fn back(mut mediator: SimMediator, id: Uuid, orders: usize) -> Answer {
     check(&mediator, id)
 }
 
-/// Measure what a player waits for. The battle that starts again is a new one, with its own save.
+/// The battle that starts again is a new one, with its own save.
 fn time(mut mediator: SimMediator, id: Uuid) -> Answer {
     let start = Instant::now();
     mediator.load(id, person_against_bot(), None)?;

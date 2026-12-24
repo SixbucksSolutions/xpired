@@ -24,7 +24,6 @@ pub enum Player {
 pub type Players = BTreeMap<TeamId, Player>;
 
 impl Player {
-    /// Return how a bot behaves. A person decides alone.
     pub(crate) const fn temper(self) -> Option<Temper> {
         match self {
             Self::Person => None,

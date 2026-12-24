@@ -153,9 +153,6 @@ fn lay_out(
     })
 }
 
-// Places
-
-/// A place that faces one way, and every area where it fits.
 struct Fit<'data> {
     key: &'data str,
     place: Place,
@@ -185,7 +182,6 @@ impl<'data> Fit<'data> {
         Ok(Self { key, place, areas })
     }
 
-    /// Build the place in one of these areas.
     fn build(self, land: &mut Land<'data>, areas: &[Area]) -> Result<(), GeneratorError> {
         let area = *pick(land.random, areas)?;
         land.build(Site {
@@ -260,8 +256,7 @@ fn add_buildings(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     Ok(())
 }
 
-/// Try a few places in a random order, because big ones often have no room left. Return None when
-/// none of these fits.
+/// Try a few places in a random order, because big ones often have no room left.
 fn first_that_fits<'data>(
     land: &mut Land<'data>,
     keys: Vec<&'data str>,
@@ -283,7 +278,6 @@ fn buildings(land: &Land<'_>, way: Way) -> Vec<Building> {
         .filter(|site| !site.covered().is_empty())
         .map(|site| {
             let (left, top) = (site.area.left, site.area.top);
-            // Put a drawing of one building on an empty one of the whole map.
             let spread = |drawing: &Drawing| {
                 let mut whole = Drawing::blank(width, height, NOTHING);
                 whole.stamp(left, top, drawing);
@@ -310,8 +304,6 @@ fn buildings(land: &Land<'_>, way: Way) -> Vec<Building> {
         })
         .collect()
 }
-
-// Streets and squads
 
 /// Lay a straight street past the main place, and sometimes another one across it.
 ///
@@ -432,7 +424,6 @@ fn add_bridges(land: &mut Land<'_>, canal: Area, others: &[Area]) -> Result<(), 
     Ok(())
 }
 
-/// Give both squads starting tiles, on opposite sides of the map.
 fn place_squads(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     for (mark, count, spread) in [(SOLDIER, 4, 2), (ALIEN, 5, 3)] {
         let room = land.width() - 2 - spread * (count - 1);
@@ -458,8 +449,6 @@ fn place_squads(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     }
     Ok(())
 }
-
-// Water and roads
 
 /// Add a stream or a creek to some maps, and return what the name of the map says about it. That is
 /// empty when there is no water.
@@ -507,7 +496,6 @@ fn winding_way(land: &mut Land<'_>) -> Vec<Square> {
     }
 }
 
-/// Run a trickle over the land, and say whether there was room for it.
 fn add_creek(land: &mut Land<'_>) -> bool {
     let way = winding_way(land);
     for &tile in &way {
@@ -518,7 +506,6 @@ fn add_creek(land: &mut Land<'_>) -> bool {
     !way.is_empty()
 }
 
-/// Run a stream that nobody can wade through, with places to cross it.
 fn add_stream(land: &mut Land<'_>) -> bool {
     let way = winding_way(land);
     let mut wet = BTreeSet::new();
@@ -581,8 +568,6 @@ fn add_roads(land: &mut Land<'_>) {
     }
 }
 
-/// Lay a road or a path around the buildings. It winds unless the map has streets.
-///
 /// A way that winds rolls for its prices even when there is nowhere to start, such as for a place
 /// without a roof.
 fn lead_way(land: &mut Land<'_>, starts: &[Square], ends: &BTreeSet<Square>, surface: char) {
@@ -608,7 +593,6 @@ fn lead_way(land: &mut Land<'_>, starts: &[Square], ends: &BTreeSet<Square>, sur
     land.kept.extend(way);
 }
 
-/// Return the tiles right outside the doors and gaps of a building.
 fn doorsteps(land: &Land<'_>, site: &Site<'_>) -> Vec<Square> {
     let covered = site.covered();
     let mut steps = Vec::new();
@@ -628,9 +612,6 @@ fn doorsteps(land: &Land<'_>, site: &Site<'_>) -> Vec<Square> {
     steps
 }
 
-// What grows and stands around
-
-/// Plant a field, with something such as a hedge or a stone wall around most of it.
 fn add_field(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let (wide, tall) = (land.random.roll(5, 9), land.random.roll(4, 7));
     let left = land.random.roll(0, land.width() - wide);
@@ -664,7 +645,6 @@ fn add_field(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     Ok(())
 }
 
-/// Grow trees that stand closer together near the middle of the woods.
 fn add_woods(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let x = land.random.roll(1, land.width() - 2);
     let y = land.random.roll(3, land.height() - 4);
@@ -679,7 +659,6 @@ fn add_woods(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     Ok(())
 }
 
-/// Leave cars and other things on the streets, never next to something else, not even diagonally.
 fn park(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let theme = land.theme;
     if theme.parked.0.is_empty() {
@@ -713,7 +692,6 @@ fn park(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     Ok(())
 }
 
-/// Put something to hide behind wherever there is nothing nearby.
 fn scatter(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let theme = land.theme;
     let spacing = land.random.roll(theme.spacing.0, theme.spacing.1);
@@ -732,8 +710,6 @@ fn scatter(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     Ok(())
 }
 
-/// Say whether anything stands up to a distance from a tile, or the ground changes height there.
-///
 /// Somebody can hide behind a change in height by getting below it.
 fn has_cover_nearby(land: &Land<'_>, (x, y): Square, distance: i32) -> bool {
     let around = Area {
@@ -788,8 +764,6 @@ fn fill_pockets(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     }
     Ok(())
 }
-
-// Whether a map can be played
 
 /// Why the generator throws a map away. `docs/rules.md` has the limits, under "Maps".
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

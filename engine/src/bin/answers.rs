@@ -39,12 +39,10 @@ enum Question {
         purpose: Purpose,
         limits: Vec<(i32, i32)>,
     },
-    /// Use this map from now on.
     Load {
         map: Box<MapData>,
         rules: Rules,
     },
-    /// Change the map in use.
     Destroy {
         obstacle: u32,
     },
@@ -81,26 +79,20 @@ enum Question {
         #[serde(deserialize_with = "read_setup")]
         setup: BattleSetup,
     },
-    /// What happens after this order?
     Submit {
         order: Order,
         why: String,
     },
-    /// What can the units of the active team do now?
     Choices,
-    /// What would this throw do?
     Blast {
         order: Order,
     },
-    /// What is everything like now?
     State,
-    /// What would a bot order the active team to do now?
     BotOrder {
         temper: TemperName,
     },
     /// Let two bots play the battle to its end. What happened from the start on?
     Play,
-    /// How does the battle for this seed start?
     NewBattle {
         seed: Seed,
     },
@@ -133,7 +125,6 @@ enum Answer<'loaded> {
     Error { error: String },
 }
 
-/// What was added to all events, and to those that each team knows of.
 #[derive(Serialize)]
 struct Learned<'loaded> {
     events: Vec<RecordedEvent<'loaded>>,
@@ -141,8 +132,7 @@ struct Learned<'loaded> {
     aliens: Vec<RecordedEvent<'loaded>>,
 }
 
-/// What changes during a battle, and what each team knows. Every list is in the order of its IDs or
-/// positions.
+/// Every list is in the order of its IDs or positions.
 #[derive(Serialize)]
 struct State {
     turn: u32,
@@ -169,12 +159,10 @@ struct TeamState {
     occupied: BTreeSet<Position>,
 }
 
-/// The map and the battle that questions are about.
 #[derive(Default)]
 struct Loaded {
     grid: Option<TerrainGrid>,
     battle: Option<Battle>,
-    /// Everything that happened in the battle so far.
     steps: Vec<Step>,
 }
 
@@ -307,7 +295,6 @@ fn answer<'loaded>(
     })
 }
 
-/// List the glass that breaks on the way between each pair of tiles, or None where it is blocked.
 fn broken_on(
     grid: &TerrainGrid,
     pairs: &[(Position, Position)],
@@ -320,7 +307,6 @@ fn broken_on(
     pairs.iter().map(broken).collect()
 }
 
-/// Put together what came of some orders.
 fn learned(steps: &[Step]) -> Learned<'_> {
     fn all<'step>(
         steps: &'step [Step],

@@ -83,7 +83,6 @@ pub enum Entry {
     },
 }
 
-/// The log of a battle that is open.
 #[derive(Debug)]
 pub(crate) struct Log {
     /// Is gone after the first line that could not be written.
@@ -93,7 +92,6 @@ pub(crate) struct Log {
 }
 
 impl Log {
-    /// Go on with the log of a battle, or begin it.
     pub(crate) fn open(path: &Path, battle_id: Uuid, battle: &Battle) -> Self {
         let mut log = Self {
             file: None,
@@ -117,7 +115,7 @@ impl Log {
         log
     }
 
-    /// Write a line at once. The first time that this does not work is also the last.
+    /// The first time that this does not work is also the last.
     pub(crate) fn write(&mut self, entry: &Entry) {
         if let Some(file) = &mut self.file
             && let Err(error) = write_line(file, entry)
@@ -133,14 +131,11 @@ impl Log {
         ));
     }
 
-    /// Return what the player has to know, only once.
     pub(crate) const fn take_notice(&mut self) -> Option<String> {
         self.notice.take()
     }
 }
 
-/// Add a line to a log that exists. Without one, there is nothing to add it to.
-///
 /// Nobody has to know when this does not work, because they are told of the problem itself.
 pub(crate) fn add_to_existing(path: &Path, entry: &Entry) {
     if path.exists()
@@ -150,7 +145,6 @@ pub(crate) fn add_to_existing(path: &Path, entry: &Entry) {
     }
 }
 
-/// Open a log to add to it, and say whether it is empty.
 fn open_file(path: &Path) -> io::Result<(File, bool)> {
     let mut options = OpenOptions::new();
     let mut file = options.create(true).read(true).append(true).open(path)?;

@@ -10,7 +10,6 @@ use super::battlefield::unit::Unit;
 use super::referee::Referee;
 
 impl Referee<'_> {
-    /// Do what a legal order says.
     pub(super) fn carry_out(&mut self, order: Order) {
         match order {
             Order::Move { unit, path } => {
@@ -44,8 +43,6 @@ impl Referee<'_> {
         }
     }
 
-    /// Take one step after the other, until something is in the way or the unit is dead.
-    ///
     /// Enemies on overwatch look twice at a step through a door: when it opens, and after the step.
     fn walk(&mut self, unit: u32, path: &[Position]) {
         for &step in path {

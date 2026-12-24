@@ -7,7 +7,6 @@ use super::battlefield::Landing;
 use super::referee::Referee;
 use super::terrain_grid::{Building, Obstacle, PendingCollapse};
 
-/// What damage did to one obstacle.
 pub(super) struct Damage {
     obstacle: u32,
     amount: i32,
@@ -15,8 +14,6 @@ pub(super) struct Damage {
 }
 
 impl Referee<'_> {
-    /// Damage every obstacle that is still there and no tougher than `breaks`.
-    ///
     /// Nobody is told of it before `report`.
     pub(super) fn damage(&mut self, obstacles: &[u32], amount: i32, breaks: i32) -> Vec<Damage> {
         let mut damage = Vec::new();
@@ -35,7 +32,6 @@ impl Referee<'_> {
         damage
     }
 
-    /// Record what was damaged, and what follows when something is gone.
     pub(super) fn report(&mut self, damage: Vec<Damage>, by: u32) {
         let is_something_gone = damage.iter().any(|each| each.hp == 0);
         for each in damage {
@@ -51,8 +47,6 @@ impl Referee<'_> {
         }
     }
 
-    /// Break all glass that a shot or a grenade went through, whatever it could still take.
-    ///
     /// All of it takes as much damage as the strongest pane needs.
     pub(super) fn shatter(&mut self, panes: &[u32], by: u32) {
         let there = panes
@@ -75,7 +69,6 @@ impl Referee<'_> {
         }
     }
 
-    /// Bring down what was waiting for the end of this turn.
     pub(super) fn collapse_buildings(&mut self) {
         let is_due = |building: &Building| {
             let pending = building.pending_collapse();
@@ -95,8 +88,6 @@ impl Referee<'_> {
         }
     }
 
-    /// Bring down one building. People on its upper floors fall, and then those who had a floor or
-    /// a roof above them are hurt by it.
     fn collapse(&mut self, building: usize) {
         let Some(collapse) = self.battlefield().collapse(building) else {
             return;
@@ -117,8 +108,6 @@ impl Referee<'_> {
         }
     }
 
-    /// Take health from a unit, unless it is dead already. Once it dies, its enemies forget where it
-    /// was.
     pub(super) fn hurt(&mut self, unit: u32, amount: i32, by: u32) {
         let Some(hp) = self.battlefield().hurt(unit, amount) else {
             return;
@@ -132,8 +121,6 @@ impl Referee<'_> {
         }
     }
 
-    /// End the battle if fewer than two teams have somebody left. Otherwise, work out what each
-    /// team sees without its dead.
     pub(super) fn after_losses(&mut self) {
         let left = self.battle.teams_left();
         if left.len() < 2 {

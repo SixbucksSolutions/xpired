@@ -23,7 +23,6 @@ pub struct Unit {
 }
 
 impl Unit {
-    /// Make a unit as it is before its first turn: unhurt, loaded and without actions.
     pub(super) fn new(setup: UnitSetup) -> Result<Self, BadSetupError> {
         check_unit(&setup)?;
         Ok(Self {
@@ -100,7 +99,6 @@ impl Unit {
         }
     }
 
-    /// Get ready for a turn of its team. Overwatch ends here if nobody came along.
     pub(in crate::battle) const fn start_turn(&mut self, actions: u32) {
         self.actions = actions;
         self.is_on_overwatch = false;
@@ -138,7 +136,7 @@ impl Unit {
         self.thrown += 1;
     }
 
-    /// Lose health, but never more than is left. `Battlefield::hurt` takes away whoever has none.
+    /// `Battlefield::hurt` takes away whoever has none.
     pub(super) fn lose_hp(&mut self, amount: i32) {
         self.hp = (self.hp - amount).max(0);
     }
@@ -187,7 +185,6 @@ impl Fallen {
     }
 }
 
-/// Refuse numbers that make no sense, or that are so large that a sum might not fit.
 fn check_unit(unit: &UnitSetup) -> Result<(), BadSetupError> {
     let weapon = &unit.weapon;
     let chances = -HIGHEST_CHANCE..=HIGHEST_CHANCE;

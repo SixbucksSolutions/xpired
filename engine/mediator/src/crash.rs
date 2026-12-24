@@ -20,8 +20,6 @@ impl fmt::Display for Crash {
 
 impl Error for Crash {}
 
-/// Run a part of the sim engine, and return what it said if it panicked.
-///
 /// The compiler accepts only work that owns whatever it changes. After a panic, nobody can use
 /// something that is half changed, because it is gone.
 pub(crate) fn catch<Answer, Work>(work: Work) -> Result<Answer, Crash>

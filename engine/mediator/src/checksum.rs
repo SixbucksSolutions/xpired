@@ -20,7 +20,6 @@ enum Algo {
     Sha2With256Bits,
 }
 
-/// It is written as 64 hexadecimal digits, in lower case.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(try_from = "String", into = "String")]
 struct Value([u8; 32]);
@@ -73,7 +72,6 @@ impl Checksum {
     }
 }
 
-/// Works out the checksum of something that is still growing.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Hasher(Sha256);
 
@@ -82,7 +80,6 @@ impl Hasher {
         self.0.update(bytes);
     }
 
-    /// Return the checksum of everything so far.
     pub(crate) fn checksum(&self) -> Checksum {
         Checksum {
             algo: Algo::Sha2With256Bits,

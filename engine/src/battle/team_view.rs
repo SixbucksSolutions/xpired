@@ -114,7 +114,6 @@ impl fmt::Debug for TeamView<'_> {
 }
 
 impl<'battle> TeamView<'battle> {
-    /// Pick what a team knows from everything there is.
     pub(super) fn new(
         team: TeamId,
         turn: u32,

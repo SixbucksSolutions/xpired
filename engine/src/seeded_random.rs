@@ -86,7 +86,6 @@ pub struct SeededRandom {
     numbers: array::IntoIter<u32, 16>,
     /// The counter has 32 bits, so there is room here for the end of it.
     next_block: u64,
-    /// What a test wants to come up next.
     #[cfg(feature = "loaded-dice")]
     loaded: Option<VecDeque<i32>>,
 }

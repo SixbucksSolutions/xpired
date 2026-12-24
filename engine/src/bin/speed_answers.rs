@@ -25,29 +25,31 @@ use xpired_engine::seed::Seed;
 #[derive(Deserialize)]
 #[serde(tag = "ask", rename_all = "snake_case", deny_unknown_fields)]
 enum Question {
-    /// Set up the battle for a seed.
-    Map { seed: Seed },
+    Map {
+        seed: Seed,
+    },
     /// Start a battle and let bots play it to its end.
-    Play { recording: String },
-    /// Read a recording and run it again.
-    Replay { recording: String },
+    Play {
+        recording: String,
+    },
+    Replay {
+        recording: String,
+    },
     /// Give the recorded orders again, and list after each one what can be done next.
-    Orders { recording: String },
+    Orders {
+        recording: String,
+    },
     /// Read a saved battle, run it again and list what can be done next.
-    Load { recording: String },
+    Load {
+        recording: String,
+    },
 }
 
 #[derive(Serialize)]
 #[serde(untagged)]
 enum Answer {
-    /// How long everything took, and the recording that came out.
-    Measured {
-        times: Times,
-        recording: String,
-    },
-    Failed {
-        error: String,
-    },
+    Measured { times: Times, recording: String },
+    Failed { error: String },
 }
 
 /// How many nanoseconds each kind of work took, every time it was done.

@@ -57,7 +57,6 @@ pub struct Plan {
     pub buildings: Vec<Building>,
 }
 
-/// Where an obstacle is.
 enum Stand {
     On(Vec<Position>),
     Between(Edge),
@@ -156,9 +155,6 @@ pub fn tiles_marked(marks: &Drawing, mark: char) -> impl Iterator<Item = Square>
     })
 }
 
-// Tiles
-
-/// How the surface of a tile runs.
 #[derive(Clone, Copy)]
 struct Surface {
     height: i32,
@@ -200,7 +196,6 @@ fn ground_tiles(ground: &Drawing, relief: &Drawing) -> Result<Vec<Tile>, Generat
     Ok(tiles)
 }
 
-/// List the tiles of a building above its ground floor, with those of its roof.
 fn tiles_above(building: &Building) -> Result<Vec<Tile>, GeneratorError> {
     let mut tiles = Vec::new();
     for (level, letters) in roofs(building) {
@@ -237,7 +232,6 @@ fn wrong((x, y): Square, what: &str, why: &str) -> GeneratorError {
     GeneratorError::new(format!("The {what} at {x}, {y} {why}."))
 }
 
-/// Return how high level ground with this letter is, or None when it is no such letter.
 fn height_of(letter: char) -> Option<i32> {
     match letter {
         LEVEL => Some(0),
@@ -247,8 +241,6 @@ fn height_of(letter: char) -> Option<i32> {
     }
 }
 
-/// Work out the surface of a tile that is not a stair.
-///
 /// Arrows in a row share the way up between the level tiles at both ends.
 fn surface(relief: &Drawing, tile: Square) -> Result<Surface, GeneratorError> {
     let letter = relief.get(tile.0, tile.1);
@@ -273,7 +265,6 @@ fn surface(relief: &Drawing, tile: Square) -> Result<Surface, GeneratorError> {
     })
 }
 
-/// Return the number of the direction of an arrow in `DIRECTIONS`, and the direction itself.
 fn direction(arrow: char) -> Option<(usize, (i32, i32))> {
     let way = direction_of(arrow)?;
     let number = DIRECTIONS.into_iter().position(|other| other == way)?;
@@ -324,9 +315,6 @@ fn stair(letters: &Drawing, relief: &Drawing, tile: Square) -> Result<Surface, G
     })
 }
 
-// Ladders and stairs
-
-/// Lead every upper stair to the floor above.
 fn lead_stairs_up(data: &Game, tiles: &[Tile]) -> Result<Vec<Link>, GeneratorError> {
     let mut links = Vec::new();
     let find = |at: Position| tiles.iter().find(|tile| tile.at == at);
@@ -393,8 +381,6 @@ fn lean_ladder(foot: Position, roof: &BTreeSet<Position>) -> Result<Link, Genera
         cost,
     })
 }
-
-// Obstacles
 
 impl Stand {
     const fn edge(&self) -> Option<Edge> {
@@ -463,7 +449,6 @@ fn read_marks<'data>(
     Ok(found)
 }
 
-/// Return an error unless a joint is between two tiles with the same thing on them.
 fn check_joint(data: &Game, marks: &Drawing, (column, row): Square) -> Result<(), GeneratorError> {
     // An edge between tiles above each other is in an odd column.
     let (across, down) = (i32::from(is_odd(row)), i32::from(is_odd(column)));
@@ -500,8 +485,6 @@ fn joined_to(marks: &Drawing, first: Square) -> BTreeSet<(i32, Square)> {
     found
 }
 
-/// Put a low wall around flat roofs, except where there is a wall or where stairs come up.
-///
 /// The roofs are in the order of their positions, and each one's sides in that of `DIRECTIONS`.
 fn parapets(
     roof: &BTreeSet<Position>,
@@ -580,8 +563,6 @@ fn tiles_at(obstacle: &ObstacleData) -> Vec<Position> {
     )
 }
 
-// Buildings
-
 /// List every place under the roof of a building, even where a floor has a hole.
 fn places_indoors(building: &Building) -> Vec<Position> {
     roofs(building)
@@ -642,7 +623,6 @@ fn structures(
                     .enumerate()
                     .filter_map(|(number, link)| own.contains(&link.b).then_some(number))
                     .collect(),
-                // It comes down when more than half of them are gone.
                 needs: if supports.len() >= FEWEST_SUPPORTS {
                     supports.len().div_ceil(2)
                 } else {
@@ -654,10 +634,7 @@ fn structures(
         .collect()
 }
 
-/// Say whether part of a building carries it: a wall that only an explosion breaks, also a low one,
-/// a window, or something as tough on a tile that is as high as a wall, such as a pillar.
-///
-/// Only the ground floor counts, because everything above it stands on that. A door never does.
+/// Only the ground floor counts, because everything above it stands on that.
 fn is_support(obstacle: &ObstacleData) -> bool {
     let lowest = if obstacle.edge.is_none() { HIGH } else { LOW };
     obstacle.starts_open.is_none()

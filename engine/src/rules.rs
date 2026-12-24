@@ -100,7 +100,6 @@ pub struct Rules {
     pub rubble_toughness: i32,
 }
 
-/// Say what is wrong with a set of rules that makes no sense or has huge numbers.
 pub(crate) fn check_rules(rules: &Rules) -> Result<(), BadMapError> {
     for (name, value, highest) in [
         ("version", rules.version, u32::MAX),

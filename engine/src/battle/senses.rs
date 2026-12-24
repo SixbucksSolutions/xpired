@@ -7,7 +7,6 @@ use super::battlefield::unit::Unit;
 use super::referee::Referee;
 
 impl Referee<'_> {
-    /// Work out what every team sees now, and tell it what changed.
     pub(super) fn refresh_sight(&mut self) {
         for team in self.battle.teams() {
             let now = self.battlefield().seen_by(team);
@@ -51,7 +50,6 @@ impl Referee<'_> {
         }
     }
 
-    /// Tell the enemies where a unit is, if they do not see it.
     pub(super) fn reveal(&mut self, unit: u32) {
         let Some(at) = self.battle.unit(unit).map(Unit::position) else {
             return;
@@ -65,14 +63,12 @@ impl Referee<'_> {
         }
     }
 
-    /// List the teams that fight against the team of a unit.
     pub(super) fn enemies_of(&self, unit: u32) -> Vec<TeamId> {
         let team = self.battle.team_of(unit);
         let enemies = team.map(|team| self.battle.state.battlefield.enemies_of(team));
         enemies.into_iter().flatten().collect()
     }
 
-    /// Write down an event, and what each team learns from it.
     pub(super) fn record(&mut self, event: Event) {
         for team in self.battle.teams() {
             if let Some(known) = self.as_known_to(team, &event) {
@@ -83,7 +79,6 @@ impl Referee<'_> {
         self.battle.state.event_count += 1;
     }
 
-    /// Return what a team learns from an event, or None if it learns nothing.
     fn as_known_to(&self, me: TeamId, event: &Event) -> Option<Event> {
         // Orders and what a team sees are its own business.
         if let Event::OrderGiven { team, .. }
@@ -129,7 +124,6 @@ impl Referee<'_> {
         Some(learned)
     }
 
-    /// Say whether a team can tell who a unit is.
     fn knows(&self, team: TeamId, unit: u32) -> bool {
         self.battle.team_of(unit) == Some(team) || self.battle.known(team).spotted().contains(&unit)
     }
@@ -146,7 +140,6 @@ impl Referee<'_> {
         numbers
     }
 
-    /// Describe an enemy as it is when a team spots it.
     fn sighting(&self, team: TeamId, enemy: &Unit) -> Event {
         let mut setup = enemy.setup().clone();
         setup.position = enemy.position();
@@ -160,7 +153,6 @@ impl Referee<'_> {
     }
 }
 
-/// Describe the start of a battle for a team.
 fn briefing(team: TeamId, setup: &BattleSetup) -> Event {
     let units = setup.units.iter().filter(|unit| unit.team == team);
     Event::TeamBriefed(Box::new(TeamBriefing {

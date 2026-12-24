@@ -88,8 +88,6 @@ pub fn danger_zone(grid: &TerrainGrid, center: Position, grenade: &Grenade) -> V
     }
 }
 
-/// List the tiles close enough to an explosion, and less than `blast_height` above or below it, on
-/// any level.
 fn in_reach(grid: &TerrainGrid, center: Position, limit: u32) -> impl Iterator<Item = &Spot> {
     let reach_up = grid.rules().blast_height;
     let height = grid.spot(center).map(Spot::middle);

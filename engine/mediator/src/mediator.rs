@@ -197,7 +197,6 @@ impl SimMediator {
         self.begin(started.map_err(start_failed)??, players)
     }
 
-    /// Give a new battle its ID, its folder and its first save.
     fn begin(&mut self, started: (Battle, Progress), players: Players) -> Result<Opened, Problem> {
         check_players(&started.0, &players)?;
         let id = Uuid::new_v4();
@@ -440,7 +439,6 @@ impl SimMediator {
         self.folder.join(id.to_string())
     }
 
-    /// Find an open battle for a team that a person plays.
     fn find(&mut self, id: Uuid, team: TeamId) -> Result<&mut OpenBattle, Problem> {
         let open = self.open.get_mut(&id).ok_or_else(not_open)?;
         if open.is_for_person(team) {
@@ -455,7 +453,6 @@ impl SimMediator {
         fs::read(self.folder_of(id).join(SAVE)).map_err(|error| cannot_read(&error))
     }
 
-    /// Return the battle of a save as it was after some of its orders, or after all of them.
     fn replay_save(&self, id: Uuid, orders: Option<usize>) -> Result<(Battle, Progress), Problem> {
         let loaded = self.read(id).and_then(|bytes| {
             let save = check_file(&bytes)?;
@@ -477,14 +474,12 @@ impl SimMediator {
     }
 }
 
-/// Return the battle that a folder belongs to, if it is one of ours.
 fn battle_in(folder: &Path) -> Option<Uuid> {
     let name = folder.file_name()?.to_str()?;
     let id = Uuid::try_parse(name).ok()?;
     (id.to_string() == name).then_some(id)
 }
 
-/// Refuse a save that somebody has put into the folder of another battle.
 fn check_id(id: Uuid, label: &Label) -> Result<(), Problem> {
     if label.battle_id == id {
         Ok(())
@@ -522,7 +517,7 @@ where
     Problem::new(ProblemKind::Crash, START_FAILED).with_detail(detail)
 }
 
-/// Say why a battle does not go on. A crash gets the message that fits to what the player did.
+/// A crash gets the message that fits to what the player did.
 fn problem_with(stop: Stop, crash_message: &str) -> Problem {
     match stop {
         Stop::Refused(why) => Problem::new(ProblemKind::Refused, why),
