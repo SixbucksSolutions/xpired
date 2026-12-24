@@ -1,7 +1,16 @@
+/**
+ * How high the ground is at any place, and the lines where its height changes.
+ *
+ * A slope is one even plane. It is `low` high on one side and `rise` higher on the opposite one,
+ * which is where `up` points. Its middle is half of the rise higher, and that is how high somebody
+ * on it stands.
+ */
+
 import type { MapData, Position, Rules } from "./events.ts";
 import { COLORS, TILE } from "./paint.ts";
 import { HEIGHT, RISE, UP, tileAt, tilesOn } from "./tiles.ts";
 
+/** The order counts: `up` in a tile is the index in this list. */
 const WAYS_UP = [
   { name: "north", dx: 0, dy: -1 },
   { name: "east", dx: 1, dy: 0 },
@@ -9,9 +18,14 @@ const WAYS_UP = [
   { name: "west", dx: -1, dy: 0 },
 ] as const;
 
+/**
+ * An edge where the two tiles are not equally high. Axis 0 is the west side of `tile`, and axis 1
+ * its north side.
+ */
 export interface Step {
   readonly tile: Position;
   readonly axis: 0 | 1;
+  /** How much higher this tile is than the one across the edge. Below 0, it is the lower one. */
   readonly rise: number;
 }
 
@@ -30,6 +44,15 @@ export function slopeAt(map: MapData, position: Position): Slope | undefined {
   return { low: tile[HEIGHT], rise: tile[RISE], up };
 }
 
+/**
+ * Returns how high a tile is at one of its sides or corners, or null where there is no tile. `dx`
+ * and `dy` say which one: [1, 0] is the middle of the east side, [-1, -1] is the northwest corner,
+ * and [0, 0] is the middle of the tile.
+ *
+ * Take a slope that is 0 high in the west and 4 in the east. Toward the east, the bracket is 1 + 1,
+ * so the height is 0 + 2 * 2 = 4. In the middle it is 2, and toward the west 0. Toward the north it
+ * is 2 again, because that is across the slope.
+ */
 export function heightToward(map: MapData, tile: Position, dx: number, dy: number): number | null {
   const slope = slopeAt(map, tile);
   if (slope === undefined) {
@@ -53,6 +76,11 @@ export function describeHeight(map: MapData, tile: Position): string {
   return `Height ${height < 0 ? "−" : ""}${Math.abs(height)}${slope}`;
 }
 
+/**
+ * Each tile looks only west and north. Its east side is the west side of the next tile, which would
+ * find the same step again. Heights are compared in the middle of a side, and that goes for all of
+ * it.
+ */
 export function stepsOn(map: MapData, level: number): readonly Step[] {
   const steps: Step[] = [];
   for (const tile of tilesOn(map, level)) {
@@ -75,6 +103,7 @@ function drawStep(
   rules: Rules,
 ): void {
   const [left, top] = [x * TILE, y * TILE];
+  // Nobody can climb a cliff. It gets a thick line with five ticks that point to its low side.
   const cliff = Math.abs(rise) > rules.highest_step;
   context.lineWidth = cliff ? 3 : 1;
   context.beginPath();

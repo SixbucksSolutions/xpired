@@ -10,6 +10,7 @@ export interface Turn {
   readonly state: BattleState;
   readonly choices: UnitChoices;
   readonly throwing: boolean;
+  /** Whether any soldier has actions left. If not, the button that ends the turn stands out. */
   readonly unfinished: boolean;
 }
 
@@ -48,6 +49,11 @@ export function showEnd(bar: HTMLElement, ending: BattleEnded): void {
   showNote(bar, `${describeEnd(ending)}. Turn off Fog of war to see what you missed.`);
 }
 
+/**
+ * Returns what a click on the button does, or null when the order is not allowed now, which makes
+ * the button gray. `order && f` is `f` when there is an order, and otherwise `order` itself, which
+ * is null.
+ */
 function simple(type: SimpleOrder, choices: UnitChoices, controls: Controls): (() => void) | null {
   const order = simpleOrder(choices, type);
   return (
@@ -58,6 +64,10 @@ function simple(type: SimpleOrder, choices: UnitChoices, controls: Controls): ((
   );
 }
 
+/**
+ * Fills the bar below the map with a button for each order. Moves have none, because they need a
+ * click on the map.
+ */
 export function showOrders(bar: HTMLElement, turn: Turn, controls: Controls): void {
   const { state, choices, throwing, unfinished } = turn;
   const { unit, actions, ammo, grenades } = choices;
@@ -106,6 +116,10 @@ export function showOrders(bar: HTMLElement, turn: Turn, controls: Controls): vo
       controls.give({ type: "use_door", unit, door });
     }),
   );
+  /*
+   * Doors that something blocks get a gray button that says so. Without actions, no door can be
+   * used anyway, and that would be the wrong reason.
+   */
   const held = choices.actions > 0 ? heldDoors(state, position, choices.doors) : [];
   const heldButtons = held.map((door) => doorButton(door, "", ", something is in its way", null));
   const end = button("End turn (E)", "", () => {

@@ -5,6 +5,10 @@ import { TERRAIN, tileAt, tilesOn } from "./tiles.ts";
 
 const STAIRS = "/";
 
+/**
+ * Where the lines across some stairs are, in tiles from the middle toward the top. `NARROW` is how
+ * wide stairs are at the bottom, in tiles, and `WIDER` is what they gain up to the top.
+ */
 const TREADS = [-0.4, -0.2, 0, 0.2, 0.4] as const;
 
 const NARROW = 0.4;
@@ -15,6 +19,7 @@ function ordinal(number: number): string {
   return `${number}${endings[number] ?? "th"}`;
 }
 
+/** The highest level of a map has nothing but roofs. */
 export function floorNames(map: MapData): readonly string[] {
   const top = Math.max(0, ...map.tiles.map((tile) => tile[2]));
   return Array.from({ length: top + 1 }, (_value, level) => {
@@ -32,6 +37,10 @@ export function drawStairs(context: CanvasRenderingContext2D, map: MapData, leve
     const up = slopeAt(map, tile)?.up;
     if (up !== undefined && tileAt(map, tile)?.[TERRAIN] === STAIRS) {
       const [x, y] = center(tile);
+      /*
+       * [dx, dy] points up the stairs, and [dy, dx] across them. So the same lines of code draw
+       * stairs in all four directions.
+       */
       const { dx, dy } = up;
       context.lineWidth = 2;
       context.beginPath();

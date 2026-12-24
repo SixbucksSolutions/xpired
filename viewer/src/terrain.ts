@@ -11,6 +11,7 @@ import { TERRAIN, tileAt, tilesOn } from "./tiles.ts";
 import { WEST_EDGE, drawWall, swingOf } from "./walls.ts";
 import { buildingAt, describeCover, describeToughness } from "./words.ts";
 
+/** Whoever points this close to a wall, in tiles, means the wall and not the tile beside it. */
 const NEAR_WALL = 0.2;
 
 function tintSight(context: CanvasRenderingContext2D, { map, state }: Scene, tile: Position): void {
@@ -21,6 +22,10 @@ function tintSight(context: CanvasRenderingContext2D, { map, state }: Scene, til
   }
 }
 
+/**
+ * Adds lines and dots to some kinds of ground: crops, pavement, mud, deep snow, water, creek and
+ * ford, in this order. `src/xpired/drawing.py` says what every letter means.
+ */
 function drawTexture(context: CanvasRenderingContext2D, [x, y]: Position, ground: string): void {
   const [left, top] = [x * TILE, y * TILE];
   context.fillStyle = "rgb(255 255 255 / 7%)";
@@ -78,6 +83,10 @@ export function drawTiles(context: CanvasRenderingContext2D, scene: Scene, level
     }
     context.strokeStyle = COLORS.grid;
     context.lineWidth = 1;
+    /*
+     * A line is painted half to each side of its place. Moved inward by half its width, it stays
+     * inside its own tile.
+     */
     context.strokeRect(x * TILE + 0.5, y * TILE + 0.5, TILE - 1, TILE - 1);
   }
   if (heights) {
@@ -88,6 +97,7 @@ export function drawTiles(context: CanvasRenderingContext2D, scene: Scene, level
   drawRelief(context, map, level, state.rules);
 }
 
+/** Darkens what the side does not see now, and even more what it has never seen. */
 export function drawFog(context: CanvasRenderingContext2D, scene: Scene, level: number): void {
   const { map, state, perspective } = scene;
   if (perspective === "everything") {
@@ -130,8 +140,17 @@ function has(tiles: readonly Position[], wanted: Position): boolean {
 
 type Box = readonly [left: number, top: number, width: number, height: number];
 
+/** A place on the map in tiles, with a fraction: [2.5, 3.5] is the middle of the tile [2, 3]. */
 export type Point = readonly [x: number, y: number];
 
+/**
+ * An obstacle such as a truck stands on several tiles, and each is drawn as a block a bit smaller
+ * than its tile. This returns the boxes that join these blocks into one shape, in map pixels.
+ *
+ * Each tile gets a bridge from its middle to the middle of the next one in the east, and the same
+ * to the south. Four tiles in a square still leave a hole where they all meet, and the third box
+ * closes it.
+ */
 export function gapsBetween(tiles: readonly Position[], size: number): readonly Box[] {
   return tiles.flatMap((tile) => {
     const [column, row, level] = tile;
@@ -166,6 +185,10 @@ function drawBlock(context: CanvasRenderingContext2D, { data }: Obstacle): void 
       context.roundRect(x - half, y - half, half * 2, half * 2, 3);
     }
   }
+  /*
+   * All parts go into one shape, which is filled once. Filled one by one, the parts of something
+   * half transparent would show where they overlap.
+   */
   for (const box of gapsBetween(data.tiles, half * 2)) {
     context.rect(...box);
   }
@@ -189,6 +212,10 @@ export function terrainOf(map: MapData, tile: Position): string {
   return terrain.cost > 0 ? `${name}, slow to cross` : name;
 }
 
+/**
+ * Whether a place is on an obstacle, or near enough to one on an edge: `across` is how far it is
+ * from the line of the edge, and `along` how far from its start. `walls.ts` says what an edge is.
+ */
 function isAt({ edge, tiles }: ObstacleData, [x, y]: Point, level: number): boolean {
   if (edge === null) {
     return has(tiles, [Math.floor(x), Math.floor(y), level]);
@@ -212,6 +239,7 @@ function describeSwing({ data, isOpen }: Obstacle): readonly string[] {
 
 export function nameOf(state: BattleState, point: Point, level: number): string {
   const found = [...state.obstacles.values()].filter(({ data }) => isAt(data, point, level));
+  // A wall counts before something that stands on the tile beside it.
   const obstacle = found.find(({ data: { edge } }) => edge !== null) ?? found[0];
   if (obstacle === undefined) {
     return "";
@@ -249,6 +277,10 @@ export function drawObstacles(
 ): void {
   for (const obstacle of state.obstacles.values()) {
     const { edge, tiles, hp } = obstacle.data;
+    /*
+     * The more damage an obstacle has, the more transparent it is. `hp` is what it started with,
+     * and is 0 for what nothing can break, such as a boulder.
+     */
     context.globalAlpha = hp === 0 ? 1 : 0.45 + (0.55 * obstacle.hp) / hp;
     if (edge !== null && edge[2] === level) {
       drawWall(context, obstacle, edge, state.rules);
