@@ -7,6 +7,38 @@
 This is for the architect who takes #79. The card says what Terry wants. Here is only what it does not say. Everything else is in
 [AGENTS.md](../AGENTS.md) and [handoff.md](handoff.md). Delete this file when #79 is done.
 
+## Where the meeting stands
+
+**The meeting began on December 24, 2026, and is not over.** The host was restarted in the middle of it. What was said is on the board, and
+this is what the board does not say.
+
+**How it goes.** Terry, Mara and the architect talk about one card at a time: "TechDebt Discussion: ...", #105 to #130 and #134. They are
+children of #79 and block it. A topic is closed only when all three have said that they are satisfied. Terry: "Do do not exit this meeting
+without everyone agreeing they are satisfied".
+
+- Closed: #105, #106, #107, #109, #111, #119 and #134.
+- **Next: #108.** Mara and the architect are satisfied with it, and Terry has not answered yet. After it come the others by their numbers.
+- Mara's opinion on each open card is in a comment there. She is not satisfied yet with #112, #117 and #125.
+- After the last card comes an open discussion, in which everybody can bring up what is missing. Then the architect asks all three once more.
+- Terry finds long lists overwhelming. So: one topic, a few sentences, what speaks against it, one question.
+
+**Who talks to whom.** Terry cannot talk to Mara and the architect in one place. The architect passes on every message of Terry and Mara
+word for word, in both directions. Mara runs at Opus/xhigh. Only the architect writes on the board.
+
+**When a topic is closed,** the outcome goes into a comment, and the card to Ready For Review. The board lets a card get there only from In
+Progress. The work gets a card of its own:
+
+| Lane | Cards |
+| --- | --- |
+| Ready For Work, for this sprint | #131 (a team is told what it has sensed), #135 (one battle at most) |
+| Backlog, for later | #132 (Python only as the witness), #133 (places as JSON), #136 (cut over to Unreal) |
+
+**The largest decision so far:** Unreal Engine 5 takes the place of the web page as soon as possible. The page gets no new features and no
+cleaning up. #74 is much smaller now, and says so.
+
+**Still true:** nobody changes code before the meeting is over and Terry has given the word. `nproc` has to say 32 before the building
+starts. The row for that size is missing in AGENTS.md: 2xl, m9g.8xlarge, 32 processors, 128 GB, says the keeper.
+
 ## What Terry wants
 
 **A focused sprint for tech debt and nothing else.** It has two halves:
@@ -65,6 +97,8 @@ These are still open:
 Cards in Backlog that are tech debt too: #94 to #98 and #101 to #103. You MAY propose any of them. Terry decides whether it starts.
 
 ## What I would propose
+
+**The meeting has overtaken this part.** The cards count, and this stays only until the meeting is over.
 
 These are opinions of the architect before you, who read every comment and most of the code on December 24. Read them last.
 

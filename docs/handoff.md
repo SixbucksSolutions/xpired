@@ -11,14 +11,15 @@ Delete what is done or has moved to a better place, and the whole file when noth
 
 - The sim engine in Rust makes every map, plays by every rule and has the bots. The `SimMediator` runs the
   turns, saves, loads and writes logs. The browser game still runs on Python.
-- **Next is tech debt (#79),** and then planning (#80). They wait in Ready For Work, and nothing starts until Terry says so.
+- **Tech debt (#79) is in progress:** the meeting about it has begun and is not over. Planning (#80) comes after it.
 - **#79 has [a handoff of its own](handoff-0079.md).** Read that one before you begin.
 - **#78 and #102 are done,** and Terry approved both on December 24. All comments and all engineering documents are written for
   [an intern](../WRITING.md#the-intern) now. [rules.md](rules.md) got 12 rules that were only in the code before, and #102 lists them.
 - **Cards in Backlog that came out of that:** three small mistakes (#94, #95, #96), questions about rules and numbers (#97 to #100),
   odd spots in the code (#101), and a package for standard algorithms (#103). Terry said on December 24 that nobody needs to start
   one of them now.
-- Terry's favorite for the planning is moving the browser game to Rust (#74).
+- **Unreal Engine 5 takes the place of the web page as soon as possible** (#134, #136). The page gets no new features. #74 is much smaller
+  now, and the first step is the test with Unreal (#21).
 - [How Xpired is built](architecture.md#how-it-is-tested) says what the tests are for. The programs that make
   mistakes on purpose, in hundreds of copies, are on #77.
 - #74 needs an Adapter, and probably a little more: the browser asks for all events once a battle is over, and
@@ -38,7 +39,7 @@ Delete what is done or has moved to a better place, and the whole file when noth
 - Terry allowed up to 16 agents at a time and two levels deep for #78, with 8 processors. [AGENTS.md](../AGENTS.md) says 8 and one level, so
   ask again.
 - Mara is our team's L7 principal, and gives a second opinion. She runs at Opus/xhigh, in a session of her own that Terry asks for. A new one starts with
-  [her last notes](<L7-L8 Review/L7 - 2026-12-23.md>), and ends by writing new ones there with the day in the
+  [her last notes](<L7-L8 Review/L7 - 2026-12-24.md>), and ends by writing new ones there with the day in the
   name. Ask her without giving your own answer first, and settle a disagreement with her before you write
   anything down.
 - For the review, Terry treated the sim engine in Python as frozen: it changes only for a mistake that we can
