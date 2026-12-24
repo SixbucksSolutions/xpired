@@ -71,6 +71,7 @@ ORDERS: dict[type[Order], str] = {
     UseDoor: "a door",
 }
 
+# Every kind of event.
 _EVENTS: dict[type[Event], str] = {
     BattleStarted: "The battle started",
     TeamBriefed: "A side learned how the battle starts",
@@ -95,6 +96,7 @@ _EVENTS: dict[type[Event], str] = {
     Reloaded: "A unit reloaded",
     BattleEnded: "A battle ended",
 }
+# Events that leave out who did it when a side did not see that.
 _NAMELESS: dict[type[Event], str] = {
     UnitRevealed: "Somebody unknown was revealed",
     ShotFired: "Somebody unknown fired",
@@ -103,6 +105,7 @@ _NAMELESS: dict[type[Event], str] = {
     DoorBlocked: "Somebody unknown was held up by a door",
     UnitKilled: "Somebody unknown killed a unit",
 }
+# Events that a side does not learn of at all when it did not see them.
 _HIDDEN: dict[type[Event], str] = {
     UnitMoved: "An enemy moved unseen",
     UnitDamaged: "An enemy was hurt unseen",
@@ -120,6 +123,8 @@ _CAUSES = (
     "a falling roof",
 )
 
+# Part of what the sim engine says when it refuses an order, and what that means. Three more reasons
+# share one message, and `count_refusal` tells them apart by looking at the unit.
 _REFUSALS = {
     "has no actions left": "the unit had no actions left",
     "actions to fire": "the unit had too few actions to fire",
@@ -290,19 +295,39 @@ _NAMES = (
     "Refused to say what a throw would do",
 )
 
+# How often each of these came up. `compare_fights.py` fails when one stays at 0. That once showed
+# that no door had ever been closed.
 COVERED = dict.fromkeys(_NAMES, 0)
 
 
 def count(name: str, times: int = 1) -> None:
+    """Count something that is in the list. Anything else is a spelling mistake, and a `KeyError`.
+
+    `times` is often a comparison. `True` counts as 1, and `False` as 0.
+    """
     COVERED[name] += times
 
 
 class CountingBattle(Battle):
+    """A battle that goes exactly like any other, and counts what happens in it.
+
+    Two sim engines that agree prove nothing about a rule that never came up, so we have to know
+    what did. The sim engine itself should not have to count anything only for a test. So this class
+    takes its place: whoever calls `_throw` gets the one here. It looks at the battle, lets
+    `super()` do the real work, and looks again. Some things can only be seen before, such as a wall
+    that is about to break.
+
+    Nothing here may change the battle or roll the dice. The names with an underscore belong to
+    `Battle`. When one changes there, `@override` makes the type checker complain here.
+    """
+
     @override
     def __init__(self, setup: BattleStarted) -> None:
         self._order: Order | None = None
         self._cause = ""
         self._used: dict[int, int] = {}
+        # This already records events, and so it calls `_record` below, which needs the three lines
+        # above.
         super().__init__(setup)
         for field in fields(Rules):
             other = getattr(setup.rules, field.name) != getattr(RULES, field.name)
@@ -404,6 +429,8 @@ class CountingBattle(Battle):
 
     @override
     def _refresh_sight(self) -> None:
+        # Every step ends here, while the map is still as it was during the step. `self.sight` is
+        # even older: `super()` is about to work out what the teams see now.
         event = self.events[-1]
         if isinstance(event, UnitMoved) and isinstance(self._order, Move):
             unit = self.units[event.unit]
@@ -413,6 +440,7 @@ class CountingBattle(Battle):
         super()._refresh_sight()
 
     def _count_steps(self, start: Position, moves: Iterable[UnitMoved]) -> None:
+        """Count the steps of a move that is over, when all of its doors are open."""
         grid, here = self.map, start
         for event in moves:
             to, before = event.to, here
@@ -429,6 +457,8 @@ class CountingBattle(Battle):
                 kinds = {grid.obstacles[each].kind for each in (barrier.owners if barrier else ())}
                 count("A step went over an obstacle", bool(kinds - {"rubble"}))
                 count("A step went over rubble", "rubble" in kinds)
+                # `steps` says how much higher the tile to the east or south of an edge is. On the way
+                # north or west, `dx + dy` is -1, which turns that around.
                 step = grid.steps.get(edge, 0) * (dx + dy)
                 count("A step went up a ledge", step > 0)
                 count("A step went down a ledge", step < 0)
@@ -483,6 +513,7 @@ class CountingBattle(Battle):
         count("The shooter leaned out", odds.start != unit.position)
         count("The target leaned out", odds.end != target.position)
         lines = grid.sight.sight_lines(unit.position, target.position)
+        # `sight_lines` has the line without leaning first, if that one is open.
         count("The first line was not the best one", (odds.start, odds.end) != lines[0])
         view = grid.sight.visible_from(unit.position, unit.setup.sight)
         count("Only a teammate saw the target", target.position not in view)
@@ -559,6 +590,7 @@ class CountingBattle(Battle):
         count("A grenade flew on a line" if lines else "A grenade flew in an arc over something")
         panes = [sight.shattered_by(*line) for line in lines]
         used = glass_in_the_way(grid, start, at)
+        # There is glass on the first line, but the way that the grenade takes has none.
         around = bool(panes and panes[0] and not used)
         count("A grenade took another way around glass", around)
         if used:
@@ -646,6 +678,7 @@ class CountingBattle(Battle):
     @override
     def _fall(self, falling: list[tuple[Unit, int]], by: Unit) -> None:
         before = {unit.id: (unit.position, unit.hp) for unit, _ in falling}
+        # The falling roof goes on to hurt people after the falls, so its cause has to come back.
         cause, self._cause = self._cause, "a fall"
         super()._fall(falling, by)
         self._cause = cause
@@ -672,6 +705,7 @@ class CountingBattle(Battle):
 
 
 def _meet(edge: Edge, other: Edge) -> bool:
+    """Say whether two edges have a corner in common."""
 
     def corners(edge: Edge) -> set[tuple[int, int, int]]:
         x, y, level, axis = edge
@@ -693,6 +727,8 @@ def count_refusal(battle: Battle, order: Order, message: str) -> None:
     elif unit.side != battle.active:
         count("Refused because it was the other side's turn")
     else:
+        # A message without any of these parts stops the comparison, so that a new reason gets a
+        # name.
         part, reason = next(each for each in _REFUSALS.items() if each[0] in message)
         count(f"Refused because {reason}")
         details = {

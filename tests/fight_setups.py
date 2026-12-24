@@ -43,6 +43,7 @@ from xpired.rules import RULES, Rules, check_rules
 from xpired.scenario import new_battle
 from xpired.weapons import AUTOCANNON, FRAG, RIFLE, SHARD_GUN, SHOTGUN, SNIPER_RIFLE
 
+# In a small random battle, both sides together.
 MOST_UNITS = 8
 
 _GROUNDS = (GRASS, INDOORS, MUD, WATER, ROOF, STEEP_ROOF)
@@ -50,6 +51,7 @@ _WEAPONS = (AUTOCANNON, RIFLE, SHARD_GUN, SHOTGUN, SNIPER_RIFLE)
 
 
 def any_rules(dice: Dice) -> Rules:
+    """Change every number. A sim engine that ignores the saved ones would pass otherwise."""
     lowest, low_cover = dice.roll(0, 20), dice.roll(1, 30)
     easy_step, eye_height = dice.roll(0, 3), dice.roll(3, 9)
     rules = Rules(
@@ -99,7 +101,9 @@ def any_weapon(dice: Dice) -> Weapon:
         damage_low=damage,
         damage_high=damage + dice.roll(0, 4),
         critical=pick(dice, (0, 10, 50, 100)),
+        # Without any ammunition, a weapon is of no use and cannot be loaded either.
         clip=dice.roll(0, 4),
+        # Sometimes this is more than a unit ever has.
         actions=pick(dice, (1, 1, 1, 2, 2, 3)),
         reach=pick(dice, (0, 0, 6, 12, 20)),
         cover_damage=dice.roll(1, 9),
@@ -134,6 +138,7 @@ def _with_other_numbers(dice: Dice, setup: UnitSetup) -> UnitSetup:
 
 
 def generated_setups(seed: int) -> Iterator[tuple[str, BattleStarted]]:
+    """Return the battle for a seed as it is, and two on other land, with other people and rules."""
     dice = Dice(seed, "map")
     usual = new_battle(seed)
     yield "as it is", usual
@@ -162,6 +167,7 @@ def generated_setups(seed: int) -> Iterator[tuple[str, BattleStarted]]:
 
 
 def _closer_together(dice: Dice, data: MapData, units: Sequence[UnitSetup]) -> list[UnitSetup]:
+    """Move everybody to somewhere around one place, because battles start with a long walk."""
     grid = BattleMap(data)
     tiles = [tile for tile in sorted(grid.floors) if grid.standable(tile)]
     x, y, _ = pick(dice, tiles)
@@ -171,6 +177,12 @@ def _closer_together(dice: Dice, data: MapData, units: Sequence[UnitSetup]) -> l
 
 
 class _Site:
+    """A small random map while it is being made: land, houses, and then more things here and there.
+
+    What it makes only has to be allowed. It may make no sense, such as a house that nobody can
+    enter, or two walls on the same edge. Both sim engines have to play on that too.
+    """
+
     def __init__(self, dice: Dice) -> None:
         self.dice = dice
         self.width, self.height = dice.roll(6, 9), dice.roll(6, 9)
@@ -183,6 +195,7 @@ class _Site:
         self._lay_ground()
 
     def _lay_ground(self) -> None:
+        """Put three square patches of another height on the land, or leave all of it level."""
         dice = self.dice
         flat = chance(dice, 40)
         patches = [
@@ -216,6 +229,7 @@ class _Site:
             sides = [tile for tile in (Position(x, y, level), before) if tile in self.tiles]
             swings_into = pick(dice, sides) if sides else None
         hp = kind.hp if chance(dice, 50) or not kind.hp else dice.roll(1, 12)
+        # Hardly anything that shots break carries a building, and no glass is tough.
         toughness = dice.roll(0, UNBREAKABLE) if hp and chance(dice, 20) else kind.toughness
         self.obstacles.append(
             ObstacleData(
@@ -227,6 +241,7 @@ class _Site:
                 hp=hp,
                 toughness=toughness,
                 glass=kind.glass,
+                # Without a tile to swing into, a door is only a wall.
                 starts_open=kind.starts_open if swings_into else None,
                 swings_into=swings_into,
                 tiles=() if is_edge else place,
@@ -265,6 +280,7 @@ class _Site:
             parts.append(pillar)
             supports.append(pillar)
         self._add_ways_up(own)
+        # Most of them are close to falling, so that a grenade or two are enough.
         needs = len(supports) - pick(dice, (0, 1, 1, 2, 3))
         self.structures.append(
             Structure(
@@ -278,6 +294,11 @@ class _Site:
         )
 
     def _put_up_walls(self, own: Sequence[Position], storeys: int) -> tuple[list[int], list[int]]:
+        """Put walls on most of the outer edges, and return their IDs and those of the supports.
+
+        The letters are those of `WALLS` in `xpired/drawing.py`. One that is there twice comes up
+        more often.
+        """
         dice, inside = self.dice, set(own)
         parts: list[int] = []
         supports: list[int] = []
@@ -326,6 +347,7 @@ class _Site:
                 self.add(BLOCKS[pick(dice, "bcldk!BT")], place)
 
     def to_map(self) -> MapData:
+        """Return the map, half of the time with IDs in any order and a list that is mixed up."""
         dice = self.dice
         obstacles, structures = self.obstacles, self.structures
         if chance(dice, 50):
@@ -364,7 +386,10 @@ def rough_setup(dice: Dice) -> BattleStarted:
     grid = BattleMap(data)
     free = shuffled(dice, sorted(tile for tile in grid.floors if grid.standable(tile)))
     if len(free) < MOST_UNITS:
+        # There is no room for everybody. The dice go on, so the next map is another one.
         return rough_setup(dice)
+    # People upstairs and in buildings are what makes a collapse interesting. So half of the tiles
+    # in houses come first.
     housed = {tile for building in data.structures for tile in building.tiles}
     free.sort(key=lambda tile: tile not in housed or chance(dice, 50))
     ids = shuffled(dice, range(1, 20))
