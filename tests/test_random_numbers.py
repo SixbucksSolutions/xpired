@@ -45,7 +45,7 @@ def test_seeds_give_the_numbers_of_openssl(stream: dict[str, Any]) -> None:
 
 @pytest.mark.parametrize("purpose", ["map", "battle"])
 def test_a_roll_uses_one_number(purpose: Purpose) -> None:
-    random, plain = RandomNumbers(5, purpose), numbers(5, purpose)
+    random, plain = RandomNumbers(5, purpose), numbers(5, purpose, first_block=0)
     for _ in range(40):
         assert random.roll(0, 2**32 - 1) == next(plain)
         assert random.roll(-20, 79) == -20 + next(plain) * 100 // 2**32
