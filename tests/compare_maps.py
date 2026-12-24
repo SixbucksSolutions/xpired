@@ -18,7 +18,7 @@ from collections.abc import Callable, Iterable
 from concurrent.futures import ProcessPoolExecutor
 from typing import Any, NamedTuple, cast
 
-from rust_engine import RustEngine
+from rust_engine import RustEngine, verdict
 from xpired import codec, terrain
 from xpired.dice import MAX_SEED
 from xpired.drawing import (
@@ -420,7 +420,7 @@ def main() -> None:
     missing = [what for what in needed if not came_up[what]]
     if missing:
         print("This compared too little, because these never came up:", *missing, sep="\n  ")
-    print(f"The engines disagree {len(differences)} times." if differences else "They agree.")
+    print(verdict(len(differences)))
     sys.exit(bool(differences or missing))
 
 

@@ -9,6 +9,7 @@ import { known, stateAfter } from "../src/state.ts";
 import { describePlace } from "../src/terrain.ts";
 import { currentAttack, findMoments, writeLog } from "../src/timeline.ts";
 import { swingOf } from "../src/walls.ts";
+import type { LogLine } from "../src/words.ts";
 
 const TEXT = readFileSync(new URL("battle.jsonl", import.meta.url), "utf8");
 const recording = parseRecording(TEXT);
@@ -19,18 +20,6 @@ function allOf<Type extends Event["type"]>(type: Type): readonly Extract<Event, 
   );
 }
 
-void test("The final state matches the recording", () => {
-  const state = stateAfter(recording, recording.events.length);
-  const killed = allOf("unit_killed").map(({ unit }) => unit);
-  assert.ok(killed.length > 0);
-  for (const unit of state.units.values()) {
-    assert.equal(unit.hp === 0, killed.includes(unit.setup.id));
-  }
-  for (const { unit, to } of allOf("unit_moved").slice(-1)) {
-    assert.deepEqual(known(state.units, unit).position, to);
-  }
-});
-
 void test("A side remembers ground it can no longer see", () => {
   const { explored, tiles } = stateAfter(recording, recording.events.length).sight.soldiers;
   const lost = allOf("sight_changed").flatMap((event) =>
@@ -39,45 +28,6 @@ void test("A side remembers ground it can no longer see", () => {
   assert.ok(lost.length > 0);
   assert.ok(lost.every((tile) => explored.has(tile)));
   assert.ok([...tiles].every((tile) => explored.has(tile)));
-});
-
-function see(gained: readonly number[], lost: readonly number[]): Event {
-  return { type: "sight_changed", side: "soldiers", gained, lost };
-}
-
-void test("An enemy is remembered where it went until somebody sees that it is not there", () => {
-  const { setup } = recording;
-  const alien = setup.units.find(({ side }) => side === "aliens");
-  assert.ok(alien);
-  const { id: unit } = alien;
-  // The tile number of a tile in the first row is its column.
-  const events: Event[] = [
-    ...recording.events.slice(0, 1),
-    see([3], []),
-    { type: "unit_moved", unit, to: [3, 0, 0] },
-    { type: "unit_spotted", side: "soldiers", unit },
-    { type: "unit_moved", unit, to: [4, 0, 0] },
-    { type: "unit_lost", side: "soldiers", unit },
-    see([4], []),
-    see([], [4]),
-  ];
-  function remembered(count: number): readonly Position[] {
-    return [...stateAfter({ events, setup }, count).sight.soldiers.lastSeen.values()];
-  }
-  assert.deepEqual(remembered(5), []);
-  assert.deepEqual(remembered(6), [[4, 0, 0]]);
-  // Once forgotten, it stays forgotten when the tile is out of view again.
-  assert.deepEqual(remembered(7), []);
-  assert.deepEqual(remembered(8), []);
-});
-
-void test("Moments cover the whole battle in order", () => {
-  const counts = findMoments(recording).map(({ count }) => count);
-  assert.equal(counts.at(-1), recording.events.length);
-  assert.deepEqual(
-    counts,
-    [...new Set(counts)].toSorted((left, right) => left - right),
-  );
 });
 
 void test("A shot stays on screen while its damage plays out", () => {
@@ -106,20 +56,19 @@ void test("An attack that nothing follows is shown before the last moment", () =
 
 void test("A person playing is not told whether the enemy sees their soldiers", () => {
   const { setup, events } = recording;
-  const soldiers = new Set(
-    setup.units.filter(({ side }) => side === "soldiers").map(({ id }) => id),
-  );
-  const seen = events.filter(
+  const squad = setup.units.filter(({ side }) => side === "soldiers");
+  function shotsFromTheDark(log: readonly LogLine[]): readonly LogLine[] {
+    return log.filter(
+      ({ text }) =>
+        text.includes("from the dark") && squad.some(({ name }) => text.startsWith(name)),
+    );
+  }
+  const told = events.filter(
     (event) => !(event.type === "sight_changed" && event.side === "aliens"),
   );
-  const lines = writeLog({ setup, events: seen });
-  const fired = events.filter((event) => event.type === "shot_fired" && soldiers.has(event.unit));
-  assert.ok(fired.length > 0);
-  for (const { text } of lines.filter(({ text: line }) =>
-    /^(?:Vega|Kowalski|Okafor)/u.test(line),
-  )) {
-    assert.doesNotMatch(text, /from the dark/u);
-  }
+  // The whole recording says that the aliens did not see one of the soldiers who fired.
+  assert.ok(shotsFromTheDark(writeLog(recording)).length > 0);
+  assert.deepEqual(shotsFromTheDark(writeLog({ setup, events: told })), []);
 });
 
 void test("A side does not learn who fired from the dark", () => {

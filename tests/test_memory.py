@@ -5,8 +5,8 @@ from dataclasses import replace
 import pytest
 
 from helpers import battle, door, field, ground, unit, wall
+from scenes import TARGET, village
 from twins import without_rust
-from villages import TARGET, village
 from xpired.battle import Battle
 from xpired.events import (
     EndTurn,
