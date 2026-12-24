@@ -51,7 +51,7 @@ from fight_orders import chance, pick, random_order, random_reason, strange_orde
 from fight_setups import generated_setups, rough_setup
 from odd_setups import Json, bad_setups, extreme_setups, setups_with_odd_numbers
 from rare_fights import Refused, rare_fights
-from rust_engine import Program, RustEngine, save, text
+from rust_engine import Program, RustEngine, save, text, verdict
 from xpired import codec
 from xpired.battle import Battle, IllegalOrderError
 from xpired.bots import Bot
@@ -585,7 +585,7 @@ def main() -> None:
     if missing:
         print("This compared too little, because these never came up:")
         print("\n".join(f"  {what}" for what in missing))
-    print(f"The engines disagree in {failed} battles." if failed else "The engines agree.")
+    print(verdict(failed))
     sys.exit(failed > 0 or bool(missing))
 
 

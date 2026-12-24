@@ -29,7 +29,7 @@ from hypothesis import strategies as st
 
 from helpers import wall, with_tiles
 from landscapes import with_floors, with_hills
-from rust_engine import ENGINE, DisagreementError, RustEngine, only_in, save, text
+from rust_engine import ENGINE, DisagreementError, RustEngine, only_in, save, text, verdict
 from test_sight import rough_maps
 from xpired import codec
 from xpired.battle_map import BattleMap
@@ -490,7 +490,7 @@ def main() -> None:
     missing = [what for what, times in COVERED.items() if not times]
     if missing:
         print("This compared too little, because some of these never came up.")
-    print(f"The engines disagree {failed} times." if failed else "The engines agree.")
+    print(verdict(failed))
     sys.exit(failed > 0 or bool(missing))
 
 

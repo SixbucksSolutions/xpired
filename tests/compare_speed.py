@@ -32,7 +32,7 @@ from statistics import mean
 from typing import Any, Self
 
 from compare_engines import strip
-from rust_engine import ENGINE, DisagreementError, Program, RustEngine
+from rust_engine import ENGINE, DisagreementError, Program, RustEngine, verdict
 from xpired import codec
 from xpired.battle_map import BattleMap
 from xpired.events import BattleStarted, UnitSetup
@@ -416,7 +416,7 @@ def main() -> None:
     try:
         results = run(options.seeds, options.processes)
     except DisagreementError as error:
-        sys.exit(f"The engines disagree, so this says nothing about their speed.\n{error}")
+        sys.exit(f"{error}\nThis says nothing about their speed. {verdict(1)}")
     if options.save:
         saved = json.dumps({"about": described, "results": results})
         options.save.write_text(saved + "\n", encoding="utf-8", newline="\n")

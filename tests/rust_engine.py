@@ -128,3 +128,13 @@ def save(name: str, questions: Sequence[object], python: object, rust: object) -
     saved = {"questions": questions, "expected": python, "rust": rust}
     file.write_text(text(saved) + "\n", encoding="utf-8", newline="\n")
     return file
+
+
+def verdict(failed: int) -> str:
+    """Return the last line of a comparison. If the engines disagree, it says what to do now."""
+    if not failed:
+        return "The engines agree."
+    return (
+        f"The engines disagree {failed} times. Neither is right by default, so stop and follow "
+        '"When they disagree" in docs/adr/0003-python-engine-as-witness.md.'
+    )
