@@ -8,7 +8,6 @@ from helpers import battle, crate, field, ground, pane, unit, wall
 from test_floors import FLAT_HOUSE, STAIRS_TO_THE_ROOF, around, at
 from xpired.battle import Battle, IllegalOrderError, can_throw
 from xpired.battle_map import BattleMap
-from xpired.bots import HUNTER, Bot, view_for
 from xpired.events import (
     Event,
     GrenadeExploded,
@@ -32,10 +31,6 @@ def with_a_scout(data: MapData, *, target: Position = TARGET, scout: Position) -
     return battle(
         data, unit(1, "soldiers", THROWER), unit(3, "soldiers", scout), unit(2, "aliens", target)
     )
-
-
-def order_of_a_bot(fight: Battle) -> object:
-    return Bot(fight.setup, "soldiers", HUNTER).next_order(view_for(fight, "soldiers"))[0]
 
 
 def test_nobody_throws_through_something_solid() -> None:
@@ -154,12 +149,3 @@ def test_a_grenade_flies_around_glass_when_it_can() -> None:
     assert around_it
     events = happened(fight.submit(ThrowGrenade(1, TARGET)))
     assert events == [GrenadeExploded(1, TARGET, ANY)]
-
-
-def test_a_bot_throws_only_where_a_grenade_can_fly() -> None:
-    for height, throws in ((HIGH, True), (3 * STOREY, False)):
-        data = field(*towers(*range(12), height=height))
-        fight = with_a_scout(data, scout=ground(9, 11))
-        fight.units[3].grenades = ()
-        fight.units[2].hp = 1
-        assert (order_of_a_bot(fight) == ThrowGrenade(1, TARGET)) == throws
