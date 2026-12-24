@@ -1,8 +1,10 @@
-"""Simple computer-controlled squads.
+"""Squads that the computer commands.
 
-A bot sees only what its side knows: its own units, the enemies in view and
-where enemies were last seen. It never uses chance, so the same situation
-always gets the same order.
+A bot sees only what its side knows: the map, its own units, the enemies in view and where it last
+knew of the others. It never uses chance, so the same situation always gets the same order.
+
+The sim engine in Rust has to choose the same. `engine/src/bots.rs` says for each function which of
+several equally good choices it takes.
 """
 
 from collections.abc import Iterator, Mapping
@@ -68,7 +70,10 @@ HUNTER = Temper(caution=40, creeps=False)
 
 @dataclass(frozen=True, slots=True)
 class View:
-    """Everything one side knows."""
+    """What one side knows.
+
+    The `Unit` of an enemy has more than that, such as its `ammo`. A bot MUST NOT read that.
+    """
 
     side: Side
     turn: int
@@ -167,7 +172,8 @@ class Bot:
         if grenade:
             return grenade
         all_actions = view.map.rules.actions_per_turn
-        # A sniper who moves cannot fire, so it stays until somebody can shoot back.
+        # A sniper who moves cannot fire. So it stays for a shot worth taking, and also while
+        # no enemy in view can shoot at it.
         settled = unit.setup.weapon.actions == all_actions and (
             chance >= self.temper.lowest_shot
             or not any(

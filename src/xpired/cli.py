@@ -1,4 +1,4 @@
-"""Run battles, serve them to the viewer and check recordings."""
+"""Fight battles, serve the browser game, check recordings and write files made from the code."""
 
 import argparse
 import sys

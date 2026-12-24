@@ -1,4 +1,4 @@
-"""Write the viewer's TypeScript types from the engine's event types."""
+"""Write the viewer's TypeScript types from the types of the events and of what `games.py` sends."""
 
 import dataclasses
 import types

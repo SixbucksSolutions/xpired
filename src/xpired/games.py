@@ -48,7 +48,10 @@ class GameError(ValueError):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Step:
-    """A tile a unit can reach. Follow `before` back to the unit to get the path."""
+    """A tile a unit can reach with one action. Follow `before` back to the unit to get the path.
+
+    `cover` is what somebody there has to the north, east, south and west.
+    """
 
     to: Position
     before: Position
@@ -104,6 +107,8 @@ class PlayerUpdate:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class GameSummary:
+    """A save in the list. It is `playable` when it has the `FORMAT` of this version."""
+
     game: int
     map: str
     turn: int
@@ -146,7 +151,7 @@ def choices_for(battle: Battle, unit: Unit) -> UnitChoices:
 
 
 def blast_of(battle: Battle, throw: ThrowGrenade) -> Blast:
-    """Work out what a grenade would do. Only a throw that is allowed now has an answer."""
+    """Work out what a grenade would do. Raise an error if the throw is not allowed now."""
     battle.check(throw)
     unit = battle.units[throw.unit]
     tiles = hurt_by(battle.map, throw.at, unit.grenades[0], battle.map.floors)
@@ -254,7 +259,7 @@ class Games:
             return blast_of(self._find(number).battle, throw)
 
     def recording(self, number: int) -> str:
-        """Return the whole recording, which gives everything away, once the battle is over."""
+        """Return the whole recording. It gives everything away, so the battle has to be over."""
         with self._lock:
             battle = self._find(number).battle
             if not battle.ended:
@@ -262,7 +267,7 @@ class Games:
             return codec.to_lines(battle.events)
 
     def list(self) -> list[GameSummary]:
-        """Describe every save, newest first."""
+        """Describe every save. The one that was written last comes first."""
         with self._lock:
             found = [_summary(number, path) for number, path in self._saves().items()]
         return sorted(found, key=lambda game: (game.saved_at, game.game), reverse=True)
