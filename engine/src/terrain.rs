@@ -1,8 +1,8 @@
-//! Builds a different map for every seed.
+//! Builds the map for a seed.
 //!
 //! The outdoors comes from the dice and the buildings are drawn by hand. `src/xpired/terrain.py`
-//! has the same rules. Both engines have to roll the dice for the same questions in the same
-//! order, so a roll MUST NOT move, even where the map would look just as good.
+//! has the same rules. Both sim engines have to roll the dice for the same questions in the same
+//! order, so a roll MUST NOT move in only one of them, even where the map would look just as good.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -22,7 +22,8 @@ use crate::to_map::{Building, DITCH, LEVEL, Plan, tiles_marked, to_map};
 const FORD: char = ':';
 const CREEK: char = ';';
 
-/// How many rows at the top and at the bottom are kept free of buildings and water.
+/// How many rows at the top and at the bottom are kept free of buildings, streams and creeks. A
+/// street or a canal can cross them.
 const START_DEPTH: i32 = 4;
 const SOLDIERS: usize = 4;
 const ALIENS: usize = 5;
@@ -37,22 +38,25 @@ const LONGEST_DETOUR: u32 = 2;
 /// How far a unit on its way to the enemy may be from cover, in movement points.
 const NEAR_COVER: u32 = 6;
 
-/// Buildings this many tiles apart look as if they belong together.
+/// On a map without streets, buildings with at most this many tiles between them are close.
 const NEIGHBORS: i32 = 4;
 /// How many places to try when there may be no room for one.
 const TRIES: usize = 5;
-/// How many maps make sure of a building with several floors, in percent.
+/// How often the first building after the main place is picked only from those with several floors,
+/// in percent.
 const TALL: i32 = 35;
 /// At most one layout in ten is thrown away, so this many in a row means a drawing is broken.
 const MOST_LAYOUTS: u32 = 50;
-/// How often something is parked on a tile of a street, in percent.
+/// How often something is parked on an empty tile of a street, in percent. Next to something else
+/// that stands on a tile, it is left out.
 const PARKED: i32 = 14;
-/// How much water avoids going under a street, compared to 1 to 9 for other ground.
+/// What each tile under a street adds to the price of a way for water. The tile itself costs 1 to
+/// 9, like all others.
 const UNDER_STREET: i32 = 20;
-/// How many footbridges cross a canal that takes the place of a street.
+/// How many footbridges cross a canal that takes the place of a street, if there is room.
 const BRIDGES: i32 = 3;
 
-/// A map, and where everybody starts on it.
+/// A map, and the tiles where each squad starts. They are listed row by row.
 #[derive(Clone, Debug)]
 pub struct Terrain {
     pub map: MapData,
@@ -64,8 +68,9 @@ pub struct Terrain {
 ///
 /// # Errors
 ///
-/// Returns an error when there is a mistake in a drawing, or when no layout can be played. It does
-/// not name the seed, because a player may see it. Whoever tries many seeds has to add that.
+/// Returns an error when there is a mistake in a drawing, or when 50 layouts in a row cannot be
+/// played. The error does not name the seed, because a player may see the error. Whoever tries many
+/// seeds has to add the seed.
 pub fn generate(data: &Game, seed: Seed) -> Result<Terrain, GeneratorError> {
     let mut random = SeededRandom::new(seed, Purpose::Map);
     let theme = pick(&mut random, &data.themes)?;
@@ -192,6 +197,8 @@ impl<'data> Fit<'data> {
 }
 
 /// Build the place that the map is named after, in the third of all areas nearest to the middle.
+///
+/// Areas that are equally near stay in the order row by row.
 fn add_main_place(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let key = pick(land.random, &land.theme.main)?;
     let fit = Fit::find(land, key)?;
@@ -222,7 +229,8 @@ fn add_buildings(land: &mut Land<'_>) -> Result<(), GeneratorError> {
                 }
             }
         }
-        // A tall one comes first, while there is still room for it.
+        // A tall one comes first, while there is still room for it. If none of those that are tried
+        // fits, the map gets no other places at all.
         if is_tall && number == 0 && !unused_tall.is_empty() {
             unused = unused_tall;
         }
@@ -251,7 +259,8 @@ fn add_buildings(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     Ok(())
 }
 
-/// Try a few places in a random order, because big ones often have no room left.
+/// Try a few places in a random order, because big ones often have no room left. Return None when
+/// none of these fits.
 fn first_that_fits<'data>(
     land: &mut Land<'data>,
     keys: Vec<&'data str>,
@@ -451,7 +460,8 @@ fn place_squads(land: &mut Land<'_>) -> Result<(), GeneratorError> {
 
 // Water and roads
 
-/// Add a stream or a creek to some maps, and return what the map is called after that.
+/// Add a stream or a creek to some maps, and return what the name of the map says about it. That is
+/// empty when there is no water.
 fn add_water<'data>(land: &mut Land<'data>) -> &'data str {
     let theme = land.theme;
     if !land.chance(theme.water) {
@@ -488,7 +498,7 @@ fn winding_way(land: &mut Land<'_>) -> Vec<Square> {
         }
     });
     let hidden = way.iter().filter(|&&tile| land.is_on_street(tile)).count();
-    // Water that is mostly out of sight is not worth having.
+    // A way with more than a third of its tiles under streets is not worth having.
     if 3 * hidden <= way.len() {
         way
     } else {
@@ -571,6 +581,9 @@ fn add_roads(land: &mut Land<'_>) {
 }
 
 /// Lay a road or a path around the buildings. It winds unless the map has streets.
+///
+/// A way that winds rolls for its prices even when there is nowhere to start, such as for a place
+/// without a roof.
 fn lead_way(land: &mut Land<'_>, starts: &[Square], ends: &BTreeSet<Square>, surface: char) {
     let prices = if land.streets.is_empty() {
         land.roughness()
@@ -665,7 +678,7 @@ fn add_woods(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     Ok(())
 }
 
-/// Leave cars and other things on the streets, never two side by side.
+/// Leave cars and other things on the streets, never next to something else, not even diagonally.
 fn park(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let theme = land.theme;
     if theme.parked.0.is_empty() {
@@ -673,6 +686,7 @@ fn park(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     }
     // A floor can be made of the same thing as the street.
     let indoors: BTreeSet<Square> = land.sites.iter().flat_map(Site::covered).collect();
+    // Without streets nothing is parked, but the shuffling is rolled all the same.
     let is_street = !land.streets.is_empty();
     for (x, y) in shuffled(land.random, land.tiles().collect()) {
         let has_room = is_street
@@ -717,9 +731,9 @@ fn scatter(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     Ok(())
 }
 
-/// Say whether there is something to hide behind up to a distance from a tile.
+/// Say whether anything stands up to a distance from a tile, or the ground changes height there.
 ///
-/// Where the ground changes height, somebody can get below it.
+/// Somebody can hide behind a change in height by getting below it.
 fn has_cover_nearby(land: &Land<'_>, (x, y): Square, distance: i32) -> bool {
     let around = Area {
         left: x,
@@ -776,13 +790,18 @@ fn fill_pockets(land: &mut Land<'_>) -> Result<(), GeneratorError> {
 
 // Whether a map can be played
 
-/// Why a map would play badly.
+/// Why the generator throws a map away. `docs/rules.md` has the limits, under "Maps".
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Problem {
+    /// A squad has more or fewer starting tiles than it needs.
     NoPlaceToStart,
+    /// A soldier starts too close to an alien.
     TooClose,
+    /// People can stand on a tile that the soldiers cannot get to.
     OutOfReach,
+    /// The way from squad to squad costs too much, compared to a straight walk.
     TooLong,
+    /// Somewhere on that way, no tile with cover is near.
     NoCover,
 }
 
@@ -798,7 +817,8 @@ impl fmt::Display for Problem {
     }
 }
 
-/// Say why a map would play badly, or return None when it is fine.
+/// Say why a map cannot be used, or return None when it can. Of several problems, the one listed
+/// first in [`Problem`] is returned.
 ///
 /// # Errors
 ///
@@ -810,7 +830,7 @@ pub fn problem_with(data: &Game, terrain: &Terrain) -> Result<Option<Problem>, G
         aliens,
     } = terrain;
     let grid = TerrainGrid::new(map, data.rules)?;
-    // The way between the middle of both squads stands for all of them.
+    // The way between the middle units of both squads stands for the ways of all of them.
     let (Some(&start), Some(&end), SOLDIERS, ALIENS) = (
         soldiers.get(SOLDIERS / 2),
         aliens.get(ALIENS / 2),

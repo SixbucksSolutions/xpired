@@ -16,11 +16,13 @@ use crate::map_data::{
 pub const STAIRS: char = '/';
 /// A flat roof, which people can stand on.
 pub const ROOF: char = '^';
-/// Something above, but no floor right there, such as over stairs.
+/// In a drawing of what is above a floor, a tile that has a roof somewhere above it, but nothing
+/// right above it, such as over stairs.
 pub const HOLE: char = 'O';
 
-/// The letters of a relief. A digit is that much higher than level ground.
+/// In a relief, level ground. A digit from 1 to 9 is that much higher.
 pub const LEVEL: char = '+';
+/// In a relief, a ditch. It is [`LOW`] below level ground.
 pub const DITCH: char = '-';
 
 /// The foot of a ladder.
@@ -65,7 +67,7 @@ enum Stand {
 ///
 /// Obstacles are numbered from 1: first those on the ground, then those on the upper floors of each
 /// building, and at the end the low walls around the roofs. Each drawing is read row by row.
-/// Ladders come before stairs.
+/// Ladders come before stairs. The tiles go by level, and then row by row.
 ///
 /// # Errors
 ///
@@ -129,7 +131,6 @@ pub fn to_map(data: &Game, plan: &Plan) -> Result<MapData, GeneratorError> {
     }
     links.extend(stairs);
     let used: BTreeSet<char> = tiles.iter().map(|tile| tile.terrain).collect();
-    // The same map always lists its tiles in the same order.
     tiles.sort_by_key(|tile| (tile.at.level, tile.at.y, tile.at.x));
     Ok(MapData {
         name: name.clone(),
@@ -148,7 +149,7 @@ pub fn to_map(data: &Game, plan: &Plan) -> Result<MapData, GeneratorError> {
     })
 }
 
-/// List every tile that has a mark on it, in reading order.
+/// List every tile that has this mark on it, row by row.
 pub fn tiles_marked(marks: &Drawing, mark: char) -> impl Iterator<Item = Square> {
     marks.letters().filter_map(move |((column, row), letter)| {
         (is_odd(column) && is_odd(row) && letter == mark).then_some((column / 2, row / 2))
@@ -363,7 +364,8 @@ fn lead_stairs_up(data: &Game, tiles: &[Tile]) -> Result<Vec<Link>, GeneratorErr
     Ok(links)
 }
 
-/// Lean a ladder against the building beside its foot, up to the lowest roof above it there.
+/// Lean a ladder against the building beside its foot, up to the lowest flat roof there that is
+/// higher than its foot.
 ///
 /// When there are roofs on several sides, the first one in the order of `DIRECTIONS` counts.
 fn lean_ladder(foot: Position, roof: &BTreeSet<Position>) -> Result<Link, GeneratorError> {
@@ -455,7 +457,7 @@ fn read_marks<'data>(
         } else if let Some(kind) = data.walls.get(&mark) {
             found.push((kind, Stand::Between(Edge { x, y, level, axis })));
         } else {
-            // Nothing is there. Water and yards put letters there that mean nothing.
+            // Nothing is there.
         }
     }
     Ok(found)
@@ -533,14 +535,14 @@ fn hang_doors(obstacles: &mut [ObstacleData], indoors: &BTreeSet<Position>) {
         .iter_mut()
         .filter(|each| each.starts_open.is_some())
     {
-        // Of two equal ones, this takes the first, which is the tile to the south or east.
         door.swings_into = tiles_at(door)
             .into_iter()
             .min_by_key(|&tile| room_size(tile, &walls, indoors));
     }
 }
 
-/// Count the tiles somebody under a roof can get to without crossing an edge with a wall.
+/// Count the tiles somebody under a roof can get to without crossing an edge that has anything on
+/// it, even a door.
 ///
 /// Outdoors, return more than any room can have.
 fn room_size(tile: Position, walls: &BTreeSet<Edge>, indoors: &BTreeSet<Position>) -> usize {
@@ -596,7 +598,7 @@ fn places_indoors(building: &Building) -> Vec<Position> {
         .collect()
 }
 
-/// Work out what belongs to each building. A wall that two of them share goes to the first.
+/// Work out what belongs to each building. An obstacle that two of them share goes to the first.
 fn structures(
     buildings: &[Building],
     ground: &Drawing,
@@ -620,7 +622,7 @@ fn structures(
                     .map(move |((x, y), _)| Position { x, y, level })
             });
             let tiles: Vec<Position> = floors.chain(above).collect();
-            // A wall beside a hole in a floor belongs to the building too.
+            // What stands beside a hole in a floor belongs to the building too.
             let own: BTreeSet<Position> = tiles.iter().copied().chain(upstairs).collect();
             let (parts, others): (Vec<_>, Vec<_>) = left
                 .iter()
@@ -652,7 +654,8 @@ fn structures(
         .collect()
 }
 
-/// Say whether part of a building carries it: a solid wall, a window in one, or a pillar.
+/// Say whether part of a building carries it: a wall that only an explosion breaks, also a low one,
+/// a window, or something as tough on a tile that is as high as a wall, such as a pillar.
 ///
 /// Only the ground floor counts, because everything above it stands on that. A door never does.
 fn is_support(obstacle: &ObstacleData) -> bool {

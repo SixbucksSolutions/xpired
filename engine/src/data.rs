@@ -1,7 +1,8 @@
-//! What the map generator puts together: places, themes, what each letter means, and the squads.
+//! What a new battle is made of: places, themes, what each letter means, the squads and the rules.
 //!
-//! All of this is drawn and written in Python. `uv run xpired data` writes the file, which becomes
-//! a part of this library, and a Python test keeps it up to date.
+//! All of this is drawn and written in Python. `uv run xpired data` writes it to
+//! `engine/data/game.json`, which becomes a part of this library. A Python test fails when that file
+//! is out of date.
 
 use std::collections::BTreeMap;
 use std::error::Error;
@@ -16,7 +17,8 @@ use crate::events::UnitSetup;
 use crate::map_data::TerrainType;
 use crate::rules::Rules;
 
-/// Why there is no map: a mistake in a drawing or in a theme.
+/// Why there is no map or no battle, as a sentence. It is a mistake in the data of the game, or no
+/// layout could be played.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct GeneratorError(String);
 
@@ -115,7 +117,7 @@ impl Place {
         }
     }
 
-    /// Return an error unless all drawings are of the same tiles.
+    /// Return an error unless all drawings have the same number of tiles across and down.
     fn check(&self) -> Result<(), GeneratorError> {
         let size = (self.ground.width(), self.ground.height());
         let tiles = [&self.roof, &self.relief]
@@ -156,8 +158,10 @@ impl From<String> for Letters {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Theme {
-    /// The keys of its places.
+    /// The keys in [`Game::places`] of the places that a map can be named after. One that is there
+    /// twice is twice as likely.
     pub main: Vec<String>,
+    /// The keys of the places that can stand around the main one.
     pub others: Vec<String>,
     #[serde(rename = "where")]
     pub location: String,
@@ -202,7 +206,8 @@ pub struct Game {
 }
 
 impl Game {
-    /// Read the file, and check that everything it mentions is there.
+    /// Read the text of the file. Check that the drawings of each place have the same size, and that
+    /// every place in a theme is there.
     ///
     /// # Errors
     ///
@@ -221,7 +226,7 @@ impl Game {
         Ok(data)
     }
 
-    /// Find a place by its file and name.
+    /// Find a place by its key: its file in `src/xpired/places` and its name, such as `farm/Barn`.
     ///
     /// # Errors
     ///
@@ -243,7 +248,7 @@ impl Game {
 static GAME: LazyLock<Result<Game, GeneratorError>> =
     LazyLock::new(|| Game::read(include_str!("../data/game.json")));
 
-/// Return the places, themes and squads of the game.
+/// Return the places, themes, squads and rules of the game.
 ///
 /// # Errors
 ///
