@@ -394,7 +394,11 @@ fn a_bot_without_the_time_to_get_out_does_something_else() {
         unit.speed = 2;
         let fight = beside_the_hut(unit, AT_THE_HUT);
         for temper in TEMPERS {
-            ask(&fight.0, temper);
+            let order = ask(&fight.0, temper);
+            // Walking a part of the way would only waste the turn, and so would giving up. There is
+            // an enemy in view, so it can still fight.
+            let is_wasted = matches!(order, Order::Move { .. } | Order::EndTurn {});
+            assert!(!is_wasted, "{inside:?}, {temper:?}: {order:?}");
         }
     }
 }
