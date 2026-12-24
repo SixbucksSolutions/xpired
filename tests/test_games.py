@@ -38,7 +38,17 @@ from xpired.events import (
     UnitLost,
     UnitMoved,
 )
-from xpired.games import Game, GameError, Games, GameSummary, PlayerUpdate, UnitChoices, choices_for
+from xpired.games import (
+    Blast,
+    Game,
+    GameError,
+    Games,
+    GameSummary,
+    PlayerUpdate,
+    UnitChoices,
+    blast_of,
+    choices_for,
+)
 from xpired.map_data import MapData, Position
 from xpired.rules import RULES
 from xpired.scenario import new_battle
@@ -245,18 +255,19 @@ def test_loading_and_starting_stay_under_the_limit(
     assert fastest(lambda: Games(tmp_path).start(1)) < LOAD_LIMIT_SECONDS
 
 
-def test_choices_do_not_tell_where_somebody_unseen_stands() -> None:
-    def choices(hidden: Position) -> UnitChoices:
+def test_nothing_offered_or_previewed_tells_where_somebody_unseen_stands() -> None:
+    def offered(hidden: Position) -> tuple[UnitChoices, Blast]:
         fight = battle(
             field(), unit(1, "soldiers", ground(2, 5), sight=2), unit(2, "aliens", hidden)
         )
         assert not fight.spotted["soldiers"]
-        return choices_for(fight, fight.units[1])
+        return choices_for(fight, fight.units[1]), blast_of(fight, ThrowGrenade(1, ground(4, 5)))
 
     in_the_way = ground(6, 5)
-    offered = choices(in_the_way)
-    assert {step.to: step.cost for step in offered.steps}[in_the_way] == 8
-    assert offered == choices(ground(11, 11))
+    choices, blast = offered(in_the_way)
+    assert in_the_way in {step.to for step in choices.steps}
+    assert in_the_way in blast.tiles
+    assert (choices, blast) == offered(ground(11, 11))
 
 
 def test_a_game_is_over_when_the_last_alien_dies_in_its_own_turn() -> None:

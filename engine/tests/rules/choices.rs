@@ -121,7 +121,12 @@ fn check_offer(battle: &Battle, unit: &UnitChoices) {
 #[test]
 fn a_unit_is_offered_exactly_what_it_may_do() {
     let mut kinds = BTreeSet::new();
-    let units = vec![soldier(1, at(3, 1)), alien(2, at(7, 1))];
+    // The second soldier is in the way of the door, except when it uses the door itself.
+    let units = vec![
+        soldier(1, at(3, 1)),
+        soldier(3, at(4, 1)),
+        alien(2, at(7, 1)),
+    ];
     let mut starts = vec![setup(field(8, 3, closed_front()), units)];
     starts.extend((0..4).filter_map(|seed| new_battle(Seed::from(seed)).ok()));
     assert_eq!(starts.len(), 5);
