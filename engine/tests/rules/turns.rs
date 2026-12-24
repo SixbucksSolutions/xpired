@@ -149,6 +149,24 @@ fn moves_reloads_and_doors_cost_one_action_and_everything_else_costs_all() {
 }
 
 #[test]
+fn a_reload_fills_the_weapon_from_empty_and_from_half_full() {
+    // The clip of a rifle holds 4.
+    for fired in [4, 2] {
+        let units = vec![soldier(1, at(0, 0)), alien(2, at(7, 0))];
+        let mut fight = Fight::new(field(8, 1, vec![]), units, &vec![100; fired]);
+        let ammo = |fight: &Fight| fight.0.unit(1).map(Unit::ammo);
+        for left in (0..4).rev().take(fired) {
+            fight.shoot(1, 2);
+            assert_eq!(ammo(&fight), Some(left));
+            fight.end_turn();
+            fight.end_turn();
+        }
+        fight.give(Order::Reload { unit: 1 });
+        assert_eq!(ammo(&fight), Some(4), "After {fired} shots");
+    }
+}
+
+#[test]
 fn a_weapon_can_need_more_actions_than_are_left() {
     let mut slow = soldier(1, at(0, 0));
     slow.weapon.actions = 2;
