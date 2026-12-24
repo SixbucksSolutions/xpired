@@ -2,66 +2,120 @@
 
 **Accepted · 2026-12-23**
 
-> The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in [BCP 14](https://www.rfc-editor.org/bcp/bcp14) [[RFC2119](https://www.rfc-editor.org/info/rfc2119/)] [[RFC8174](https://www.rfc-editor.org/info/rfc8174/)] when, and only when, they appear in all capitals, as shown here.
+Every battle grows from one number, its seed. This is about why a player must not find out that number, and how we
+make random numbers that do not give it away.
+
+BCP
 
 ## Question
 
-One seed decides everything about a battle that nobody orders: the map, where the aliens start and every
-roll to come. Whoever knows it, or can work it out, knows all of that. How does it stay a secret, and still
-let a battle be played again exactly?
+The seed decides the map, where the aliens start and what every die will roll. Only the orders are not in it. So a
+player who knows the seed knows every roll to come. How do we keep that from happening?
+
+## Why hiding it is not enough
+
+It seems enough not to show the seed. It is not, because **the rolls can give it away**, and a player sees those on the
+screen.
+
+The game first had seeds of 32 bits, which are about 4.3 billion, and a simple and popular way to make random numbers
+from them, called SplitMix64. We wrote a small program that knew 6 rolls from a battle. It tried one seed after the
+other, made 6 rolls from each, and kept the seed whose rolls were the same. That took **1.1 seconds**.
+
+Larger seeds alone would not save us either:
+
+- SplitMix64 takes at most 64 bits. At the same speed, trying all of those would take one computer about 150 years, and
+  many computers together a lot less.
+- Nobody promises that it hides anything. It was made to be fast and to look random. Somebody clever may calculate
+  back from the rolls to the seed, without trying them all.
+
+So we need two things: more seeds than anybody can ever try, and a way to make random numbers that is made for keeping
+secrets.
 
 ## Decision
 
 **Nobody is told the seed before the battle is over.**
 
 - What a team is sent MUST NOT hold it: no event, no error and no list of saves. What a team learns starts
-  with `team_briefed`, which has everything about the start that this team may know.
-- The text of a crash MUST NOT show it, because that can reach a player. In Rust, `Debug` hides it.
-- Recordings and saves hold it, because a replay needs it.
+  with the event `team_briefed`, which has everything about the start that this team may know.
+- The text of a crash MUST NOT show it, because that can reach a player. In Rust, `#[derive(Debug)]` would print it. So
+  the type `Seed` has a `Debug` written by hand, which prints `Seed(hidden)`.
+- Recordings and saves hold it, because a replay cannot do without it. They are text files on the player's own computer,
+  so whoever opens one can find the seed in there.
 - The server or the `SimMediator` picks a random seed, and can start the same battle again without telling it.
-  A person MAY type one.
+  A person MAY type one, for example to play the same battle as a friend. Then they know it, of course.
 
-**A seed is a whole number from 0 to 2^256 - 1.** In JSON it is text with nothing but its digits, because
-JavaScript and many other programs round large numbers. There is exactly one way to write each.
+**A seed is a whole number from 0 to 2^256 - 1.** That has 78 digits, and nobody will ever try them all. In JSON it is
+text with nothing but its digits. JavaScript and many other programs round large numbers: they turn 9007199254740993
+into 9007199254740992, and that would be another battle. There is exactly one way to write each seed, so `007` is not
+allowed. Otherwise two saves of the same battle could look different.
 
-**Every random number comes from ChaCha20**, as in [RFC 8439](https://www.rfc-editor.org/rfc/rfc8439).
+**Every random number comes from ChaCha20.** It is a well-known cipher, which means that it was made to encrypt
+messages. For us, one part of it matters:
 
-- The key is the seed as 32 bytes, the lowest one first. Nothing hashes it.
-- The nonce says what the numbers are for: `map` or `battle`. Whoever sees the whole map learns nothing about
-  the rolls.
-- Both sim engines have it by hand, in about 40 lines each. The numbers of the RFC test the one in Rust, and the
-  comparison ([ADR0003](0003-python-engine-as-witness.md)) holds the one in Python to it.
+- **What goes in** is a secret number, called the key, and a second number that is not secret, called the nonce.
+- **What comes out** is a row of numbers that looks random and never ends for our purposes. The same key and nonce
+  always give the same row.
+- **Nobody can go back.** Whoever sees the row cannot work out the key, and cannot tell how the row goes on. Many people
+  have tried for years.
 
-**When random numbers change, six results MUST agree** before the change goes into `main`: Python and Rust,
-each on Linux/arm64, Linux/amd64 and Windows/amd64. `uv run python tests/check_fingerprints.py --python` gives
-both results of one computer: a fingerprint of 600 battles, and a hash over 200 saves of the `SimMediator`, with
-seeds from the whole range. The right numbers stand in that program and nowhere else. `check.py` runs it on every
-computer without `--python`, and then Rust plays the 600 battles too.
+We use it like this, exactly as [RFC 8439](https://www.rfc-editor.org/rfc/rfc8439) describes it. An RFC is a public
+document in which a standard is written down.
 
-A test that rests on a seed MUST fail when what it needs does not come up with that seed. Seven tests passed
-or would have passed without showing anything when the numbers changed.
+- The key is the seed as 32 bytes, the lowest one first. The seed 3 is a byte with a 3 and then 31 bytes with a 0, and
+  the seed 258 begins with a 2 and a 1, because 258 = 2 + 1 × 256. Nothing is done to the seed before that.
+- The nonce says what the numbers are for: `map` or `battle`. Another nonce gives a completely different row. So
+  whoever sees the whole map, which everybody does, learns nothing about the rolls of the battle.
+- Both sim engines have it by hand, in about 40 lines each. Usually nobody should write a cipher by hand, because a
+  small mistake can open it up. Here the RFC helps: it lists what has to come out for some keys. A test compares the
+  one in Rust with that list, and the comparison of both sim engines
+  ([ADR0003](0003-python-engine-as-witness.md)) holds the one in Python to it.
 
-## Why
+**A test that needs a certain roll MUST notice when it does not get it.** Say that a test is about a miss, and uses
+seed 7 because the first shot misses there. One day the random numbers change, and with seed 7 that shot hits. The test
+would still pass, and no longer show anything about a miss. So it has to check that there was a miss, and fail when
+there was none. When we changed to ChaCha20, seven tests had this mistake.
 
-Hiding the seed is not enough. With SplitMix64 and seeds of 32 bits, a small program found the seed among all
-4.3 billion from 6 rolls that a player sees on the screen, in 1.1 seconds. SplitMix64 takes 64 bits at the
-most, and promises nothing about secrets. ChaCha20 is made for them.
-
-A roll takes longer in Python, so making a map takes 33 milliseconds there and not 22. In Rust it still takes
-about 1. A battle rolls only about 30 times, and loading one makes no map.
+## Why ChaCha20, and not something else
 
 | Option | Why not |
 | --- | --- |
 | Only hide the seed | A few rolls give it away. |
 | A longer seed for SplitMix64 | It takes 64 bits at the most, and is not made for secrets. |
-| SHA2-256 over the seed, the purpose and a counter | It would work too. ChaCha20 is made for exactly this. |
-| Any text as a seed, with its hash as the key | Hardly anybody will ever type one, and a number needs no hash. |
-| The crate `chacha20` for Rust | It would nearly double the crates of the sim engine, runs other instructions on each processor, and took two to three times as long for a roll, because we need one block at a time. |
+| Calculate a hash of the seed, `map` or `battle`, and a counter, and take its digits as random numbers. SHA2-256 is such a hash. | It would work too. ChaCha20 is made for exactly this. |
+| Any text as a seed, such as "hello", with its hash as the key | Hardly anybody will ever type one, and a number needs no hash. |
+| The crate `chacha20` for Rust, instead of 40 lines by hand | It would nearly double the libraries of the sim engine. It uses special instructions of each kind of processor, and we want the same code to run everywhere. And it was two to three times slower for us, because it is made to work out many numbers at a time, and we need only a few. |
+
+**What it costs:** in Python, making a map takes 33 milliseconds. It took 22 with SplitMix64. In Rust it is about 1
+either way. During a battle it does not matter, because there are only about 30 rolls in one.
 
 ## What stays open
 
-Whoever starts a copy of a battle and loses it quickly is told the seed, and then knows every start and roll of
-the original. That is fine against bots. A game between two people MUST NOT allow it.
+Somebody can start a copy of their battle, which is a new battle with the same seed, and lose it on purpose. Then the
+copy is over, they are told the seed, and they know everything about the original. Against bots, that is fine. A game
+between two people MUST NOT allow it.
+
+## When the random numbers change
+
+This is for the rare day when somebody changes the code that makes them. It can go wrong in a way that nobody sees on
+their own computer: a battle could come out differently on another kind of processor.
+
+So **six results MUST agree** before such a change goes into `main`: Python and Rust, each on Linux with an Arm
+processor (`arm64`), on Linux with an Intel or AMD processor (`amd64`), and on Windows with the same. On each of the
+three computers, run:
+
+```bash
+uv run python tests/check_fingerprints.py --python
+```
+
+- It lets each of the two sim engines play the same 600 battles, and boils all of them down to one number, a
+  **fingerprint**. If a single event is different, so is the fingerprint. The numbers from Python and Rust have to be the
+  same.
+- It does the same with 200 saves of the `SimMediator`, with seeds from the whole range.
+- The right numbers are written in that program and nowhere else. After a change on purpose, put the new ones in there.
+
+`check.py` runs the same program without `--python`. Then only Rust plays the 600 battles, which is faster.
+
+If you have only one of the three kinds of computer, ask for the others on the card. The architect gets them.
 
 ## When to reopen
 
