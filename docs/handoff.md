@@ -25,19 +25,18 @@ Paused.
 
 ## What comes next
 
-**Pick up here: #84, a team MUST NOT be told the seed of its battle. It is In Progress, and nothing is
-built yet.** Terry has approved #83. After #84 come documents (#76), tests (#77), comments (#78), tech
+**Pick up here: #84, hiding the seed of a battle and making it impossible to guess. It is In Progress,
+and nothing is built yet.** Terry has approved #83. After #84 come documents (#76), tests (#77), comments (#78), tech
 debt (#79) and planning (#80), in the triage order. Nothing else starts until Terry says so. Moving the
 browser game to Rust (#74) is Terry's favorite for the planning.
 
 ### What we know about #84
 
-**Ask Terry first** which cheater this should stop, because the two answers are very different work. The
-card explains both. The architect suggests the small one: nobody finds the seed in what the game sends.
-Against somebody who writes a program, a hidden seed of 32 bits does not help. Six rolls on the screen
-were enough to find it in about a second.
+Terry has decided: first tell no team the seed, then replace SplitMix64 with ChaCha20 and a much larger
+seed. The card has the reasons, the numbers and a try-out in Python that matches RFC 8439 and OpenSSL.
+Merge the two parts one after the other, because only the second one changes battles.
 
-For the small one:
+**Part 1, tell nobody the seed:**
 
 - **Both sim engines in one commit.** Terry wants it in Python too. It is the kind of mistake for which
   Python may change: it was reproduced, and what Python does is wrong.
@@ -46,7 +45,7 @@ For the small one:
   pattern for this: `EnemySighted` takes the place of `UnitSpotted` in what a team learns, and a recording
   never holds it. An event of its own for the start would keep `BattleStarted` as it is. A seed that can be
   empty is the other way, and it reaches into every place that reads a setup.
-- **No format changes.** All events, recordings, saves and `replay_checksum` keep the seed. If a save from
+- **No format changes in this part.** All events, recordings, saves and `replay_checksum` keep the seed. If a save from
   before does not load any more, something went too far.
 - **`games.py`** lists the seed of every save. That is fine once the battle is over.
 - **The viewer** makes the random seed itself (`main.ts`), shows it above the map (`session.ts`), and sends it
@@ -62,6 +61,27 @@ For the small one:
   each team learns, so it notices when only one of the two changed.
 - Look at it in a browser at the end: a new battle, a typed seed, the same battle again, the list of saves,
   and a battle that is over.
+
+**Part 2, ChaCha20:**
+
+- One generator for both languages, with the published numbers as a test in each. The nonce says what the
+  numbers are for. Now, the map and the battle differ only by an XOR with a constant: `OTHER_RANDOM` in
+  `engine/src/terrain.rs`, and a bare number near the end of `src/xpired/terrain.py`.
+- The architect suggests that the seed becomes any text, with its SHA2-256 as the key. Tell Terry before
+  you build it, because it changes what a person types and sees.
+- Every battle changes. So `FORMAT` goes up in all places that AGENTS.md names, in the `SimMediator` too.
+  `viewer/tests/battle.jsonl`, the fingerprint below and every test that rests on one seed have to be made
+  again. Look at each of those tests: it was written for something that this seed showed, and the new
+  battle may not show it.
+- Run `tests/compare_battles.py` before and after, because bots play other battles then. The numbers under
+  "How work gets done" still have to come out.
+- Measure the speed of both, and the half second for loading.
+- **Before Ready For Review, the keeper tests it on Terry's laptop.** Terry wants to be sure that Linux on
+  arm64 and Windows on amd64 give the same bits. Push the branch, and ask the keeper with the commit to run
+  `uv run check.py` and `uv run python tests/compare_battles.py save FILE` there. The fingerprint of the 600
+  battles has to be the same as on this host, and so do the checksums of a few saves of `battles` with the
+  same seeds. A checksum of a whole file differs, because it has an ID and a time in it: compare the lines
+  of the setup, the orders and the `replay_checksum`.
 
 ### Open since #83
 
