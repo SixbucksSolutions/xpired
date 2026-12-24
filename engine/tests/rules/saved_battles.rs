@@ -276,7 +276,7 @@ impl Played<'_> {
                     ("A grenade on a line", is_on_a_line),
                     ("A grenade in an arc", !is_on_a_line),
                     ("A grenade that hurts several people", hurt.len() > 1),
-                    ("A grenade that hurts its own side", hurts_a_friend),
+                    ("A grenade that hurts its own team", hurts_a_friend),
                     ("Something that a grenade only damages", only_damages),
                 ]);
             }

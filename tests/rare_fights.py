@@ -196,7 +196,7 @@ def _collapses() -> Iterator[RareFight]:
             break_both,
         )
     yield (
-        "each side breaks a building",
+        "each team breaks a building",
         _setup(
             village(4, 9),
             THROWER,
@@ -207,7 +207,7 @@ def _collapses() -> Iterator[RareFight]:
         [ThrowGrenade(1, TARGET), EndTurn(), ThrowGrenade(9, ground(7, 9)), EndTurn(), EndTurn()],
     )
     yield (
-        "a building falls on the last of both sides",
+        "a building falls on the last of both teams",
         _setup(village(4), soldier(ground(10, 4), hp=3), alien(roof(10, 5), hp=2)),
         [ThrowGrenade(1, TARGET), EndTurn(), EndTurn()],
     )
@@ -237,7 +237,7 @@ def _collapses() -> Iterator[RareFight]:
         [Shoot(1, 9), EndTurn(), EndTurn()],
     )
     yield (
-        "a reaction shot breaks a building",
+        "a shot on overwatch breaks a building",
         _setup(brittle, gunner, alien(ground(7, 4), hp=30), rules=SURE),
         [Overwatch(1), EndTurn(), Move(9, (ground(6, 4), ground(6, 5))), EndTurn(), EndTurn()],
     )
@@ -429,7 +429,7 @@ def _glass_heights() -> Iterator[RareFight]:
 def _explosions() -> Iterator[RareFight]:
     here = ground(5, 5)
     yield (
-        "a grenade kills the last of both sides",
+        "a grenade kills the last of both teams",
         _setup(field(), soldier(here, hp=3), alien(ground(6, 5), hp=2)),
         [ThrowGrenade(1, here)],
     )
