@@ -1,4 +1,4 @@
-"""Shops and other businesses: glass at the front, brick at the back."""
+"""Shops and other businesses, with glass at the front."""
 
 from xpired.drawing import STREET
 from xpired.places.place import draw

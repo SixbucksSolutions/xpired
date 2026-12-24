@@ -1,4 +1,4 @@
-"""Public buildings: the landmarks in the middle of a small town."""
+"""The public buildings of a small town, from a post office to a town hall."""
 
 from xpired.places.place import draw
 

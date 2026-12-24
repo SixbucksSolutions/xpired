@@ -154,7 +154,7 @@ SUNKEN_LANE = draw(
     roof=False,
 )
 
-# Easy to walk up from the left, with a steep drop on the right.
+# In the drawing, slopes lead up from the left, the top and the bottom. The right side is a cliff.
 HILLOCK = draw(
     "Hillock",
     """
