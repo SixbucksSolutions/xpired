@@ -12,8 +12,7 @@ Delete what is done or has moved to a better place, and the whole file when noth
 - The sim engine in Rust makes every map, plays by every rule and has the bots. The `SimMediator` runs the
   turns, saves, loads and writes logs. The browser game still runs on Python.
 - **Next is tech debt (#79),** and then planning (#80). They wait in Ready For Work, and nothing starts until Terry says so.
-- **How #79 goes:** Terry, a second opinion at L7, whom the card calls Anne, and the architect each read the code first. Then they
-  meet, and **the architect goes first**: which parts to work on, and a rough plan for each. So read the whole code before that, and
+- **How #79 goes:** Terry, Mara and the architect each read the code first. Then they meet, and **the architect goes first**: which parts to work on, and a rough plan for each. So read the whole code before that, and
   not only the comments on the card. Those have a long list from #75, #78 and #102. The meeting ends with a set of cards.
 - **#78 and #102 wait for Terry's review.** They wrote all comments and all engineering documents again, for
   [an intern](../WRITING.md#the-intern). #102 has a list of 12 rules that are in [rules.md](rules.md) for the first time.
@@ -39,7 +38,7 @@ Delete what is done or has moved to a better place, and the whole file when noth
 - Terry often writes from a phone, in a few words, while you work. File the card or answer first, and then go on.
 - Terry allowed up to 16 agents at a time and two levels deep for #78, with 8 processors. [AGENTS.md](../AGENTS.md) says 8 and one level, so
   ask again.
-- Mara is a second opinion at Opus/xhigh, in a session of its own that Terry asks for. A new one starts with
+- Mara is our team's L7 principal, and gives a second opinion. She runs at Opus/xhigh, in a session of her own that Terry asks for. A new one starts with
   [her last notes](<L7-L8 Review/L7 - 2026-12-23.md>), and ends by writing new ones there with the day in the
   name. Ask her without giving your own answer first, and settle a disagreement with her before you write
   anything down.
