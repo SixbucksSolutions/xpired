@@ -15,6 +15,10 @@ agents.
 
 ## The intern
 
+Some codebases are friendly to somebody new, and some are hostile. We want to be the first kind. Whoever has 20 years
+behind them and opens a file here for the first time is glad about the same comments, so writing for the intern helps
+everybody.
+
 The intern is smart, and has had two years of Rust and Python and a course in data structures.
 
 | Knows, so do not explain it | Has not seen, so help |
