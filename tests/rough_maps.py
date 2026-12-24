@@ -34,8 +34,10 @@ def rough_maps(draw: st.DrawFn) -> MapData:
         st.sampled_from([WEST_EDGE, NORTH_EDGE]),
     )
     # A shot has to break glass at a corner only if there is some on both ways around it.
-    many = (10, ["low", "high", "high", "glass", "door", "open door"])
-    least, kinds = draw(st.sampled_from([many, many, (30, ["glass", "glass", "glass", "high"])]))
+    many = (10, ["low", "high", "high", "glass", "window", "fence", "door", "open door"])
+    least, kinds = draw(
+        st.sampled_from([many, many, (30, ["glass"] * 6 + ["high", "high", "window", "fence"])])
+    )
     walls = draw(st.lists(st.tuples(anywhere, st.sampled_from(kinds)), min_size=least, max_size=50))
     obstacles = [_on_edge(i, edge, kind, set(places)) for i, (edge, kind) in enumerate(walls)]
     lengths = st.sampled_from([(0, 0), (0, 0), (1, 0), (0, 1)])
@@ -66,9 +68,10 @@ def _on_edge(number: int, edge: Edge, kind: str, places: set[Position]) -> Obsta
             if space in places:
                 closed = door(number, edge, is_open=kind == "open door")
                 return replace(closed, hp=1, swings_into=space)
-    if kind == "glass":
-        return pane(number, edge)
-    return wall(number, edge, LOW if kind == "low" else HIGH, hp=1)
+    height = {"high": HIGH, "low": LOW, "window": LOW, "fence": 0, "glass": 0}.get(kind, HIGH)
+    if kind in {"glass", "window"}:
+        return replace(pane(number, edge), height=height)
+    return wall(number, edge, height, hp=1)
 
 
 @st.composite
@@ -99,7 +102,7 @@ def _lands(draw: st.DrawFn) -> list[Tile]:
         for x, y in ((x, y) for y in size for x in size if here[y][x]):
             up, rise = 0, 0
             if draw(st.integers(0, slopes)) == 0:
-                up, rise = draw(st.integers(0, 3)), draw(st.sampled_from([2, 4]))
+                up, rise = draw(st.integers(0, 3)), draw(st.sampled_from([2, 4, 4, 12]))
             terrain = ROOF if level else draw(st.sampled_from([GRASS] * 9 + [WATER]))
             tiles.append(Tile(x, y, level, terrain, under[y][x], up, rise))
     return tiles

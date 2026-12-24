@@ -40,6 +40,7 @@ _LEANING = {
 CASES = (
     "The ground was in the way",
     "Nothing was there on the ground level",
+    "A line got past the ground inside a tile",
     "A line went through a floor",
     "A line went exactly between two surfaces",
     "An obstacle was in the way",
@@ -265,6 +266,7 @@ class Witness:
             # Where the line is now, counted from the middle of the tile.
             out = (_half(a.x + dx * time - x), _half(a.y + dy * time - y))
             leaves_to: set[int] = set()
+            is_inside = False
             for level in self._levels:
                 tile = self.tiles.get(Position(x, y, level))
                 if tile is None:
@@ -274,6 +276,7 @@ class Witness:
                 if level and before * after == -1:
                     self.cases["A line went through a floor"] += 1
                     return False
+                is_inside |= before * after == -1
                 if before == 0 and after and -after in came_from:
                     self.cases["A line went exactly between two surfaces"] += 1
                     return False
@@ -286,6 +289,7 @@ class Witness:
                 if all(blocked):
                     return False
                 self.cases["A line got around a corner on only one way"] += any(blocked)
+                self.cases["A line got past the ground inside a tile"] += is_inside
             came_from = leaves_to
             x, y, entered, point = x + out[0], y + out[1], height, (-out[0], -out[1])
         self.cases["A line ended inside an obstacle"] += b in self._taken

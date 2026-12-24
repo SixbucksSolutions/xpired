@@ -136,14 +136,29 @@ fn ground_blocks_up_to_its_higher_side_and_a_floor_only_what_goes_through_it() {
 
 #[test]
 fn an_obstacle_blocks_from_its_foot_up_to_its_top() {
-    let step = (4..7).map(|x| floor(at(x, 0), 4)).collect();
+    let step = |xs: Range<i32>| xs.map(|x| floor(at(x, 0), 4)).collect();
+    let along = (1..)
+        .zip(0..8)
+        .map(|(id, x)| wall(id, edge(x, 0, NORTH_EDGE), HIGH));
     let ditch = || vec![floor(at(4, 0), -4)];
     let slope = vec![ramp(at(4, 0), 0, EAST, 4)];
     let fence = |height| vec![wall(1, beside(4, 0), height)];
     let floors = || vec![up(3, 12), up(4, 8), up(5, 12)];
     check(vec![
         ("A wire fence", row(vec![], fence(0)), 0, 0..0),
-        ("A low wall on a step", row(step, fence(LOW)), 4, 4..8),
+        (
+            "A low wall on a step up",
+            row(step(4..7), fence(LOW)),
+            4,
+            4..8,
+        ),
+        (
+            "A low wall on a step down",
+            row(step(1..4), fence(LOW)),
+            4,
+            4..8,
+        ),
+        ("Walls along the way", row(vec![], along.collect()), 0, 0..0),
         ("A crate", row(vec![], vec![on(at(4, 0), 4)]), 0, 0..4),
         (
             "A log that fits into its ditch",
@@ -274,6 +289,19 @@ fn a_side_is_as_high_as_its_middle_up_to_its_corners() {
         map.tiles[2] = ramp(at(0, 1), 0, 3, rise);
         assert_eq!(sees(&grid(&map), at(0, 0), at(1, 1)), seen);
     }
+}
+
+#[test]
+fn ground_never_blocks_inside_a_tile() {
+    // The line starts at 12 on a slope and is 9 high at the corner. The slope reaches up to 12 there,
+    // but the way around the corner past its lower side is open.
+    let mut map = field(2, 2, vec![]);
+    map.tiles[0] = ramp(at(0, 0), 0, EAST, 12);
+    assert!(sees(&grid(&map), at(0, 0), at(1, 1)));
+    // A floor of the same shape above the ground is in the way.
+    map.tiles[0] = floor(at(0, 0), -20);
+    map.tiles.push(ramp(upstairs(0, 0, 1), 0, EAST, 12));
+    assert!(!sees(&grid(&map), upstairs(0, 0, 1), at(1, 1)));
 }
 
 #[test]
@@ -441,7 +469,6 @@ fn a_unit_leans_only_into_a_free_tile_that_it_could_step_onto() {
     check("A wire fence", 0, vec![wall(2, west, 0)], '.', false);
     check("An open door", 0, vec![door(2, west, true)], '.', true);
     check("Water", 0, vec![], '~', false);
-    // It has a tile more, so that nothing is on the edge between the two.
     check("A bush", 0, vec![a_crate(2, TO_THE_WEST, LOW)], '.', false);
 }
 
@@ -505,9 +532,17 @@ fn an_arc_rises_to_a_point_above_the_middle_of_the_way() {
 #[test]
 fn a_ceiling_right_below_the_top_of_an_arc_stops_it() {
     // It is 21 and three quarters high where it gets above the ceiling and where it leaves it.
-    for (height, is_free) in [(21, true), (22, false), (23, false), (24, true)] {
+    // Above the first tiles, the same ceiling is far from it.
+    for (x, height, is_free) in [
+        (4, 21, true),
+        (4, 22, false),
+        (4, 23, false),
+        (4, 24, true),
+        (1, 22, true),
+        (7, 22, true),
+    ] {
         let mut map = field(9, 1, vec![]);
-        map.tiles.push(floor(upstairs(4, 0, 1), height));
+        map.tiles.push(floor(upstairs(x, 0, 1), height));
         let map = grid(&map);
         assert_eq!(is_open(&map, at(0, 0), at(8, 0), Flight::Arc), is_free);
     }
@@ -531,6 +566,15 @@ fn a_shot_takes_the_first_line_with_the_least_cover() {
         (around_a_crate.start, around_a_crate.chance),
         (at(1, 4), 70)
     );
+    // The low wall south of the target protects it from where the shooter stands, but not from the
+    // tile north of there.
+    let between_walls = vec![
+        wall(1, edge(5, 5, WEST_EDGE), HIGH),
+        wall(2, edge(6, 5, WEST_EDGE), HIGH),
+        wall(3, edge(8, 5, NORTH_EDGE), LOW),
+    ];
+    let flanking = odds(between_walls, at(5, 5), at(8, 4));
+    assert_eq!((flanking.start, flanking.chance), (at(5, 4), 82));
     // A target that leans out still has the cover around its own tile.
     let wall_beside_it = vec![wall(1, edge(8, 3, WEST_EDGE), HIGH)];
     let leaning = odds(wall_beside_it, at(1, 3), at(8, 3));
