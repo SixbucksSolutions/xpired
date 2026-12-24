@@ -25,50 +25,29 @@ Paused.
 
 ## What comes next
 
-**Pick up here: #84, hiding the seed of a battle and making it impossible to guess. It is In Progress,
-and nothing is built yet.** Terry has approved #83. After #84 come documents (#76), tests (#77), comments (#78), tech
+**Pick up here: #84, hiding the seed of a battle and making it impossible to guess. Part 1 is in `main`:
+nobody who plays is told the seed before the battle is over. Part 2, ChaCha20, is being built on branch
+`p3/chacha20`.** After #84 come documents (#76), tests (#77), comments (#78), tech
 debt (#79) and planning (#80), in the triage order. Nothing else starts until Terry says so. Moving the
 browser game to Rust (#74) is Terry's favorite for the planning.
 
 ### What we know about #84
 
 Terry has decided: first tell no team the seed, then replace SplitMix64 with ChaCha20 and a much larger
-seed. The card has the reasons, the numbers and a try-out in Python that matches RFC 8439 and OpenSSL.
-Merge the two parts one after the other, because only the second one changes battles.
+seed. The card has the reasons and the numbers. A seed is a whole number from 0 to 2^256 - 1.
 
-**Part 1, tell nobody the seed:**
+**What part 1 left open.** Whoever starts a copy of a battle and loses it quickly learns the seed and
+every start of the original. That is fine against bots. A game between two people MUST NOT allow it.
 
-- **Both sim engines in one commit.** Terry wants it in Python too. It is the kind of mistake for which
-  Python may change: it was reproduced, and what Python does is wrong.
-- **The first event of a team.** `_as_known_to` in `src/xpired/battle.py` and `as_known_to` in
-  `engine/src/battle/senses.rs` leave out the units of the others already, but not the seed. There is a
-  pattern for this: `EnemySighted` takes the place of `UnitSpotted` in what a team learns, and a recording
-  never holds it. An event of its own for the start would keep `BattleStarted` as it is. A seed that can be
-  empty is the other way, and it reaches into every place that reads a setup.
-- **No format changes in this part.** All events, recordings, saves and `replay_checksum` keep the seed. If a save from
-  before does not load any more, something went too far.
-- **`games.py`** lists the seed of every save. That is fine once the battle is over.
-- **The viewer** makes the random seed itself (`main.ts`), shows it above the map (`session.ts`), and sends it
-  back to start the same battle again. So the server has to choose the seed when nobody typed one, and has
-  to start a battle again without telling it. Whoever types a seed knows it, and that is fine. After the
-  battle, the seed may be shown.
-- **The `SimMediator`** gives out `TeamUpdate`, `Opened`, `ListedSave` and `Problem`. None of them may hold the
-  seed. The save and the log on the disk do, and that is fine for now.
-- After changing events or `games.py`, run `uv run xpired types`. `viewer/src/session.ts` is two lines short
-  of the longest file that the linter allows.
-- **Tests:** in both languages, put everything that a team is sent into one text and look for the seed in it.
-  Take a seed that cannot be there by accident, such as 3141592653. `tests/compare_fights.py` compares what
-  each team learns, so it notices when only one of the two changed.
-- Look at it in a browser at the end: a new battle, a typed seed, the same battle again, the list of saves,
-  and a battle that is over.
+**Part 2, as decided:**
 
-**Part 2, ChaCha20:**
-
-- One generator for both languages, with the published numbers as a test in each. The nonce says what the
-  numbers are for. Now, the map and the battle differ only by an XOR with a constant: `OTHER_RANDOM` in
-  `engine/src/terrain.rs`, and a bare number near the end of `src/xpired/terrain.py`.
-- The architect suggests that the seed becomes any text, with its SHA2-256 as the key. Tell Terry before
-  you build it, because it changes what a person types and sees.
+- The 32 bytes of the seed, the lowest one first, are the key. Nothing hashes it. The nonce says what the
+  numbers are for, `map` or `battle`. The starts are drawn while the map is made, so they need none of
+  their own.
+- Both languages write ChaCha20 by hand, without vector instructions, and are tested with the published
+  numbers of RFC 8439 and with streams from OpenSSL. The crate `chacha20` was tried: it brings 9 crates
+  along, runs different code on each processor, and is slower for single blocks.
+- In JSON a seed is text with digits only, because JavaScript rounds large numbers.
 - Every battle changes. So `FORMAT` goes up in all places that AGENTS.md names, in the `SimMediator` too.
   `viewer/tests/battle.jsonl`, the fingerprint below and every test that rests on one seed have to be made
   again. Look at each of those tests: it was written for something that this seed showed, and the new
@@ -76,18 +55,15 @@ Merge the two parts one after the other, because only the second one changes bat
 - Run `tests/compare_battles.py` before and after, because bots play other battles then. The numbers under
   "How work gets done" still have to come out.
 - Measure the speed of both, and the half second for loading.
-- **Before Ready For Review, the keeper tests it on Terry's laptop.** Terry wants to be sure that Linux on
-  arm64 and Windows on amd64 give the same bits. Push the branch, and ask the keeper with the commit to run
-  `uv run check.py` and `uv run python tests/compare_battles.py save FILE` there. The fingerprint of the 600
-  battles has to be the same as on this host, and so do the checksums of a few saves of `battles` with the
-  same seeds. A checksum of a whole file differs, because it has an ID and a time in it: compare the lines
-  of the setup, the orders and the `replay_checksum`.
+- **Before Ready For Review, six results have to agree:** Python and Rust, each on Linux/arm64, Linux/amd64
+  and Windows/amd64. For Python, it is the fingerprint of the 600 battles, and for Rust `ref.py`, which is
+  attached to the card. Push the branch, and ask the keeper with the commit. The amd64 host starts in
+  under a minute, so it runs only during a test.
 
 ### Open since #83
 
 - `battles`, the program to try out the `SimMediator`, calls its build `0.1.0` in the log. A real game has to
   say exactly which build it is.
-- Nobody has tried the `SimMediator` on Windows yet.
 
 ### What we know about #76
 
