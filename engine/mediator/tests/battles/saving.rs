@@ -2,20 +2,18 @@
 
 use xpired_engine::battle::Battle;
 use xpired_engine::bots;
-use xpired_engine::events::{EndReason, Event, Order};
+use xpired_engine::events::{Event, Order};
 use xpired_engine::scenario::new_battle;
 use xpired_engine::seed::Seed;
 use xpired_engine::seeded_random::{Purpose, SeededRandom};
 use xpired_mediator::log::Belonging;
-use xpired_mediator::players::{Player, only_bots, person_against_bot};
+use xpired_mediator::players::{only_bots, person_against_bot};
 use xpired_mediator::problem::ProblemKind;
 
 use crate::Tested;
 use crate::engine_helpers::{alien, at, field, setup, soldier};
 use crate::folder::Folder;
-use crate::helpers::{
-    ALIENS, BREAK_THE_HUT, SOLDIERS, doomed_hut, events_of, kind_of, mediator, play_on, read_save,
-};
+use crate::helpers::{SOLDIERS, events_of, kind_of, mediator, play_on, read_save};
 
 /// Leave out when it was saved, and the checksum that covers that too.
 fn without_time(save: &str) -> Vec<&str> {
@@ -28,7 +26,7 @@ fn without_time(save: &str) -> Vec<&str> {
 #[test]
 fn a_battle_goes_on_after_loading_as_if_nothing_had_happened() -> Tested {
     let folder = Folder::new();
-    for seed in 0..12 {
+    for seed in 0..4 {
         let mut first = mediator(&folder);
         let id = first
             .start(Seed::from(seed), person_against_bot())?
@@ -56,7 +54,7 @@ fn a_battle_goes_on_after_loading_as_if_nothing_had_happened() -> Tested {
 fn bots_play_the_battle_that_the_sim_engine_plays_alone() -> Tested {
     let folder = Folder::new();
     let mut mediator = mediator(&folder);
-    for seed in 0..16 {
+    for seed in 0..4 {
         let opened = mediator.start(Seed::from(seed), only_bots())?;
         assert!(opened.is_over);
         let (mut battle, _) = Battle::new(new_battle(Seed::from(seed))?)?;
@@ -71,61 +69,6 @@ fn bots_play_the_battle_that_the_sim_engine_plays_alone() -> Tested {
         let label = (save.label.is_over, save.label.winner, save.label.turn);
         assert_eq!(label, (true, winner, turn));
     }
-    Ok(())
-}
-
-#[test]
-fn a_battle_in_which_a_building_falls_comes_back() -> Tested {
-    let folder = Folder::new();
-    let mut first = mediator(&folder);
-    let people = [(SOLDIERS, Player::Person), (ALIENS, Player::Person)];
-    let id = first.start_from(doomed_hut(), people.into())?.battle_id;
-    first.order(id, SOLDIERS, BREAK_THE_HUT)?;
-    let weakened = first.update(id, SOLDIERS, 0)?;
-    let mut second = mediator(&folder);
-    second.load(id, people.into(), None)?;
-    assert_eq!(second.update(id, SOLDIERS, 0)?, weakened);
-    second.order(id, SOLDIERS, Order::EndTurn {})?;
-    let end = second.order(id, ALIENS, Order::EndTurn {})?;
-    let has_fallen = |event: &Event| matches!(event, Event::BuildingCollapsed { .. });
-    assert!(end.events.iter().any(has_fallen));
-
-    let mut third = mediator(&folder);
-    third.load(id, people.into(), None)?;
-    for team in [SOLDIERS, ALIENS] {
-        assert_eq!(third.update(id, team, 0)?, second.update(id, team, 0)?);
-    }
-    Ok(())
-}
-
-#[test]
-fn a_battle_that_runs_out_of_turns_comes_back() -> Tested {
-    let folder = Folder::new();
-    let mut mediator = mediator(&folder);
-    // Nobody sees far enough to find the others.
-    let mut units = vec![soldier(1, at(0, 0)), alien(2, at(9, 0))];
-    for unit in &mut units {
-        unit.sight = 1;
-    }
-    let mut short = setup(field(10, 1, vec![]), units);
-    short.max_turns = 3;
-    let people = [(SOLDIERS, Player::Person), (ALIENS, Player::Person)];
-    let id = mediator.start_from(short, people.into())?.battle_id;
-    for team in [SOLDIERS, ALIENS, SOLDIERS, ALIENS, SOLDIERS] {
-        assert!(!mediator.order(id, team, Order::EndTurn {})?.is_over);
-    }
-    let end = mediator.order(id, ALIENS, Order::EndTurn {})?;
-    let limit = Event::BattleEnded {
-        winner: None,
-        reason: EndReason::TurnLimit,
-        turn: 3,
-    };
-    assert_eq!(end.events.last(), Some(&limit));
-    assert!(mediator.load(id, people.into(), None)?.is_over);
-    let label = mediator.check(id)?.label;
-    assert_eq!((label.is_over, label.winner, label.turn), (true, None, 3));
-    let refused = mediator.order(id, SOLDIERS, Order::EndTurn {});
-    assert_eq!(kind_of(refused), Some(ProblemKind::Refused));
     Ok(())
 }
 

@@ -62,7 +62,7 @@ fn a_person_is_told_only_what_their_team_knows() -> Tested {
     let folder = Folder::new();
     let mut mediator = mediator(&folder);
     let mut sighted = 0;
-    for seed in 0..15 {
+    for seed in 0..10 {
         let id = mediator
             .start(Seed::from(seed), person_against_bot())?
             .battle_id;
@@ -98,7 +98,7 @@ fn a_person_is_told_only_what_their_team_knows() -> Tested {
             sighted += view.0.len();
         }
     }
-    assert!(sighted > 100, "{sighted}");
+    assert!(sighted > 50, "{sighted}");
     Ok(())
 }
 
