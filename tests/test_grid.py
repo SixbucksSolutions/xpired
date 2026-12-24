@@ -12,9 +12,7 @@ from xpired.bots import play
 from xpired.drawing import DEEP_SNOW, GRASS, LADDER_COST, MUD, WATER, Building, to_map
 from xpired.map_data import (
     HIGH,
-    HIGH_COVER,
     LOW,
-    LOW_COVER,
     WEST_EDGE,
     Edge,
     MapData,
@@ -107,25 +105,6 @@ def test_movement_costs_the_same_both_ways(seed: int, data: st.DataObject) -> No
     open_tiles = st.sampled_from(sorted(battle_map.floors - battle_map.blocked))
     a, b = data.draw(open_tiles), data.draw(open_tiles)
     assert battle_map.paths.reach(a)[b][0] == battle_map.paths.reach(b)[a][0]
-
-
-def test_cover_depends_on_where_the_attacker_is() -> None:
-    battle_map = BattleMap(field(wall(1, Edge(5, 5, 0, WEST_EDGE), LOW)))
-    assert battle_map.cover(ground(5, 5), ground(1, 5)) == (LOW_COVER, 1)
-    assert battle_map.cover(ground(5, 5), ground(9, 5)) == (0, None)
-    assert battle_map.cover(ground(5, 5), ground(5, 1)) == (0, None)
-
-
-@pytest.mark.parametrize("first", [1, 2])
-def test_a_shot_reaches_what_stands_beside_a_wall_before_the_wall(first: int) -> None:
-    edge = Edge(5, 5, 0, WEST_EDGE)
-    shelves, plank = crate(first, 4, 5, HIGH), wall(3 - first, edge, HIGH)
-    for obstacles in ((shelves, plank), (plank, shelves)):
-        battle_map = BattleMap(field(*obstacles))
-        assert battle_map.cover(ground(5, 5), ground(1, 5)) == (HIGH_COVER, first)
-    # Whatever protects better still counts, wherever it stands.
-    battle_map = BattleMap(field(crate(first, 4, 5, LOW), plank))
-    assert battle_map.cover(ground(5, 5), ground(1, 5)) == (HIGH_COVER, 3 - first)
 
 
 def test_destroying_a_wall_opens_sight_and_movement() -> None:

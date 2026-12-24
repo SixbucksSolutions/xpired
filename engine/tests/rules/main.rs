@@ -18,6 +18,7 @@ mod grenades;
 mod helpers;
 mod knowledge;
 mod maps;
+mod numbers;
 mod overwatch;
 mod recordings;
 mod saved_battles;

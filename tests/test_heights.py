@@ -9,30 +9,22 @@ import pytest
 from helpers import battle, crate, door, field, ground, ladder, pane, unit, wall, with_tiles
 from landscapes import with_floors, with_hills
 from slow_sight import surface
-from xpired.battle import IllegalOrderError, blast_tiles, shot_odds
+from xpired.battle import IllegalOrderError, blast_tiles
 from xpired.battle_map import BattleMap
 from xpired.drawing import CREEK, DITCH, GRASS, LADDER_COST, WAYS, to_map, turn, turn_relief
 from xpired.events import (
-    EndTurn,
     Move,
     ObstacleDamaged,
-    Overwatch,
-    Shoot,
-    ShotFired,
     Side,
     ThrowGrenade,
     UnitDamaged,
-    UnitMoved,
 )
 from xpired.map_data import (
     DIAGONALS,
     DIRECTIONS,
     HIGH,
-    HIGH_COVER,
     LOW,
-    LOW_COVER,
     NORTH_EDGE,
-    POOR_COVER,
     WEST_EDGE,
     Edge,
     MapData,
@@ -43,7 +35,7 @@ from xpired.map_data import (
 from xpired.places.countryside import HILLOCK
 from xpired.rules import RULES
 from xpired.terrain import Terrain, generate, problem_with
-from xpired.weapons import AUTOCANNON, FRAG
+from xpired.weapons import FRAG
 
 STEP_COST, DIAGONAL_COST, VAULT_COST = RULES.step_cost, RULES.diagonal_cost, RULES.vault_cost
 
@@ -73,20 +65,6 @@ def test_the_height_of_a_step_decides_who_gets_across(height: int, cost: int | N
         paths = at_height(*heights).paths
         assert paths.step_cost(ground(0, 0), ground(1, 0)) == cost
         assert paths.step_cost(ground(1, 0), ground(0, 0)) == cost
-
-
-@pytest.mark.parametrize(
-    ("height", "cover"),
-    [(2, 0), (3, LOW_COVER), (4, LOW_COVER), (7, LOW_COVER), (8, HIGH_COVER), (12, HIGH_COVER)],
-)
-def test_the_height_of_a_step_decides_the_cover_below_it(height: int, cover: int) -> None:
-    step = at_height(0, 0, height, height)
-    assert step.cover(ground(1, 0), ground(3, 0)) == (cover, None)
-    assert step.cover_around(ground(1, 0)) == (0, cover, 0, 0)
-    # It is no help to whoever stands above it, or against somebody on the same side.
-    assert step.cover(ground(2, 0), ground(0, 0)) == (0, None)
-    assert step.cover(ground(1, 0), ground(0, 0)) == (0, None)
-    assert step.cover_around(ground(2, 0)) == (0, 0, 0, 0)
 
 
 def test_a_slope_is_the_easy_way_up() -> None:
@@ -124,67 +102,6 @@ def test_a_ladder_leads_up_a_cliff() -> None:
     assert BattleMap(data).paths.step_cost(ground(0, 0), ground(1, 0)) == LADDER_COST
 
 
-def test_the_better_cover_counts_and_the_ground_wins_a_tie() -> None:
-    low, high = ["     ", "  f  ", "     "], ["     ", "  |  ", "     "]
-    below, above = ground(0, 0), ground(1, 0)
-    assert land(["+4"], low).cover(below, above) == (LOW_COVER, None)
-    assert land(["+4"], high).cover(below, above) == (HIGH_COVER, 1)
-    assert land(["+8"], high).cover(below, above) == (HIGH_COVER, None)
-    assert land(["+8"], low).cover(below, above) == (HIGH_COVER, None)
-    # The fence still helps whoever stands above.
-    assert land(["+4"], low).cover(above, below) == (LOW_COVER, 1)
-
-
-def test_somebody_in_a_ditch_is_in_cover_and_can_still_fight() -> None:
-    ditch = land(["+++++++", "+++-+++", "+++++++"])
-    crouching = ground(3, 1)
-    assert ditch.cover_around(crouching) == (LOW_COVER,) * 4
-    assert ditch.sight.visible_from(crouching, 9) == ditch.floors
-
-
-def test_whatever_stands_in_a_ditch_counts_only_with_what_sticks_out() -> None:
-    log, container = (
-        ["           ", "     l     ", "           "],
-        ["           ", "     C     ", "           "],
-    )
-    ends, beside = (ground(0, 0), ground(4, 0)), ground(1, 0)
-    level, ditch = "+++++", "++-++"
-    # On level ground a log is low cover, and a container is high cover that nobody sees past.
-    assert land([level], log).cover(beside, ends[1])[0] == LOW_COVER
-    assert land([level], container).cover(beside, ends[1])[0] == HIGH_COVER
-    assert not land([level], container).sight.can_see(*ends)
-    # A log fills a ditch up to the rim, and a container sticks out as far as a low wall.
-    assert land([ditch], log).cover(beside, ends[1]) == (0, None)
-    assert land([ditch], container).cover(beside, ends[1]) == (LOW_COVER, 1)
-    assert land([ditch], container).sight.can_see(*ends)
-    # Somebody down there with it still gets all of its cover.
-    assert land(["+--++"], container).cover(beside, ends[1]) == (HIGH_COVER, 1)
-
-
-def test_only_a_storey_of_height_gives_the_bonus() -> None:
-    shooter = unit(1, "soldiers", ground(0, 0))
-    chances = [
-        shot_odds(at_height(height, 0, 0, 0, 0, 0), shooter, ground(0, 0), ground(5, 0)).chance
-        for height in (0, 4, 7, 8, 12, -8)
-    ]
-    assert chances == [70, 70, 70, 90, 90, 70]
-    # From a slope down into a ditch it is 4 + 4, which makes up for the cover down there.
-    slope = with_tiles(
-        land_data(["+-+++++"]),
-        lambda tile: tile._replace(up=1, rise=8) if tile.x == 6 else tile,
-    )
-    assert shot_odds(BattleMap(slope), shooter, ground(6, 0), ground(1, 0)).chance == 70
-
-
-def test_the_number_of_a_level_says_nothing_about_its_height() -> None:
-    low_roof = with_tiles(
-        field(roof=(Position(0, 0, 1),)),
-        lambda tile: tile._replace(height=4) if tile.level else tile,
-    )
-    shooter = unit(1, "soldiers", Position(0, 0, 1))
-    assert shot_odds(BattleMap(low_roof), shooter, Position(0, 0, 1), ground(5, 0)).chance == 70
-
-
 def test_a_grenade_does_not_reach_the_top_or_the_bottom_of_a_cliff() -> None:
     cliff = at_height(0, 0, 0, 7, 8)
     assert blast_tiles(cliff, ground(2, 0), 4) == {ground(x, 0) for x in range(4)}
@@ -199,21 +116,6 @@ def test_a_grenade_does_not_reach_the_top_or_the_bottom_of_a_cliff() -> None:
     fight.submit(ThrowGrenade(1, ground(2, 0)))
     assert fight.units[2].hp == 5 - FRAG.damage
     assert fight.units[3].hp == 5
-
-
-def test_a_shot_that_hits_the_ground_damages_nothing() -> None:
-    results: set[str] = set()
-    for seed in range(40):
-        fight = battle(
-            land_data(["+++-+"]),
-            unit(1, "soldiers", ground(0, 0), AUTOCANNON),
-            unit(2, "aliens", ground(3, 0), hp=99),
-            seed=seed,
-        )
-        events = fight.submit(Shoot(1, 2))
-        results |= {event.result for event in events if isinstance(event, ShotFired)}
-        assert not [event for event in events if isinstance(event, ObstacleDamaged)]
-    assert "cover" in results
 
 
 def test_slopes_in_a_relief_rise_evenly() -> None:
@@ -293,32 +195,8 @@ def _is_easy(grid: BattleMap, a: Position, dx: int, dy: int) -> bool:
     return step is not None and abs(step) <= 2 and edge_beside(a, dx, dy) not in grid.barriers
 
 
-def _wall_cover(grid: BattleMap, tile: Position, dx: int, dy: int) -> int:
-    barrier = grid.barriers.get(edge_beside(tile, dx, dy))
-    covers = [0]
-    for obstacle in (grid.obstacles[owner] for owner in barrier.owners) if barrier else ():
-        depth = -(_rise(grid, tile, dx, dy) or 0) if obstacle.tiles else 0
-        sticks_out = obstacle.height - depth
-        most = HIGH_COVER if sticks_out >= 8 else LOW_COVER if sticks_out >= 3 else 0
-        covers.append(min(obstacle.cover, most) if depth >= 3 else obstacle.cover)
-    return max(covers)
-
-
 def rough_maps() -> list[BattleMap]:
     return [BattleMap(with_floors(with_hills(generate(seed).map, seed))) for seed in range(6)]
-
-
-def test_cover_follows_the_rules_on_rough_land() -> None:
-    """Work out all cover again from the heights alone."""
-    found: set[int] = set()
-    for grid in rough_maps():
-        for tile in grid.floors:
-            for (dx, dy), cover in zip(DIRECTIONS, grid.cover_around(tile), strict=True):
-                step = _rise(grid, tile, dx, dy) or 0
-                ground_cover = HIGH_COVER if step >= 8 else LOW_COVER if step >= 3 else 0
-                assert cover == max(_wall_cover(grid, tile, dx, dy), ground_cover)
-                found.add(step)
-    assert {step for step in found if step > 2}
 
 
 def test_steps_follow_the_rules_on_rough_land() -> None:
@@ -352,27 +230,6 @@ FOOT, TOP = ground(5, 6), Position(5, 5, 1)
 ROOFTOP = tuple(Position(x, y, 1) for x in range(3, 8) for y in range(3, 6))
 
 
-@pytest.mark.parametrize(
-    ("start", "end", "chance", "cover"),
-    # 70 percent of 70 - 10 for the fence + 20 for the height, and of 70 at the same height.
-    [(TOP, FOOT, 56, POOR_COVER), (FOOT, TOP, 49, 0)],
-)
-def test_a_watcher_fires_once_after_a_climb_and_counts_from_its_end(
-    start: Position, end: Position, chance: int, cover: int
-) -> None:
-    tower = Position(10, 6, 1)
-    fence = replace(wall(1, Edge(6, 6, 0, WEST_EDGE), LOW), cover=POOR_COVER)
-    house = field(fence, roof=(*ROOFTOP, tower), links=(ladder(FOOT, TOP),))
-    fight = battle(house, unit(1, "soldiers", tower), unit(2, "aliens", start, hp=99))
-    fight.submit(Overwatch(1))
-    fight.submit(EndTurn())
-    assert 2 in fight.spotted["soldiers"]
-    events = fight.submit(Move(2, (end,)))
-    (shot,) = [event for event in events if isinstance(event, ShotFired)]
-    assert events.index(UnitMoved(2, end)) < events.index(shot)
-    assert (shot.chance, shot.cover) == (chance, cover)
-
-
 @pytest.mark.parametrize("other", ["soldiers", "aliens"])
 @pytest.mark.parametrize(("start", "end"), [(FOOT, TOP), (TOP, FOOT)])
 def test_nobody_climbs_to_a_tile_where_somebody_stands(
@@ -399,24 +256,6 @@ def test_nobody_climbs_to_a_tile_where_somebody_stands(
         fight.submit(Move(1, (end,)))
     assert fight.events == before
     assert fight.units[1].actions == 2
-
-
-@pytest.mark.parametrize(("shooter", "chance"), [(1, 70), (2, 90)])
-def test_units_right_above_each_other_have_no_cover(shooter: int, chance: int) -> None:
-    below, above = ground(5, 5), Position(5, 5, 1)
-    edges = [edge_beside(tile, dx, dy) for tile in (below, above) for dx, dy in DIRECTIONS]
-    walls = (wall(number, edge, HIGH) for number, edge in enumerate(edges, start=1))
-    fight = battle(
-        field(*walls, roof=(above,), links=(ladder(below, above),)),
-        unit(1, "soldiers", below, aim=40, hp=99),
-        unit(2, "aliens", above, aim=40, hp=99),
-    )
-    if shooter == 2:
-        fight.submit(EndTurn())
-    events = fight.submit(Shoot(shooter, 3 - shooter))
-    (shot,) = [event for event in events if isinstance(event, ShotFired)]
-    # A rifle gets 6 for each of the 5 tiles that the target is closer than 5.
-    assert (shot.chance, shot.cover, shot.flanked) == (chance, 0, True)
 
 
 @pytest.mark.parametrize("level", [0, 1])

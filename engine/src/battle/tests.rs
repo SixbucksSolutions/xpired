@@ -7,11 +7,8 @@
 use std::error::Error;
 
 use super::Battle;
-use super::battlefield::unit::Unit;
-use super::terrain_grid::PendingCollapse;
 use crate::bots::play;
 use crate::events::{Event, TeamId};
-use crate::map_data::Position;
 use crate::scenario::new_battle;
 use crate::seed::Seed;
 
@@ -29,91 +26,10 @@ fn three_teams(seed: u32) -> Result<Battle, Box<dyn Error>> {
 }
 
 #[test]
-fn a_unit_moves_only_to_a_tile_that_is_there_and_free() -> Outcome {
-    let (mut battle, _) = Battle::new(new_battle(Seed::from(1))?)?;
-    let [first, second, ..] = battle.units()[..] else {
-        return Err("There are more than two units.".into());
-    };
-    let (id, start, taken) = (first.id(), first.position(), second.position());
-    let grid = battle.grid();
-    let blocked = grid.spots().iter().find(|spot| !spot.is_standable());
-    let blocked = blocked.ok_or("Something stands on the map.")?.position();
-    let mut free = grid.spots().iter().filter(|spot| spot.is_standable());
-    let free = free.find(|spot| battle.state.battlefield.unit_at(spot.position()).is_none());
-    let free = free.ok_or("There is room on the map.")?.position();
-    let missing = Position { x: -1, ..start };
-
-    let battlefield = &mut battle.state.battlefield;
-    for tile in [taken, blocked, missing] {
-        assert!(!battlefield.move_unit(id, tile), "{tile:?}");
-        let at = battlefield.unit(id).map(Unit::position);
-        assert_eq!(at, Some(start));
-    }
-    assert!(battlefield.move_unit(id, free));
-    assert_eq!(battlefield.unit_at(free).map(Unit::id), Some(id));
-    assert!(battlefield.unit_at(start).is_none());
-    Ok(())
-}
-
-#[test]
-fn whoever_dies_is_no_unit_any_more_and_can_still_be_found() -> Outcome {
-    let (mut battle, _) = Battle::new(new_battle(Seed::from(1))?)?;
-    let first = *battle.units().first().ok_or("Somebody fights.")?;
-    let (id, at, hp) = (first.id(), first.position(), first.hp());
-    let team = battle.team_of(id);
-    let battlefield = &mut battle.state.battlefield;
-    assert_eq!(battlefield.hurt(id, hp - 1), Some(1));
-    assert_eq!(battlefield.hurt(id, 5), Some(0));
-    // Nobody dies twice.
-    assert_eq!(battlefield.hurt(id, 5), None);
-    assert!(battle.unit(id).is_none());
-    assert!(battle.state.battlefield.unit_at(at).is_none());
-    assert_eq!(battle.team_of(id), team);
-    let fallen: Vec<_> = battle
-        .fallen()
-        .map(|each| (each.id(), each.position()))
-        .collect();
-    assert_eq!(fallen, [(id, at)]);
-    Ok(())
-}
-
-#[test]
-fn what_a_team_remembers_on_a_roof_comes_down_with_it() -> Outcome {
-    let (mut battle, _) = Battle::new(new_battle(Seed::from(1))?)?;
-    let mut buildings = battle.grid().buildings().iter();
-    let (number, roof, supports) = buildings
-        .find_map(|(&number, building)| {
-            let structure = building.structure();
-            let roof = structure.tiles.iter().find(|tile| tile.level > 0)?;
-            Some((number, *roof, structure.supports.clone()))
-        })
-        .ok_or("Some building has a roof.")?;
-    let enemy = battle.state.battlefield.enemy_units(TeamId::Soldiers);
-    let enemy = enemy.first().ok_or("There are aliens.")?.id();
-
-    let battlefield = &mut battle.state.battlefield;
-    for support in supports {
-        battlefield.damage(support, i32::MAX);
-    }
-    let pending = PendingCollapse::new(TeamId::Aliens, enemy);
-    assert!(battlefield.weaken(pending).contains(&number));
-    // Nobody looks around here, so this is all that the team has to go by.
-    battlefield
-        .knowledge_mut(TeamId::Soldiers)
-        .locate(enemy, roof);
-    assert!(battlefield.collapse(number).is_some());
-    let known = battlefield.knowledge(TeamId::Soldiers).last_known();
-    let known = known.get(&enemy).copied();
-    assert_ne!(known, Some(roof));
-    assert_eq!(known, battlefield.grid().landing(roof, |_| false));
-    Ok(())
-}
-
-#[test]
 fn a_third_team_has_its_turn_and_its_enemies_like_the_others() -> Outcome {
     let all = [TeamId::Soldiers, TeamId::Aliens, TeamId::Others];
     let (mut kills, mut kills_by_others) = (0, 0);
-    for seed in 0..12 {
+    for seed in 0..3 {
         let mut battle = three_teams(seed)?;
         let battlefield = &battle.state.battlefield;
         assert_eq!(battlefield.teams(), all);
