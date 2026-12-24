@@ -11,7 +11,7 @@ Delete what is done or has moved to a better place, and the whole file when noth
 
 - The sim engine in Rust makes every map, plays by every rule and has the bots. The `SimMediator` runs the
   turns, saves, loads and writes logs. The browser game still runs on Python.
-- **Tech debt (#79) is in progress:** the meeting about it has begun and is not over. Planning (#80) comes after it.
+- **Next is the tech debt sprint (#79).** The meeting about it is over, and nothing starts until Terry says so. Planning (#80) comes after it.
 - **#79 has [a handoff of its own](handoff-0079.md).** Read that one before you begin.
 - **#78 and #102 are done,** and Terry approved both on December 24. All comments and all engineering documents are written for
   [an intern](../WRITING.md#the-intern) now. [rules.md](rules.md) got 12 rules that were only in the code before, and #102 lists them.
@@ -39,7 +39,7 @@ Delete what is done or has moved to a better place, and the whole file when noth
 - Terry allowed up to 16 agents at a time and two levels deep for #78, with 8 processors. [AGENTS.md](../AGENTS.md) says 8 and one level, so
   ask again.
 - Mara is our team's L7 principal, and gives a second opinion. She runs at Opus/xhigh, in a session of her own that Terry asks for. A new one starts with
-  [her last notes](<L7-L8 Review/L7 - 2026-12-24.md>), and ends by writing new ones there with the day in the
+  [her last notes](<L7-L8 Review/L7 - 2026-12-24 - tech debt paydown.md>), and ends by writing new ones there with the day in the
   name. Ask her without giving your own answer first, and settle a disagreement with her before you write
   anything down.
 - For the review, Terry treated the sim engine in Python as frozen: it changes only for a mistake that we can

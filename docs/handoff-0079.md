@@ -7,37 +7,21 @@
 This is for the architect who takes #79. The card says what Terry wants. Here is only what it does not say. Everything else is in
 [AGENTS.md](../AGENTS.md) and [handoff.md](handoff.md). Delete this file when #79 is done.
 
-## Where the meeting stands
+## Where this stands
 
-**The meeting began on December 24, 2026, and is not over.** The host was restarted in the middle of it. What was said is on the board, and
-this is what the board does not say.
+**The meeting is over,** and Terry approved all 28 topics on December 24, 2026. **Nothing is being built yet: Terry gives the word.**
 
-**How it goes.** Terry, Mara and the architect talk about one card at a time: "TechDebt Discussion: ...", #105 to #130 and #134. They are
-children of #79 and block it. A topic is closed only when all three have said that they are satisfied. Terry: "Do do not exit this meeting
-without everyone agreeing they are satisfied".
+- #79 is the epic, "Tech Debt Paydown Sprint". Eight stories block it, and that list is closed: #145, #149, #138, #131, #135, #96, #137 and #141.
+  A weak test that #138 finds gets corrected there. Anything else goes to Backlog, unless Terry calls it a P0.
+- **Begin with #145.** Until it is merged, `check.py` fails on Rust 1.101.0, and nothing can be pushed. The card has a first draft.
+- Then #149, so that every agent works under the new rules. Then #138. Merge #131 before #135, because both change `open_battle.rs`. #96 goes with #135.
+- A story has landed when it is merged, all checks pass, and Terry has moved it to Completed. Sprint Planning (#80) waits for all eight, and for the
+  first answer about Unreal (#150), which needs Terry's desktop.
+- If a story drags on, above all #138, Terry wants to hear it early.
 
-- Closed: #105, #106, #107, #109, #111, #119 and #134.
-- **Next: #108.** Mara and the architect are satisfied with it, and Terry has not answered yet. After it come the others by their numbers.
-- Mara's opinion on each open card is in a comment there. She is not satisfied yet with #112, #117 and #125.
-- After the last card comes an open discussion, in which everybody can bring up what is missing. Then the architect asks all three once more.
-- Terry finds long lists overwhelming. So: one topic, a few sentences, what speaks against it, one question.
-
-**Who talks to whom.** Terry cannot talk to Mara and the architect in one place. The architect passes on every message of Terry and Mara
-word for word, in both directions. Mara runs at Opus/xhigh. Only the architect writes on the board.
-
-**When a topic is closed,** the outcome goes into a comment, and the card to Ready For Review. The board lets a card get there only from In
-Progress. The work gets a card of its own:
-
-| Lane | Cards |
-| --- | --- |
-| Ready For Work, for this sprint | #131 (a team is told what it has sensed), #135 (one battle at most) |
-| Backlog, for later | #132 (Python only as the witness), #133 (places as JSON), #136 (cut over to Unreal) |
-
-**The largest decision so far:** Unreal Engine 5 takes the place of the web page as soon as possible. The page gets no new features and no
-cleaning up. #74 is much smaller now, and says so.
-
-**Still true:** nobody changes code before the meeting is over and Terry has given the word. `nproc` has to say 32 before the building
-starts. The row for that size is missing in AGENTS.md: 2xl, m9g.8xlarge, 32 processors, 128 GB, says the keeper.
+**For the next meeting of this kind:** one topic at a time, a few sentences, what speaks against it, one question. Long lists were too much. Terry cannot
+talk to Mara and the architect in one place, so the architect passes on every message word for word, in both directions. Only the architect writes on the
+board, and the board lets a card get to Ready For Review only from In Progress.
 
 ## What Terry wants
 
@@ -47,21 +31,12 @@ starts. The row for that size is missing in AGENTS.md: 2xl, m9g.8xlarge, 32 proc
    work on, with a rough plan for each. Then Terry and Mara add what you have not named. The result is a small set of cards.
 2. **Pay it.** You work through those cards.
 
-**Until the meeting is over, you MUST NOT change any code.** Terry also has to give the word before you begin with the second half.
+**You MUST NOT change any code until Terry has given the word.**
 
 Mara is our L7 principal. She has a session of her own, which Terry starts. You SHOULD NOT send her your list before the meeting. If
 both of you find the same thing without talking, that says more.
 
-## Before the meeting
-
-1. Check the host: `nproc` should say 32. If it says less, ask Terry before you go on.
-2. Do what [handoff.md](handoff.md#a-new-host) says about a new host.
-3. Move #79 to In Progress when Terry says that it starts.
-4. **Read the code before you read the list of candidates below.** They are what one architect saw, and your own first look is worth more
-   when nobody has told you what to find.
-5. Read the comments on #79, the newest first. The next part says which of them still count.
-6. Write down what you propose: at most 7 parts, the most important one first. For each: what is wrong, what it costs us today, what you
-   would do, how large it is, and **what speaks against doing it.** Terry asks for that last one every time.
+## The code
 
 A good order for reading is the way of an order through the code. [architecture.md](architecture.md#what-happens-on-every-order) has a
 table with the functions.
@@ -77,46 +52,6 @@ table with the functions.
 | Tests in Rust and Python | 19,000 | Would each one notice a mistake? |
 
 Agents can read in parallel. But you have to know the code yourself at the meeting, so use them for a second look and not for the first one.
-
-## What the comments on #79 are worth today
-
-There are 30, and **about half of them are done.** Most comments from December 23 describe the new shape of a battle: `BattleSetup`,
-`BattleState`, `Battlefield`, teams, saves and checksums. #83 has built all of that. Do not propose it again.
-
-These are still open:
-
-- **From Mara:** what exactly crosses the line between the `SimMediator` and the sim engine once there are several versions of it, and how
-  many old sim engines we will ship. Both belong to #56 and to #74.
-- **From the posters** (December 24, 6:36 UTC): a save holds the list of links of each building, and no rule reads it. And some numbers in it
-  have a type that is as wide as the computer.
-- **From the work on speed** (December 23, 15:20 UTC): two programs that measure speed, and a public function that only a test uses. What it
-  says about ADR0007 is done.
-- **From #78 and #102** (December 24, from 14:45 UTC on, four comments): names that mislead, tests that show less than they say, code that is
-  not needed, lint rules, and two ideas for tests.
-
-Cards in Backlog that are tech debt too: #94 to #98 and #101 to #103. You MAY propose any of them. Terry decides whether it starts.
-
-## What I would propose
-
-**The meeting has overtaken this part.** The cards count, and this stays only until the meeting is over.
-
-These are opinions of the architect before you, who read every comment and most of the code on December 24. Read them last.
-
-1. **What a save looks like, before anybody depends on it.** Take out the links of each building, give every number a fixed width, and decide what
-   `FORMAT` means after version 1.0 (#56). It is free now, and after 1.0 it never is again. Against it: nobody but us has saves yet, so it is not
-   urgent.
-2. **Tests that show less than they say.** #79 lists six of them. One says that each weapon is the best choice somewhere, and never shows it
-   for the autocannon. A test that looks right and checks nothing is worse than none.
-3. **Let the rules check themselves.** `docs/rules.md` has a table of which events follow which order, and a small program that compares it with
-   29,000 orders. It is attached to #102 and would make a good test.
-4. **Names.** `Engine` alone in Python, five meanings of "step", and `Structure` beside `Building` for the same thing. #79 has the whole list. Against
-   it: some of them are in the JSON of recordings, so `FORMAT` goes up.
-5. **`terrain_grid.rs`, `terrain.rs` and `to_map.rs`.** They are long, and three jobs may be in the first one. I am not sure that cutting them helps. Read
-   them and decide.
-6. **Standard algorithms in a place of their own (#103).** Terry likes this one, and has seen it work.
-
-**What I would leave alone:** Python code that only the browser game needs, such as `server.py` and `games.py`. #74 replaces it. The sim engine in
-Python stays, but Terry treats it as frozen until the first new rule.
 
 ## Traps
 
