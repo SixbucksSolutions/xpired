@@ -12,10 +12,9 @@ Delete what is done or has moved to a better place, and the whole file when noth
 - The sim engine in Rust makes every map, plays by every rule and has the bots. The `SimMediator` runs the
   turns, saves, loads and writes logs. The browser game still runs on Python.
 - **Next is tech debt (#79),** and then planning (#80). They wait in Ready For Work, and nothing starts until Terry says so.
-- **How #79 goes:** Terry, Mara and the architect each read the code first. Then they meet, and **the architect goes first**: which parts to work on, and a rough plan for each. So read the whole code before that, and
-  not only the comments on the card. Those have a long list from #75, #78 and #102. The meeting ends with a set of cards.
-- **#78 and #102 wait for Terry's review.** They wrote all comments and all engineering documents again, for
-  [an intern](../WRITING.md#the-intern). #102 has a list of 12 rules that are in [rules.md](rules.md) for the first time.
+- **#79 has [a handoff of its own](handoff-0079.md).** Read that one before you begin.
+- **#78 and #102 are done,** and Terry approved both on December 24. All comments and all engineering documents are written for
+  [an intern](../WRITING.md#the-intern) now. [rules.md](rules.md) got 12 rules that were only in the code before, and #102 lists them.
 - **Cards in Backlog that came out of that:** three small mistakes (#94, #95, #96), questions about rules and numbers (#97 to #100),
   odd spots in the code (#101), and a package for standard algorithms (#103). Terry said on December 24 that nobody needs to start
   one of them now.
