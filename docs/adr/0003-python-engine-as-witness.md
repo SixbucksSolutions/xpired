@@ -48,13 +48,14 @@ sim engine has it so far, the two differ on purpose.
    test in Rust would have noticed it, and what happens to saves.
 5. Go on with other work only when both agree again and `check.py` passes.
 
-To say what is wrong, ask [the written rules](../rules.md), and not the code:
+To say what is wrong, ask [the written rules](../rules.md), and not the code. For one setup and the same orders, they
+MUST allow exactly one result:
 
-| The rules | Then |
+| The rules allow | Then |
 | --- | --- |
-| Are clear | Whichever sim engine is wrong MUST be fixed. That can be both. |
-| Say nothing, or can be read in two ways | The mistake is in the rules. Somebody MUST decide and write it down before any code changes. |
-| Are clear, but make a bad game | Terry changes the rule, and then both sim engines follow. |
+| Exactly one result | A sim engine that gives another one is wrong and MUST be fixed. That can be both. |
+| More than one result, or they say nothing | The mistake is in the rules. Somebody MUST decide, and write it down so that only one result is left, before any code changes. |
+| Exactly one result, and it makes a bad game | Terry changes the rule, and then both sim engines follow. |
 
 Where the rules are silent, Terry decides whatever a player could notice. The architect decides the rest, such as
 which of two equally good tiles a bot takes. Maps and bots are no exception.
