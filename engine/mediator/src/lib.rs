@@ -34,6 +34,7 @@
 //!
 //! # Where to read on
 //!
+//! - `docs/glossary.md#the-basics` explains our words, such as setup, event and seed.
 //! - `docs/architecture.md#what-happens-on-every-order` shows with a picture who calls whom.
 //! - `docs/architecture.md#what-a-save-holds` goes through a save line by line.
 //! - `docs/rules.md` has the rules of a battle.

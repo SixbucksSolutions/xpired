@@ -7,7 +7,7 @@ disagree, this document decides which one is wrong, and [ADR0003](adr/0003-pytho
 then. Both MUST follow every rule here, and a change to a rule MUST change this document too.
 
 **How to read it.** It is exact, because two programs have to come to the same result from it. So it is not a text to read
-in one go. Read [How to play](playing.md) first, which has the easy version. Then read "Words" and "Numbers" here, and look
+in one go. Read [How to play](playing.md) first, which has the easy version. Then read [Words](#words) and [Numbers](#numbers) here, and look
 up the rest when you need it.
 
 - Names in `code` are numbers or fields that a battle saves. "Numbers" has their values today.
@@ -16,19 +16,15 @@ up the rest when you need it.
 
 ## Words
 
-| Word | What it means |
-| --- | --- |
-| **Tile** | One square of the map. X grows to the east and Y to the south, so north is where Y is smaller. |
-| **Edge** | The side that two tiles share. Walls and doors stand on edges. |
-| **Level** | Which surface a tile belongs to: 0 for the ground, 1 for the floor above it, and so on. It does not say how high that is. |
-| **Surface** | The top of a tile, which is what people stand on. It can be level, or slope. |
-| **Obstacle** | Anything in the way: a wall on an edge, a crate on a tile, a truck on several |
-| **Support** | An obstacle that carries a building |
-| **Ladder** | Everything here about ladders goes for stairs too, where nothing else is said. |
-| **ID** | The number of a unit or an obstacle. It never changes. |
-| **Position** | X, Y and level of a tile, written (4, 5, 0), or (4, 5) on the ground |
-| **To see, to remember** | A team sees a tile or an enemy right now. It remembers where an enemy was when it last knew. |
-| **Event** | One thing that happens, such as a step or a shot. A battle reports everything as a list of events. |
+[The glossary](glossary.md) explains the words. For these rules, you need the ones [in a battle](glossary.md#in-a-battle) and
+[on the map](glossary.md#on-the-map). The most important ones:
+
+- A **tile** is one square of the map, and an [**edge**](glossary.md#edge) is the side that two tiles share. Walls stand on edges.
+- The [**level**](glossary.md#level) of a tile says which floor it belongs to, and not how high it is. Its
+  [**height**](glossary.md#height) says that.
+- **X grows to the east and Y to the south.** So north is where Y is smaller.
+- Everything here about **ladders** goes for stairs too, where nothing else is said.
+- The **ID** of a unit or an obstacle is a number that never changes.
 
 [ADR0004](adr/0004-map-format.md) describes maps, with an example.
 

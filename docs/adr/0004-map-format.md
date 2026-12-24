@@ -23,7 +23,7 @@ A map is a list of four kinds of things. They are described in [`map_data.py`](.
   the edge between two tiles.
 - **Links** are ladders and stairs, each with what it costs to use it.
 - **Structures** are buildings. Each lists the tiles, obstacles and links that belong to it. It also says which obstacles
-  carry it, which we call its **supports**, and how many of those have to be left. With fewer, it collapses.
+  carry it, which we call its [**supports**](../glossary.md#support), and how many of those have to be left. With fewer, it collapses.
 
 ### An example
 

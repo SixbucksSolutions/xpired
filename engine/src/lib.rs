@@ -22,6 +22,7 @@
 //!
 //! # Where to read on
 //!
+//! - `docs/glossary.md` explains the words that mean something special here, such as support or level.
 //! - `docs/architecture.md` has pictures of what happens on an order, and of what is inside a battle.
 //! - `docs/adr/0007-rust-for-the-wave-2-engine.md` says what a sim engine may not do, and why. It also
 //!   lists the libraries that we looked at and did not take, each with the reason.

@@ -12,7 +12,7 @@ game. What happens to the one in Python?
 
 ## Decision
 
-**It stays, as a witness.** In a trial, a witness tells what happened, independently of everybody else. Here, both sim
+**It stays, as a [witness](../glossary.md#witness).** In a trial, a witness tells what happened, independently of everybody else. Here, both sim
 engines play the same battles, and every battle has to come out exactly the same. When it does not, something is wrong.
 
 Terry, December 24, 2026: "Rust is authoritative and what we will ship to customers. Python is an excellent

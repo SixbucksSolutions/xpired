@@ -169,6 +169,7 @@ the people and AI agents of this project. Nothing in the game needs them. If you
 
 ## Read on
 
+- [Glossary](glossary.md): the words that mean something special here
 - [How Xpired is built](architecture.md): the parts, a battle from the inside, and what a save holds
 - [The rules](rules.md), exactly as both sim engines follow them
 - [Decisions](adr), with the reasons and what we did not choose

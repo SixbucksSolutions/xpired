@@ -2,7 +2,7 @@
 
 The sim engine in Rust plays a whole battle, from the seed to the winner, 16 times as fast as the one in Python:
 10 milliseconds against 166. Both are fast enough today. This page has the measurements, and what we tried to make them
-better. [How Xpired is built](architecture.md) says why there are two.
+better. [How Xpired is built](architecture.md) says why there are two, and [the glossary](glossary.md) what our own words mean.
 
 > The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in [BCP 14](https://www.rfc-editor.org/bcp/bcp14) [[RFC2119](https://www.rfc-editor.org/info/rfc2119/)] [[RFC8174](https://www.rfc-editor.org/info/rfc8174/)] when, and only when, they appear in all capitals, as shown here.
 

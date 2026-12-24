@@ -7,23 +7,9 @@ not played it yet, [do that first](../README.md#play). One battle is enough, and
 
 > The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in [BCP 14](https://www.rfc-editor.org/bcp/bcp14) [[RFC2119](https://www.rfc-editor.org/info/rfc2119/)] [[RFC8174](https://www.rfc-editor.org/info/rfc8174/)] when, and only when, they appear in all capitals, as shown here.
 
-## Words you will meet everywhere
-
-| Word | What it means here |
-| --- | --- |
-| **Unit** | One soldier or one alien |
-| **Team**, or **side** in Python | All soldiers, or all aliens |
-| **Order** | What somebody tells a unit to do: "Unit 4, shoot at unit 6" |
-| **Event** | One thing that happened then: a step, a shot, a wall that breaks, a unit that dies. One order can lead to many. |
-| **Setup** | How a battle starts: the map, the units, the rules and the seed |
-| **Seed** | One whole number that all randomness comes from. It can be small, such as 7, or have up to 78 digits. The map and every roll of the dice follow from it. |
-| **Sim engine** | The code that knows the rules and decides what happens. "Sim" is short for simulation. We never say only "engine", because in game development that means something like Unreal or Unity. |
-| **Bot** | The part of the program that commands a team when no person does |
-| **`SimMediator`** | The part between the sim engine and everybody who wants something from it. We call her "she", so in our documents "she saves the battle" means the `SimMediator`. |
-| **Adapter** | A translator between the two: a click arrives as text over the network, and the Adapter calls the right function. |
-| **UI subsystem** | What the player sees and clicks. For now, it is a page in the browser, also called the viewer. |
-| **ADR0003** | [One of our big decisions](adr/README.md), written down with the reasons |
-| **#74** | A card on our board, where we keep the work that is still to do. The board is called Xpired, in the program localswim. If you work with us and cannot open it, ask Terry, who leads the project. |
+**A few words come up everywhere,** and mean something special here: unit, team, order, event, setup, seed, sim engine, `SimMediator`,
+bot, UI subsystem and Adapter. [The glossary](glossary.md#the-basics) explains them in three minutes. We call the `SimMediator` "she", so
+"she saves the battle" means that part of the program. A number such as #74 is a [card](glossary.md#card) on our board.
 
 ## The idea
 
@@ -265,6 +251,7 @@ up again and again, these say the same in short. If you do not, you miss nothing
 
 ## More
 
+- [glossary.md](glossary.md): the words that mean something special here.
 - [rules.md](rules.md): the rules of a battle. They decide which sim engine is right.
 - [adr](adr/README.md): the big decisions, and what we did not choose.
 - [speed.md](speed.md): how fast it is, and what is worth trying.

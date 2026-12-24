@@ -95,8 +95,9 @@ Everything above goes for the documents in [`docs`](docs) too. They have a few t
 
 - **Say why before you say what.** A decision without its problem reads like an order. [ADR0008](docs/adr/0008-secret-seeds-and-chacha20.md)
   begins with how somebody could steal the seed, and then ChaCha20 makes sense.
-- **Explain a word before you use it,** also our own: witness, support, slice, dry hole. Link to where it is explained if that is
-  somewhere else.
+- **Explain a word before you use it,** also our own, such as witness or slice. [The glossary](docs/glossary.md) has a heading for each,
+  so a document or a comment can link to it where the word comes up first: `docs/glossary.md#witness`. Add a word when it means
+  something special here, or when several documents need it. Leave out what anybody can look up.
 - **Give an example with real numbers for every hard rule.** Let the code work the numbers out, and do not trust your head.
 - **Say what to run,** where a document asks somebody to do something.
 - **Let somebody read it who does not know the project,** and ask where they had to stop. You cannot see that yourself, because
