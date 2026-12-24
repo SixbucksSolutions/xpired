@@ -29,13 +29,19 @@ TypeScript was not in those two years. Most of it reads like what they know, and
 
 ## The test
 
-Read the code without its comments, as the intern. Where you think **"What the hell is this?"**, write a comment. Where
-you do not, write none.
+Read the code without its comments, as the intern. Most logic is obvious, and gets no comment. Where you think **"What
+the hell is this?"**, write one. That is where an algorithm or a data structure comes up that the intern has not seen,
+and where the code looks more complicated than it has to be. Say **why it is like this**.
+
+**If you are not sure why, ask Terry.** A reason that somebody guessed MUST NOT be written down as if it were known.
+Look in the history, in [speed.md](docs/speed.md) and in the [decisions](docs/adr) first. Put what is left on the
+board.
 
 A comment that helps does one or more of these:
 
 - **It gives the thing its name.** "This is Dijkstra's algorithm" can be looked up. A link to a good page MAY follow.
-- **It says why.** Why not the simple way, what breaks without this line, what was tried.
+- **It says why.** Why not the simpler way that the intern would have taken, what breaks without this line, what was
+  tried.
 - **It says what the pieces stand for.** What a bit, a pair of numbers or a unit of time means here.
 - **It shows a small example** with real numbers, when words alone get long.
 - **It points to where the rest is:** the rule in [rules.md](docs/rules.md), the measurement in
