@@ -187,6 +187,25 @@ pub struct Theme {
     pub in_woods: String,
 }
 
+impl Theme {
+    /// Check that no range has its ends the wrong way around. Nobody could roll in it.
+    pub(crate) fn check(&self) -> Result<(), GeneratorError> {
+        for (name, (low, high)) in [
+            ("more_places", self.more_places),
+            ("fields", self.fields),
+            ("woods", self.woods),
+            ("spacing", self.spacing),
+        ] {
+            if low > high {
+                return Err(GeneratorError(format!(
+                    "A theme cannot have from {low} to {high} as its {name}."
+                )));
+            }
+        }
+        Ok(())
+    }
+}
+
 /// The whole file: everything that a new battle can be made of.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -209,8 +228,8 @@ pub struct Game {
 }
 
 impl Game {
-    /// Read the text of the file. Check that the drawings of each place have the same size, and
-    /// that every place in a theme is there.
+    /// Read the text of the file. Check that the drawings of each place have the same size, that
+    /// every place in a theme is there, and that dice can roll in its ranges.
     ///
     /// # Errors
     ///
@@ -222,6 +241,7 @@ impl Game {
             place.check()?;
         }
         for theme in &data.themes {
+            theme.check()?;
             for key in theme.main.iter().chain(&theme.others) {
                 data.place(key)?;
             }

@@ -115,11 +115,12 @@ fn a_roll_takes_one_number_and_gives_every_choice_an_equal_part_of_it() {
             );
         }
     }
-    // When the second number is lower, the answer is the first one, whatever comes up.
-    for _ in 0..40 {
-        assert_eq!(random.roll(3, -5), 3);
-        assert_eq!(random.roll(i32::MAX, i32::MIN), i32::MAX);
-    }
+}
+
+#[test]
+#[should_panic(expected = "Nobody can roll from 3 to 2.")]
+fn a_roll_never_has_its_ends_the_wrong_way_around() {
+    SeededRandom::new(Seed::from(7), Purpose::Battle).roll(3, 2);
 }
 
 #[test]

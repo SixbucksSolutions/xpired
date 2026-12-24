@@ -4,9 +4,10 @@ use xpired_engine::map_data::{
     ANYTHING, EXPLOSIONS, HIGH, LOW, LOW_COVER, MapData, NORTH_EDGE, ObstacleData, POOR_COVER,
     Position, UNBREAKABLE, WEST_EDGE,
 };
+use xpired_engine::shots::{Shooter, shot_odds};
 
 use crate::helpers::{
-    Fight, Shot, a_crate, alien, at, door, edge, field, floor, pane, raise, shots, soldier,
+    Fight, Shot, a_crate, alien, at, door, edge, field, floor, grid, pane, raise, shots, soldier,
     upstairs, wall,
 };
 
@@ -526,4 +527,22 @@ fn a_shot_needs_an_enemy_the_team_sees_within_sight_or_reach_and_an_open_line() 
         let is_watching = other.0.unit(1).map(Unit::is_on_overwatch);
         assert_eq!(is_watching, Some(!is_fine), "{case}");
     }
+}
+
+#[test]
+#[should_panic(expected = "needs a tile at both ends.")]
+fn there_are_no_odds_for_a_shot_at_a_place_without_a_tile() {
+    let shooter = soldier(1, at(1, 1));
+    let shooter = Shooter {
+        aim: shooter.aim,
+        sight: shooter.sight,
+        weapon: &shooter.weapon,
+    };
+    _ = shot_odds(
+        &grid(&field(4, 4, vec![])),
+        shooter,
+        at(1, 1),
+        at(4, 1),
+        false,
+    );
 }

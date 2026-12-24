@@ -68,8 +68,12 @@ impl Unit {
 
     /// List the grenades that it still carries. It throws the first one next.
     #[must_use]
+    #[expect(
+        clippy::indexing_slicing,
+        reason = "Nobody throws more grenades than they carry"
+    )]
     pub fn grenades(&self) -> &[Grenade] {
-        self.setup.grenades.get(self.thrown..).unwrap_or_default()
+        &self.setup.grenades[self.thrown..]
     }
 
     /// Return how many actions it has left in this turn. While another team moves, it has none.
@@ -109,8 +113,13 @@ impl Unit {
         self.is_on_overwatch = false;
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "`Battle::check` refuses orders for somebody without actions"
+    )]
     pub(in crate::battle) const fn use_one_action(&mut self) {
-        self.actions = self.actions.saturating_sub(1);
+        let left = self.actions.checked_sub(1);
+        self.actions = left.expect("A unit without any actions left uses one.");
     }
 
     pub(in crate::battle) const fn use_all_actions(&mut self) {
@@ -129,8 +138,13 @@ impl Unit {
         self.is_on_overwatch = false;
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "`Battle::check` refuses a shot and overwatch with an empty weapon"
+    )]
     pub(in crate::battle) const fn use_one_shot(&mut self) {
-        self.ammo = self.ammo.saturating_sub(1);
+        let left = self.ammo.checked_sub(1);
+        self.ammo = left.expect("A unit fires with an empty weapon.");
     }
 
     pub(in crate::battle) const fn reload(&mut self) {

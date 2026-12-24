@@ -5,15 +5,12 @@
 //!
 //! The rules are in `docs/rules.md#shots`.
 
-use crate::battle::terrain_grid::{Spot, TerrainGrid};
+use crate::battle::terrain_grid::TerrainGrid;
 use crate::cover::{Cover, cover_against};
 use crate::events::Weapon;
 use crate::map_data::Position;
 use crate::rules::Rules;
 use crate::sight;
-
-/// This is farther than any two tiles on a map can be apart.
-const FARTHEST: i32 = 10_000;
 
 /// What the odds of a shot need to know about whoever fires it.
 #[derive(Clone, Copy, Debug)]
@@ -63,7 +60,16 @@ pub fn has_shot(
 /// Of all open lines, the shooter takes the first one that leaves the target the least cover. Cover
 /// counts from where that line starts, which can be a tile the shooter leans into. Distance and
 /// height count from the tile where the shooter stands.
+///
+/// # Panics
+///
+/// Panics when there is no tile at `start` or `target`.
 #[must_use]
+#[expect(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "Every unit is on a tile of the map, and no two tiles are farther apart than that"
+)]
 pub fn shot_odds(
     grid: &TerrainGrid,
     shooter: Shooter<'_>,
@@ -71,6 +77,9 @@ pub fn shot_odds(
     target: Position,
     is_reaction: bool,
 ) -> ShotOdds {
+    let (Some(here), Some(there)) = (grid.spot(start), grid.spot(target)) else {
+        panic!("A shot from {start:?} to {target:?} needs a tile at both ends.")
+    };
     let ((from, to), cover) = sight::sight_lines(grid, start, target)
         .into_iter()
         .map(|line| (line, cover_against(grid, target, line.0)))
@@ -78,9 +87,9 @@ pub fn shot_odds(
         .unwrap_or_else(|| ((start, target), cover_against(grid, target, start)));
     let (weapon, rules) = (shooter.weapon, grid.rules());
     // `isqrt` is the square root, rounded down to a whole number.
-    let distance = i32::try_from(start.distance_squared(target).isqrt()).unwrap_or(FARTHEST);
-    let beyond = distance.min(FARTHEST) - rules.close_range;
-    let height = |tile| grid.spot(tile).map_or(0, Spot::middle);
+    let distance = i32::try_from(start.distance_squared(target).isqrt())
+        .expect("Two tiles are farther apart than a map is long.");
+    let beyond = distance - rules.close_range;
 
     let mut chance = shooter.aim + weapon.aim - cover.amount;
     chance += if beyond < 0 {
@@ -88,7 +97,7 @@ pub fn shot_odds(
     } else {
         -(weapon.far * beyond)
     };
-    if height(start) - height(target) >= rules.bonus_height {
+    if here.middle() - there.middle() >= rules.bonus_height {
         chance += rules.height_bonus;
     }
     if is_reaction {

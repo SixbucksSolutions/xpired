@@ -9,7 +9,7 @@
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
-use crate::battle::terrain_grid::{Spot, TerrainGrid};
+use crate::battle::terrain_grid::{Side, Spot, TerrainGrid};
 use crate::map_data::{DIAGONALS, DIRECTIONS, Edge, Position};
 
 /// A tile somebody can get to.
@@ -152,7 +152,7 @@ fn standable(grid: &TerrainGrid, tile: Position) -> Option<usize> {
 /// Climbing over a low wall and climbing a step in the ground cost the same, but both on one edge
 /// are too high together.
 fn cost_over(grid: &TerrainGrid, edge: Edge) -> Option<u32> {
-    let (rules, side) = (grid.rules(), grid.side(edge)?);
+    let (rules, side) = (grid.rules(), side_between(grid, edge));
     let is_easy = side.step <= rules.easy_step;
     match side.barrier {
         None if is_easy => Some(rules.step_cost),
@@ -176,6 +176,18 @@ fn is_open_corner(grid: &TerrainGrid, tile: Position, dx: i32, dy: i32) -> bool 
 }
 
 fn is_open(grid: &TerrainGrid, edge: Edge) -> bool {
-    grid.side(edge)
-        .is_some_and(|side| side.barrier.is_none() && side.step <= grid.rules().easy_step)
+    let side = side_between(grid, edge);
+    side.barrier.is_none() && side.step <= grid.rules().easy_step
+}
+
+/// Return what is on an edge that has a tile on both sides.
+#[expect(
+    clippy::panic,
+    reason = "`TerrainGrid` lists a side for every edge that has a tile beside it"
+)]
+fn side_between(grid: &TerrainGrid, edge: Edge) -> Side {
+    let Some(side) = grid.side(edge) else {
+        panic!("There are two tiles beside {edge:?}, and nothing is known about it.")
+    };
+    side
 }

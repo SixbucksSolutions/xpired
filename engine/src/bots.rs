@@ -261,7 +261,7 @@ impl Mind<'_> {
             .filter(|stop| !view.unsafe_tiles().contains(&stop.tile))
             .min_by_key(|stop| (stop.cost, stop.tile))?;
         let mut path = path_to(&stops, outside.tile);
-        path.retain(|&tile| find(&stops, tile).is_some_and(|stop| stop.cost <= speed));
+        path.retain(|&tile| stop_at(&stops, tile).cost <= speed);
         let why = "Getting out before the building collapses";
         (!path.is_empty()).then(|| self.walk(path, why))
     }
@@ -445,7 +445,7 @@ impl Mind<'_> {
     fn shelter(&self, tile: Position, goal: Position) -> i64 {
         let grid = self.view.grid();
         let cover = cover_against(grid, tile, goal);
-        let owner = cover.owner.and_then(|owner| grid.obstacle(owner));
+        let owner = cover.owner.map(|owner| grid.standing(owner));
         // Most closed doors give high cover, and people can cross them. Whoever hides behind one
         // still has to go through. If it counted as much as a wall, the bot would wait there
         // forever.
@@ -554,6 +554,10 @@ fn worth_of_shot(shooter: Shooter<'_>, odds: &ShotOdds) -> i64 {
 ///
 /// Where the team started is the average of its units, rounded down. On a small map, some of these
 /// places are outside of it.
+#[expect(
+    clippy::expect_used,
+    reason = "Every team started with somebody, and an average is between the numbers it is from"
+)]
 fn usual_places(view: &TeamView<'_>) -> [Position; 6] {
     let (width, height) = view.grid().size();
     // Does this for X and for Y. On a map 30 wide, with a team that started at X = 4 on average,
@@ -561,9 +565,10 @@ fn usual_places(view: &TeamView<'_>) -> [Position; 6] {
     let across = |size: i32, of: fn(&Position) -> i32| {
         let starts = view.starts().iter().map(of);
         let sum: i64 = starts.map(i64::from).sum();
-        let count = i64::try_from(view.starts().len()).unwrap_or(i64::MAX);
-        let average = sum.checked_div_euclid(count).unwrap_or(0);
-        size - 1 - i32::try_from(average).unwrap_or(0)
+        let count = i64::try_from(view.starts().len()).ok();
+        let average = count.and_then(|count| sum.checked_div_euclid(count));
+        let average = average.and_then(|average| i32::try_from(average).ok());
+        size - 1 - average.expect("A team started without any units.")
     };
     let (east, south) = (width - 1 - FROM_THE_EDGE, height - 1 - FROM_THE_EDGE);
     [
@@ -596,6 +601,18 @@ fn find(stops: &[Stop], tile: Position) -> Option<&Stop> {
     stops.get(index)
 }
 
+/// Find a tile that has to be in what [`reach`] returned.
+#[expect(
+    clippy::panic,
+    reason = "`reach` also lists every tile on the way to one that it lists"
+)]
+fn stop_at(stops: &[Stop], tile: Position) -> &Stop {
+    let Some(stop) = find(stops, tile) else {
+        panic!("There has to be a way to {tile:?}, and there is none.")
+    };
+    stop
+}
+
 /// List the steps to a tile, without the one where the path starts.
 ///
 /// Each stop knows only the one before it, so this goes back from the end, as in a linked list, and
@@ -603,7 +620,7 @@ fn find(stops: &[Stop], tile: Position) -> Option<&Stop> {
 fn path_to(stops: &[Stop], end: Position) -> Vec<Position> {
     let mut path = Vec::new();
     let mut tile = end;
-    while let Some(before) = find(stops, tile).and_then(|stop| stop.previous) {
+    while let Some(before) = stop_at(stops, tile).previous {
         path.push(tile);
         tile = before;
     }

@@ -79,10 +79,7 @@ pub fn obstacles_in_blast(grid: &TerrainGrid, center: Position, grenade: &Grenad
 /// `docs/rules.md#where-both-sim-engines-are-wrong`.
 #[must_use]
 pub fn danger_zone(grid: &TerrainGrid, center: Position, grenade: &Grenade) -> Vec<Position> {
-    let would_break = |id: &u32| {
-        let obstacle = grid.obstacle(*id);
-        obstacle.is_some_and(|obstacle| obstacle.hp() <= grenade.wall_damage)
-    };
+    let would_break = |id: &u32| grid.standing(*id).hp() <= grenade.wall_damage;
     let mut broken = obstacles_in_blast(grid, center, grenade);
     broken.retain(would_break);
     if broken.is_empty() {

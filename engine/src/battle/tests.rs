@@ -5,10 +5,15 @@
 )]
 
 use std::error::Error;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use super::Battle;
+use super::battlefield::unit::Unit;
+use super::referee::Referee;
+use super::senses::number_of;
 use crate::bots::play;
-use crate::events::{Event, TeamId};
+use crate::events::{Event, Order, TeamId};
+use crate::map_data::Position;
 use crate::scenario::new_battle;
 use crate::seed::Seed;
 
@@ -24,6 +29,142 @@ fn three_teams(seed: u32) -> Result<Battle, Box<dyn Error>> {
         unit.team = TeamId::Others;
     }
     Ok(Battle::new(setup)?.0)
+}
+
+/// Something that only a mistake in our own code can do.
+type Mistake = fn(&mut Battle);
+
+/// Each line has a mistake, and a part of what the sim engine says when it stops because of it.
+///
+/// They are about the battle with the seed 1. The soldiers move first there, unit 1 is a soldier, unit 5
+/// is an alien, obstacle 2 is no door, and there is a building with the number 0.
+const MISTAKES: [(Mistake, &str); 17] = [
+    (
+        |it| _ = it.known(TeamId::Others),
+        "The team Others is not in this battle.",
+    ),
+    (|it| _ = it.living(99), "Unit 99 has to be alive"),
+    (|it| _ = it.team_with(99), "Unit 99 is on no team"),
+    (
+        |it| it.state.battlefield.change(99, Unit::reload),
+        "Unit 99 cannot change",
+    ),
+    (
+        |it| _ = it.state.battlefield.hurt(99, 1),
+        "Unit 99 cannot be hurt",
+    ),
+    (
+        |it| _ = it.state.battlefield.damage(9_999, 1),
+        "Obstacle 9999 cannot be damaged",
+    ),
+    (
+        |it| _ = it.grid().standing(9_999),
+        "Obstacle 9999 has to be there",
+    ),
+    (
+        |it| _ = it.state.battlefield.use_door(2),
+        "Obstacle 2 cannot be opened or closed",
+    ),
+    (
+        |it| drop(it.state.battlefield.collapse(99)),
+        "Building 99 cannot collapse",
+    ),
+    (
+        |it| drop(it.state.battlefield.collapse(0)),
+        "Building 0 collapses, and nobody",
+    ),
+    (
+        |it| it.state.battlefield.change(5, Unit::use_one_action),
+        "without any actions left",
+    ),
+    (
+        |it| (0..100).for_each(|_| it.state.battlefield.change(1, Unit::use_one_shot)),
+        "fires with an empty weapon",
+    ),
+    (
+        |it| {
+            (0..100).for_each(|_| {
+                _ = it.next_grenade(1);
+                it.state.battlefield.change(1, Unit::use_one_grenade);
+            });
+        },
+        "Unit 1 throws a grenade, but it has none left.",
+    ),
+    // `carry_out` does not look whether `check` has allowed an order.
+    (
+        |it| Referee::new(it).carry_out(Order::Overwatch { unit: 99 }),
+        "Unit 99 cannot change",
+    ),
+    (
+        |it| {
+            Referee::new(it).carry_out(Order::Shoot {
+                unit: 1,
+                target: 99,
+            });
+        },
+        "Unit 99 has to be alive",
+    ),
+    (
+        |it| {
+            Referee::new(it).carry_out(Order::UseDoor {
+                unit: 1,
+                door: 9_999,
+            });
+        },
+        "Obstacle 9999 has to be there",
+    ),
+    (
+        |_| {
+            _ = number_of(
+                Position {
+                    x: 0,
+                    y: 0,
+                    level: 1_100,
+                },
+                (2_000, 2_000),
+            );
+        },
+        "has no number on a map of 2000 by 2000 tiles.",
+    ),
+];
+
+#[test]
+fn a_mistake_in_our_own_code_stops_the_battle_and_says_what_was_wrong() -> Outcome {
+    let (battle, _) = Battle::new(new_battle(Seed::from(1))?)?;
+    for (mistake, expected) in MISTAKES {
+        let mut copy = battle.clone();
+        // Nobody looks at the copy again, so it does not matter that it can be half changed.
+        let end = catch_unwind(AssertUnwindSafe(|| mistake(&mut copy)));
+        let said = end.err().ok_or(expected)?;
+        // The text of a panic is a `String` when something was put into it, and a `&str` otherwise.
+        let fixed = said.downcast_ref::<&str>().copied();
+        let text = said.downcast_ref::<String>().map(String::as_str);
+        let text = text.or(fixed).ok_or(expected)?;
+        assert!(text.contains(expected), "{expected:?} is not in {text:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn whoever_died_from_a_fall_is_not_hurt_again() -> Outcome {
+    // The roof can come down on somebody who is dead already. That is no mistake.
+    let (mut battle, _) = Battle::new(new_battle(Seed::from(1))?)?;
+    let battlefield = &mut battle.state.battlefield;
+    assert_eq!(battlefield.hurt(1, 1_000), Some(0));
+    assert_eq!(battlefield.hurt(1, 1_000), None);
+    assert_eq!(battlefield.team_with(1), TeamId::Soldiers);
+    Ok(())
+}
+
+#[test]
+fn the_highest_number_that_a_tile_can_have_fits() {
+    // These are the limits in `terrain_grid.rs`: 2,000 by 2,000 tiles, and the levels 0 to 1,000.
+    let last = Position {
+        x: 1_999,
+        y: 1_999,
+        level: 1_000,
+    };
+    assert_eq!(number_of(last, (2_000, 2_000)), 4_003_999_999);
 }
 
 #[test]

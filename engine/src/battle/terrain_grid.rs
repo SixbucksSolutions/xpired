@@ -233,8 +233,15 @@ struct Columns<T> {
 }
 
 impl<T> Columns<T> {
+    /// Everything has to be inside of `width` and `height`.
+    #[expect(
+        clippy::expect_used,
+        clippy::panic,
+        reason = "`TerrainGrid::new` refuses such a map, and anything that is outside of it"
+    )]
     fn new(width: i32, height: i32, items: impl IntoIterator<Item = (Position, T)>) -> Self {
-        let [width, height] = [width, height].map(|side| usize::try_from(side).unwrap_or(0));
+        let [width, height] =
+            [width, height].map(|side| usize::try_from(side).expect("A map has a side below 0."));
         let mut columns = Self {
             width,
             height,
@@ -243,7 +250,12 @@ impl<T> Columns<T> {
         };
         let mut sorted: Vec<(usize, i32, T)> = items
             .into_iter()
-            .filter_map(|(at, item)| Some((columns.place(at.x, at.y)?, at.level, item)))
+            .map(|(at, item)| {
+                let Some(place) = columns.place(at.x, at.y) else {
+                    panic!("{at:?} is outside of a table of {width} by {height} places.")
+                };
+                (place, at.level, item)
+            })
             .collect();
         // Things at the same place and level stay in the order they came in.
         sorted.sort_by_key(|&(place, level, _)| (place, level));
@@ -440,6 +452,19 @@ impl TerrainGrid {
         self.obstacles.get(&id)
     }
 
+    /// Return an obstacle that has to be there. For an ID from outside, use
+    /// [`obstacle`](Self::obstacle).
+    #[expect(
+        clippy::panic,
+        reason = "Whoever calls this has just got the ID from this map"
+    )]
+    pub(crate) fn standing(&self, id: u32) -> &Obstacle {
+        let Some(obstacle) = self.obstacle(id) else {
+            panic!("Obstacle {id} has to be there, and is not.")
+        };
+        obstacle
+    }
+
     /// List what is in the way on an edge, in the order of the IDs. An open door is not.
     pub fn standing_on(&self, edge: Edge) -> impl Iterator<Item = &ObstacleData> {
         self.all_on(edge)
@@ -527,8 +552,10 @@ impl TerrainGrid {
         Taken: Fn(Position) -> bool,
     {
         self.obstacles.get(&door).is_some_and(|door| {
-            let has_room = |space| self.is_standable(space) && !is_taken(space);
-            door.is_open.is_some() && door.data.swings_into.is_none_or(has_room)
+            door.is_open.is_some() && {
+                let space = door.space();
+                self.is_standable(space) && !is_taken(space)
+            }
         })
     }
 
@@ -734,15 +761,23 @@ impl TerrainGrid {
         Columns::new(self.width + 1, self.height + 1, owners)
     }
 
+    #[expect(
+        clippy::panic,
+        reason = "`new` refuses a link to nowhere, and `collapse` removes those to tiles that go"
+    )]
     fn connect_links(&mut self) {
         for spot in &mut self.spots.items {
             spot.links.clear();
         }
         for link in &self.links {
-            if let (Some(a), Some(b)) = (self.index_of(link.a), self.index_of(link.b)) {
-                self.spots.items[a].links.push((b, link.cost));
-                self.spots.items[b].links.push((a, link.cost));
-            }
+            let (Some(a), Some(b)) = (self.index_of(link.a), self.index_of(link.b)) else {
+                panic!(
+                    "The {} from {:?} to {:?} has an end without a tile.",
+                    link.kind, link.a, link.b
+                )
+            };
+            self.spots.items[a].links.push((b, link.cost));
+            self.spots.items[b].links.push((a, link.cost));
         }
     }
 
@@ -831,6 +866,18 @@ impl Obstacle {
     #[must_use]
     pub const fn is_open(&self) -> Option<bool> {
         self.is_open
+    }
+
+    /// Return the tile that a door swings into. This has to be a door.
+    #[expect(
+        clippy::panic,
+        reason = "`TerrainGrid::new` refuses a door without such a tile"
+    )]
+    fn space(&self) -> Position {
+        let Some(space) = self.data.swings_into else {
+            panic!("Obstacle {} swings into no tile.", self.data.id)
+        };
+        space
     }
 
     fn fall_apart(&mut self, rules: &Rules) {

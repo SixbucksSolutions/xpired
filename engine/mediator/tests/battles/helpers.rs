@@ -90,7 +90,8 @@ pub(crate) fn any_order(dice: &mut SeededRandom, choices: &[UnitChoices]) -> Ord
 }
 
 fn pick<'list, Item>(dice: &mut SeededRandom, items: &'list [Item]) -> Option<&'list Item> {
-    let last = i32::try_from(items.len()).ok()?.checked_sub(1)?;
+    let last = items.len().checked_sub(1)?;
+    let last = i32::try_from(last).ok()?;
     items.get(usize::try_from(dice.roll(0, last)).ok()?)
 }
 
