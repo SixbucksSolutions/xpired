@@ -362,6 +362,10 @@ fn nothing_goes_by_the_version() {
     assert!(usual.is_some());
     for other in [1, RULES.version + 1] {
         assert_eq!(events(other), usual);
+        for (name, _, question, answer, _) in EFFECTS {
+            let found = with("version", other.into()).map(question);
+            assert_eq!(found, Some(answer), "{name} in version {other}");
+        }
     }
 }
 
