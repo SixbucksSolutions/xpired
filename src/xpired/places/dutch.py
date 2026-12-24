@@ -1,4 +1,4 @@
-"""The Dutch polder: mills, long farms and brick villages between ditches and canals."""
+"""The Dutch polder: a mill, farmhouses, canal houses and bulb fields by the water."""
 
 from xpired.drawing import COBBLES, DIRT, GRASS, WATER
 from xpired.places.place import draw

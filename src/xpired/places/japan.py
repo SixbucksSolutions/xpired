@@ -1,4 +1,4 @@
-"""An old quarter of a Japanese town: deep wooden houses, paper rooms, gardens and lanes."""
+"""An old quarter of a Japanese town: deep wooden houses, paper walls, gardens and lanes."""
 
 from xpired.drawing import COBBLES, DIRT, GRASS, PAVEMENT, SAND
 from xpired.places.place import draw

@@ -1,4 +1,4 @@
-"""A cattle and sheep station in the Australian outback: iron sheds, rails and red dirt."""
+"""A cattle and sheep station in the Australian outback: wooden sheds, rails and bare dirt."""
 
 from xpired.drawing import DIRT, TRACK
 from xpired.places.place import draw
@@ -229,7 +229,8 @@ fP     v     Xf
     roof=False,
 )
 
-# A slope leads up to the top of a cliff, and a ledge halfway leads down it.
+# The slope at the top of the drawing rises to a cliff, 8 high. The two tiles at its left end are a
+# ledge only 4 high, so people can climb down there.
 QUARRY_EDGE = draw(
     "Quarry edge",
     """

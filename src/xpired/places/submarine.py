@@ -4,7 +4,8 @@ from xpired.drawing import PAVEMENT, STREET, WATER
 from xpired.places.place import draw
 from xpired.places.theme import Theme
 
-# The boat lies in the water and is the shortest way across, along a deck with little cover.
+# The boat is the open part in the middle of the water. A gangway at each end leads onto it, and the
+# only other way across is around the whole dock.
 SUBMARINE_DOCK = draw(
     "Submarine dock",
     """
@@ -30,8 +31,8 @@ SUBMARINE_DOCK = draw(
     yard=STREET,
 )
 
-# The inner end of the tunnel that boats come in through, below the waterline. Rock hides the
-# narrow walkways, and the only way across is behind the lock gate.
+# The wall in the middle of the water is the gate of a lock. The way across runs right beside it,
+# and the only other one is around the whole place.
 SEA_GATE = draw(
     "Sea gate",
     """
@@ -291,7 +292,7 @@ THEME = Theme(
         PILLAR_CAVE,
         FUEL_BAY,
         DRY_DOCK,
-        # These need a lot of room, so they get more tries.
+        # A place that is in this list twice is more likely to be picked.
         CRANE_QUAY,
         SUBMARINE_DOCK,
         SUBMARINE_DOCK,
@@ -299,12 +300,10 @@ THEME = Theme(
     where="on the black channel",
     in_woods="inside the mountain",
     ground=PAVEMENT,
-    # The channel runs straight through the rock, with a few bridges over it.
     road=WATER,
     path=STREET,
     clutter="!!!!Ikrc%BBP",
     streets=True,
-    # Launches tied up in the channel.
     parked="N",
     # Rock pillars left standing, in groups.
     woods=(1, 4),
