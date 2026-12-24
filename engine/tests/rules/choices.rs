@@ -178,35 +178,3 @@ fn a_unit_is_offered_exactly_what_it_may_do() {
     let all = ["Shots", "Throws", "Doors", "Reload", "Nothing"];
     assert_eq!(kinds, all.into());
 }
-
-#[test]
-fn a_preview_is_what_the_explosion_does() {
-    // The wall in front of the first alien would break. The one in front of the second would not.
-    let mut thick = wall(2, edge(7, 1, WEST_EDGE), HIGH);
-    thick.hp = 9;
-    let map = field(12, 3, vec![wall(1, edge(5, 1, WEST_EDGE), HIGH), thick]);
-    let units = vec![
-        soldier(1, at(1, 1)),
-        soldier(4, at(6, 0)),
-        alien(2, at(4, 1)),
-        alien(3, at(7, 1)),
-    ];
-    let mut fight = Fight::new(map, units, &[]);
-    let preview = fight.0.preview(1, at(5, 1));
-    let before = [1, 2, 3, 4].map(|unit| fight.hp(unit));
-    let events = fight.throw(1, at(5, 1));
-    let hurt = [1, 2, 3, 4].into_iter().zip(before);
-    let hurt: Vec<u32> = hurt
-        .filter(|&(unit, hp)| fight.hp(unit) < hp)
-        .map(|(unit, _)| unit)
-        .collect();
-    let tiles = events.iter().find_map(|event| {
-        let Event::GrenadeExploded { tiles, .. } = event else {
-            return None;
-        };
-        Some(tiles.clone())
-    });
-    assert_eq!(preview.as_ref().map(|blast| &blast.units), Ok(&hurt));
-    assert_eq!(preview.map(|blast| Some(blast.tiles)), Ok(tiles));
-    assert_eq!(hurt, [2, 4]);
-}

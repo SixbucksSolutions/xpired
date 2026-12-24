@@ -6,18 +6,15 @@ from itertools import pairwise
 
 import pytest
 
-from helpers import battle, crate, door, field, ground, ladder, pane, unit, wall, with_tiles
+from helpers import battle, crate, field, ground, ladder, unit, wall, with_tiles
 from landscapes import with_floors, with_hills
 from slow_sight import surface
-from xpired.battle import IllegalOrderError, blast_tiles
+from xpired.battle import IllegalOrderError
 from xpired.battle_map import BattleMap
 from xpired.drawing import CREEK, DITCH, GRASS, LADDER_COST, WAYS, to_map, turn, turn_relief
 from xpired.events import (
     Move,
-    ObstacleDamaged,
     Side,
-    ThrowGrenade,
-    UnitDamaged,
 )
 from xpired.map_data import (
     DIAGONALS,
@@ -25,7 +22,6 @@ from xpired.map_data import (
     HIGH,
     LOW,
     NORTH_EDGE,
-    WEST_EDGE,
     Edge,
     MapData,
     Position,
@@ -35,7 +31,6 @@ from xpired.map_data import (
 from xpired.places.countryside import HILLOCK
 from xpired.rules import RULES
 from xpired.terrain import Terrain, generate, problem_with
-from xpired.weapons import FRAG
 
 STEP_COST, DIAGONAL_COST, VAULT_COST = RULES.step_cost, RULES.diagonal_cost, RULES.vault_cost
 
@@ -100,22 +95,6 @@ def test_a_low_wall_on_a_step_is_too_high_to_climb() -> None:
 def test_a_ladder_leads_up_a_cliff() -> None:
     data = replace(land_data(["+8"]), links=(ladder(ground(0, 0), ground(1, 0)),))
     assert BattleMap(data).paths.step_cost(ground(0, 0), ground(1, 0)) == LADDER_COST
-
-
-def test_a_grenade_does_not_reach_the_top_or_the_bottom_of_a_cliff() -> None:
-    cliff = at_height(0, 0, 0, 7, 8)
-    assert blast_tiles(cliff, ground(2, 0), 4) == {ground(x, 0) for x in range(4)}
-    assert blast_tiles(cliff, ground(4, 0), 4) == {ground(3, 0), ground(4, 0)}
-    data = land_data(["+++8+"])
-    fight = battle(
-        data,
-        unit(1, "soldiers", ground(0, 0)),
-        unit(2, "aliens", ground(2, 0)),
-        unit(3, "aliens", ground(3, 0)),
-    )
-    fight.submit(ThrowGrenade(1, ground(2, 0)))
-    assert fight.units[2].hp == 5 - FRAG.damage
-    assert fight.units[3].hp == 5
 
 
 def test_slopes_in_a_relief_rise_evenly() -> None:
@@ -256,30 +235,3 @@ def test_nobody_climbs_to_a_tile_where_somebody_stands(
         fight.submit(Move(1, (end,)))
     assert fight.events == before
     assert fight.units[1].actions == 2
-
-
-@pytest.mark.parametrize("level", [0, 1])
-def test_a_grenade_does_nothing_on_another_floor(level: int) -> None:
-    # The roof is a little lower than usual, so only the floor keeps the blast away.
-    roof = tuple(Position(x, y, 1) for x in range(4, 12) for y in range(3, 8))
-    things = [
-        thing
-        for on, first in ((0, 1), (1, 11))
-        for thing in (
-            wall(first, Edge(6, 5, on, WEST_EDGE), LOW),
-            pane(first + 1, Edge(6, 5, on, NORTH_EDGE)),
-            door(first + 2, Edge(6, 6, on, NORTH_EDGE)),
-        )
-    ]
-    house = with_tiles(field(*things, roof=roof), lambda tile: tile._replace(height=7 * tile.level))
-    fight = battle(
-        house,
-        unit(1, "soldiers", Position(10, 5, level)),
-        unit(2, "aliens", ground(6, 5)),
-        unit(3, "aliens", Position(6, 5, 1)),
-    )
-    events = fight.submit(ThrowGrenade(1, Position(6, 5, level)))
-    hurt = [event.unit for event in events if isinstance(event, UnitDamaged)]
-    broken = [event.obstacle for event in events if isinstance(event, ObstacleDamaged)]
-    assert hurt == [2 + level]
-    assert broken == [each + 10 * level for each in (1, 2, 3)]

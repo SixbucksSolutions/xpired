@@ -4,25 +4,19 @@ Most tests use one house on open ground. From the west, its first row has a tile
 stairs, the two stairs and the two tiles that they lead to on the floor above.
 """
 
-from dataclasses import replace
-
 import pytest
 
 from helpers import battle, unit
-from xpired.battle import blast_tiles, has_shot
+from xpired.battle import has_shot
 from xpired.battle_map import BattleMap
 from xpired.drawing import GRASS, LADDER_COST, LEVEL, NOTHING, ROOF, Building, Storey, to_map
 from xpired.events import (
-    EndTurn,
     Shoot,
     ShotFired,
-    ThrowGrenade,
     UnitSetup,
 )
-from xpired.map_data import EXPLOSIONS, LOW, NORTH_EDGE, WEST_EDGE, Edge, MapData, Position
+from xpired.map_data import NORTH_EDGE, WEST_EDGE, Edge, MapData, Position
 from xpired.places.place import Place, draw
-from xpired.rules import RULES
-from xpired.weapons import FRAG
 
 # How much grass there is around the house.
 YARD = 5
@@ -140,31 +134,6 @@ def test_an_outer_wall_beside_a_stairwell_is_as_high_as_the_others() -> None:
     assert set(beside_the_hole) <= set(building.obstacles)
 
 
-@pytest.mark.parametrize(("center", "hurt"), [(at(4, 0, 1), False), (TOP, True)])
-def test_a_grenade_upstairs_hurts_people_on_the_stairs_and_nobody_below(
-    center: Position, *, hurt: bool
-) -> None:
-    aliens = [at(3, 1, 1), at(3, 0), at(3, 1), at(4, 1), LOWER]
-    # The thrower stands on the other side of the stairwell.
-    fight = battle(
-        around(HOUSE),
-        soldier(at(1, 1, 1)),
-        *(alien(where, number) for number, where in enumerate(aliens, start=5)),
-    )
-    fight.submit(ThrowGrenade(1, center))
-    assert {number for number in range(5, 10) if fight.units[number].hp < 9} == (
-        {5, 9} if hurt else {5}
-    )
-    # Two steps down, the lower stair is as far away as a blast gets.
-    assert (LOWER in blast_tiles(fight.map, center, FRAG.blast)) == hurt
-
-
-def test_a_grenade_below_leaves_the_floor_above_alone() -> None:
-    battle_map = BattleMap(around(HOUSE))
-    assert {tile.level for tile in blast_tiles(battle_map, at(3, 1), 4)} == {0}
-    assert {tile for tile in blast_tiles(battle_map, UPPER, 1) if tile.level} == {TOP, at(2, 1, 1)}
-
-
 def test_stairs_on_the_top_floor_lead_to_the_roof() -> None:
     battle_map = BattleMap(around(STAIRS_TO_THE_ROOF))
     assert battle_map.paths.reach(FOOT)[TOP][0] == 6
@@ -191,45 +160,6 @@ def test_a_ladder_costs_more_the_more_storeys_it_climbs(storeys: int) -> None:
     (ladder,) = data.links
     assert ladder.b == Position(0, 1, storeys)
     assert ladder.cost == LADDER_COST * storeys
-
-
-def test_both_floors_of_a_building_come_down() -> None:
-    data = around(FLAT_HOUSE)
-    # One broken wall is enough.
-    fragile = [replace(each, needs=len(each.supports)) for each in data.structures]
-    data = replace(data, structures=tuple(fragile))
-    # On the roof, on the floor below it, on the stairs, and on the ground.
-    aliens = [at(4, 0, 2), at(3, 1, 1), UPPER, at(3, 2)]
-    fight = battle(
-        data,
-        soldier(at(-5, 1)),
-        *(alien(where, number) for number, where in enumerate(aliens, start=5)),
-    )
-    fight.submit(ThrowGrenade(1, at(-1, 1)))
-    fight.submit(EndTurn())
-    assert fight.unsafe()
-    fight.submit(EndTurn())
-    assert not any(tile.level for tile in fight.map.tiles)
-    assert not fight.map.links
-    fallen = [fight.units[number] for number in range(5, 9)]
-    # Each lands right below, and the higher they were, the more it hurts.
-    assert [each.position for each in fallen] == [at(4, 0), at(3, 1), UPPER, at(3, 2)]
-    assert [9 - each.hp for each in fallen] == [
-        2 * RULES.fall_damage,
-        RULES.fall_damage + RULES.collapse_damage,
-        RULES.collapse_damage,
-        RULES.collapse_damage,
-    ]
-
-
-def test_only_the_ground_floor_carries_a_building() -> None:
-    data = around(HOUSE)
-    (building,) = data.structures
-    parts = {each.id: each for each in data.obstacles}
-    assert {edge.level for each in building.supports if (edge := parts[each].edge)} == {0}
-    upstairs = [each for each in data.obstacles if each.edge and each.edge.level == 1]
-    assert {each.id for each in upstairs} <= set(building.obstacles)
-    assert any(each.toughness == EXPLOSIONS and each.height > LOW for each in upstairs)
 
 
 STAIRS_UP_AND_UP = draw(

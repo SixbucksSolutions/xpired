@@ -1,4 +1,4 @@
-//! What shots and grenades break on their way.
+//! What shots break on their way. Grenades are in `throws.rs`.
 
 use xpired_engine::events::{Event, ShotResult};
 use xpired_engine::map_data::{
@@ -6,9 +6,7 @@ use xpired_engine::map_data::{
 };
 use xpired_engine::sight::{Flight, shattered_by};
 
-use crate::helpers::{
-    Fight, alien, at, edge, field, floor, grid, pane, raise, shots, soldier, upstairs, wall,
-};
+use crate::helpers::{Fight, alien, at, edge, field, grid, pane, raise, shots, soldier, wall};
 
 /// List the obstacles that were damaged, each with the damage and what is left of it.
 fn damaged(events: &[Event]) -> Vec<(u32, i32, i32)> {
@@ -113,27 +111,4 @@ fn glass_reaches_up_from_where_it_stands() {
         let found = shattered_by(&grid(&map), at(0, 0), at(8, 0), Flight::Line);
         assert_eq!(found, broken, "On ground that is {height} high");
     }
-}
-
-#[test]
-fn a_grenade_flies_over_glass_when_it_can_and_breaks_it_when_it_cannot() {
-    let glass = || field(12, 1, vec![pane(1, edge(4, 0, WEST_EDGE))]);
-    let units = vec![soldier(1, at(1, 0)), alien(2, at(11, 0))];
-    let mut fight = Fight::new(glass(), units.clone(), &[]);
-    fight.throw(1, at(8, 0));
-    assert_eq!(fight.wall_hp(1), Some(1));
-
-    // A ceiling above the thrower stops the arc.
-    let mut inside = glass();
-    let roof = (0..4).map(|x| floor(upstairs(x, 0, 1), 8));
-    inside.tiles.extend(roof);
-    let mut other = Fight::new(inside, units, &[]);
-    let events = other.throw(1, at(8, 0));
-    assert_eq!(other.wall_hp(1), None);
-    let broken = Event::ObstacleDamaged {
-        obstacle: 1,
-        amount: 1,
-        hp: 0,
-    };
-    assert_eq!(events.get(1), Some(&broken));
 }

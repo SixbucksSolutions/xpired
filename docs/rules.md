@@ -180,7 +180,8 @@ Only one of the two ends of a line leans, never both.
 - Everybody knows the whole map, so the reason for refusing a throw gives nothing away.
 
 With today's numbers, an arc gets over a house with one floor that is up to 6 tiles deep, or 4 with a low
-wall around its roof. It gets over two floors only if the house is up to 2 deep and has no wall around its roof.
+wall around its roof. It gets over two floors only if the house is up to 2 deep, or 1 with a low wall around its
+roof.
 
 ### Explosions
 

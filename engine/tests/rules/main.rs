@@ -25,5 +25,6 @@ mod saved_battles;
 mod secrets;
 mod setups;
 mod shots;
+mod throws;
 mod turns;
 mod views;

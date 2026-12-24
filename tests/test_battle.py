@@ -2,16 +2,13 @@ from dataclasses import replace
 
 import pytest
 
-from helpers import battle, crate, field, ground, pane, unit, wall
-from xpired.battle import IllegalOrderError, blast_tiles, has_shot
+from helpers import battle, field, ground, pane, unit, wall
+from xpired.battle import IllegalOrderError, has_shot
 from xpired.battle_map import BattleMap
-from xpired.drawing import to_map
 from xpired.events import (
-    BattleEnded,
     EndTurn,
     Event,
     Grenade,
-    GrenadeExploded,
     Move,
     ObstacleDamaged,
     Reload,
@@ -28,8 +25,6 @@ from xpired.events import (
 )
 from xpired.games import choices_for
 from xpired.map_data import (
-    ANYTHING,
-    EXPLOSIONS,
     HIGH,
     LOW,
     LOW_COVER,
@@ -41,7 +36,7 @@ from xpired.map_data import (
     Position,
     Structure,
 )
-from xpired.weapons import FRAG, RIFLE, SNIPER_RIFLE
+from xpired.weapons import RIFLE, SNIPER_RIFLE
 
 
 def soldier(x: int, y: int, unit_id: int = 1, weapon: Weapon = RIFLE, **changes: int) -> UnitSetup:
@@ -76,35 +71,6 @@ def test_walking_into_view_spots_the_enemy() -> None:
     assert events.index(UnitSpotted("soldiers", 2)) > second_step
 
 
-def test_grenade_hurts_everyone_nearby_and_breaks_walls() -> None:
-    data = field(wall(1, Edge(6, 5, 0, WEST_EDGE), LOW))
-    fight = battle(data, soldier(1, 5), alien(6, 5), alien(7, 5, 3), alien(11, 5, 4))
-    events = fight.submit(ThrowGrenade(1, ground(6, 5)))
-    assert [e.unit for e in events if isinstance(e, UnitDamaged)] == [2, 3]
-    assert ObstacleDamaged(1, 8, 0) in events
-    assert fight.map.edge_height(Edge(6, 5, 0, WEST_EDGE)) == 0
-
-
-def test_grenade_can_land_in_water() -> None:
-    pond = to_map("Pond", ["......", "..~~..", "......"], [" " * 13] * 7)
-    fight = battle(pond, soldier(0, 1), alien(4, 1))
-    blast = blast_tiles(fight.map, ground(3, 1), FRAG.blast)
-    assert {ground(2, 1), ground(3, 1)} <= blast
-    events = fight.submit(ThrowGrenade(1, ground(3, 1)))
-    assert [e.unit for e in events if isinstance(e, UnitDamaged)] == [2]
-
-
-@pytest.mark.parametrize("toughness", [ANYTHING, EXPLOSIONS, UNBREAKABLE])
-def test_grenades_break_everything_but_the_unbreakable(toughness: int) -> None:
-    hp = 0 if toughness == UNBREAKABLE else 8
-    data = field(replace(crate(1, 6, 5, LOW, hp), toughness=toughness))
-    fight = battle(data, soldier(1, 5), alien(11, 11))
-    events = fight.submit(ThrowGrenade(1, ground(5, 5)))
-    damaged = [e for e in events if isinstance(e, ObstacleDamaged)]
-    assert damaged == ([] if toughness == UNBREAKABLE else [ObstacleDamaged(1, 8, 0)])
-    assert (1 in fight.map.obstacles) == (toughness == UNBREAKABLE)
-
-
 def test_battle_ends_when_one_side_is_gone() -> None:
     fight = battle(field(), soldier(5, 5, aim=200), alien(6, 5, hp=1))
     for _ in range(5):
@@ -133,39 +99,6 @@ def carrying(setup: UnitSetup, *grenades: Grenade) -> UnitSetup:
     return replace(setup, grenades=grenades)
 
 
-def test_a_grenade_has_its_own_range_blast_and_damage() -> None:
-    big = replace(FRAG, reach=9, blast=9, damage=2, wall_blast=4, wall_damage=5)
-    data = field(wall(1, Edge(12, 5, 0, WEST_EDGE), LOW), width=16)
-    thrower = carrying(soldier(1, 5, sight=14), big)
-    fight = battle(data, thrower, alien(10, 5), alien(13, 5, 3), alien(14, 5, 4))
-    with pytest.raises(IllegalOrderError, match="too far"):
-        fight.submit(ThrowGrenade(1, ground(11, 5)))
-    events = fight.submit(ThrowGrenade(1, ground(10, 5)))
-    [explosion] = [e for e in events if isinstance(e, GrenadeExploded)]
-    assert explosion.at == ground(10, 5)
-    # Three tiles in a straight line, which is farther than an ordinary grenade reaches.
-    assert {ground(7, 5), ground(13, 5)} <= set(explosion.tiles)
-    assert ground(14, 5) not in explosion.tiles
-    hurt = [(e.unit, e.amount) for e in events if isinstance(e, UnitDamaged)]
-    assert hurt == [(2, 2), (3, 2)]
-    assert ObstacleDamaged(1, 5, 1) in events
-
-
-def test_the_first_grenade_is_thrown_first() -> None:
-    small = replace(FRAG, blast=1, damage=1)
-    fight = battle(field(), carrying(soldier(1, 5), small, FRAG), alien(6, 5, hp=99))
-    for grenade in (small, FRAG):
-        events = fight.submit(ThrowGrenade(1, ground(6, 5)))
-        [explosion] = [e for e in events if isinstance(e, GrenadeExploded)]
-        assert explosion.at == ground(6, 5)
-        assert (ground(8, 5) in explosion.tiles) == (grenade == FRAG)
-        assert [e.amount for e in events if isinstance(e, UnitDamaged)] == [grenade.damage]
-        fight.submit(EndTurn())
-        fight.submit(EndTurn())
-    with pytest.raises(IllegalOrderError, match="no grenades"):
-        fight.submit(ThrowGrenade(1, ground(6, 5)))
-
-
 def damaged(events: list[Event]) -> list[ObstacleDamaged]:
     return [event for event in events if isinstance(event, ObstacleDamaged)]
 
@@ -173,12 +106,6 @@ def damaged(events: list[Event]) -> list[ObstacleDamaged]:
 def glass_row(x: int, first_id: int = 1) -> list[ObstacleData]:
     """Put a glass wall across the whole map, on the west edge of a column."""
     return [pane(first_id + y, Edge(x, y, 0, WEST_EDGE)) for y in range(12)]
-
-
-def test_a_grenade_breaks_glass() -> None:
-    fight = battle(field(*glass_row(7)), soldier(2, 5), alien(11, 11))
-    events = fight.submit(ThrowGrenade(1, ground(6, 5)))
-    assert [(event.obstacle, event.hp) for event in damaged(events)] == [(5, 0), (6, 0), (7, 0)]
 
 
 def test_sight_and_paths_know_at_once_that_glass_is_gone() -> None:
@@ -232,15 +159,6 @@ def test_somebody_can_walk_over_the_dead_in_a_gap() -> None:
     assert fight.units[3].position == ground(6, 5)
 
 
-def test_nobody_wins_when_one_grenade_kills_the_last_unit_of_both_sides() -> None:
-    fight = battle(field(), soldier(5, 5, hp=3), alien(6, 5, hp=3))
-    events = fight.submit(ThrowGrenade(1, ground(6, 5)))
-    assert [event for event in events if isinstance(event, BattleEnded)] == [
-        BattleEnded(None, "eliminated", 1)
-    ]
-    assert events[-1] == fight.ended
-
-
 @pytest.mark.parametrize("hp", [5, 3])
 def test_a_side_does_not_learn_that_its_grenade_hurt_somebody_unseen(hp: int) -> None:
     # The grenade explodes right past the end of a wall, where nobody sees who is around the corner.
@@ -269,17 +187,6 @@ def test_an_alien_uncovered_by_a_grenade_that_kills_the_only_witness_is_not_in_v
     assert has_shot(fight.map, sniper, ground(0, 5), ground(8, 5))
     with pytest.raises(IllegalOrderError, match="no shot"):
         fight.submit(Shoot(3, 2))
-
-
-def test_a_grenade_on_the_throwers_own_tile_hurts_the_thrower_too() -> None:
-    fight = battle(field(), soldier(5, 5, hp=3), soldier(6, 5, 3), alien(11, 11))
-    events = fight.submit(ThrowGrenade(1, ground(5, 5)))
-    assert [e for e in events if isinstance(e, UnitDamaged)] == [
-        UnitDamaged(1, 3, 0),
-        UnitDamaged(3, 3, 2),
-    ]
-    assert UnitKilled(1, 1) in events
-    assert [unit.id for unit in fight.living("soldiers")] == [3]
 
 
 @pytest.mark.parametrize(

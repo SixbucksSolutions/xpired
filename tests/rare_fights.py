@@ -6,11 +6,11 @@ from typing import NamedTuple
 
 from helpers import crate, door, field, ground, pane, unit, wall, with_tiles
 from landscapes import with_floors
-from test_collapse import TARGET, THROWER, alien, roof, soldier, village
 from test_doors import DOOR, EAST, FAR_EAST, WEST, divided
 from test_floors import FLAT_HOUSE, FOOT, LOWER, STAIRS_UP_AND_UP, TOP, UPPER, around
 from test_heights import land_data
 from test_memory import WALL
+from villages import TARGET, THROWER, alien, roof, soldier, village
 from xpired.battle import shot_odds
 from xpired.battle_map import BattleMap
 from xpired.dice import Dice
