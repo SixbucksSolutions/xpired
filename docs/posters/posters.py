@@ -38,7 +38,6 @@ def width_of(words: str, font: str, size: float) -> float:
 
 
 def demand(is_fine: bool, words: object) -> None:  # noqa: FBT001 - It reads like an assert
-    """Stop when something does not fit where it should go."""
     if not is_fine:
         message = f"There is no room for this: {words}"
         raise ValueError(message)
@@ -94,7 +93,6 @@ def labelled(
     sub: float = 11,
     gap: float = 15,
 ) -> None:
-    """Draw a box with a title and some lines in the middle of it."""
     box(x, y, w, h, kind)
     hatch = 12 if kind == "grows" else 0
     middle = x + (w + hatch) / 2

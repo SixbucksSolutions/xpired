@@ -57,7 +57,7 @@ LOAD_LIMIT_SECONDS = 0.5
 
 
 def pick(dice: Dice, update: PlayerUpdate) -> Order:
-    """Choose any order that is offered. Most of them would be moves, so a kind comes first."""
+    """Choose one of the orders that are offered. Most of them are moves, so a kind comes first."""
     kinds: dict[str, list[Order]] = {}
 
     def offer(*orders: Order) -> None:
@@ -84,7 +84,6 @@ class Listener:
         self.people: dict[int, tuple[Position, int]] = {}
 
     def hear(self, event: Event) -> None:
-        """Check that an event names nobody else, and learn from it."""
         named = {getattr(event, role, UNKNOWN_UNIT) for role in ("unit", "target", "by")}
         if not isinstance(event, EnemySighted):
             assert named <= self.own | set(self.people) | {UNKNOWN_UNIT}, event

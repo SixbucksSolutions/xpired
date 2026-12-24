@@ -1,4 +1,4 @@
-"""Generated maps with hills or more floors, until the map generator can make them itself."""
+"""Generated maps with more hills and more floors than the map generator makes."""
 
 from dataclasses import replace
 from itertools import product
@@ -83,8 +83,8 @@ def with_floors(data: MapData, extra: int = 2, seed: int = 1) -> MapData:
         and Position(obstacle.edge.x, obstacle.edge.y, 1) in inside
     ]
     first = max(obstacle.id for obstacle in data.obstacles) + 1
-    # Each new wall, with the ID of the one below it on the ground floor.
     solid = {tile.position for tile in floors} | set(inside)
+    # Each new wall, with the ID of the one below it on the ground floor.
     copies = [
         (wall.id, _raised(replace(wall, id=number, edge=edge._replace(level=level)), solid))
         for number, (level, (wall, edge)) in enumerate(product(range(1, extra + 1), walls), first)

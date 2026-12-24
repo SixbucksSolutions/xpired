@@ -1,4 +1,4 @@
-"""The comparison of whole battles has to find mistakes, so it gets an engine that makes some."""
+"""The comparison of whole battles has to find mistakes, so it gets a sim engine that makes some."""
 
 import json
 import sys
@@ -49,7 +49,7 @@ def test_a_wrong_rule_is_found_and_saved(
         assert compare(program, fights, most=1) == 1
         (file,) = tmp_path.iterdir()
         saved = json.loads(file.read_text(encoding="utf-8"))
-        # An engine that only stops has not played by a wrong rule.
+        # A program that only stops has not played by a wrong rule.
         assert saved["rust"] != json.loads(STOPPED)
         *before, last = saved["questions"]
         assert last["ask"] == asked or asked == "play"

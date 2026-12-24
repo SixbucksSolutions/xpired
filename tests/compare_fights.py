@@ -1,4 +1,4 @@
-r"""Play the same battles in the Python engine and the Rust engine, and print where they disagree.
+r"""Play the same battles in both sim engines, and print where they disagree.
 
     uv run python tests/compare_fights.py --short
     uv run python tests/compare_fights.py --long
@@ -10,28 +10,30 @@ one. For other battles, such as a first look at a new rule, say which:
 
     uv run python tests/compare_fights.py --first 50000 --seeds 100 --rough 1000 --whole 50
 
-`--python-only` plays everything without the Rust engine, to find out what comes up. To see that a
-mistake is found, compare the Python engine with itself after changing a piece of its code:
+`--python-only` plays everything without Rust, to find out what comes up. To see that a mistake is
+found, compare the sim engine in Python with a copy that has a piece of its code changed:
 
     uv run python tests/compare_fights.py --rough 100 \
         --mistake battle.py "unit.ammo -= 1" "unit.ammo -= 2"
 
-After the start and after every order, both engines have to give the same new events, the same news
-for each side and the same choices. The whole state, what a grenade would do and what each kind of
-bot would order are compared now and then on generated maps, and after every order on small ones. In
-the end, bots play every battle until it is over. `--whole` adds battles that each engine makes from
-the seed, and that only bots play.
+After the start and after every order, both sim engines have to give the same new events, the same
+news for each side and the same choices. The whole state, what a grenade would do and what each kind
+of bot would order are compared after every sixth order on generated maps, and after every order on
+small ones. In the end, bots play every battle until it is over. `--whole` adds battles that each
+sim engine makes from the seed, that only bots play, and that are compared as a whole.
 
 A seed stands for the battle that a new game with it starts, and two on other land with other
-numbers. The rough battles are small and random, and a few more are written by hand for what is
-rare. The comparison fails when something that matters never came up.
+numbers. The rough battles are small and random. Every run also has battles that are written by hand
+for what is rare, and a few with huge numbers. The comparison fails when something that matters
+never came up.
 
-Before the battles, both engines have to refuse the same setups: some with something wrong, and one
-with each odd number in the place of each number.
+Every run also tries setups that have something wrong, and setups with odd numbers in the place of
+others. Both sim engines have to refuse the same ones.
 
-The written rules decide which engine is wrong. Each disagreement is made as short as it easily gets
-and saved in engine/target/disagreements. Once "expected" has the right answer in it, the file can
-move to engine/tests/saved, where `cargo test` asks the same questions again.
+The written rules in docs/rules.md decide which sim engine is wrong. A battle in which they disagree
+is made as short as it easily gets and saved in engine/target/disagreements. Once "expected" has
+the right answer in it, the file can move to engine/tests/saved, where `cargo test` asks the same
+questions again.
 """
 
 import argparse
@@ -70,16 +72,14 @@ from xpired.games import Blast, UnitChoices
 from xpired.map_data import MapData, Structure
 from xpired.scenario import new_battle
 
-# A battle stops after this many orders, because random ones may never end it.
+# After this many orders, bots play the battle to its end. With random ones, that would take long.
 MOST_ORDERS = 120
 MOST_ORDERS_ON_ROUGH_LAND = 40
 ORDERS_AFTER_A_SCRIPT = 8
 ORDERS_WITH_HUGE_NUMBERS = 12
-# On generated maps, the state and some grenades are compared after every so many orders.
+# On generated maps, the state, a grenade and the orders of bots are compared this seldom.
 EVERY = 6
-# Stop after this many battles in which the engines disagree.
 MOST_FAILURES = 20
-# How long to look for a shorter version of a battle in which the engines disagree.
 SHORTEN_SECONDS = 20.0
 
 type Question = dict[str, Any]
@@ -88,8 +88,6 @@ type Given = tuple[Order, str]
 
 
 class Difference(NamedTuple):
-    """A question that the engines answered differently, and both answers as text."""
-
     question: Question
     python: str
     rust: str
@@ -102,7 +100,7 @@ class DifferenceError(Exception):
 
 
 class Duel:
-    """One battle in both engines. Without a program for the Rust engine, only Python plays."""
+    """Without a program for Rust, only Python plays."""
 
     def __init__(
         self, rust: Program | None, setup: BattleStarted, *, counting: bool = True
@@ -152,7 +150,7 @@ class Duel:
             self._compare({"ask": "state"}, self._python.state())
 
     def bot_order(self, temper: str) -> Given:
-        """Ask what a bot would do now. Bots have to follow the rules like everybody else."""
+        """Bots have to follow the rules like everybody else."""
         answer = self._python.bot_order(temper)
         self._compare({"ask": "bot_order", "temper": temper}, answer)
         order, why = cast("Given", tuple(answer.values()))
@@ -167,7 +165,6 @@ class Duel:
         self._compare({"ask": "new_battle", "seed": str(seed)}, self.setup)
 
     def play(self) -> None:
-        """Let bots play the battle to its end."""
         first = len(self.battle.events)
         answer = self._python.play()
         events = self.battle.events[first:]
@@ -175,7 +172,10 @@ class Duel:
         self._compare({"ask": "play"}, answer)
 
     def ask_again(self, question: Question) -> None:
-        """Ask one of the questions above, unless it would be an order that is allowed."""
+        """Ask the question that showed a difference once more, after its battle was played again.
+
+        That already compared the setup and the choices, so for those it compares only the state.
+        """
         match question["ask"]:
             case "submit":
                 self.submit(question["order"], question["why"])
@@ -189,9 +189,6 @@ class Duel:
                 self.new_battle(int(question["seed"]))
             case _:
                 self.state()
-
-
-# How battles are played
 
 
 type Player = Callable[[Dice, Duel, Sequence[UnitChoices]], Given]
@@ -213,7 +210,6 @@ def _bots(random_percent: int) -> Player:
 
 
 def _follow(duel: Duel, dice: Dice, orders: Script) -> None:
-    """Give the orders of a script, some of which are not allowed."""
     for order in orders:
         _look_around(duel, dice, everything=True)
         if isinstance(order, Refused):
@@ -270,7 +266,10 @@ def _preview(duel: Duel, throw: ThrowGrenade) -> None:
 
 
 def _refuse(duel: Duel, order: Order) -> bool:
-    """Give an order if it is not allowed, and say so. Any other would change the battle."""
+    """Give an order only if it is not allowed, and say whether that was so.
+
+    Any other order would change the battle.
+    """
     battle = duel.battle
     try:
         battle.check(order)
@@ -282,9 +281,6 @@ def _refuse(duel: Duel, order: Order) -> bool:
             count("Refused to say what a throw would do")
         return True
     return False
-
-
-# Disagreements
 
 
 class _Case(NamedTuple):
@@ -328,7 +324,7 @@ def _try(rust: Program, setup: BattleStarted, orders: list[Given], last: Questio
 
 
 def _without_loose_ends(data: MapData) -> MapData:
-    """Leave out what belongs to tiles and obstacles that are not there, as no engine accepts it."""
+    """Leave out what belongs to tiles and obstacles that are not there. No setup may have it."""
     tiles = {tile.position for tile in data.tiles}
     obstacles = {
         each.id: each
@@ -361,7 +357,6 @@ def _is_error(found: Difference) -> bool:
 
 
 def _shorten(rust: Program, case: _Case) -> _Case:
-    """Leave out orders, units and parts of the map as long as the engines still disagree."""
     until = time.monotonic() + SHORTEN_SECONDS
     was_refused = _is_error(case.found)
 
@@ -376,8 +371,8 @@ def _shorten(rust: Program, case: _Case) -> _Case:
                 fewer = parts[:start] + parts[start + size :]
                 setup, orders, found, _ = change(fewer)
                 shorter = _try(rust, setup, orders, found.question)
-                # The Rust engine also refuses maps that make no sense, such as one with a ladder to
-                # a tile that was left out. That is another matter.
+                # An error from Rust where it gave an answer before, or the other way around, is not
+                # the disagreement to shorten.
                 if shorter and _is_error(shorter.found) == was_refused:
                     case, parts = shorter, fewer
                 else:
@@ -400,7 +395,6 @@ def _shorten(rust: Program, case: _Case) -> _Case:
 
 
 def _first_difference(python: object, rust: object, at: str = "") -> str:
-    """Say where two answers differ first, and what is there in both."""
     left, right = python, rust
     if isinstance(python, dict) and isinstance(rust, dict):
         ours, theirs = cast("dict[str, object]", python), cast("dict[str, object]", rust)
@@ -419,8 +413,8 @@ def _first_difference(python: object, rust: object, at: str = "") -> str:
 
 
 def _report(rust: Program, name: str, first: _Case) -> str:
-    """Save a disagreement as short as it easily gets, and say where it is."""
-    # Without the shorter version, the question that was asked first shows it for certain.
+    # The orders of the bots are given one by one here, to find the first one after which the sim
+    # engines differ. If there is none, the disagreement stays as it was found.
     orders = [*first.orders, *first.played]
     case = _shorten(rust, _try(rust, first.setup, orders, first.found.question) or first)
     question = case.found.question
@@ -443,9 +437,6 @@ def _report(rust: Program, name: str, first: _Case) -> str:
     )
 
 
-# Everything there is to compare
-
-
 type Fight = tuple[str, BattleStarted, Callable[[Duel], None]]
 
 
@@ -453,7 +444,8 @@ def generated_fights(seeds: Iterable[int]) -> Iterator[Fight]:
     for seed in seeds:
         for number, (land, setup) in enumerate(generated_setups(seed)):
             dice = Dice(seed, "map")
-            # Random orders on two of the three lands, and bots with a few of them on the others.
+            # Random orders on two of the three lands, and bots on the other one. With every other
+            # seed, a quarter of the orders there is random too.
             player = _bots(0 if seed % 2 else 25) if number == seed % 3 else _at_random
             yield (
                 f"Seed {seed} {land}",
@@ -503,7 +495,7 @@ def scripted_fights() -> Iterator[Fight]:
 
 
 def compare(rust: Program | None, fights: Iterable[Fight], most: int = MOST_FAILURES) -> int:
-    """Play battles, print where the engines disagree and return how often they did.
+    """Play battles, print where the sim engines disagree and return how often they did.
 
     It gives up when that happens too often, because then the reason is likely the same every time.
     """
@@ -527,7 +519,7 @@ def compare(rust: Program | None, fights: Iterable[Fight], most: int = MOST_FAIL
 
 
 def compare_odd_setups(rust: Program | None) -> int:
-    """Check that both engines refuse the same setups. Why they do is not compared."""
+    """Return how often only one sim engine refuses a setup. Why they do is not compared."""
     failed = 0
     for what, setup in bad_setups():
         if not _refuses(answer_line(BattleAnswers(), _start(codec.encode(setup)))):
@@ -548,7 +540,7 @@ def _refuses(answer: str) -> bool:
 
 
 def _is_same_start(rust: Program | None, what: str, setup: Json) -> bool:
-    """Say whether both engines refuse a setup, or start the same battle with it."""
+    """Say whether both sim engines refuse a setup, or start the same battle with it."""
     python = answer_line(BattleAnswers(), _start(setup))
     count("A setup with an odd number was refused", _refuses(python))
     count("A setup with an odd number was accepted", not _refuses(python))
@@ -560,21 +552,16 @@ def _is_same_start(rust: Program | None, what: str, setup: Json) -> bool:
     return False
 
 
-# Which battles are played, and by whom
-
-
 type Kind = Literal["rough", "seeds", "whole"]
 type Mistake = tuple[str, str, str]
 
 
 class Part(NamedTuple):
-    """Battles of one kind that one process plays, by their seeds."""
-
     kind: Kind
     seeds: tuple[int, ...]
 
 
-# How many battles of each kind are in the short list. The long one has ten times as many steps from
+# How many seeds of each kind are in the short list. The long one has ten times as many steps from
 # one seed to the next, so that it has all of these. What is left of a seed divided by 2, 3 or 4
 # chooses the land and who plays. With some numbers of seeds that is nearly always the same: 16 of
 # 17 are odd.
@@ -582,13 +569,13 @@ SHORT: dict[Kind, int] = {"rough": 4001, "seeds": 22, "whole": 801}
 LONG: dict[Kind, int] = {kind: 10 * (many - 1) + 1 for kind, many in SHORT.items()}
 # How many of them one process plays before it gets others, which takes some seconds.
 AT_A_TIME: dict[Kind, int] = {"rough": 100, "seeds": 1, "whole": 20}
-# Every generated battle in which the engines ever disagreed goes here, so that the short list has
-# it from then on. For rough battle 123, that is Part("rough", (123,)).
+# Every generated battle in which the sim engines ever disagreed goes here, so that the short list
+# has it from then on. For rough battle 123, that is Part("rough", (123,)). The two with
+# `WHERE_BYTES_END` are there for seeds of every length.
 KEPT: tuple[Part, ...] = (Part("rough", WHERE_BYTES_END), Part("whole", WHERE_BYTES_END))
 
 
 def parts_of(many: dict[Kind, int], first: int | None = None) -> Iterator[Part]:
-    """Split battles into parts that take about as long as each other."""
     for kind, count_of_kind in many.items():
         for seeds in batched(seeds_for(count_of_kind, first), AT_A_TIME[kind], strict=False):
             yield Part(kind, seeds)
@@ -603,9 +590,10 @@ def _program(mistake: Mistake | None, *, python_only: bool) -> Program | None:
 def play_part(
     part: Part | None, mistake: Mistake | None, *, python_only: bool
 ) -> tuple[int, dict[str, int]]:
-    """Compare some battles, and return how often the engines disagreed and what came up.
+    """Compare some battles, and return how often the sim engines disagreed and what came up.
 
-    Without a part, these are the odd setups and the battles that are written by hand.
+    Without a part, these are the odd setups, the battles that are written by hand and those with
+    huge numbers.
     """
     # A process plays one part after another.
     for what in COVERED:

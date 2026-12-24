@@ -1,4 +1,4 @@
-"""How long the SimMediator in Rust takes to load the longest battles there are."""
+"""How long the SimMediator takes to load the longest battles there are, and to start a new one."""
 
 import re
 import subprocess
@@ -22,15 +22,12 @@ from xpired.scenario import new_battle
 
 
 class Battles:
-    """The program that tries out the SimMediator, with a folder for its battles."""
-
     def __init__(self, folder: Path) -> None:
         name = "battles.exe" if sys.platform == "win32" else "battles"
         self._program = ENGINE / "target" / "release" / name
         self.folder = folder
 
     def run(self, *words: str) -> str:
-        """Run a command that has to work, and return what it prints."""
         command = [self._program, "--folder", self.folder, *words]
         done = subprocess.run(  # noqa: S603  Only a program of this repository gets here
             command, capture_output=True, encoding="utf-8", check=False

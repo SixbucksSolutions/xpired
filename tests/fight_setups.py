@@ -1,4 +1,4 @@
-"""Setups for battles that compare engines: changed generated ones, small random ones, bad ones."""
+"""Setups for battles that compare the sim engines: generated, changed and small random ones."""
 
 from collections.abc import Iterator, Sequence
 from dataclasses import replace
@@ -50,11 +50,8 @@ _GROUNDS = (GRASS, INDOORS, MUD, WATER, ROOF, STEEP_ROOF)
 _WEAPONS = (AUTOCANNON, RIFLE, SHARD_GUN, SHOTGUN, SNIPER_RIFLE)
 
 
-# Numbers that differ from the usual ones
-
-
 def any_rules(dice: Dice) -> Rules:
-    """Change every number, because an engine that ignores the saved ones would pass otherwise."""
+    """Change every number. A sim engine that ignores the saved ones would pass otherwise."""
     lowest, low_cover = dice.roll(0, 20), dice.roll(1, 30)
     easy_step, eye_height = dice.roll(0, 3), dice.roll(3, 9)
     rules = Rules(
@@ -140,11 +137,7 @@ def _with_other_numbers(dice: Dice, setup: UnitSetup) -> UnitSetup:
     )
 
 
-# Generated maps
-
-
 def generated_setups(seed: int) -> Iterator[tuple[str, BattleStarted]]:
-    """Make the battle for a seed, and two more on other kinds of land with other numbers."""
     dice = Dice(seed, "map")
     usual = new_battle(seed)
     yield "as it is", usual
@@ -182,12 +175,7 @@ def _closer_together(dice: Dice, data: MapData, units: Sequence[UnitSetup]) -> l
     return [replace(each, position=at) for each, at in zip(units, places, strict=False)]
 
 
-# Small random battles
-
-
 class _Site:
-    """A small piece of land while things are put on it."""
-
     def __init__(self, dice: Dice) -> None:
         self.dice = dice
         self.width, self.height = dice.roll(6, 9), dice.roll(6, 9)
@@ -223,7 +211,6 @@ class _Site:
                 self.tiles[ground(x, y)] = Tile(x, y, 0, letter, height, up, rise)
 
     def add(self, kind: Kind, place: Edge | tuple[Position, ...]) -> int:
-        """Put something on an edge or on tiles, and return its ID."""
         dice = self.dice
         number = next(self._ids)
         is_edge = isinstance(place, Edge)
@@ -261,7 +248,6 @@ class _Site:
         return self.add(WALLS[pick(self.dice, letters)], edge)
 
     def build(self) -> None:
-        """Put up a building of one to three floors with a roof, unless something is there."""
         dice = self.dice
         width, height = dice.roll(2, 4), dice.roll(2, 3)
         left, top = dice.roll(0, self.width - width), dice.roll(0, self.height - height)
@@ -331,7 +317,6 @@ class _Site:
                 self.links.append(Link(a=ends[0], b=ends[1], kind=kind, cost=dice.roll(1, 6)))
 
     def scatter(self) -> None:
-        """Leave walls, doors, glass and other things all over the place, on any level."""
         dice = self.dice
         tiles = sorted(self.tiles)
         for _ in range(dice.roll(3, 9)):
@@ -339,7 +324,6 @@ class _Site:
             edge = Edge(x, y, level, pick(dice, (WEST_EDGE, NORTH_EDGE)))
             self.add_wall(edge, "-ggg()()}<fem*]/:")
             if chance(dice, 25):
-                # Another one at the same corner, or on the same edge.
                 self.add_wall(edge._replace(axis=dice.roll(0, 1)), "g()ef")
         for _ in range(dice.roll(1, 6)):
             tile = pick(dice, tiles)
@@ -381,7 +365,6 @@ class _Site:
 
 
 def rough_setup(dice: Dice) -> BattleStarted:
-    """Make a small battle on land where a lot is in the way and everybody is close together."""
     site = _Site(dice)
     for _ in range(pick(dice, (0, 1, 1, 2, 2, 3))):
         site.build()

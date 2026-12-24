@@ -67,8 +67,6 @@ from xpired.weapons import AUTOCANNON, FRAG, SNIPER_RIFLE
 
 
 class Refused(NamedTuple):
-    """An order in a script that is not allowed."""
-
     order: Order
 
 
@@ -78,7 +76,7 @@ SEED = 1
 
 # Every shot hits, also on overwatch.
 SURE = replace(RULES, lowest_chance=100, highest_chance=100)
-# Nobody hits anything without help.
+# The chance of a shot can be 0.
 UNSURE = replace(RULES, lowest_chance=0)
 WEAK = Grenade(name="popper", reach=9, blast=2, damage=1, wall_blast=1, wall_damage=1)
 
@@ -92,7 +90,6 @@ def _setup(
 
 
 def rare_fights() -> Iterator[RareFight]:
-    """List battles, each with a name and the orders it starts with."""
     yield from _doors()
     yield from _collapses()
     yield from _landings()
@@ -268,7 +265,6 @@ def _landings() -> Iterator[RareFight]:
 
 
 def _cover() -> Iterator[RareFight]:
-    """Let shots stop in every kind of cover, by chance and because a weapon tears it down."""
     beside = Edge(6, 5, 0, WEST_EDGE)
     kinds = {
         "a crate": crate(1, 5, 5, LOW, hp=9),
@@ -372,7 +368,8 @@ def _glass() -> Iterator[RareFight]:
         _setup(over, soldier(ground(2, 5)), soldier(ground(9, 11), 2), alien(ground(8, 5))),
         [ThrowGrenade(1, ground(8, 5))],
     )
-    # Straight ahead there is glass, and a pillar and a ceiling stop every other throw.
+    # Straight ahead there is glass. A pillar and a ceiling leave one other way, which is to lean
+    # out to the north.
     glass = [pane(y + 1, Edge(4, y, 0, WEST_EDGE)) for y in range(5, 12)]
     pillar = (crate(30, 3, 6, HIGH), wall(31, Edge(3, 5, 0, WEST_EDGE), HIGH))
     yield (
@@ -468,7 +465,7 @@ def _land() -> Iterator[RareFight]:
 
 
 def _turns() -> Iterator[RareFight]:
-    # Without ammunition and with too few actions, the engine names the actions.
+    # Without ammunition and with too few actions, the sim engine names the actions.
     single = replace(soldier(ground(2, 5), hp=30), weapon=replace(SNIPER_RIFLE, clip=1))
     yield (
         "several reasons to refuse",
@@ -537,7 +534,8 @@ def _bots_at_doors() -> Iterator[RareFight]:
         # In the end, the bots have waited so long that they try the door.
         [*find_out, *[EndTurn()] * 30],
     )
-    # From this side of the wall, a shot over its low end is the second best choice.
+    # The wall has a low end now. A shot over it from this side is best for a careful bot, while the
+    # best tile for a hunter is still behind the door.
     low_end = replace(wall(1, Edge(5, 0, 0, WEST_EDGE), LOW), crossable=False)
     with_low_end = replace(
         room, obstacles=tuple(low_end if each.id == 1 else each for each in room.obstacles)

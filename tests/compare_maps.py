@@ -1,9 +1,9 @@
-"""Make the same battles in the Python engine and the Rust engine, and print what differs.
+"""Make the setups of the same battles in both sim engines, and print what differs.
 
     uv run python tests/compare_maps.py --seeds 5000 --processes 3
 
 A seed takes 0.02 to 0.1 seconds, and nearly all of that is Python. Seeds of every length in bytes
-are always part of it, and so are some that both engines have to refuse.
+are always part of it, and so are some that both have to refuse.
 
 The comparison counts what came up, and fails when something that matters never did. Everything
 takes about 3,000 seeds. `--partly` asks for less, for a short run.
@@ -40,7 +40,6 @@ from xpired.scenario import new_battle
 from xpired.terrain import NEIGHBORS, TRIES
 from xpired.themes import THEMES
 
-# Seeds that are always compared.
 SPECIAL = (
     *WHERE_BYTES_END,
     # The way to the enemy was too long in its first layout. That happens once in 10,000 seeds.
@@ -55,14 +54,12 @@ type Land = Any
 
 
 class Before(NamedTuple):
-    """What a map looked like before a step of the generator."""
-
     ground: str
     marks: str
 
 
 class Result(NamedTuple):
-    """What a part of the seeds showed. Times are in seconds."""
+    """Times are in seconds."""
 
     differences: list[str]
     came_up: Counter[str]
@@ -72,7 +69,6 @@ class Result(NamedTuple):
 
 
 def difference(python: object, rust: object, where: str = "Setup") -> str | None:
-    """Describe the first thing that differs, or return None."""
     if isinstance(python, dict) and isinstance(rust, dict):
         ours, theirs = cast("dict[str, object]", python), cast("dict[str, object]", rust)
         if list(ours) != list(theirs):
@@ -255,7 +251,6 @@ def watch_the_generator() -> None:
 
 
 def count_map(data: MapData) -> None:
-    """Count what a finished map has."""
     for kind in data.terrain:
         count(f"Ground: {kind.name}")
     for name in {obstacle.kind for obstacle in data.obstacles}:
@@ -355,7 +350,7 @@ SELDOM = (
 
 
 def compare_seeds(seeds: list[int]) -> Result:
-    """Compare some seeds. This runs in a process of its own."""
+    # This is a process of its own, so nothing has to undo it.
     watch_the_generator()
     rust = RustEngine()
     differences: list[str] = []
@@ -378,7 +373,7 @@ def compare_seeds(seeds: list[int]) -> Result:
 
 
 def compare_refused() -> list[str]:
-    """Return the seeds that are out of range and yet make a battle in one of the engines."""
+    """List the seeds that are out of range and yet not refused by both sim engines."""
     rust = RustEngine()
     wrong: list[str] = []
     for seed in REFUSED:

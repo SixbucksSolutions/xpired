@@ -1,4 +1,4 @@
-"""Orders for battles that are played to compare engines: random ones, and ones that are refused."""
+"""Orders for battles that compare the sim engines: random ones, and ones that are refused."""
 
 from collections.abc import Sequence
 
@@ -62,7 +62,6 @@ def random_reason(dice: Dice) -> str:
 
 
 def random_order(dice: Dice, battle: Battle, choices: Sequence[UnitChoices]) -> Order:
-    """Choose something that is allowed and likely to lead to a fight."""
     ready = [each for each in choices if each.actions and _kinds(each)]
     if not ready or chance(dice, 4):
         return EndTurn()
@@ -102,7 +101,7 @@ def path_to(choices: UnitChoices, tile: Position) -> tuple[Position, ...]:
 
 
 def _random_path(dice: Dice, battle: Battle, choices: UnitChoices) -> tuple[Position, ...]:
-    """Move toward enemies most of the time, and sometimes to a door, up, or just anywhere."""
+    """Move toward an enemy 4 times out of 10, and otherwise to a door, up, or just anywhere."""
     unit = battle.units[choices.unit]
     tiles = [step.to for step in choices.steps]
     aim = dice.roll(1, 10)
@@ -124,7 +123,7 @@ def _random_path(dice: Dice, battle: Battle, choices: UnitChoices) -> tuple[Posi
 
 
 def _random_walk(dice: Dice, battle: Battle, unit: Unit) -> tuple[Position, ...]:
-    """Go from tile to tile without any goal, as far as the unit gets."""
+    """Go from tile to tile without any goal, for up to 9 steps, as far as the speed allows."""
     occupied = battle.occupied(unit.side)
     path: list[Position] = []
     here, left = unit.position, unit.setup.speed

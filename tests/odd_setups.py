@@ -1,6 +1,6 @@
 """Setups that make no sense, and setups with numbers around every limit.
 
-All engines have to refuse the same ones. The limits themselves are in `xpired/checks.py` and
+Both sim engines have to refuse the same ones. The limits themselves are in `xpired/checks.py` and
 `xpired/rules.py`.
 """
 
@@ -49,7 +49,7 @@ _BAD_SEEDS: list[str] = json.loads(
     (ENGINE / "tests" / "rules" / "dice.json").read_text(encoding="utf-8")
 )["bad_seeds"]
 
-# Numbers around every limit there is, and around the largest ones that fit into 32 bits.
+# Numbers around the limits, and around the largest ones that fit into 32 bits.
 _NUMBERS = (
     *(
         -GREATEST_HEIGHT - 1,
@@ -70,7 +70,7 @@ _NUMBERS = (
 
 
 def _good() -> BattleStarted:
-    """Return a setup with nothing wrong, and with one of everything that a map can have."""
+    """Return a setup with nothing wrong, whose map has a crate, a door, a ladder and a building."""
     supports = (_WEST_WALL, _EAST_WALL)
     data = field(
         crate(_CRATE, 3, 3, LOW),
@@ -101,7 +101,6 @@ def _good() -> BattleStarted:
 
 
 def bad_setups() -> Iterator[tuple[str, BattleStarted]]:
-    """List setups that no engine may accept, each with what is wrong with it."""
     good = _good()
     soldier, alien = good.units
     yield "an older format", replace(good, format=FORMAT - 1)
@@ -133,7 +132,6 @@ def bad_setups() -> Iterator[tuple[str, BattleStarted]]:
 
 
 def _flooded(data: MapData, only: Position) -> MapData:
-    """Put everything below water, except for one tile."""
 
     def flood(tile: Tile) -> Tile:
         dry = tile.level or tile.position == only
@@ -209,9 +207,9 @@ type _Path = tuple[str | int, ...]
 
 
 def setups_with_odd_numbers() -> Iterator[tuple[str, Json]]:
-    """Put odd numbers in the place of every number, one at a time. Most of these make no sense.
+    """Put odd numbers in the place of others, one at a time. Most of these make no sense.
 
-    Setups are plain JSON here, as an engine gets them.
+    Setups are plain JSON here, as a sim engine gets them.
     """
     good: Json = codec.encode(_good())
     for path, number in product(_places_of_numbers(good), _NUMBERS):
@@ -248,9 +246,9 @@ def _with_number(value: Json, path: _Path, number: int) -> Json:
 
 
 def extreme_setups() -> Iterator[tuple[str, BattleStarted]]:
-    """Make battles in which every number is as large or as small as it can be, to play them.
+    """Make battles whose rules and people have the largest or the smallest numbers allowed.
 
-    No sum may get too large for any engine.
+    No sum may get too large for a sim engine when they are played.
     """
     good = _good()
     most = Rules(
@@ -314,7 +312,7 @@ def extreme_setups() -> Iterator[tuple[str, BattleStarted]]:
 def _on_a_cliff(tile: Tile, sign: int) -> Tile:
     """Put one half of the land very high, and the other half very low.
 
-    As high as the limit allows, a battle that goes on takes long in the Python engine.
+    As high as the limit allows, a battle that goes on takes long in Python.
     """
     height = GREATEST_HEIGHT if sign > 0 else GREATEST_HEIGHT // 10
     side = sign if tile.x < _SIZE // 2 else -sign

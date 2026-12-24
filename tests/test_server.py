@@ -75,7 +75,6 @@ def simple_order(update: dict[str, Any]) -> dict[str, Any]:
 
 
 def setup_of(saves: Path, game: int) -> dict[str, Any]:
-    """Read how a game started from its save on the disk."""
     lines = (saves / f"{game}.jsonl").read_text(encoding="utf-8").split("\n")
     return json.loads(lines[0])
 

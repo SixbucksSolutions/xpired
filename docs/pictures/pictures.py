@@ -42,8 +42,6 @@ THEMES = {
 
 
 class Font:
-    """Turns words into outlines."""
-
     def __init__(self, name: str) -> None:
         path = FONTS / name
         self._glyphs = TTFont(path)
@@ -105,7 +103,6 @@ class Picture:
         *,
         accent: bool = False,
     ) -> None:
-        """Draw a box with a title and some lines in its middle."""
         x, y, w, h = place
         self.frame(x, y, w, h, accent=accent)
         lines = tuple(lines)
@@ -123,7 +120,6 @@ class Picture:
     def arrow(
         self, start: float, end: float, y: float, above: str = "", below: Iterable[str] = ()
     ) -> None:
-        """Draw a level arrow with words above or below it."""
         ahead = 1 if end > start else -1
         color = self.theme.line
         self._parts.append(

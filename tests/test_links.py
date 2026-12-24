@@ -60,7 +60,7 @@ lines](<gone too.md>)
 def _files_of_the_project() -> set[str]:
     """List what git knows and what is new, by the names that they have on every system."""
     listed = subprocess.run(
-        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],  # noqa: S607
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],  # noqa: S607  Every system has git elsewhere
         cwd=ROOT,
         capture_output=True,
         check=True,
@@ -74,7 +74,7 @@ def _read(name: str) -> str:
 
 
 def _broken_links(documents: dict[str, str], files: set[str]) -> Iterator[str]:
-    """List the links that lead nowhere, each with its document. Nothing on the web is visited."""
+    """Nothing on the web is visited."""
     folders = {str(folder) for name in files for folder in PurePosixPath(name).parents}
     headings = {name: _headings(text) for name, text in documents.items()}
     for name, text in documents.items():

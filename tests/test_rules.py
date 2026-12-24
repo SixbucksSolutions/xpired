@@ -1,4 +1,4 @@
-"""The set of rules that a battle saves, and everything that has to follow it."""
+"""The version of the rules has to go up when anything about the balance changes."""
 
 import json
 from dataclasses import replace

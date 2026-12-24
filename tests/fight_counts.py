@@ -71,7 +71,8 @@ ORDERS: dict[type[Order], str] = {
     UseDoor: "a door",
 }
 
-# Every kind of event, and those that leave out who did it when a side did not see that.
+# Every kind of event. Then those that leave out who did it when a side did not see that, and those
+# that a side does not learn of at all when it did not see them.
 _EVENTS: dict[type[Event], str] = {
     BattleStarted: "The battle started",
     TeamBriefed: "A side learned how the battle starts",
@@ -112,7 +113,6 @@ _HIDDEN: dict[type[Event], str] = {
     Reloaded: "An enemy reloaded unseen",
 }
 
-# How somebody can get hurt and die.
 _CAUSES = (
     "a shot",
     "a critical shot",
@@ -122,8 +122,8 @@ _CAUSES = (
     "a falling roof",
 )
 
-# Part of what the engine says when it refuses an order, and what that means. The first three share
-# a message, and so they are told apart by looking at the unit.
+# Part of what the sim engine says when it refuses an order, and what that means. Three more reasons
+# share one message, and `count_refusal` tells them apart by looking at the unit.
 _REFUSALS = {
     "has no actions left": "the unit had no actions left",
     "actions to fire": "the unit had too few actions to fire",
@@ -150,21 +150,18 @@ _NAMES = (
     *(f"A unit was hurt by {cause}" for cause in _CAUSES),
     *(f"A unit died from {cause}" for cause in _CAUSES),
     "A unit was killed by its own side",
-    # Setups
     "A setup was refused",
     "A setup with an odd number was refused",
     "A setup with an odd number was accepted",
     *(f"The rules had another {field.name}" for field in fields(Rules)),
     "Obstacles were not listed in the order of their IDs",
     "Units were not listed in the order of their IDs",
-    # Turns and ends
     "The soldiers won",
     "The aliens won",
     "Both sides died at once",
     "A battle reached the turn limit",
     "A battle ended in the first turn",
     "A unit used more than two actions in a turn",
-    # Orders that are refused
     *(f"Refused because {reason}" for reason in _REFUSALS.values()),
     "Refused because there was no such unit",
     "Refused because the unit was dead",
@@ -179,7 +176,6 @@ _NAMES = (
     "Refused to use an obstacle that is no door",
     "Refused to move a door toward somebody known",
     "Refused to move a door toward an obstacle or a missing floor",
-    # Movement
     "A step went straight",
     "A step went diagonally",
     "A step went over an obstacle",
@@ -199,7 +195,6 @@ _NAMES = (
     "Somebody died on the way",
     "Somebody died while opening a door",
     "A side saw where a step out of view led",
-    # Doors
     "A door was opened on the way",
     "A door was opened from beside it",
     "A door was closed from beside it",
@@ -208,7 +203,6 @@ _NAMES = (
     "One of two doors on an edge was used",
     "A door was held by somebody unseen",
     "Two people found each other at a door",
-    # Shots
     *(
         f"A {kind} {result}"
         for kind in ("shot", "reaction shot")
@@ -240,7 +234,6 @@ _NAMES = (
     "A weapon that tears hit the ground",
     "Cover was too tough for a shot",
     "Cover broke",
-    # Glass
     "A shot broke glass",
     "A grenade on a line broke glass",
     "A grenade in an arc broke glass",
@@ -249,7 +242,6 @@ _NAMES = (
     "Glass broke where a line goes through a corner",
     "Glass broke that nothing else breaks",
     "A grenade took another way around glass",
-    # Grenades
     "A grenade flew on a line",
     "A grenade flew in an arc over something",
     "A second grenade was thrown",
@@ -264,7 +256,6 @@ _NAMES = (
     "An explosion broke what protected somebody",
     "An explosion damaged something without breaking it",
     "Something was too tough for an explosion",
-    # Buildings
     "A building was weakened by the soldiers",
     "A building was weakened by the aliens",
     "A building was weakened by a shot",
@@ -282,12 +273,10 @@ _NAMES = (
     "Somebody fell where the tile below was taken",
     "Somebody fell without getting hurt",
     "A side looked on the ground for somebody it last saw upstairs",
-    # Memory
     "A side knew of an enemy it did not see",
     "A side forgot a tile because nobody was there",
     "A side spotted an enemy on overwatch",
     "A side spotted an enemy that was hurt",
-    # Choices
     "Somebody was offered a shot",
     "Somebody was offered several shots",
     "Somebody was offered a throw",
@@ -329,8 +318,6 @@ class CountingBattle(Battle):
         count("Obstacles were not listed in the order of their IDs", ids != sorted(ids))
         ids = [unit.id for unit in setup.units]
         count("Units were not listed in the order of their IDs", ids != sorted(ids))
-
-    # Events, and what each side learns from them
 
     @override
     def _record(self, event: Event) -> None:
@@ -396,8 +383,6 @@ class CountingBattle(Battle):
         else:
             count("Both sides died at once")
         count("A battle ended in the first turn", event.turn == 1)
-
-    # Movement and doors
 
     @override
     def _move(self, unit: Unit, path: tuple[Position, ...]) -> None:
@@ -488,8 +473,6 @@ class CountingBattle(Battle):
             count("A door that meets another at a corner was used", corner)
         return moved
 
-    # Shots and glass
-
     @override
     def _fire(self, unit: Unit, target: Unit, *, reaction: bool = False) -> None:
         grid, rules, start = self.map, self.setup.rules, len(self.events)
@@ -576,8 +559,6 @@ class CountingBattle(Battle):
         tough = any(pane.toughness > EXPLOSIONS for pane in broken)
         count("Glass broke that nothing else breaks", tough)
 
-    # Grenades
-
     @override
     def _throw(self, unit: Unit, at: Position) -> None:
         grid, sight, start = self.map, self.map.sight, unit.position
@@ -644,8 +625,6 @@ class CountingBattle(Battle):
         again = any(event.obstacle in parts for event in damaged) and not weakened
         count("A weakened building was damaged again", again)
 
-    # Buildings
-
     @override
     def _collapse_buildings(self) -> None:
         first = len(self.events)
@@ -689,8 +668,6 @@ class CountingBattle(Battle):
             count(f"Somebody fell {place}")
             count("Somebody fell without getting hurt", unit.hp == hp)
 
-    # Memory
-
     @override
     def _update_spotted(self, side: Side) -> None:
         before = dict(self.last_known[side])
@@ -704,7 +681,6 @@ class CountingBattle(Battle):
 
 
 def _meet(edge: Edge, other: Edge) -> bool:
-    """Say whether two edges have a corner in common."""
 
     def corners(edge: Edge) -> set[tuple[int, int, int]]:
         x, y, level, axis = edge
@@ -715,7 +691,6 @@ def _meet(edge: Edge, other: Edge) -> bool:
 
 
 def count_refusal(battle: Battle, order: Order, message: str) -> None:
-    """Count why an order was refused."""
     if battle.ended:
         count("Refused because the battle was over")
         return

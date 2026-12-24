@@ -174,7 +174,6 @@ def misplaced_letters(place: Place) -> Iterator[str]:
 
 
 def _letters_at(rows: Sequence[str], x: int, y: int, level: int) -> Collection[str]:
-    """Return the letters that mean something on a tile, on an edge or on a corner."""
     if x % 2 and y % 2:
         return {*BLOCKS, GRASS, LADDER, STAIR, GAP if level else WATER}
     if x % 2 or y % 2:
@@ -280,7 +279,6 @@ def _edges_with(rows: Sequence[str], letters: Collection[str]) -> Iterator[tuple
 
 
 def _beside(x: int, y: int) -> tuple[tuple[int, int], tuple[int, int]]:
-    """Return the tiles on both sides of an edge in a drawing."""
     return (x // 2, y // 2), (x // 2 - y % 2, y // 2 - x % 2)
 
 

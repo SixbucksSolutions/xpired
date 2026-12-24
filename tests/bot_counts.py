@@ -1,4 +1,4 @@
-"""Count what the bots decide, and why. Every decision has to come up in a comparison of engines."""
+"""Count what the bots decide, and why. A comparison fails when one of these never came up."""
 
 from collections import Counter
 from dataclasses import replace
@@ -21,7 +21,7 @@ from xpired.map_data import Position, distance_squared
 
 _COVERING = "Covering the others"
 _WAITING = "Waiting for whoever holds the door"
-# What a bot says about its orders, without the numbers.
+# What a bot says about its orders, up to the first comma.
 _REASONS = (
     "Getting out before the building collapses",
     "Out of ammunition",
@@ -45,31 +45,27 @@ _NAMES = (
         f"A {temper} bot said: {why}"
         for temper in TEMPERS
         for why in _REASONS
-        # A squad of hunters never waits for each other, and a careful one that has moved or tried a
-        # door covers the others.
+        # Hunters never stop to cover the others. A careful unit does that once it has moved or
+        # tried a door, so it never waits at the door.
         if (temper, why) not in {("hunter", _COVERING), ("careful", _WAITING)}
     ),
     *(f"A bot gave an order to the {side}" for side in SIDES),
-    # Whose turn it is
     "A bot let somebody whose weapon tears down cover go first",
     "A bot had nothing useful left to do for somebody with actions",
     "A bot could not wait on overwatch, because the weapon needs more actions",
     "A bot did not reload a weapon that never holds anything",
-    # Buildings that are about to collapse
     "A bot saw no way out of a building in time",
     "A bot needed more than one action to get out of a building",
     "A bot could not take the first step out of a building with one action",
     "A bot chose between ways out that cost the same",
     "A bot took another way out, because somebody held a door",
     "A bot kept out of a building that was about to collapse",
-    # Shots
     "A bot chose between targets with the same chance by their hp",
     "A bot chose between targets with the same chance and hp by their IDs",
     "A bot did not take a bad shot",
     "A bot let a sniper stay for a good shot",
     "A bot let a sniper stay, because nobody could fire at it",
     "A bot let a sniper look for a better tile",
-    # Grenades
     "A bot had an enemy too far away for a grenade",
     "A bot could not throw a grenade at an enemy in reach",
     "A bot spared a friend",
@@ -80,7 +76,6 @@ _NAMES = (
     "A bot threw a grenade, because no shot was any good",
     "A bot threw a grenade at the first of equal targets",
     "A bot threw a grenade at a later and better target",
-    # Better tiles
     "A bot stayed on the best tile",
     "A bot did not move for a small gain",
     "A bot moved for the smallest gain that is enough",
@@ -88,7 +83,6 @@ _NAMES = (
     "A bot did not move to a better tile behind a held door",
     "A bot counted only half of a sniper's shot from another tile",
     "A bot found a shot at it that was worse than its own",
-    # Moving on
     "A bot lost its patience",
     "A bot was still patient",
     "A bot let a sniper follow the others",
@@ -100,7 +94,6 @@ _NAMES = (
     "A bot chose between tiles that were equally good to move on to",
     "A bot found no way to its goal",
     "A bot stopped in front of a held door",
-    # Goals
     "A bot chose between enemies at the same distance",
     "A bot chose between last known positions at the same distance",
     "A bot searched straight across the map",
@@ -169,7 +162,6 @@ class CountingBot(Bot):
 
     @staticmethod
     def _chances(unit: Unit, view: View) -> list[tuple[int, Unit]]:
-        """List the chance to hit each enemy that the unit has a shot at."""
         at = unit.position
         return [
             (shot_odds(view.map, unit.setup, at, enemy.position).chance, enemy)
@@ -193,8 +185,6 @@ class CountingBot(Bot):
         too_few = choice is None and unit.ammo > 0
         count("A bot could not wait on overwatch, because the weapon needs more actions", too_few)
         return choice
-
-    # Buildings that are about to collapse
 
     @override
     def _leave(self, unit: Unit, view: View) -> tuple[Order, str] | None:
@@ -220,8 +210,6 @@ class CountingBot(Bot):
             tempting = view.map.paths.reach(unit.position, unit.setup.speed, view.occupied)
             near = not view.unsafe.isdisjoint(tempting)
             count("A bot kept out of a building that was about to collapse", near)
-
-    # Grenades
 
     @override
     def _grenade(self, unit: Unit, view: View, chance: int) -> tuple[Order, str] | None:
@@ -269,8 +257,6 @@ class CountingBot(Bot):
         later = any(total < totals[index] for total in totals[:index])
         count("A bot threw a grenade at a later and better target", later)
 
-    # Better tiles
-
     @override
     def _better_tile(self, unit: Unit, view: View) -> tuple[Order, str] | None:
         self._values = {}
@@ -299,8 +285,6 @@ class CountingBot(Bot):
         count("A bot counted only half of a sniper's shot from another tile", half)
         count("A bot found a shot at it that was worse than its own", value[0] < 0 < value[1])
         return value
-
-    # Moving on
 
     @override
     def _advance(self, unit: Unit, view: View) -> tuple[Order, str] | None:
@@ -357,8 +341,6 @@ class CountingBot(Bot):
             count(f"A bot moved on {scores[best][1]}")
         return best
 
-    # Goals
-
     @override
     def _goal(self, unit: Unit, view: View) -> tuple[Position, str]:
         goal, why = super()._goal(unit, view)
@@ -401,7 +383,6 @@ class CountingBot(Bot):
 
 
 def _nearest_open(place: Position, view: View) -> Position | None:
-    """Return a place on the ground, or the nearest tile to it if nobody can stand there."""
     if view.map.standable(place):
         return place
     ground = (tile for tile in view.map.floors if not tile.level and view.map.standable(tile))

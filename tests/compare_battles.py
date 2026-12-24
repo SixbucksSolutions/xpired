@@ -7,7 +7,7 @@ Save how they go before a change, and compare after it:
 
 Both also count who won and what happened, to show whether battles are still fair. The fingerprint
 covers all the battles together. It has to be the same on every computer, and
-`tests/check_fingerprints.py` knows the right one.
+`tests/check_fingerprints.py` knows the right one for 600 battles.
 """
 
 import argparse
@@ -26,8 +26,6 @@ from xpired.scenario import new_battle
 
 
 class Result(NamedTuple):
-    """How one battle went."""
-
     seed: int
     name: str
     digest: str
@@ -37,18 +35,15 @@ class Result(NamedTuple):
 
 
 def digest_of(recording: str) -> str:
-    """Return a hash of the events of one battle, written as in a recording."""
-    # This puts a line feed after every letter. A change would give every battle another hash.
+    # This puts a line feed between all letters. A change would give every battle another hash.
     return sha256("\n".join(recording).encode()).hexdigest()
 
 
 def listed(digests: Iterable[tuple[int, str]]) -> str:
-    """List battles, one seed with its hash on each line."""
     return "".join(f"{seed} {digest}\n" for seed, digest in digests)
 
 
 def fingerprint_of(battles: str) -> str:
-    """Return one short hash for a whole list of battles."""
     return sha256(battles.encode()).hexdigest()[:16]
 
 
