@@ -31,25 +31,28 @@ def with_mistake(wrong: str) -> Engines:
     return {**ENGINES, "Rust": start}
 
 
-def test_both_engines_are_measured_on_the_same_battle() -> None:
+def test_both_sim_engines_are_measured_on_the_same_battle() -> None:
     with Pair(ENGINES) as pair:
         recording = pair.measure(TINY)
         pair.measure(TINY)
     orders = sum(isinstance(event, OrderGiven) for event in codec.from_lines(recording))
     assert pair.times.keys() >= {"start", "play", "write", "read", "replay", "orders", "load"}
     for name, times in pair.times.items():
-        assert times.keys() == ENGINES.keys()
+        assert times.keys() == {"Python", "Rust"}
         for values in times.values():
             assert len(values) == 2 * (orders if name == "orders" else 1)
             assert min(values) > 0
 
 
 def test_a_different_battle_is_noticed() -> None:
-    with Pair(with_mistake("unit.ammo -= 2")) as pair, pytest.raises(DisagreementError):
+    # Without the text, an order that only one of them allows would be enough. That comes later,
+    # when both play the orders of the first one again.
+    differs = pytest.raises(DisagreementError, match="The battles differ after 'play'")
+    with Pair(with_mistake("unit.ammo -= 2")) as pair, differs:
         pair.measure(TINY)
 
 
-def test_an_engine_that_fails_is_noticed() -> None:
+def test_a_sim_engine_that_fails_is_noticed() -> None:
     engines = with_mistake('raise ValueError("Broken")')
     with Pair(engines) as pair, pytest.raises(DisagreementError, match="Broken"):
         pair.measure(TINY)
@@ -101,10 +104,13 @@ def test_two_saved_runs_are_compared(tmp_path: Path, capsys: pytest.CaptureFixtu
 def test_every_kind_of_work_is_printed(capsys: pytest.CaptureFixture[str]) -> None:
     times = compare_speed.measure_seeds(ENGINES, [2])
     compare_speed.print_details("Details", compare_speed.WORK | compare_speed.WAITS, times)
+    details = capsys.readouterr().out
+    for name in (*compare_speed.WORK.values(), *compare_speed.WAITS.values(), *ENGINES):
+        assert name in details
     compare_speed.print_cases("Cases", {"One case": times})
-    printed = capsys.readouterr().out
-    shown = {**compare_speed.WORK, **compare_speed.WAITS, **compare_speed.COLUMNS}
+    cases = capsys.readouterr().out
+    columns = dict(compare_speed.COLUMNS)
     if sys.platform != "linux":
-        shown.pop(compare_speed.MEMORY)
-    for name in (*shown.values(), "One case", *ENGINES):
-        assert name in printed
+        columns.pop(compare_speed.MEMORY)
+    for name in ("One case", *columns.values(), *ENGINES):
+        assert name in cases

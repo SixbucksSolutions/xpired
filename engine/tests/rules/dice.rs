@@ -115,9 +115,11 @@ fn a_roll_takes_one_number_and_gives_every_choice_an_equal_part_of_it() {
             );
         }
     }
-    // When the second number is lower, the answer is the first one.
-    assert_eq!(random.roll(3, -5), 3);
-    assert_eq!(random.roll(i32::MAX, i32::MIN), i32::MAX);
+    // When the second number is lower, the answer is the first one, whatever comes up.
+    for _ in 0..40 {
+        assert_eq!(random.roll(3, -5), 3);
+        assert_eq!(random.roll(i32::MAX, i32::MIN), i32::MAX);
+    }
 }
 
 #[test]

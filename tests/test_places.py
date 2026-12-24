@@ -7,6 +7,7 @@ from importlib import import_module
 import pytest
 
 import xpired.places
+from scenes import FLAT_HOUSE, STAIRS_UP_AND_UP
 from xpired.battle_map import BattleMap
 from xpired.drawing import (
     ARROWS,
@@ -152,6 +153,13 @@ def test_a_place_is_drawn_without_mistakes(place: Place) -> None:
             *unreachable_parts(place, data),
         ]
     assert not problems, "\n".join(problems)
+
+
+def test_the_houses_of_the_rare_battles_have_no_letter_in_a_wrong_place() -> None:
+    # `draw` ignores such a letter. So a battle on some stairs could have none, and nobody would
+    # know.
+    for house in (FLAT_HOUSE, STAIRS_UP_AND_UP):
+        assert not [*misplaced_letters(house)]
 
 
 def misplaced_letters(place: Place) -> Iterator[str]:
