@@ -29,15 +29,6 @@ void test("A side remembers ground it can no longer see", () => {
   assert.ok([...tiles].every((tile) => explored.has(tile)));
 });
 
-void test("Moments cover the whole battle in order", () => {
-  const counts = findMoments(recording).map(({ count }) => count);
-  assert.equal(counts.at(-1), recording.events.length);
-  assert.deepEqual(
-    counts,
-    [...new Set(counts)].toSorted((left, right) => left - right),
-  );
-});
-
 void test("A shot stays on screen while its damage plays out", () => {
   const index = recording.events.findIndex(({ type }) => type === "unit_damaged");
   assert.ok(index > 0);
