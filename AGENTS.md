@@ -17,8 +17,8 @@ folder keeps its older name, `XSpired`.
 
 ## Work
 
-- Work is tracked on the **Xpired** localswim board. New cards go in Backlog with
-  a priority from P0 to P5. Link a card to the ones it holds up with `blocks`.
+- Work is tracked on the **Xpired** localswim board. New cards go in Backlog or
+  Ready For Work, with a priority from P0 to P5. Link a card to the ones it holds up with `blocks`.
 - Cards MUST be worked in the board's triage order, which `localswim card
   triage-order` prints. A card moves to In Progress when someone starts it, and
   to Ready For Review when Terry can try it.
