@@ -42,8 +42,7 @@ Delete what is done or has moved to a better place, and the whole file when noth
   [her last notes](<L7-L8 Review/L7 - 2026-12-24 - tech debt paydown.md>), and ends by writing new ones there with the day in the
   name. Ask her without giving your own answer first, and settle a disagreement with her before you write
   anything down.
-- For the review, Terry treated the sim engine in Python as frozen: it changes only for a mistake that we can
-  reproduce. The first new rule ends that, because ADR0003 wants it in both. That is for #80.
+- The sim engine in Python changes only when its job as a witness requires it. ADR0003 has the three reasons.
 
 ## A new host
 

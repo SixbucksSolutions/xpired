@@ -33,17 +33,26 @@ secrets.
 
 ## Decision
 
-**The game tells nobody the seed before the battle is over.** This is about what the game tells. It cannot stop a player from opening
-their own save.
+**The seed is in two places only: in the sim engine, and in the save.** The sim engine needs it to roll the dice, and the save
+needs it because loading plays the battle again. The game tells it to nobody, not even after the battle.
 
-- What a team is sent MUST NOT hold it: no event, no error and no list of saves. What a team learns starts
+- **What a team is sent** MUST NOT hold it: no event, no error and no list of saves. What a team learns starts
   with the event `team_briefed`, which has everything about the start that this team may know.
-- The text of a crash MUST NOT show it, because that can reach a player. In Rust, `#[derive(Debug)]` would print it. So
-  the type `Seed` has a `Debug` written by hand, which prints `Seed(hidden)`.
-- Recordings and saves hold it, because a replay cannot do without it. They are text files on the player's own computer,
-  so whoever opens one can find the seed in there.
-- The server or the `SimMediator` picks a random seed, and can start the same battle again without telling it.
-  A person MAY type one, for example to play the same battle as a friend. Then they know it, of course.
+- **What a player sees after a battle** MUST NOT show it either.
+- **The log** of a battle MUST NOT hold it. It has every event that follows from an order, but not the setup, only a checksum of it.
+- **The text of a crash** MUST NOT show it, because that can reach a player and the log. In Rust, `#[derive(Debug)]` would print
+  it. So the type `Seed` has a `Debug` written by hand, which prints `Seed(hidden)`.
+- **In the save it is plain text,** and nobody encrypts it. The file is on the player's own computer, so whoever opens it can find
+  the seed in there. This decision is about what the game tells. It cannot stop players from opening their own saves.
+
+The `SimMediator` picks a random seed for a new battle, and can start the same battle again without telling it. A person MAY choose
+one instead, for example the same number as a friend, to play the same battle. Then they know it, of course.
+
+**There are two exceptions:**
+
+- **Tests and programs for developers** MAY name a seed, because that is how they repeat a battle.
+- **The web page** still shows the seed when a battle is over, because we first decided to keep it secret only until then. That
+  ends with the page. Its saves are [recordings](../glossary.md#recording), and those hold the seed as every save does.
 
 **A seed is a whole number from 0 to 2^256 - 1.** That has 78 digits, and nobody will ever try them all. In JSON it is
 text with nothing but its digits. JavaScript and many other programs round large numbers: they turn 9007199254740993
@@ -93,9 +102,13 @@ either way. During a battle it does not matter, because there are only about 30 
 
 ## What stays open
 
-A player can start the same battle a second time, with the button "Restart", and lose that second one on purpose. It is over then, so the
-game tells them its seed. The first battle has the same seed and still goes on, and now they know every roll in it. Against bots, that is fine. A game
-between two people MUST NOT allow it.
+A player can start the same battle a second time, as with the button "Restart", while the first one still goes on. Both have the
+same seed, so the second one can show where the aliens start and what the dice roll.
+
+On the web page, there is an even easier way. The player loses the second battle on purpose. Then it is over, and the page shows
+the seed, from which every roll of the first battle follows. This way ends with the page, and the other one stays.
+
+Against bots, both are fine. A game between two people MUST NOT allow either.
 
 ## When the random numbers change
 
