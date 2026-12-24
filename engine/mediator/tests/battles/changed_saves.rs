@@ -25,9 +25,11 @@ struct Case {
     folder: Folder,
     mediator: SimMediator,
     id: Uuid,
+    /// The lines of the right save, without their ends.
     lines: Vec<String>,
 }
 
+// The numbers of the lines in a save, counted from 0. Line 0 is the format.
 const LABEL: usize = 1;
 const SETUP: usize = 2;
 const FIRST_ORDER: usize = 3;
@@ -55,6 +57,7 @@ impl Case {
         })
     }
 
+    /// Return what is wrong with a save, or None if it can be loaded.
     fn blame<Bytes>(&mut self, save: Bytes) -> io::Result<Option<ProblemKind>>
     where
         Bytes: AsRef<[u8]>,
@@ -69,6 +72,8 @@ impl Case {
         Ok(checked)
     }
 
+    /// Change the lines without the last one, and return what is wrong before and after somebody
+    /// makes a new `file_checksum`.
     fn change(
         &mut self,
         change: impl FnOnce(&mut Vec<String>),
@@ -96,15 +101,20 @@ fn joined(lines: &[String], end: &str) -> String {
     lines.iter().flat_map(|line| [line, end]).collect()
 }
 
+/// Add the last line of a save, with the right checksum of the lines above it.
 fn sealed(above: &str) -> String {
     let checksum = json!({"file_checksum": Checksum::of(above.as_bytes())});
     format!("{above}{checksum}\n")
 }
 
+/// The file is to blame first, and this kind of problem comes up with a new `file_checksum`.
 const fn then(kind: ProblemKind) -> [Option<ProblemKind>; 2] {
     [Some(ProblemKind::File), Some(kind)]
 }
 
+/// List every place in some JSON, in the way that `Value::pointer` finds it again, such as
+/// `/map/tiles/0`. `leaves` gets the single values and the empty lists, and `objects` whatever has
+/// names in it.
 fn places(json: &Value, at: &str, leaves: &mut Vec<String>, objects: &mut Vec<String>) {
     match json {
         Value::Object(fields) => {
@@ -124,10 +134,13 @@ fn places(json: &Value, at: &str, leaves: &mut Vec<String>, objects: &mut Vec<St
     }
 }
 
+/// Return another value of the same kind. A list of one tile takes the place of an empty list or of
+/// nothing.
 fn other(value: &Value) -> Value {
     match value {
         Value::Bool(is_true) => json!(!is_true),
         Value::Number(number) => json!(number.as_i64().unwrap_or_default() + 1),
+        // A letter of the map has to stay one letter, or it could not be read.
         Value::String(text) if text.chars().count() == 1 => json!("?"),
         Value::String(text) => json!(format!("{text}s")),
         Value::Null | Value::Array(_) | Value::Object(_) => json!([[1, 1, 0]]),
@@ -137,6 +150,7 @@ fn other(value: &Value) -> Value {
 #[test]
 fn the_right_save_can_be_loaded() -> Tested {
     let mut case = Case::new()?;
+    // If a right save had a problem too, the other tests here would show nothing.
     assert_eq!(case.change(|_| {})?, [None, None]);
     assert!(case.lines.len() > FIRST_ORDER + 5);
     Ok(())
@@ -148,6 +162,7 @@ fn every_byte_counts() -> Tested {
     let save = joined(&case.lines, "\n").into_bytes();
     for place in 0..save.len() {
         let mut changed = save.clone();
+        // This flips the last bit of one byte, which always gives another byte.
         changed[place] ^= 1;
         fs::write(case.folder.file(case.id, "save.jsonl"), changed)?;
         let blamed = kind_of(case.mediator.check(case.id));
@@ -169,6 +184,8 @@ fn every_field_of_the_setup_counts() -> Tested {
     ];
     let mut seen = Vec::new();
     for leaf in leaves {
+        // There are 144 tiles that are all alike, and then four of a roof. The first and the last
+        // are enough.
         let tile = leaf.strip_prefix("/battle_setup/map/tiles/");
         if tile.is_some_and(|tile| !tile.starts_with("0/") && !tile.starts_with("147/")) {
             continue;
@@ -201,6 +218,7 @@ fn every_order_counts() -> Tested {
     let not_allowed = json!({"order": {"type": "reload", "unit": 1}});
     let result = case.change_json(FIRST_ORDER, |json| *json = not_allowed)?;
     assert_eq!(result, then(ProblemKind::Replay));
+    // This is allowed, but nobody did it. So only the checksum of the events can notice.
     let other = json!({"order": {"type": "end_turn"}});
     let result = case.change(|lines| {
         let end = lines.len() - 1;
@@ -211,6 +229,7 @@ fn every_order_counts() -> Tested {
     assert_eq!(result, then(ProblemKind::Replay));
     let result = case.change_json(FIRST_ORDER, |json| json["more"] = json!(1))?;
     assert_eq!(result, then(ProblemKind::Replay));
+    // The last order is missing.
     let result = case.change(|lines| {
         lines.remove(lines.len() - 2);
     })?;
@@ -257,6 +276,7 @@ fn only_a_random_id_names_a_battle() -> Tested {
         Ok(kind_of(case.mediator.check(id)))
     };
     assert_eq!(copy_to(Uuid::new_v4())?, None);
+    // This is a UUID of version 7. It has the time in it, and a random one is of version 4.
     let other = Uuid::from_u128(0x0193_6f3e_7b1c_7000_8000_0000_0000_0000);
     assert_eq!(copy_to(other)?, Some(ProblemKind::File));
     Ok(())
@@ -265,10 +285,12 @@ fn only_a_random_id_names_a_battle() -> Tested {
 #[test]
 fn the_layout_counts() -> Tested {
     let mut case = Case::new()?;
+    // Whatever takes the place of the setup or of an order is judged as one.
     let missing = [
         (0, ProblemKind::File),
         (LABEL, ProblemKind::File),
         (SETUP, ProblemKind::Setup),
+        // Without the end of the turn, it is not the turn of whoever comes next.
         (FIRST_ORDER + 1, ProblemKind::Replay),
     ];
     for (line, kind) in missing {
@@ -336,6 +358,7 @@ fn every_other_algorithm_is_refused() -> Tested {
     let mut lines = case.lines.clone();
     rename(&mut lines[checksum + 1]);
     assert_eq!(case.blame(joined(&lines, "\n"))?, Some(ProblemKind::File));
+    // This one has the right algorithm, and is the checksum of something else.
     let wrong = json!({"replay_checksum": Checksum::of(b"")}).to_string();
     let result = case.change(|lines| lines[checksum] = wrong)?;
     assert_eq!(result, then(ProblemKind::ReplayChecksum));

@@ -28,6 +28,7 @@ fn one_bad_save_does_not_hide_the_others() -> Tested {
     let folder = Folder::new();
     let mut mediator = mediator(&folder);
     assert_eq!(mediator.saves()?, []);
+    // A folder that cannot be read is not the same as one without saves. Here, a file has its name.
     fs::write(folder.path(), "")?;
     assert_eq!(kind_of(mediator.saves()), Some(ProblemKind::Disk));
     fs::remove_file(folder.path())?;
@@ -52,6 +53,7 @@ fn one_bad_save_does_not_hide_the_others() -> Tested {
     fs::write(save(long), "x".repeat(1_000_000))?;
     fs::remove_file(save(folder_instead))?;
     fs::create_dir_all(save(folder_instead))?;
+    // These are not battles.
     fs::write(folder.path().join("notes.txt"), "Nothing")?;
     fs::create_dir_all(folder.path().join("backup"))?;
 
@@ -91,6 +93,7 @@ fn the_newest_save_is_the_first() -> Tested {
             .battle_id;
         let saved_at = u128::try_from(mediator.check(id)?.label.saved_at)?;
         assert!((before..=now()).contains(&saved_at));
+        // The list does not check the file, so the time in it can be changed for this.
         let text = read_save(&folder, id);
         let (before, after) = text.split_once("\"saved_at\":").ok_or("No time")?;
         let (_, after) = after.split_once('}').ok_or("No end")?;
@@ -174,6 +177,7 @@ fn a_log_names_no_folder() -> Tested {
     let id = mediator
         .start_from(doomed_hut(), person_against_bot())?
         .battle_id;
+    // She writes a save to `save.tmp` first, so a folder with that name makes it fail.
     fs::create_dir_all(folder.file(id, "save.tmp"))?;
     let update = mediator.order(id, SOLDIERS, WATCH)?;
     fs::remove_file(folder.file(id, "save.jsonl"))?;
@@ -194,6 +198,7 @@ fn a_battle_goes_on_when_the_disk_refuses() -> Tested {
     let id = mediator
         .start_from(doomed_hut(), person_against_bot())?
         .battle_id;
+    // Nothing can be written to a file when a folder has its name.
     fs::remove_file(folder.file(id, "log.jsonl"))?;
     fs::create_dir_all(folder.file(id, "log.jsonl"))?;
     let opened = mediator.load(id, person_against_bot(), None)?;
@@ -201,6 +206,7 @@ fn a_battle_goes_on_when_the_disk_refuses() -> Tested {
     fs::create_dir_all(folder.file(id, "save.tmp"))?;
     let old = read_save(&folder, id);
     let update = mediator.order(id, SOLDIERS, WATCH)?;
+    // She said it about the log already, and this one is about the save.
     let [notice] = &*update.notices else {
         return Err(format!("{:?}", update.notices).into());
     };
@@ -238,6 +244,9 @@ fn a_log_goes_on_after_half_a_line() -> Tested {
 
 #[test]
 fn the_log_is_complete_when_the_program_dies() -> Tested {
+    // Start a program in which bots play a battle, and kill it in the middle. Nothing in it gets to
+    // run after that, so this shows what is on the disk at any moment. If the battle was over
+    // before, try again.
     for _ in 0..20 {
         let folder = Folder::new();
         let mut program = Command::new(env!("CARGO_BIN_EXE_battles"))
@@ -258,6 +267,8 @@ fn the_log_is_complete_when_the_program_dies() -> Tested {
         program.wait()?;
         let Some(id) = found else { continue };
         let log = log_of(&folder, id)?;
+        // Every order is in the log before it is carried out, and its events after that. So at most
+        // the last order is without its events.
         let orders = log
             .iter()
             .filter(|entry| matches!(entry, Entry::Order { .. }));
@@ -267,6 +278,7 @@ fn the_log_is_complete_when_the_program_dies() -> Tested {
         let (orders, done) = (orders.count(), done.count());
         assert!(orders == done || orders == done + 1, "{orders} and {done}");
 
+        // Until the bots have played to the end, the only save is the one from the start.
         let mut mediator = mediator(&folder);
         if mediator.check(id)?.orders == 0 {
             assert!(orders > 1);

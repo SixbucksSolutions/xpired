@@ -1,3 +1,20 @@
+//! Small maps, units and dice for the tests. This is what to know before reading any of them.
+//!
+//! **Maps.** X grows to the east and Y to the south. Most tests start with flat ground from `field`
+//! and put a few obstacles on it. A wall stands on the edge between two tiles, and `edge` names it.
+//!
+//! **Heights.** Ground, walls and eyes share one scale, on which a storey is 8 high. Eyes are 6
+//! above the ground. So on level ground, people see over a wall that is `LOW` (4) and not over one
+//! that is `HIGH` (8).
+//!
+//! **Units.** On level ground, a unit of `soldier` or `alien` has a chance of 70 percent to hit
+//! somebody without cover who is 5 tiles away or more. It sees 10 tiles far, and has 5 hp.
+//!
+//! **Dice.** They are loaded: each test says what they roll, and `Fight` explains how.
+//!
+//! Two test programs of the `SimMediator` compile this file too, because one test program cannot
+//! import from another. `engine/mediator/tests/battles/main.rs` shows how.
+
 use std::thread;
 
 use xpired_engine::battle::Battle;
@@ -13,6 +30,9 @@ use xpired_engine::map_data::{
 use xpired_engine::rules::Rules;
 use xpired_engine::seed::Seed;
 
+/// The rules of every test that does not change them. They are a copy on purpose, and not the rules
+/// that new battles start with. Otherwise, every change to the balance of the game would break
+/// these tests.
 pub(crate) const RULES: Rules = Rules {
     version: 3,
     actions_per_turn: 2,
@@ -53,6 +73,9 @@ pub(crate) const fn upstairs(x: i32, y: i32, level: i32) -> Position {
     Position { x, y, level }
 }
 
+/// Name the west side (`axis` 0, `WEST_EDGE`) or the north side (`axis` 1, `NORTH_EDGE`) of a tile
+/// on the ground. An edge belongs to two tiles and has one name, so there is none for the other two
+/// sides. The east side of (3, 1) is the west side of (4, 1): `edge(4, 1, WEST_EDGE)`.
 pub(crate) const fn edge(x: i32, y: i32, axis: usize) -> Edge {
     Edge {
         x,
@@ -62,6 +85,8 @@ pub(crate) const fn edge(x: i32, y: i32, axis: usize) -> Edge {
     }
 }
 
+/// Make flat ground with obstacles. All of it is grass. A test can turn tiles into mud or water
+/// with the letters `m` and `~`.
 pub(crate) fn field(width: i32, height: i32, obstacles: Vec<ObstacleData>) -> MapData {
     let terrain = |letter, name: &str, passable, cost| TerrainType {
         letter,
@@ -140,6 +165,7 @@ pub(crate) fn grid(map: &MapData) -> TerrainGrid {
     TerrainGrid::new(map, RULES).unwrap_or_else(|error| panic!("{error}"))
 }
 
+/// Make a door that swings into the tile whose west or north side it is on.
 pub(crate) fn door(id: u32, place: Edge, is_open: bool) -> ObstacleData {
     ObstacleData {
         kind: "door".to_owned(),
@@ -150,6 +176,8 @@ pub(crate) fn door(id: u32, place: Edge, is_open: bool) -> ObstacleData {
     }
 }
 
+/// Make a glass wall. Its height is 0 because that is how far up it blocks sight. How far up a shot
+/// breaks it is `glass_height` in the rules.
 pub(crate) fn pane(id: u32, place: Edge) -> ObstacleData {
     ObstacleData {
         kind: "glass wall".to_owned(),
@@ -161,7 +189,14 @@ pub(crate) fn pane(id: u32, place: Edge) -> ObstacleData {
     }
 }
 
+/// Make ground with a hut on it, which is 2 by 2 tiles and has a roof that is 8 high. The north and
+/// south sides are open. The hut needs 3 of its 4 supports. So a grenade at (3, 4), which breaks
+/// the walls 1 and 2, brings it down.
 pub(crate) fn hut(size: i32) -> MapData {
+    //        x=4 x=5
+    //   y=4  1 .   . 3     1 to 4: the walls, which are also its supports
+    //   y=5  2 .   . 4     L: the foot of a ladder to the roof above (4, 5)
+    //   y=6    L
     let walls = [(4, 4), (4, 5), (6, 4), (6, 5)];
     let supports = (1..).zip(walls);
     let supports = supports.map(|(id, (x, y))| wall(id, edge(x, y, 0), HIGH));
@@ -184,12 +219,15 @@ pub(crate) fn hut(size: i32) -> MapData {
             .collect(),
         obstacles: vec![1, 2, 3, 4],
         links: vec![0],
+        // Backward, so that a test can show that this order does not matter.
         supports: vec![4, 3, 2, 1],
         needs: 3,
     }];
     map
 }
 
+/// Make a weapon that hits with 6 percent more for every tile that the target is closer than 5
+/// (`near`), and never with less because it is far away (`far`).
 pub(crate) fn rifle() -> Weapon {
     Weapon {
         name: "Rifle".to_owned(),
@@ -207,6 +245,9 @@ pub(crate) fn rifle() -> Weapon {
     }
 }
 
+/// Make a grenade that flies 7 tiles far. `blast` and `wall_blast` are squares of a distance:
+/// people are hurt up to 2 tiles away (2 × 2 = 4), and obstacles are damaged that touch the middle
+/// or one of the 8 tiles around it (1 × 1 + 1 × 1 = 2).
 pub(crate) fn frag() -> Grenade {
     Grenade {
         name: "frag grenade".to_owned(),
@@ -251,6 +292,17 @@ pub(crate) fn setup(map: MapData, units: Vec<UnitSetup>) -> BattleSetup {
     }
 }
 
+/// A battle in which a test says what the dice roll. Next to the battle is what came of its start
+/// and of every order so far.
+///
+/// The rolls come up in the order in which the rules ask for them. A shot takes up to three: from 1
+/// to 100 for a hit, and after a hit from 1 to 100 for a critical one and then the damage, which is
+/// 2 to 4 for a rifle. With `[50, 61, 3]`, a shot hits, is not critical and does 3 damage. With
+/// `[100]` it does not hit, because no chance is above 95. A shot on overwatch does not roll for a
+/// critical hit, and nothing but shots rolls any dice.
+///
+/// The dice check the test too. A roll that is missing or not possible stops it at once, and one
+/// that is left over stops it when the `Fight` is dropped. So `&[]` says that nobody fires.
 pub(crate) struct Fight(pub Battle, pub Vec<Outcome>);
 
 impl Fight {
@@ -304,7 +356,10 @@ impl Fight {
         self.give(Order::EndTurn {})
     }
 
+    /// Return why an order is refused, after checking that it changed nothing.
     pub(crate) fn refusal(&mut self, order: Order) -> String {
+        // A `Battle` cannot be compared with `==`, but `Debug` prints what is in it, apart from a
+        // few secrets such as the seed.
         let before = format!("{:?}", self.0);
         let refused = self.0.submit(order);
         assert_eq!(format!("{:?}", self.0), before);
@@ -315,6 +370,7 @@ impl Fight {
         self.0.unit(unit).map_or(0, Unit::hp)
     }
 
+    /// Return where somebody is, or where they died.
     pub(crate) fn position(&self, unit: u32) -> Option<Position> {
         let mut fallen = self.0.fallen();
         let died = fallen.find(|each| each.id() == unit).map(Fallen::position);
@@ -328,6 +384,8 @@ impl Fight {
 
 impl Drop for Fight {
     fn drop(&mut self) {
+        // When an assertion of the test has failed, the `Fight` is dropped too. A second panic at
+        // that moment would stop the whole test program, so this one stays quiet.
         if !thread::panicking() {
             assert_eq!(self.0.rolls_left(), 0, "Some rolls never came up.");
         }
@@ -369,6 +427,8 @@ pub(crate) fn shots(events: &[Event]) -> Vec<Shot> {
     events.iter().filter_map(shot).collect()
 }
 
+/// List the kinds of some events. `Debug` prints `UnitMoved { unit: 1, .. }`, and the name ends at
+/// the first space.
 pub(crate) fn names(events: &[Event]) -> Vec<String> {
     let name = |event| {
         let printed = format!("{event:?}");
@@ -378,6 +438,7 @@ pub(crate) fn names(events: &[Event]) -> Vec<String> {
     events.iter().map(name).collect()
 }
 
+/// List who was hurt in some events, and how much.
 pub(crate) fn hurt(events: &[Event]) -> Vec<(u32, i32)> {
     let damage = |event: &Event| {
         let Event::UnitDamaged { unit, amount, .. } = event else {
@@ -388,6 +449,7 @@ pub(crate) fn hurt(events: &[Event]) -> Vec<(u32, i32)> {
     events.iter().filter_map(damage).collect()
 }
 
+/// List what was damaged in some events, and what it has left.
 pub(crate) fn damaged(events: &[Event]) -> Vec<(u32, i32)> {
     let damage = |event: &Event| {
         let Event::ObstacleDamaged { obstacle, hp, .. } = event else {
@@ -398,6 +460,8 @@ pub(crate) fn damaged(events: &[Event]) -> Vec<(u32, i32)> {
     events.iter().filter_map(damage).collect()
 }
 
+/// Leave out which tiles came into view and went out of it. That follows almost every step, and
+/// most tests are about something else.
 pub(crate) fn without_tiles(events: &[Event]) -> Vec<Event> {
     let mut rest = events.to_vec();
     rest.retain(|event| !matches!(event, Event::SightChanged { .. }));

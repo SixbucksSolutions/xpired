@@ -17,10 +17,12 @@ use crate::helpers::{
     ALIENS, BREAK_THE_HUT, SOLDIERS, doomed_hut, kind_of, mediator, play_on, read_save,
 };
 
+/// The aliens that a person who has the soldiers sees, from what they were told.
 #[derive(Default)]
 struct InView(BTreeSet<u32>);
 
 impl InView {
+    /// Take in an event, and say what it gives away.
     fn check(&mut self, event: &Event, aliens: &BTreeSet<u32>) -> Result<(), String> {
         let json = serde_json::to_value(event).unwrap_or_default();
         let number = |name: &str| {
@@ -63,6 +65,7 @@ fn a_person_is_told_only_what_their_team_knows() -> Tested {
             .start(Seed::from(seed), person_against_bot())?
             .battle_id;
         let save = read_save(&folder, id);
+        // The save has the setup in its third line. A person never gets to see it.
         let setup: Value = serde_json::from_str(save.lines().nth(2).unwrap_or_default())?;
         let units = setup["battle_setup"]["units"].as_array();
         let aliens = units.into_iter().flatten();
@@ -110,6 +113,7 @@ fn only_the_team_that_moves_gives_orders_and_has_choices() -> Tested {
     assert_eq!(mediator.update(id, SOLDIERS, 0)?.choices.len(), 1);
     assert_eq!(kind_of(end(&mut mediator, ALIENS)), refused);
     assert_eq!(kind_of(mediator.preview(id, ALIENS, 2, at(3, 4))), refused);
+    // The answer says nothing about what the aliens can do now.
     assert_eq!(end(&mut mediator, SOLDIERS)?.choices, []);
     assert_eq!(kind_of(end(&mut mediator, SOLDIERS)), refused);
     let known = mediator.update(id, ALIENS, 0)?.known;
@@ -132,6 +136,7 @@ fn nobody_can_ask_for_what_a_bot_knows() -> Tested {
     let order = mediator.order(id, ALIENS, Order::EndTurn {});
     assert_eq!(kind_of(order), mistake);
     let blast = mediator.preview(id, SOLDIERS, 1, at(3, 4))?;
+    // The one on the roof is too high up.
     assert_eq!(blast.units, [0_u32; 0]);
     assert!(blast.tiles.contains(&at(3, 4)));
     mediator.close(id);
@@ -187,6 +192,7 @@ fn a_refusal_does_not_say_who_is_out_there() -> Tested {
         unit.sight = 1;
     }
     let id = mediator.start_from(hidden, person_against_bot())?.battle_id;
+    // Units 2 and 3 are alive, and there is no unit 7. All get the same answer.
     for target in [2, 3, 7] {
         let shot = mediator.order(id, SOLDIERS, Order::Shoot { unit: 1, target });
         let message = shot.err().map(|problem| problem.message);
@@ -196,6 +202,7 @@ fn a_refusal_does_not_say_who_is_out_there() -> Tested {
     Ok(())
 }
 
+/// What she gives out has to work for a browser and for C++.
 #[test]
 fn answers_can_be_written_as_json() -> Tested {
     let folder = Folder::new();

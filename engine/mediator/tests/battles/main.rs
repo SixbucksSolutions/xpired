@@ -10,6 +10,9 @@
 use std::error::Error;
 
 mod changed_saves;
+// Every file and every folder in `tests` becomes a program of its own, and none can import from
+// another. So `#[path]` compiles this file of the sim engine a second time, as a part of this one.
+// The tests here do not use all of it, which would be a warning without the `expect`.
 #[expect(
     dead_code,
     clippy::missing_assert_message,

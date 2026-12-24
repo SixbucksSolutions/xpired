@@ -26,6 +26,8 @@ pub(crate) fn kind_of<Answer>(answer: Result<Answer, Problem>) -> Option<Problem
     answer.err().map(|problem| problem.kind)
 }
 
+/// A soldier can throw a grenade that makes a hut fall at the end of the aliens' next turn, with an
+/// alien on its roof.
 pub(crate) fn doomed_hut() -> BattleSetup {
     let above = alien(
         2,
@@ -34,6 +36,7 @@ pub(crate) fn doomed_hut() -> BattleSetup {
             ..at(4, 4)
         },
     );
+    // Nobody can win before the hut falls, whatever the dice roll.
     let hardy = UnitSetup {
         hp: 99,
         ..soldier(1, at(0, 4))
@@ -51,11 +54,13 @@ pub(crate) const BREAK_THE_HUT: Order = Order::ThrowGrenade {
     },
 };
 
+/// Pick a random one of the orders that the choices allow. These dice are not those of the battle.
 pub(crate) fn any_order(dice: &mut SeededRandom, choices: &[UnitChoices]) -> Order {
     let mut orders = vec![Order::EndTurn {}];
     for choice in choices {
         let unit = choice.unit;
         if let Some(step) = pick(dice, &choice.steps) {
+            // Each step names the tile before it, so the path is put together from its end.
             let mut path = vec![step.to];
             let mut before = step.before;
             while let Some(step) = choice.steps.iter().find(|step| step.to == before) {
@@ -89,6 +94,8 @@ fn pick<'list, Item>(dice: &mut SeededRandom, items: &'list [Item]) -> Option<&'
     items.get(usize::try_from(dice.roll(0, last)).ok()?)
 }
 
+/// Give some orders for the soldiers, and return every answer. The first one is from before the
+/// first order, and has everything since the start.
 pub(crate) fn play_on(
     mediator: &mut SimMediator,
     dice: &mut SeededRandom,

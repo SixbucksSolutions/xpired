@@ -72,6 +72,7 @@ fn check(save: &str) -> Tested {
         return Err("There is no log.".into());
     }
 
+    // Two people play the same battle again, and she writes the save this time.
     let setup = serde_json::from_value(next()??["battle_setup"].take())?;
     let people = [(SOLDIERS, Player::Person), (ALIENS, Player::Person)];
     let again = mediator.start_from(setup, people.into())?.battle_id;
@@ -86,10 +87,12 @@ fn check(save: &str) -> Tested {
     }
     let written = read_save(&folder, again);
     let time = mediator.check(again)?.label.saved_at;
+    // The new save has another ID and another time, so put these into the old one.
     let expected = save
         .replace(&id.to_string(), &again.to_string())
         .replace("\"saved_at\":0}", &format!("\"saved_at\":{time}}}"));
     let pairs = expected.lines().zip(written.lines());
+    // The checksum of the file covers the ID and the time, so it is different.
     let mut pairs = pairs.filter(|(line, _)| !line.starts_with("{\"file_checksum\""));
     if let Some((before, now)) = pairs.find(|(before, now)| before != now) {
         return Err(

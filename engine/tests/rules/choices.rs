@@ -37,6 +37,7 @@ fn steps_say_what_they_cost_and_what_cover_is_left_after_opening_a_door() {
         through.map(|step| (step.before, step.cost)),
         Some((at(3, 1), 3))
     );
+    // The door it came through stays open, and so gives no cover from the west.
     assert_eq!(through.map(|step| step.cover), Some([0; 4]));
     assert_eq!(step(at(3, 0)).map(|step| step.cover), Some([0, 40, 0, 0]));
     assert_eq!(step(at(3, 1)), None);
@@ -53,6 +54,7 @@ fn the_chance_that_is_offered_is_the_one_a_shot_has() {
         .flat_map(|unit| &unit.shots)
         .map(|shot| (shot.target, shot.chance, shot.critical, shot.flanked))
         .collect();
+    // Unit 2 is behind the fence. Unit 3 has no cover, and a critical hit gets 50 more there.
     assert_eq!(offered, [(2, 50, 10, false), (3, 70, 60, true)]);
     let shot = shots(&fight.shoot(1, 2)).first().copied();
     assert_eq!(
@@ -71,6 +73,8 @@ fn the_chance_that_is_offered_is_the_one_a_shot_has() {
     assert!(next.iter().all(|unit| unit.reload && unit.ammo == 3));
 }
 
+/// Check that what a unit is offered is what the rules allow, no more and no less. This tries every
+/// order there is, one after the other, and asks whether it would be allowed.
 fn check_offer(battle: &Battle, unit: &UnitChoices) {
     let id = unit.unit;
     let is_allowed = |order: &Order| battle.check(order).is_ok();
@@ -108,6 +112,8 @@ fn check_offer(battle: &Battle, unit: &UnitChoices) {
     let walk = |path| Order::Move { unit: id, path };
     for &tile in &tiles {
         if before.contains_key(&tile) {
+            // `before` leads from each tile back to the one before it, as far as the start. Turned
+            // around, that is a path.
             let way = successors(Some(tile), |at| before.get(at).copied());
             let mut path: Vec<_> = way.collect();
             assert_eq!(path.pop(), start);
@@ -122,6 +128,7 @@ fn check_offer(battle: &Battle, unit: &UnitChoices) {
 #[test]
 fn a_unit_is_offered_exactly_what_it_may_do() {
     let mut kinds = BTreeSet::new();
+    // The second soldier is in the way of the door, except when it uses the door itself.
     let units = vec![
         soldier(1, at(3, 1)),
         soldier(3, at(4, 1)),
@@ -132,6 +139,7 @@ fn a_unit_is_offered_exactly_what_it_may_do() {
     assert_eq!(starts.len(), 5);
     for mut start in starts {
         for unit in &mut start.units {
+            // The first grenade is the one that would be thrown.
             let mut short = frag();
             short.reach = 4;
             unit.grenades = vec![short, frag()];
@@ -158,6 +166,7 @@ fn a_unit_is_offered_exactly_what_it_may_do() {
             let Ok(outcome) = battle.submit(order.clone()) else {
                 unreachable!("Bots give only orders that are allowed.");
             };
+            // The cover that was shown for a tile is the cover there, unless a shot broke it since.
             let is_shot = |event: &Event| matches!(event, Event::ShotFired { .. });
             if let Order::Move { unit, path } = order
                 && let Some(here) = battle.unit(unit).map(Unit::position)
@@ -173,6 +182,7 @@ fn a_unit_is_offered_exactly_what_it_may_do() {
             }
         }
     }
+    // If one of these never came up, the test would say nothing about it.
     let all = ["Shots", "Throws", "Doors", "Reload", "Nothing"];
     assert_eq!(kinds, all.into());
 }
@@ -206,6 +216,7 @@ fn every_choice_is_a_legal_order_and_every_path_is_offered() {
             assert_eq!(fight.0.check(&Order::Move { unit: id, path }), Ok(()));
             assert!(step.cost <= 12);
         }
+        // A step farther than what is offered would cost too much, or somebody known is there.
         let is_offered = |tile| unit.steps.iter().any(|step| step.to == tile);
         let known = [at(3, 1), at(2, 2), at(0, 0)];
         for step in &unit.steps {

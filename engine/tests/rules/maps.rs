@@ -1,6 +1,9 @@
 //! Movement and sight, also on maps that no person would make.
 //!
 //! `tests/compare_engines.py` compares whole maps with the sim engine in Python.
+//!
+//! The maps here are JSON, and not the types of the sim engine as in `helpers.rs`. So a test can
+//! put a number into them that is too large for its field.
 #![expect(
     clippy::indexing_slicing,
     reason = "That is how to change a field in JSON"
@@ -67,8 +70,15 @@ fn load(map: Value) -> Result<TerrainGrid, String> {
     TerrainGrid::new(&data, RULES).map_err(|error: BadMapError| error.to_string())
 }
 
+/// Make small maps with rough ground, slopes, a floor above it and walls.
+///
+/// This is a strategy of proptest, which is a recipe for random input. `vec(surface, count)` makes
+/// a list of `count` surfaces, `prop_oneof!` picks one of several values, and `4 => Just(0)` makes
+/// 0 four times as likely as a value with `1 =>`. `prop_map` turns the random numbers into a map.
 fn rough_maps() -> impl Strategy<Value = Value> {
     let side = 0..SIZE;
+    // For each tile: whether the upper level has it, its height, the way it rises toward, and how
+    // much it rises.
     let surface = (
         any::<bool>(),
         prop_oneof![Just(0), Just(2), Just(4), Just(-4), Just(11)],
@@ -105,12 +115,16 @@ fn rough_maps() -> impl Strategy<Value = Value> {
     })
 }
 
+/// Replace one number in a map, wherever it is. `skip` says how many numbers to leave as they are
+/// before it. When that is more than the map has, nothing changes.
 fn spoil(value: &mut Value, skip: &mut usize, number: i64) {
     match value {
         Value::Number(_) => {
             if *skip == 0 {
                 *value = json!(number);
             }
+            // After the replacement this goes from 0 to the largest `usize`, so that no other
+            // number is replaced.
             *skip = skip.wrapping_sub(1);
         }
         Value::Array(items) => items.iter_mut().for_each(|item| spoil(item, skip, number)),
@@ -123,6 +137,12 @@ fn spoil(value: &mut Value, skip: &mut usize, number: i64) {
     }
 }
 
+// Proptest calls the test 256 times unless told otherwise, each time with other random input. When
+// one of them fails, it looks for a simpler input that fails too, and prints that.
+// `prop_assert_eq!` tells it that a call failed.
+//
+// Nobody knows what the right answers are for such maps. So this asks only for what is always true:
+// a bad number gives an error or a map that works, and never a panic.
 proptest! {
     #[test]
     fn no_number_in_a_map_makes_the_engine_panic(
@@ -137,6 +157,7 @@ proptest! {
             for x in 0..SIZE {
                 let tile = at(x, x);
                 prop_assert_eq!(reach(&rough, tile, None, &[]).is_empty(), rough.spot(tile).is_none());
+                // The five rounds look as far as a `u32` can say, and then half as far each time.
                 prop_assert_eq!(visible_from(&rough, tile, u32::MAX >> x).is_empty(), rough.spot(tile).is_none());
             }
         }
