@@ -20,6 +20,7 @@ mod knowledge;
 mod maps;
 mod overwatch;
 mod recordings;
+mod secrets;
 mod setups;
 mod shots;
 mod turns;

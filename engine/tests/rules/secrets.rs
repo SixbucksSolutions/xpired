@@ -1,0 +1,346 @@
+//! What a team is told and can find out by asking, in whole battles.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde_json::Value;
+use xpired_engine::battle::Battle;
+use xpired_engine::bots::{CAREFUL, HUNTER, next_order};
+use xpired_engine::events::{BattleSetup, Event, Order, Outcome, TeamId, UNKNOWN_UNIT};
+use xpired_engine::map_data::{HIGH, Position, WEST_EDGE};
+use xpired_engine::scenario::new_battle;
+use xpired_engine::seed::Seed;
+
+use crate::helpers::{Fight, alien, at, door, edge, field, setup, soldier, wall};
+
+fn generated(seed: u32) -> BattleSetup {
+    let Ok(setup) = new_battle(Seed::from(seed)) else {
+        unreachable!("There is a battle for every seed.");
+    };
+    setup
+}
+
+fn start(setup: BattleSetup) -> (Battle, Outcome) {
+    let Ok(started) = Battle::new(setup) else {
+        unreachable!("The setup is fine.");
+    };
+    started
+}
+
+fn give(battle: &mut Battle, order: Order) -> Outcome {
+    let Ok(outcome) = battle.submit(order) else {
+        unreachable!("The order is allowed.");
+    };
+    outcome
+}
+
+fn as_json(event: &Event) -> Value {
+    serde_json::to_value(event).unwrap_or_default()
+}
+
+/// What somebody knows who hears all the news of a team, and nothing else.
+struct Listener {
+    team: TeamId,
+    own: BTreeSet<u32>,
+    /// Where everybody is that the team sees, itself included, and their hp.
+    people: BTreeMap<u32, (Position, i32)>,
+}
+
+impl Listener {
+    /// Check that an event names nobody else, and learn from it.
+    fn hear(&mut self, event: &Event) {
+        let told = as_json(event);
+        for role in ["unit", "target", "by"] {
+            let named = told.get(role).and_then(Value::as_u64);
+            let named = named.map(|id| u32::try_from(id).unwrap_or(u32::MAX));
+            let is_known =
+                |id| id == UNKNOWN_UNIT || self.own.contains(&id) || self.people.contains_key(&id);
+            assert!(named.is_none_or(is_known), "{:?}: {told}", self.team);
+        }
+        match event {
+            Event::TeamBriefed(briefing) => {
+                let units = briefing.units.iter();
+                self.people = units
+                    .map(|each| (each.id, (each.position, each.hp)))
+                    .collect();
+                self.own = self.people.keys().copied().collect();
+            }
+            Event::EnemySighted { unit, hp, .. } => {
+                self.people.insert(unit.id, (unit.position, *hp));
+            }
+            Event::UnitMoved { unit, to } => {
+                self.people.entry(*unit).and_modify(|known| known.0 = *to);
+            }
+            Event::UnitDamaged { unit, hp, .. } => {
+                self.people.entry(*unit).and_modify(|known| known.1 = *hp);
+            }
+            Event::UnitLost { unit, .. } | Event::UnitKilled { unit, .. } => {
+                self.people.remove(unit);
+            }
+            Event::OrderGiven { team, .. } | Event::SightChanged { team, .. } => {
+                assert_eq!(*team, self.team, "{told}");
+            }
+            Event::BattleStarted(_) | Event::UnitSpotted { .. } => {
+                unreachable!("Nobody is told this: {told}");
+            }
+            _ => {}
+        }
+    }
+}
+
+#[test]
+fn the_news_of_a_team_is_exactly_what_it_sees() {
+    let mut unnamed = BTreeSet::new();
+    for seed in 0..5 {
+        let (mut battle, mut outcome) = start(generated(seed));
+        let mut listeners = [TeamId::Soldiers, TeamId::Aliens].map(|team| Listener {
+            team,
+            own: BTreeSet::new(),
+            people: BTreeMap::new(),
+        });
+        loop {
+            for listener in &mut listeners {
+                for event in outcome.learned_by(listener.team) {
+                    listener.hear(event);
+                    let told = as_json(event);
+                    if told.get("unit") == Some(&UNKNOWN_UNIT.into()) {
+                        unnamed.insert(told["type"].to_string());
+                    }
+                }
+                let view = battle.view(listener.team);
+                let squad = view.squad().iter();
+                let squad = squad.map(|unit| (unit.id(), (unit.position(), unit.hp())));
+                let enemies = view.enemies().iter();
+                let enemies = enemies.map(|enemy| (enemy.id(), (enemy.position(), enemy.hp())));
+                let seen: BTreeMap<_, _> = squad.chain(enemies).collect();
+                assert_eq!(listener.people, seen, "Seed {seed}, {:?}", listener.team);
+            }
+            if battle.is_over() {
+                break;
+            }
+            let team = battle.team_moving();
+            let temper = if team == TeamId::Aliens {
+                HUNTER
+            } else {
+                CAREFUL
+            };
+            let (order, _) = next_order(&battle.view(team), &temper);
+            outcome = give(&mut battle, order);
+        }
+    }
+    let expected = ["door_used", "shot_fired", "unit_revealed"];
+    let expected = expected.map(|kind| format!("\"{kind}\""));
+    assert!(unnamed.is_superset(&expected.into()), "{unnamed:?}");
+}
+
+/// Ask for everything that whoever commands the soldiers can find out without giving an order.
+fn ask_everything(battle: &Battle, places: &BTreeSet<Position>) -> Vec<String> {
+    let view = battle.view(TeamId::Soldiers);
+    let mut answers: Vec<String> = [CAREFUL, HUNTER]
+        .map(|temper| format!("{:?}", next_order(&view, &temper)))
+        .into();
+    let choices = battle.choices();
+    answers.push(format!("{choices:?}"));
+    for unit in view.squad() {
+        let (id, here) = (unit.id(), unit.position());
+        let mut orders = vec![
+            Order::Overwatch { unit: id },
+            Order::Reload { unit: id },
+            Order::Shoot {
+                unit: id,
+                target: UNKNOWN_UNIT,
+            },
+            Order::Shoot {
+                unit: id,
+                target: id,
+            },
+        ];
+        // Not a shot at an enemy out of view, because that refusal still tells its name (#86).
+        let enemies = view.enemies().iter();
+        orders.extend(enemies.map(|enemy| Order::Shoot {
+            unit: id,
+            target: enemy.id(),
+        }));
+        let doors = battle.grid().doors_beside(here);
+        orders.extend(
+            doors
+                .into_iter()
+                .map(|door| Order::UseDoor { unit: id, door }),
+        );
+        let around = (-1..=1).flat_map(|dx| (-1..=1).map(move |dy| (dx, dy)));
+        let steps = around.map(|(dx, dy)| Position {
+            x: here.x + dx,
+            y: here.y + dy,
+            ..here
+        });
+        for tile in steps.chain(places.iter().copied()) {
+            orders.push(Order::Move {
+                unit: id,
+                path: vec![tile],
+            });
+            orders.push(Order::ThrowGrenade { unit: id, at: tile });
+            answers.push(format!("{:?}", battle.preview(id, tile)));
+        }
+        answers.extend(
+            orders
+                .iter()
+                .map(|order| format!("{:?}", battle.check(order))),
+        );
+    }
+    // The soldiers may not order an alien around, whether there is one or not.
+    for unit in battle.setup().units.iter().map(|unit| unit.id) {
+        if battle.team_of(unit) == Some(TeamId::Aliens) {
+            let refusal = battle.check(&Order::Overwatch { unit });
+            let expected = format!("Unit {unit} cannot take orders now.");
+            assert_eq!(refusal.map_err(|error| error.to_string()), Err(expected));
+        }
+    }
+    answers
+}
+
+/// Give the same orders in two battles where only something hidden differs, for as long as the
+/// soldiers get the same news. Until then, they must not find out by asking either.
+///
+/// In the first battle the aliens move, and in the second one they wait. Returns how many times the
+/// two were compared, and the first news that differ.
+fn compare(first: BattleSetup, second: BattleSetup) -> (usize, Option<Event>) {
+    let places = first.units.iter().chain(&second.units);
+    let places: BTreeSet<_> = places.map(|unit| unit.position).collect();
+    let ((mut one, mut news), (mut other, mut same)) = (start(first), start(second));
+    for compared in 0.. {
+        let (told, expected) = (
+            news.learned_by(TeamId::Soldiers),
+            same.learned_by(TeamId::Soldiers),
+        );
+        if told != expected {
+            let index = told.iter().zip(expected).position(|(a, b)| a != b);
+            return (compared, told.get(index.unwrap_or(expected.len())).cloned());
+        }
+        if one.is_over() {
+            return (compared, None);
+        }
+        assert_eq!(
+            ask_everything(&one, &places),
+            ask_everything(&other, &places)
+        );
+        let (order, _) = next_order(&one.view(TeamId::Soldiers), &HUNTER);
+        news = give(&mut one, order.clone());
+        same = give(&mut other, order);
+        while !one.is_over() && one.team_moving() == TeamId::Aliens {
+            let (order, _) = next_order(&one.view(TeamId::Aliens), &HUNTER);
+            let more = give(&mut one, order);
+            let learned = news.learned.entry(TeamId::Soldiers).or_default();
+            learned.extend_from_slice(more.learned_by(TeamId::Soldiers));
+        }
+        if !other.is_over() && other.team_moving() == TeamId::Aliens {
+            let more = give(&mut other, Order::EndTurn {});
+            let learned = same.learned.entry(TeamId::Soldiers).or_default();
+            learned.extend_from_slice(more.learned_by(TeamId::Soldiers));
+        }
+    }
+    unreachable!("A battle ends.");
+}
+
+#[test]
+fn nobody_finds_out_by_asking_what_their_team_does_not_know() {
+    let mut total = 0;
+    for seed in 0..8 {
+        let first = generated(seed);
+        let mut second = first.clone();
+        second.seed = Seed::from(seed + 1_000);
+        // One alien fewer, and all of the others somewhere else and different.
+        second.units.pop();
+        let aliens = second.units.iter_mut();
+        let aliens = aliens.filter(|unit| unit.team == TeamId::Aliens);
+        let starts = first.units.iter().rev();
+        for (unit, other) in aliens.zip(starts) {
+            assert_eq!(other.team, TeamId::Aliens);
+            unit.position = other.position;
+            unit.hp += 3;
+            unit.name = "Somebody else".to_owned();
+            unit.grenades.clear();
+            unit.weapon.clip += 1;
+        }
+        let (compared, news) = compare(first, second);
+        total += compared;
+        assert!(
+            matches!(
+                news,
+                Some(
+                    Event::EnemySighted { .. }
+                        | Event::ShotFired { .. }
+                        | Event::DoorUsed { .. }
+                        | Event::DoorBlocked { .. }
+                        | Event::GrenadeExploded { .. }
+                )
+            ),
+            "Seed {seed}: {news:?}"
+        );
+    }
+    assert!(total > 40, "Only {total} moments compared");
+}
+
+#[test]
+fn nobody_finds_out_by_asking_who_is_behind_a_door_or_in_the_dark() {
+    let hidden = |tile: Position| {
+        let walls = [0, 2, 3, 4, 5, 6]
+            .map(|y: i32| wall(y.unsigned_abs() + 2, edge(4, y, WEST_EDGE), HIGH));
+        let mut obstacles = vec![door(1, edge(4, 1, WEST_EDGE), false)];
+        obstacles.extend(walls);
+        let mut units = vec![soldier(1, at(3, 1)), soldier(3, at(1, 1)), alien(2, tile)];
+        for unit in &mut units {
+            unit.sight = 2;
+        }
+        let (battle, start) = start(setup(field(12, 7, obstacles), units));
+        assert!(battle.view(TeamId::Soldiers).enemies().is_empty());
+        let places = [at(4, 1), at(2, 4), at(11, 6)].into();
+        (
+            ask_everything(&battle, &places),
+            start.learned_by(TeamId::Soldiers).to_vec(),
+        )
+    };
+    // One holds the door, one stands where a grenade and a walk could go, and one is far away.
+    let away = hidden(at(11, 6));
+    assert_eq!(hidden(at(4, 1)), away);
+    assert_eq!(hidden(at(2, 4)), away);
+}
+
+#[test]
+fn what_somebody_does_out_of_view_is_no_news_and_their_grenade_names_nobody() {
+    let mut victim = soldier(1, at(0, 0));
+    victim.hp = 3;
+    let mut friend = soldier(3, at(0, 5));
+    for unit in [&mut victim, &mut friend] {
+        unit.sight = 3;
+    }
+    let units = vec![victim, friend, alien(2, at(8, 0)), alien(4, at(9, 0))];
+    let mut fight = Fight::new(field(12, 6, vec![]), units, &[]);
+    fight.end_turn();
+    let before = fight.learned_by(TeamId::Soldiers).len();
+    fight.walk(2, &[at(7, 0)]);
+    fight.give(Order::Overwatch { unit: 2 });
+    fight.end_turn();
+    fight.end_turn();
+    fight.throw(2, at(0, 0));
+    let news = fight.learned_by(TeamId::Soldiers);
+    let news: Vec<String> = news
+        .iter()
+        .skip(before)
+        .map(|event| {
+            let told = as_json(event);
+            format!("{} {} {}", told["type"], told["unit"], told["by"]).replace('"', "")
+        })
+        .collect();
+    assert_eq!(
+        news,
+        [
+            "turn_started null null",
+            // Their own order to end the turn
+            "order_given null null",
+            "turn_started null null",
+            "grenade_exploded 0 null",
+            "unit_damaged 1 null",
+            "unit_killed 1 0",
+            "sight_changed null null",
+        ]
+    );
+}
