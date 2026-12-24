@@ -15,7 +15,7 @@ serde_json = "1.0.157"
 [package]
 name = "xpired-engine"
 version = "0.1.0"
-description = "The rules of Xpired, a turn-based squad tactics game, for speed"
+description = "The sim engine of Xpired, a turn-based squad tactics game: it decides what happens in a battle"
 license.workspace = true
 repository.workspace = true
 edition.workspace = true
@@ -37,12 +37,13 @@ proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 [profile.release]
 # A sum that does not fit is a mistake. Stop there instead of going on with a wrong number.
 overflow-checks = true
-# The SimMediator catches it there, so `panic = "abort"` MUST NOT be set.
+# The SimMediator catches the panic when the sim engine stops, so `panic = "abort"` MUST NOT be set.
 
 [lints]
 workspace = true
 
-# ADR0001: every finished rule is on, in both packages. Each exemption says why it costs more than it gives.
+# ADR0001: every finished rule is on, in both packages. A rule is off only when it reports things in our
+# code and none of them is a mistake. Each exemption says why.
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
 cargo = { level = "warn", priority = -1 }
@@ -59,7 +60,7 @@ self_named_module_files = "allow"   # `mod_module_files` asks for it
 separated_literal_suffix = "allow"  # `unseparated_literal_suffix` asks for it
 
 # These protect against something that is taken care of in another way.
-arithmetic_side_effects = "allow"   # `grid.rs` limits every number, and release builds check sums
+arithmetic_side_effects = "allow"   # Setups with huge numbers are refused, and release builds check sums
 default_numeric_fallback = "allow"  # A plain number is an i32, and the compiler checks the rest
 integer_division = "allow"          # Rules round down on purpose
 integer_division_remainder_used = "allow"  # It is about secrets, and nobody can time a roll
@@ -68,7 +69,7 @@ integer_division_remainder_used = "allow"  # It is about secrets, and nobody can
 disallowed_methods = "allow"
 disallowed_types = "allow"
 
-# These are for libraries that others build on. Only this repository uses this one.
+# These are for libraries that others build on. Only this repository uses these two.
 exhaustive_enums = "allow"
 exhaustive_structs = "allow"
 missing_inline_in_public_items = "allow"
@@ -88,8 +89,8 @@ single_call_fn = "allow"            # A part with a name is easier to follow
 tests_outside_test_module = "allow"  # The files in `tests` hold nothing else
 
 # The compiler has no group with everything in it. Missing here are rules for older editions, for
-# unfinished features and for macros, and
-# `unused_results`, because `must_use` already marks the answers that matter.
+# unfinished features and for macros, and `unused_results`, because `must_use` already marks the
+# answers that matter.
 [workspace.lints.rust]
 unsafe_code = "forbid"
 ambiguous_negative_literals = "warn"

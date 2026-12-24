@@ -1,7 +1,7 @@
 #Requires -Version 7
 <#
 .SYNOPSIS
-Start the engine and the viewer, and open a battle in the browser. Ctrl+C stops both.
+Start the server in Python and the page, and open a battle in the browser. Ctrl+C stops both.
 #>
 $ErrorActionPreference = 'Stop'
 # A UV_PYTHON setting elsewhere would override this project's .python-version.

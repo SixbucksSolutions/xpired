@@ -74,7 +74,7 @@ disallowed-methods = [
   { path = "std::io::stderr", reason = "It prints or reads what somebody types" },
   { path = "std::io::stdin", reason = "It prints or reads what somebody types" },
   { path = "std::io::stdout", reason = "It prints or reads what somebody types" },
-  { path = "std::thread::available_parallelism", reason = "It starts a thread or waits" },
+  { path = "std::thread::available_parallelism", reason = "It asks the system for its processors" },
   { path = "std::thread::park", reason = "It starts a thread or waits" },
   { path = "std::thread::park_timeout", reason = "It starts a thread or waits" },
   { path = "std::thread::scope", reason = "It starts a thread or waits" },
