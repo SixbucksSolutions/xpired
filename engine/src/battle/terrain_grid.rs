@@ -35,9 +35,7 @@ const HIGHEST_LEVEL: i32 = 1_000;
 #[derive(Clone, Debug)]
 pub struct Spot {
     tile: Tile,
-    /// Whether its terrain is something people can stand on.
     is_passable: bool,
-    /// What its terrain adds to the cost of a step.
     cost: u32,
     /// Whether an obstacle stands on it.
     is_taken: bool,
@@ -126,9 +124,8 @@ pub struct Barrier {
 /// An obstacle that is still there.
 #[derive(Clone, Debug)]
 pub struct Obstacle {
-    /// What it is made of. Its `hp` is what it had at first.
+    /// Its `hp` is what it had at first.
     data: ObstacleData,
-    /// How much damage it can still take.
     hp: i32,
     /// Whether a door is open, and None for everything that is not a door.
     is_open: Option<bool>,
@@ -143,7 +140,6 @@ type Foot = (Position, (i32, i32));
 #[derive(Clone, Debug)]
 pub struct Building {
     structure: Structure,
-    /// Is empty as long as enough of its supports are left.
     pending_collapse: Option<PendingCollapse>,
 }
 
@@ -193,7 +189,6 @@ impl PendingCollapse {
         self.falls_after_turn_of
     }
 
-    /// Return the unit whose damage left too few supports.
     pub(super) const fn caused_by(self) -> u32 {
         self.caused_by
     }
@@ -248,13 +243,11 @@ impl<T> Columns<T> {
         columns
     }
 
-    /// Return the number of a place, or None outside the map.
     fn place(&self, x: i32, y: i32) -> Option<usize> {
         let (x, y) = (usize::try_from(x).ok()?, usize::try_from(y).ok()?);
         (x < self.width && y < self.height).then_some(x * self.height + y)
     }
 
-    /// Return where the things at a place are in the list. There are none outside the map.
     fn range(&self, x: i32, y: i32) -> Range<usize> {
         self.place(x, y)
             .map_or(0..0, |place| self.starts[place]..self.starts[place + 1])
@@ -728,7 +721,6 @@ impl TerrainGrid {
         }
     }
 
-    /// Work out which edges and tiles are blocked.
     fn place_obstacles(&mut self) {
         for spot in &mut self.spots.items {
             spot.is_taken = false;
@@ -764,7 +756,6 @@ impl TerrainGrid {
 }
 
 impl Side {
-    /// Put one more obstacle on this edge.
     fn add(&mut self, height: i32, crossable: bool) {
         let before = self.barrier.unwrap_or(Barrier {
             height: 0,
@@ -811,7 +802,6 @@ impl Obstacle {
         self.is_open
     }
 
-    /// Turn a wall or a pillar into what is left of it after its building collapsed.
     fn fall_apart(&mut self, rules: &Rules) {
         "rubble".clone_into(&mut self.data.kind);
         self.data.height = rules.rubble_height;

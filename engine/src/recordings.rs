@@ -62,7 +62,6 @@ enum Longer {
     },
 }
 
-/// The number of the format, which has to be the right one.
 struct Format;
 
 impl<'de> Deserialize<'de> for Format {

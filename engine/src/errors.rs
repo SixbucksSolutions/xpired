@@ -76,7 +76,6 @@ impl From<String> for IllegalOrderError {
     }
 }
 
-/// Return an error with this message unless something is true.
 pub(crate) fn check<Message>(is_fine: bool, message: Message) -> Result<(), BadMapError>
 where
     Message: FnOnce() -> String,

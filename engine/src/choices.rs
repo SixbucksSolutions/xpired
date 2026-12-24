@@ -122,7 +122,6 @@ pub fn choices_for(view: &TeamView<'_>, unit: &Unit) -> UnitChoices {
     choices
 }
 
-/// Work out what a grenade would do to the map and to everybody the team knows of.
 pub(crate) fn blast_of(view: &TeamView<'_>, grenade: &Grenade, at: Position) -> Blast {
     let tiles = danger_zone(view.grid(), at, grenade);
     let friends = view.squad().iter().map(|unit| (unit.id(), unit.position()));

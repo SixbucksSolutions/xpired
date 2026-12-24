@@ -13,7 +13,6 @@ use crate::save_file::{IntactSave, bad_order, bad_setup, json_line};
 /// What came of a battle so far, which the battle itself does not keep.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Progress {
-    /// What each team learned.
     learned: BTreeMap<TeamId, Vec<Event>>,
     /// Goes over every event, one in JSON on each line.
     hasher: Hasher,
@@ -21,7 +20,6 @@ pub(crate) struct Progress {
 }
 
 impl Progress {
-    /// Add what happened next, and return all events of it.
     pub(crate) fn add(&mut self, outcome: Outcome) -> serde_json::Result<Vec<Event>> {
         for event in &outcome.events {
             let line = json_line(event)?;

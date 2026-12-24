@@ -21,10 +21,9 @@ pub(crate) const SAVE: &str = "save.jsonl";
 pub(crate) const LOG: &str = "log.jsonl";
 const UNFINISHED_SAVE: &str = "save.tmp";
 
-/// Why a battle does not go on as somebody wanted.
 #[derive(Debug)]
 pub(crate) enum Stop {
-    /// The rules do not allow the order. Nothing has changed.
+    /// Nothing has changed.
     Refused(String),
     /// The battle was thrown away just now.
     Crashed(Crash),
@@ -41,13 +40,11 @@ pub(crate) struct OpenBattle {
     battle: Option<Battle>,
     progress: Progress,
     log: Log,
-    /// Whether the last try to save the battle worked.
     is_saved: bool,
     notices: Vec<String>,
 }
 
 impl OpenBattle {
-    /// Take over a battle that was just started or loaded.
     pub(crate) fn new(
         id: Uuid,
         folder: PathBuf,
@@ -97,7 +94,7 @@ impl OpenBattle {
         Stop::Crashed(crash)
     }
 
-    /// Carry out an order of a team. The log has it before anything happens.
+    /// The log has it before anything happens.
     pub(crate) fn give(
         &mut self,
         team: TeamId,
@@ -140,7 +137,6 @@ impl OpenBattle {
         }
     }
 
-    /// Let the bots play until a person has to decide or the battle is over.
     pub(crate) fn let_bots_play(&mut self) -> Result<(), Stop> {
         loop {
             let players = self.players.clone();
@@ -208,12 +204,10 @@ impl OpenBattle {
         self.battle = again;
     }
 
-    /// Say whether the last try to save the battle worked.
     pub(crate) const fn is_saved(&self) -> bool {
         self.is_saved
     }
 
-    /// Say whether a person gives the orders of a team.
     pub(crate) fn is_for_person(&self, team: TeamId) -> bool {
         self.players.get(&team) == Some(&Player::Person)
     }
@@ -223,13 +217,11 @@ impl OpenBattle {
         self.progress.learned_by(team).len()
     }
 
-    /// Return what a team learned, without the first events that it has already.
     pub(crate) fn learned_since(&self, team: TeamId, known: usize) -> Vec<Event> {
         let learned = self.progress.learned_by(team);
         learned.get(known..).unwrap_or_default().to_vec()
     }
 
-    /// Return what the player has to know apart from the battle, each only once.
     pub(crate) fn take_notices(&mut self) -> Vec<String> {
         self.notices.extend(self.log.take_notice());
         self.notices.split_off(0)

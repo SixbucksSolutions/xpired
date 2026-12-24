@@ -6,7 +6,6 @@ use super::Battle;
 use super::battlefield::Battlefield;
 use super::battlefield::unit::Unit;
 
-/// Whoever changes a battle, and writes down everything that comes of one order or of the start.
 pub(super) struct Referee<'battle> {
     pub battle: &'battle mut Battle,
     pub outcome: Outcome,
@@ -20,7 +19,6 @@ impl<'battle> Referee<'battle> {
         }
     }
 
-    /// Begin the first turn, and return everything that happened.
     pub(super) fn start(mut self) -> Outcome {
         self.record(self.battle.setup.clone().into());
         self.start_turn();

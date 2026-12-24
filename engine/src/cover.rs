@@ -58,8 +58,6 @@ pub fn cover_against(grid: &TerrainGrid, tile: Position, attacker: Position) -> 
         })
 }
 
-/// Return the cover on one side of a tile.
-///
 /// The best cover stops a shot. When two protect equally well, that is the ground, which nothing
 /// can damage. Then it is whatever stands on the next tile, because a shot gets there before it
 /// gets to a wall on the edge. After that, the lowest ID counts.
@@ -69,7 +67,6 @@ fn cover_beside(grid: &TerrainGrid, spot: &Spot, (dx, dy): (i32, i32)) -> Cover 
         beside.toward((-dx, -dy)) - spot.toward((dx, dy))
     });
     let rules = grid.rules();
-    // Surfaces that meet within an easy step count as level.
     let step = if step.abs() > rules.easy_step {
         step
     } else {
@@ -102,9 +99,6 @@ const fn cover_below(rules: &Rules, step: i32) -> i32 {
 
 /// Return the cover that an obstacle gives somebody whose neighbor tile is higher by `step`, or
 /// lower if that is negative.
-///
-/// An obstacle that stands down in a ditch protects somebody beside the ditch only with the part
-/// that sticks out.
 fn cover_of(rules: &Rules, obstacle: &ObstacleData, step: i32) -> i32 {
     if step < 0 && !obstacle.tiles.is_empty() {
         obstacle

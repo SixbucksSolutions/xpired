@@ -18,7 +18,6 @@ use super::battlefield::unit::Unit;
 
 type Answer = Result<(), IllegalOrderError>;
 
-/// Refuse an order with this message unless something is true.
 fn demand<Message>(is_fine: bool, message: Message) -> Answer
 where
     Message: FnOnce() -> String,
@@ -52,7 +51,6 @@ impl Battle {
         }
     }
 
-    /// Say whether a unit has a line of fire to an enemy its team can see.
     pub(super) fn can_target(&self, unit: u32, target: u32) -> bool {
         let is_in_view = |team| self.known(team).spotted().contains(&target);
         let (Some(shooter), Some(enemy)) = (self.unit(unit), self.unit(target)) else {
@@ -67,7 +65,6 @@ impl Battle {
             )
     }
 
-    /// Find a unit that can take orders and has actions left.
     fn ready_unit(&self, id: u32) -> Result<&Unit, IllegalOrderError> {
         let unit = self
             .unit(id)

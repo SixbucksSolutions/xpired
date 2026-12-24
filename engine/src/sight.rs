@@ -117,7 +117,6 @@ pub fn shattered_by(
     found
 }
 
-/// List the glass walls on all levels of an edge that something at this height goes through.
 fn panes_on(grid: &TerrainGrid, edge: Edge, height: Height) -> Vec<u32> {
     let glass_height = grid.rules().glass_height;
     let is_hit = |side: &&Side| {
@@ -179,7 +178,6 @@ fn find_lines(
     direct.chain(from_beside).chain(to_beside)
 }
 
-/// List the tiles that a unit can lean into around high cover.
 fn leans<'grid>(grid: &'grid TerrainGrid, spot: &Spot) -> Vec<&'grid Spot> {
     let (at, rules) = (spot.position(), grid.rules());
     let mut points: Vec<&Spot> = Vec::new();
@@ -207,7 +205,6 @@ fn leans<'grid>(grid: &'grid TerrainGrid, spot: &Spot) -> Vec<&'grid Spot> {
     points
 }
 
-/// Say whether nothing is between the eyes of units in the middle of two tiles.
 fn is_clear(grid: &TerrainGrid, start: &Spot, end: &Spot, flight: Flight) -> bool {
     let route = Route::between(start.position(), end.position());
     let heights = Heights::new(grid, start, end, flight, route.length);
@@ -449,7 +446,6 @@ fn pass_floors(
     Some(leaving)
 }
 
-/// Say whether a line gets out of a tile. At a corner, one of the two ways around is enough.
 #[expect(clippy::inline_always, reason = "The same as for `Route::next`")]
 #[inline(always)]
 fn gets_out(grid: &TerrainGrid, step: &Step, height: Height) -> bool {
@@ -463,8 +459,6 @@ fn gets_out(grid: &TerrainGrid, step: &Step, height: Height) -> bool {
         .any(|way| way.into_iter().all(is_open))
 }
 
-/// Return the two ways out of a tile, each with the two edges it crosses.
-///
 /// Only a corner has two different ones. Otherwise all four edges are the same.
 const fn ways_out(x: i32, y: i32, (dx, dy): (i32, i32)) -> [[Edge; 2]; 2] {
     let tile = ground_at(x, y);
@@ -487,7 +481,6 @@ const fn ground_at(x: i32, y: i32) -> Position {
     Position { x, y, level: 0 }
 }
 
-/// Say whether the ground or an obstacle on any level of an edge blocks a line at a height.
 fn blocks(grid: &TerrainGrid, edge: Edge, height: Height) -> bool {
     grid.sides(edge).iter().any(|side| {
         let top = side.surface + side.barrier.map_or(0, |barrier| barrier.height);

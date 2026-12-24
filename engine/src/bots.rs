@@ -117,7 +117,6 @@ pub fn play(battle: &mut Battle) -> Result<Vec<(Outcome, String)>, IllegalOrderE
     Ok(steps)
 }
 
-/// How good a tile is to fight from.
 #[derive(Clone, Copy)]
 struct Worth {
     value: i64,
@@ -125,7 +124,6 @@ struct Worth {
     chance: i32,
 }
 
-/// What a bot thinks about while it chooses an order for one unit.
 struct Mind<'view> {
     view: &'view TeamView<'view>,
     temper: &'view Temper,
@@ -133,7 +131,6 @@ struct Mind<'view> {
 }
 
 impl Mind<'_> {
-    /// Choose an order, or None when the unit has nothing useful left to do.
     fn choose(&self) -> Option<Choice> {
         let (view, unit) = (self.view, self.unit);
         if view.unsafe_tiles().contains(&unit.position())
@@ -175,7 +172,6 @@ impl Mind<'_> {
         self.wait("No good shot, waiting for one")
     }
 
-    /// Say whether the unit has all of its actions left.
     const fn is_fresh(&self) -> bool {
         self.unit.actions() == self.view.grid().rules().actions_per_turn
     }
@@ -185,8 +181,6 @@ impl Mind<'_> {
         self.unit.setup().weapon.actions == self.view.grid().rules().actions_per_turn
     }
 
-    /// Return the ID of the best target now, and the chance to hit it.
-    ///
     /// Of equal chances, it is the target with the fewest hp, and then the one with the lowest ID.
     fn best_shot(&self) -> Option<(u32, i32)> {
         let unit = self.unit;
@@ -204,15 +198,12 @@ impl Mind<'_> {
             .map(|(enemy, chance)| (enemy.id(), chance))
     }
 
-    /// Return the odds of a shot between two tiles, or None if there is no shot.
     fn odds(&self, shooter: Shooter<'_>, start: Position, target: Position) -> Option<ShotOdds> {
         let grid = self.view.grid();
         has_shot(grid, shooter, start, target)
             .then(|| shot_odds(grid, shooter, start, target, false))
     }
 
-    /// Say whether the unit should stay where it is.
-    ///
     /// A sniper who moves cannot fire, so it leaves only when it has no shot worth taking and
     /// somebody could shoot at it.
     fn is_settled(&self, chance: i32) -> bool {
@@ -372,7 +363,6 @@ impl Mind<'_> {
         }
     }
 
-    /// Move closer to where the enemy is or might be, or cover those who do.
     fn advance(&self) -> Option<Choice> {
         if self.is_slow() && self.keeps_up() {
             return self.wait("Covering the others from behind");
@@ -435,7 +425,6 @@ impl Mind<'_> {
         }
     }
 
-    /// Say whether a sniper is close enough to somebody who scouts ahead.
     fn keeps_up(&self) -> bool {
         let all_actions = self.view.grid().rules().actions_per_turn;
         self.view.squad().iter().any(|friend| {
@@ -511,7 +500,6 @@ impl Mind<'_> {
     }
 }
 
-/// Return the hit chance of a shot, scaled by how hard the weapon hits and rounded down.
 fn worth_of_shot(shooter: Shooter<'_>, odds: &ShotOdds) -> i64 {
     let weapon = shooter.weapon;
     let twice_the_damage = i64::from(weapon.damage_low) + i64::from(weapon.damage_high);

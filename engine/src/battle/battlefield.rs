@@ -18,10 +18,8 @@ use self::unit::{Fallen, Unit};
 use super::battlefield_knowledge::BattlefieldKnowledge;
 use super::terrain_grid::{PendingCollapse, Spot, TerrainGrid};
 
-/// How many tiles fit into one word of a set.
 const BITS: usize = 64;
 
-/// The ground with all teams on it.
 #[derive(Clone, Debug)]
 pub(super) struct Battlefield {
     grid: TerrainGrid,
@@ -34,18 +32,14 @@ pub(super) struct Battlefield {
     views: BTreeMap<u32, (Position, Tiles)>,
 }
 
-/// What happened when a building came down.
 pub(super) struct Collapse {
     pub rubble: Vec<ObstacleData>,
-    /// The unit that broke the building.
     pub caused_by: u32,
-    /// Who was on an upper floor or the roof.
     pub landings: Vec<Landing>,
     /// Who had a floor or the roof above them.
     pub buried: Vec<u32>,
 }
 
-/// Where somebody landed, and how far down that was.
 pub(super) struct Landing {
     pub unit: u32,
     pub to: Position,
@@ -96,7 +90,6 @@ impl Tiles {
 }
 
 impl Battlefield {
-    /// Check the map and the units of a setup, and put the units where they start.
     pub(super) fn new(setup: &BattleSetup) -> Result<Self, BadSetupError> {
         let grid = TerrainGrid::new(&setup.map, setup.rules)?;
         let teams: BTreeSet<TeamId> = setup.units.iter().map(|unit| unit.team).collect();
@@ -121,7 +114,6 @@ impl Battlefield {
         Ok(field)
     }
 
-    /// Put a new unit on its tile, which has to be there and free.
     fn place(&mut self, setup: &UnitSetup) -> Result<(), BadSetupError> {
         let refuse = |message: String| Err(message.into());
         if setup.id == UNKNOWN_UNIT {
@@ -148,7 +140,6 @@ impl Battlefield {
         self.teams.iter().map(|team| team.id).collect()
     }
 
-    /// Return the team that has the first turn.
     pub(super) fn first_team(&self) -> TeamId {
         let first = self.teams.first();
         first.map_or(TeamId::Soldiers, |team| team.id)
@@ -219,7 +210,6 @@ impl Battlefield {
         units.find(|unit| unit.position() == tile)
     }
 
-    /// Change something about a living unit.
     pub(super) fn change<Change>(&mut self, id: u32, change: Change)
     where
         Change: FnOnce(&mut Unit),
@@ -230,7 +220,6 @@ impl Battlefield {
         }
     }
 
-    /// Change something about every living unit of a team.
     pub(super) fn change_all<Change>(&mut self, team: TeamId, change: Change)
     where
         Change: Fn(&mut Unit),
@@ -279,13 +268,11 @@ impl Battlefield {
         seen.positions(&self.grid)
     }
 
-    /// Return what is remembered of a view, without looking around.
     pub(super) fn remembered_view(&self, unit: u32) -> Option<(Position, Vec<Position>)> {
         let (from, tiles) = self.views.get(&unit)?;
         Some((*from, tiles.positions(&self.grid)))
     }
 
-    /// See `TerrainGrid::damage`.
     pub(super) fn damage(&mut self, obstacle: u32, amount: i32) -> Option<i32> {
         let left = self.grid.damage(obstacle, amount);
         if left == Some(0) {
@@ -294,13 +281,11 @@ impl Battlefield {
         left
     }
 
-    /// See `TerrainGrid::use_door`.
     pub(super) fn use_door(&mut self, door: u32) -> Option<bool> {
         self.views.clear();
         self.grid.use_door(door)
     }
 
-    /// See `TerrainGrid::weaken`.
     pub(super) fn weaken(&mut self, pending: PendingCollapse) -> Vec<usize> {
         self.grid.weaken(pending)
     }
@@ -388,7 +373,6 @@ impl Battlefield {
     }
 }
 
-/// Put the units of several teams in the order of their IDs.
 fn by_id<'units>(units: impl Iterator<Item = &'units Unit>) -> Vec<&'units Unit> {
     let mut units: Vec<&Unit> = units.collect();
     units.sort_by_key(|unit| unit.id());

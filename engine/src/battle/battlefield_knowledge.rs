@@ -14,19 +14,16 @@ pub struct BattlefieldKnowledge {
     last_known: AdversaryLastKnownPositions,
 }
 
-/// What a team sees, and when it saw the rest.
 #[derive(Clone, Debug, Default)]
 struct FogOfWar {
     /// The tiles in view when the team last looked around, in the order of their positions. What it
     /// gains and loses is counted from here.
     sight: Vec<Position>,
-    /// The living enemies in view when the team last looked around, by ID.
     spotted: BTreeSet<u32>,
     /// How many events the battle had when a tile went out of view.
     last_seen: BTreeMap<Position, usize>,
 }
 
-/// Where a team knows or believes its living enemies to be, by the ID of the enemy.
 #[derive(Clone, Debug, Default)]
 struct AdversaryLastKnownPositions {
     tiles: BTreeMap<u32, Position>,
@@ -69,8 +66,6 @@ impl BattlefieldKnowledge {
         &self.fog_of_war.last_seen
     }
 
-    /// Replace what the team sees, and return which tiles it gained and lost.
-    ///
     /// - `now` has to be in the order of the positions, without repeating any.
     /// - `time` is how many events the battle has.
     pub(super) fn look(&mut self, now: Vec<Position>, time: usize) -> [Vec<Position>; 2] {
@@ -85,7 +80,6 @@ impl BattlefieldKnowledge {
         [gained, lost]
     }
 
-    /// Remember where an enemy is.
     pub(super) fn locate(&mut self, enemy: u32, at: Position) {
         self.last_known.tiles.insert(enemy, at);
     }
@@ -107,13 +101,11 @@ impl BattlefieldKnowledge {
         self.fog_of_war.spotted.remove(&enemy)
     }
 
-    /// Forget an enemy who is dead.
     pub(super) fn forget(&mut self, enemy: u32) {
         self.fog_of_war.spotted.remove(&enemy);
         self.last_known.tiles.remove(&enemy);
     }
 
-    /// Move what is remembered of enemies to other tiles. It stays where `place` returns None.
     pub(super) fn relocate<Place>(&mut self, place: Place)
     where
         Place: Fn(Position) -> Option<Position>,

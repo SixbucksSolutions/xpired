@@ -54,14 +54,11 @@ use self::terrain_grid::TerrainGrid;
 /// It keeps no events, because the setup and the orders give all of them again.
 #[derive(Clone, Debug)]
 pub struct Battle {
-    /// How it started. This never changes.
     setup: BattleSetup,
-    /// Every order so far. Together with the setup, they give everything else.
     orders: Vec<Order>,
     state: BattleState,
 }
 
-/// Everything about a battle that changes while it is played.
 #[derive(Clone, Debug)]
 struct BattleState {
     random: SeededRandom,
@@ -296,7 +293,6 @@ impl Battle {
         self.state.battlefield.remembered_view(unit)
     }
 
-    /// List the teams with somebody left.
     fn teams_left(&self) -> Vec<TeamId> {
         let mut teams = self.teams();
         teams.retain(|&team| self.state.battlefield.units_of(team).next().is_some());

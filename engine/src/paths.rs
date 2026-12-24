@@ -95,7 +95,6 @@ pub fn reach(
         .collect()
 }
 
-/// List the numbers of the spots one step away from a spot, each with its cost.
 fn steps_from(grid: &TerrainGrid, start: usize) -> impl Iterator<Item = (usize, u32)> {
     let here = grid.numbered(start);
     let at = here.position();
@@ -128,8 +127,6 @@ fn standable(grid: &TerrainGrid, tile: Position) -> Option<usize> {
         .filter(|&index| grid.numbered(index).is_standable())
 }
 
-/// Return the cost of a step across an edge between two tiles, or None if nobody gets across.
-///
 /// A low wall and a step in the ground on the same edge are too high together.
 fn cost_over(grid: &TerrainGrid, edge: Edge) -> Option<u32> {
     let (rules, side) = (grid.rules(), grid.side(edge)?);

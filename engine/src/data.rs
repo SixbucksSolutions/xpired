@@ -117,7 +117,6 @@ impl Place {
         }
     }
 
-    /// Return an error unless all drawings have the same number of tiles across and down.
     fn check(&self) -> Result<(), GeneratorError> {
         let size = (self.ground.width(), self.ground.height());
         let tiles = [&self.roof, &self.relief]
@@ -244,7 +243,6 @@ impl Game {
     }
 }
 
-/// The data that is part of this library. It is read once, when somebody first asks for it.
 static GAME: LazyLock<Result<Game, GeneratorError>> =
     LazyLock::new(|| Game::read(include_str!("../data/game.json")));
 

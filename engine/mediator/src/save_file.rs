@@ -58,7 +58,6 @@ pub struct Label {
     pub saved_at: i64,
 }
 
-/// One line of a save.
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 #[expect(
@@ -95,12 +94,10 @@ where
 pub(crate) struct IntactSave<'text> {
     pub label: Label,
     pub replay_checksum: Checksum,
-    /// The lines of the setup and of the orders, as they are in the file.
     pub setup: &'text str,
     pub orders: Vec<&'text str>,
 }
 
-/// Write a whole save.
 pub(crate) fn write(
     label: Label,
     setup: &BattleSetup,
@@ -128,7 +125,6 @@ fn setup_line(setup: &BattleSetup) -> serde_json::Result<String> {
     Line::BattleSetup(Cow::Borrowed(setup)).write()
 }
 
-/// Ask whether a file is intact, and then whether this version can open it.
 pub(crate) fn check_file(bytes: &[u8]) -> Result<IntactSave<'_>, Problem> {
     let text = str::from_utf8(bytes).map_err(damaged)?;
     let without_end = text
@@ -170,7 +166,6 @@ pub(crate) fn check_file(bytes: &[u8]) -> Result<IntactSave<'_>, Problem> {
 }
 
 impl IntactSave<'_> {
-    /// Read how the battle started. Whether that makes sense is for the sim engine to say.
     pub(crate) fn read_setup(&self) -> Result<BattleSetup, Problem> {
         match serde_json::from_str(self.setup) {
             Ok(Line::BattleSetup(setup)) => Ok(setup.into_owned()),
@@ -179,7 +174,6 @@ impl IntactSave<'_> {
         }
     }
 
-    /// Read every order, one after the other.
     pub(crate) fn read_orders(&self) -> impl Iterator<Item = Result<Order, Problem>> {
         (1..)
             .zip(&self.orders)
