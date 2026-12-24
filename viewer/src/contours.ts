@@ -162,8 +162,8 @@ export function contoursOn(map: MapData, level: number): readonly Contour[] {
 }
 
 /**
- * This is a flood fill, which is also behind the paint bucket of a drawing program. From one tile,
- * it takes the neighbors that are equally high, then theirs, until it has the whole area.
+ * This is a flood fill (https://en.wikipedia.org/wiki/Flood_fill), as in the paint bucket of a
+ * drawing program. From one tile, it takes all equally high neighbors, then theirs, and so on.
  *
  * `area` is the result and also the queue of tiles to go on from: the loop reaches what is added
  * while it runs. A tile that is taken is deleted from `left`, so none is taken twice.

@@ -515,9 +515,11 @@ const fn on_level((x, y): Square, level: i32) -> Position {
 
 /// Return a tile and every tile that joints connect it to.
 ///
-/// This is a flood fill: go from the first tile over every joint to the next one, until there is
+/// This is a [flood fill]: go from the first tile over every joint to the next one, until there is
 /// nothing new. Each tile is in the set as (Y, (X, Y)). The set is sorted by the first number
 /// first, which gives reading order. (X, Y) alone would go column by column.
+///
+/// [flood fill]: https://en.wikipedia.org/wiki/Flood_fill
 fn joined_to(marks: &Drawing, first: Square) -> BTreeSet<(i32, Square)> {
     let mut found = BTreeSet::from([(first.1, first)]);
     let mut queue = vec![first];

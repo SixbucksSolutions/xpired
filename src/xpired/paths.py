@@ -95,7 +95,7 @@ class Paths:
         neighbor what it costs to come from here, if that is cheaper than what was known. A step
         never costs less than 0, so nothing found later can make the tile in hand any cheaper. A
         plain queue would find the ways with the fewest steps, but a longer way over easy ground
-        can cost less.
+        can cost less. https://en.wikipedia.org/wiki/Dijkstra%27s_algorithm
 
         Often several ways cost the same, and both sim engines have to take the same one. The tile
         before counts that is the cheapest to get to, and of equally cheap ones the first position.

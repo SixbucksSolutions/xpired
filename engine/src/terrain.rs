@@ -867,9 +867,11 @@ fn has_cover_nearby(land: &Land<'_>, (x, y): Square, distance: i32) -> bool {
 
 /// Fill tiles that nobody can get to, such as a gap in the middle of a thicket.
 ///
-/// This is a flood fill: start on one tile, go to all its open neighbors, then to theirs, until
+/// This is a [flood fill]: start on one tile, go to all its open neighbors, then to theirs, until
 /// there is nothing new. `reached` has every tile seen so far, and `queue` those whose neighbors
 /// are still to be looked at. Whatever is not in `reached` at the end is cut off.
+///
+/// [flood fill]: https://en.wikipedia.org/wiki/Flood_fill
 ///
 /// It starts from a soldier, and ignores heights and diagonal steps. `problem_with` checks later
 /// with the real rules of movement. Each tile that is filled rolls for what goes there, row by row.

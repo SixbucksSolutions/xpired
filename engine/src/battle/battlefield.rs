@@ -56,7 +56,7 @@ pub(super) struct Landing {
 }
 
 /// A set of tiles, with one bit for each tile of the map: 1 when the tile is in the set. This is
-/// called a bit set.
+/// called a bit set or a [bit array](https://en.wikipedia.org/wiki/Bit_array).
 ///
 /// The bits go by the number that a tile has in `TerrainGrid::spots`. With 64 to a word, tile 70 is
 /// bit 6 of `words[1]`, because 70 = 1 * 64 + 6. A map with 671 tiles needs 11 words.
@@ -89,7 +89,12 @@ impl Tiles {
         }
     }
 
-    /// Add all the tiles of another set. A bit is 1 afterward if it was 1 in either of them.
+    /// Add all the tiles of another set. A bit is 1 afterward if it was 1 in either of them. This is
+    /// what `|` does, for all 64 bits of a word at once:
+    ///
+    /// - One soldier sees the tiles 1 and 2:   `0 1 1 0 0 0`
+    /// - Another one sees the tiles 2 and 4:   `0 0 1 0 1 0`
+    /// - With `|`, both together see 1, 2, 4:  `0 1 1 0 1 0`
     fn add(&mut self, others: &Self) {
         for (word, other) in self.words.iter_mut().zip(&others.words) {
             *word |= other;
@@ -102,6 +107,7 @@ impl Tiles {
         for (spots, &word) in grid.spots().chunks(BITS).zip(&self.words) {
             let seen = spots.iter().enumerate();
             positions.extend(
+                // Move the bit of this tile down to place 0, and cut off all others with `& 1`.
                 seen.filter(|&(bit, _)| (word >> bit) & 1 == 1)
                     .map(|(_, spot)| spot.position()),
             );

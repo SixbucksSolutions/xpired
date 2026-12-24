@@ -65,6 +65,8 @@ pub fn reach(
     // goes on from the cheapest tile in the queue, and looks at every step from there. A plain
     // breadth-first search would find the fewest steps, but not all steps cost the same.
     //
+    // https://en.wikipedia.org/wiki/Dijkstra%27s_algorithm
+    //
     // `found` has the best cost so far for each tile, by its number, and the tile before it.
     // `BinaryHeap` gives the largest first, and `Reverse` turns that around.
     //

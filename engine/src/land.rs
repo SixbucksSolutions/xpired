@@ -273,6 +273,7 @@ pub fn shuffled<T>(random: &mut SeededRandom, items: Vec<T>) -> Vec<T> {
     // of the things that have no place yet it gets, and swaps it in. A thing may stay where it is.
     // For [A, B, C], a roll of 0 for the last place gives [C, B, A], and then only C and B are
     // left. Every order is equally likely, and N things take N - 1 rolls.
+    // https://en.wikipedia.org/wiki/Fisher%E2%80%93Yates_shuffle
     let mut order = items;
     for last in (1..order.len()).rev() {
         let limit = i32::try_from(last).unwrap_or(i32::MAX);
@@ -302,6 +303,7 @@ where
 {
     // This is Dijkstra's algorithm: always go on from the cheapest tile found so far. Since no tile
     // has a price below 0, nothing found later can lead to that tile for less.
+    // https://en.wikipedia.org/wiki/Dijkstra%27s_algorithm
     //
     // - `queue` has tiles to look at, each with the price of the whole way to it and the tile
     //   before it. `BinaryHeap` gives the largest first, and `Reverse` turns that around.
