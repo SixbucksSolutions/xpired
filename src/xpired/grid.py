@@ -25,11 +25,6 @@ from xpired.rules import Rules
 
 
 class Barrier(NamedTuple):
-    """What all obstacles on one edge add up to.
-
-    `height` counts from the higher of the two surfaces there.
-    """
-
     height: int
     crossable: bool
     owners: tuple[int, ...]
@@ -45,7 +40,6 @@ class Grid:
         self.terrain = {kind.letter: kind for kind in data.terrain}
         self.tiles = {tile.position: tile for tile in data.tiles}
         self.levels = 1 + max((at.level for at in self.tiles), default=0)
-        # The buildings that still stand, by their number in the map's list.
         self.structures = dict(enumerate(data.structures))
         self.obstacles = {obstacle.id: obstacle for obstacle in data.obstacles}
         self.obstacle_hp = {obstacle.id: obstacle.hp for obstacle in data.obstacles}
@@ -54,11 +48,8 @@ class Grid:
         self.blocked: set[Position] = set()
         self.barriers: dict[Edge, Barrier] = {}
         self.floors: frozenset[Position] = frozenset()
-        # Where two surfaces meet more than `easy_step` apart: how much higher the one to the east
-        # or south of the edge is.
         self.steps: dict[Edge, int] = {}
         self._heights: dict[int, tuple[int, ...]] = {}
-        # How high the walls beside a hole in a floor stand, where neither side has a tile.
         self._beside_holes: dict[Edge, int] = {}
         self._measure()
 
@@ -84,11 +75,6 @@ class Grid:
                         yield edge_beside(tile, dx, dy), step
 
     def _find_walls_beside_holes(self) -> Iterable[tuple[Edge, int]]:
-        """List the edges with something on them and no tile beside them, and how high it stands.
-
-        That is the height of the nearest tile of the same level that does not slope. Of equally
-        near ones, the first position counts.
-        """
         for obstacle in self.obstacles.values():
             edge = obstacle.edge
             if edge and not any(True for _ in self._surfaces_at(edge)):
@@ -114,10 +100,6 @@ class Grid:
                 self.barriers[edge] = _with(self.barriers.get(edge), obstacle, height)
 
     def _height_on(self, edge: Edge, obstacle: ObstacleData) -> int:
-        """Return how far an obstacle sticks up above the higher surface at an edge.
-
-        Whatever has tiles stands on them, and so a log in a ditch may not stick up at all.
-        """
         surfaces = dict(self._surfaces_at(edge))
         own = [height for tile, height in surfaces.items() if tile in obstacle.tiles]
         depth = max(surfaces.values()) - own[0] if own else 0
@@ -142,7 +124,6 @@ class Grid:
         return space is None or (self.standable(space) and space not in taken)
 
     def doors_beside(self, tile: Position) -> tuple[int, ...]:
-        """List the doors on the sides of a tile, open or closed, in the order of their IDs."""
         sides = {edge_beside(tile, dx, dy) for dx, dy in DIRECTIONS}
         doors = (
             obstacle.id
@@ -152,7 +133,6 @@ class Grid:
         return tuple(sorted(doors))
 
     def closed_doors_between(self, tile: Position, beside: Position) -> tuple[int, ...]:
-        """List the doors somebody has to open to get from a tile to one beside it, by their IDs."""
         dx, dy = beside.x - tile.x, beside.y - tile.y
         if tile.level != beside.level or abs(dx) + abs(dy) != 1:
             return ()
@@ -169,7 +149,6 @@ class Grid:
         ]
 
     def collapse(self, number: int) -> tuple[ObstacleData, ...]:
-        """Bring down a building and return what is left of its last supports, by their IDs."""
         building = self.structures.pop(number)
         left = (
             self.obstacles[each] for each in sorted(building.supports) if each in self.obstacles
@@ -195,15 +174,10 @@ class Grid:
         return tile in self.floors and tile not in self.blocked
 
     def edge_height(self, edge: Edge) -> int:
-        """Return how far up something blocks sight, above the higher surface at an edge."""
         barrier = self.barriers.get(edge)
         return barrier.height if barrier else 0
 
     def surface_at(self, edge: Edge) -> int | None:
-        """Return how high the ground or floor is at an edge: the higher of its two sides.
-
-        A wall beside a hole in a floor has no floor on either side, but it still stands there.
-        """
         found = (height for _, height in self._surfaces_at(edge))
         return max(found, default=self._beside_holes.get(edge))
 
@@ -215,20 +189,13 @@ class Grid:
                 yield tile, self.tiles[tile].toward(dx * side, dy * side)
 
     def step_between(self, tile: Position, beside: Position) -> int:
-        """Return how much higher the tile beside this one starts, or below 0 if it is lower."""
         dx, dy = beside.x - tile.x, beside.y - tile.y
         return self.tiles[beside].toward(-dx, -dy) - self.tiles[tile].toward(dx, dy)
 
     def cover_around(self, tile: Position) -> tuple[int, ...]:
-        """Return the cover to the north, east, south and west of a tile."""
         return tuple(self._cover_beside(tile, dx, dy)[0] for dx, dy in DIRECTIONS)
 
     def cover(self, tile: Position, attacker: Position) -> tuple[int, int | None]:
-        """Return the best cover between a tile and an attacker, and the ID of what gives it.
-
-        Of equally good ones, the first in the order north, east, south, west counts. The ground has
-        no ID, so that is None when somebody stands below a step or a cliff.
-        """
         best: tuple[int, int | None] = (0, None)
         for dx, dy in DIRECTIONS:
             if dx * (attacker.x - tile.x) + dy * (attacker.y - tile.y) > 0:
@@ -238,7 +205,6 @@ class Grid:
         return best
 
     def _cover_beside(self, tile: Position, dx: int, dy: int) -> tuple[int, int | None]:
-        """Nothing can damage the ground, so it is first."""
         edge = edge_beside(tile, dx, dy)
         step = self.steps.get(edge, 0)
         step = step if dx + dy > 0 else -step
@@ -247,23 +213,18 @@ class Grid:
         if barrier is None:
             return ground, None
         owners = (self.obstacles[owner] for owner in barrier.owners)
-        # The best cover stops a shot. When two protect equally well, a shot reaches whatever stands
-        # on the attacker's side before a wall on the edge itself. Nobody can be in cover on a tile
-        # with something on it, so whatever has tiles is on the attacker's side.
         cover, _, owner = min(
             (-self._cover_of(each, step), not each.tiles, each.id) for each in owners
         )
         return (-cover, owner) if -cover > ground else (ground, None)
 
     def _cover_below(self, step: int) -> int:
-        """Return the cover for somebody next to ground that is higher by `step`."""
         rules = self.rules
         if step >= rules.cliff_height:
             return rules.high_cover
         return rules.low_cover if step > rules.easy_step else 0
 
     def _cover_of(self, obstacle: ObstacleData, step: int) -> int:
-        """Return the cover for somebody whose neighbor tile is higher by `step`."""
         if step < 0 and obstacle.tiles:
             return min(obstacle.cover, self._cover_below(obstacle.height + step))
         return obstacle.cover
@@ -283,7 +244,6 @@ def _rubble_of(support: ObstacleData, rules: Rules) -> ObstacleData:
 
 
 def _with(barrier: Barrier | None, obstacle: ObstacleData, height: int) -> Barrier:
-    """Add an obstacle, which is this high there, to what is already on an edge."""
     if barrier is None:
         return Barrier(height, obstacle.crossable, (obstacle.id,))
     return Barrier(

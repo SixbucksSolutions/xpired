@@ -17,7 +17,6 @@ const NORTH: usize = 0;
 const EAST: usize = 1;
 const EYES: i32 = 6;
 
-/// Say whether two units see each other. That has to be the same in both directions.
 fn sees(map: &TerrainGrid, a: Position, b: Position) -> bool {
     let is_seen = can_see(map, a, b);
     assert_eq!(can_see(map, b, a), is_seen, "{a:?} and {b:?}");
@@ -36,10 +35,6 @@ fn ramp(at: Position, height: i32, up: usize, rise: i32) -> Tile {
     }
 }
 
-/// Make a row of 8 tiles from west to east, with some tiles in the place of level ground.
-///
-/// Nobody can lean around something that is across the row, because there is no tile beside the
-/// row.
 fn row(tiles: Vec<Tile>, obstacles: Vec<ObstacleData>) -> MapData {
     let mut map = field(8, 1, obstacles);
     map.tiles
@@ -48,7 +43,6 @@ fn row(tiles: Vec<Tile>, obstacles: Vec<ObstacleData>) -> MapData {
     map
 }
 
-/// Swap X and Y in a map, so that what was in the east is in the south. Links stay as they are.
 fn turned(mut map: MapData) -> MapData {
     let turn = |old: Position| upstairs(old.y, old.x, old.level);
     (map.width, map.height) = (map.height, map.width);
@@ -68,7 +62,6 @@ fn turned(mut map: MapData) -> MapData {
     map
 }
 
-/// Put the ground at both ends of a row where eyes are this high, and return those two tiles.
 fn with_eyes_at(mut map: MapData, height: i32) -> (TerrainGrid, Position, Position) {
     let end = at(map.width - 1, map.height - 1);
     for tile in &mut map.tiles {
@@ -86,10 +79,8 @@ const fn beside(x: i32, level: i32) -> Edge {
     }
 }
 
-/// What is in a row, how high its ground reaches, and at which heights something above it blocks.
 type Case = (&'static str, MapData, i32, Range<i32>);
 
-/// Try level lines at every height, from west to east and from north to south.
 fn check(cases: Vec<Case>) {
     for (what, map, ground, above) in cases {
         for map in [map.clone(), turned(map)] {
@@ -196,7 +187,6 @@ fn a_wall_beside_a_hole_stands_as_high_as_the_nearest_level_tile() {
     let slope = |x| ramp(upstairs(x, 0, 1), 16, EAST, 2);
     let with_wall = |x, tiles| row(tiles, vec![wall(1, beside(x, 1), HIGH)]);
     check(vec![
-        // The distance counts from tile 4, which is east of the wall.
         (
             "The first of two that are equally near",
             with_wall(4, vec![up(1, 9), up(7, 11)]),
@@ -209,7 +199,6 @@ fn a_wall_beside_a_hole_stands_as_high_as_the_nearest_level_tile() {
             0,
             11..19,
         ),
-        // What goes through the slope is right above the wall.
         (
             "The first one, although a slope is nearer",
             with_wall(3, vec![up(1, 9), slope(4)]),
@@ -242,8 +231,6 @@ fn glass_breaks_from_the_surface_where_it_stands_up_to_its_height() {
 
 #[test]
 fn a_crate_has_no_lid_and_nothing_inside_it_blocks() {
-    // Somebody on a cliff looks down to the east. The line to tile 4 is 12 high at the near side of
-    // the crate there. The one to tile 5 is 18 high there, and 10 at the far side.
     let looks_at = |x, obstacles| {
         let map = grid(&row(vec![floor(at(2, 0), 24)], obstacles));
         sees(&map, at(2, 0), at(x, 0))
@@ -259,7 +246,6 @@ fn a_crate_has_no_lid_and_nothing_inside_it_blocks() {
 
 #[test]
 fn a_line_through_a_corner_needs_one_of_the_two_ways_around_it() {
-    // One way goes past the first two edges, and the other one past the last two.
     let edges = [
         edge(2, 1, WEST_EDGE),
         edge(2, 2, NORTH_EDGE),
@@ -280,7 +266,6 @@ fn a_line_through_a_corner_needs_one_of_the_two_ways_around_it() {
 
 #[test]
 fn a_side_is_as_high_as_its_middle_up_to_its_corners() {
-    // The line is 6 high at the corner. Both slopes rise away from it, so they are only 0 high there.
     for (rise, seen) in [(12, true), (14, false)] {
         let mut map = field(2, 2, vec![]);
         map.tiles[1] = ramp(at(1, 0), 0, NORTH, rise);
@@ -291,12 +276,9 @@ fn a_side_is_as_high_as_its_middle_up_to_its_corners() {
 
 #[test]
 fn ground_never_blocks_inside_a_tile() {
-    // The line starts at 12 on a slope and is 9 high at the corner. The slope reaches up to 12 there,
-    // but the way around the corner past its lower side is open.
     let mut map = field(2, 2, vec![]);
     map.tiles[0] = ramp(at(0, 0), 0, EAST, 12);
     assert!(sees(&grid(&map), at(0, 0), at(1, 1)));
-    // A floor of the same shape above the ground is in the way.
     map.tiles[0] = floor(at(0, 0), -20);
     map.tiles.push(ramp(upstairs(0, 0, 1), 0, EAST, 12));
     assert!(!sees(&grid(&map), upstairs(0, 0, 1), at(1, 1)));
@@ -304,8 +286,6 @@ fn ground_never_blocks_inside_a_tile() {
 
 #[test]
 fn a_line_does_not_get_through_a_floor_or_exactly_between_two_of_them() {
-    // On the way up from 6 to 14, a line to tile 2 is 8 high right between the first two tiles. One
-    // to tile 3 gets to that height above tile 1.
     let ground = at(0, 0);
     let sees_up = |x, floors: &[i32]| {
         let up = floors.iter().map(|&x| floor(upstairs(x, 0, 1), 8));
@@ -321,9 +301,6 @@ fn a_line_does_not_get_through_a_floor_or_exactly_between_two_of_them() {
 
 #[test]
 fn a_line_does_not_slip_between_a_slope_and_what_it_meets() {
-    // The line climbs from 6 to 10. At the corner in the middle it is 8 high, and so is the slope
-    // at (1, 1) there. The line has come from above that one. The other slope begins at `height`,
-    // and if that is 8 or more, the line would go on below it.
     for (height, seen) in [(7, true), (8, false), (9, false)] {
         for ways in [[1, 1], [1, 2], [2, 1], [2, 2]] {
             let mut map = field(4, 4, vec![]);
@@ -339,7 +316,6 @@ fn a_line_does_not_slip_between_a_slope_and_what_it_meets() {
 
 #[test]
 fn the_two_ends_of_a_ladder_see_each_other_and_nobody_else() {
-    // A wall and another one around the roof hide them from each other.
     let walls = vec![wall(1, beside(1, 0), HIGH), wall(2, beside(1, 1), LOW)];
     let roof = (1..4).map(|x| floor(upstairs(x, 0, 1), 8)).collect();
     let mut map = row(roof, walls);
@@ -357,7 +333,6 @@ fn the_two_ends_of_a_ladder_see_each_other_and_nobody_else() {
     assert!(!sees(&map, at(1, 0), top));
 }
 
-/// A tile with others on all sides, and a lookout from where people look over every wall.
 const HERE: Position = at(1, 1);
 const LOOKOUT: Position = upstairs(8, 1, 1);
 
@@ -367,7 +342,6 @@ fn around(obstacles: Vec<ObstacleData>) -> MapData {
     map
 }
 
-/// List the tiles that somebody on `HERE` leans into to see the lookout, in the order of the lines.
 fn leans(map: &MapData) -> Vec<Position> {
     let lines = sight_lines(&grid(map), HERE, LOOKOUT);
     assert_eq!(lines.first(), Some(&(HERE, LOOKOUT)));
@@ -390,13 +364,10 @@ fn a_unit_leans_around_what_is_beside_it_in_a_fixed_order() {
         (&[e], &[TO_THE_SOUTH, TO_THE_NORTH]),
         (&[s], &[TO_THE_EAST, TO_THE_WEST]),
         (&[w], &[TO_THE_NORTH, TO_THE_SOUTH]),
-        // Of two walls, the first in the order north, east, south, west counts first. Their IDs,
-        // which go by this list, do not matter.
         (&[e, n], &[TO_THE_WEST, TO_THE_SOUTH]),
         (&[s, e], &[TO_THE_NORTH, TO_THE_WEST]),
         (&[w, s], &[TO_THE_EAST, TO_THE_NORTH]),
         (&[w, n], &[TO_THE_EAST, TO_THE_SOUTH]),
-        // Nobody leans into the same tile twice.
         (&[s, n], &[TO_THE_WEST, TO_THE_EAST]),
         (&[w, e], &[TO_THE_SOUTH, TO_THE_NORTH]),
     ];
@@ -493,13 +464,11 @@ fn the_unit_on_the_first_tile_leans_first_and_never_both_at_once() {
 
 #[test]
 fn a_tile_is_in_view_when_somebody_there_could_lean_out() {
-    // Nobody in the west can lean, and only somebody right behind the crate can.
     let map = grid(&field(9, 5, vec![a_crate(1, at(4, 2), HIGH)]));
     let (a, b) = (at(0, 2), at(5, 2));
     assert_eq!(sight_lines(&map, a, b), [(a, at(5, 1)), (a, at(5, 3))]);
     assert!(sees(&map, a, b));
     assert!(!sees(&map, a, at(6, 2)));
-    // The distance counts between the two tiles, although those lines are longer than 5.
     for tile in [a, b] {
         let other = if tile == a { b } else { a };
         assert!(visible_from(&map, tile, 5).contains(&other));
@@ -509,8 +478,6 @@ fn a_tile_is_in_view_when_somebody_there_could_lean_out() {
 
 #[test]
 fn a_ceiling_right_below_the_top_of_an_arc_stops_it() {
-    // It is 21 and three quarters high where it gets above the ceiling and where it leaves it.
-    // Near both ends of the way, it passes far below the same ceiling.
     for (x, height, is_free) in [
         (4, 21, true),
         (4, 22, false),
@@ -526,14 +493,10 @@ fn a_ceiling_right_below_the_top_of_an_arc_stops_it() {
     }
 }
 
-/// This is a mistake that `docs/rules.md` admits. Whoever corrects it takes it out there, and
-/// turns this into a test of the rule.
 #[test]
 fn ground_that_is_not_there_blocks_once_a_wall_beside_it_is_gone() {
     let rules = include_str!("../../../docs/rules.md");
     let is_admitted = rules.contains("no ground on either side is destroyed");
-    // Two people in a ditch look at each other over a hole with a wall in it. The nearest tile to
-    // that wall is beside the ditch, as high as their heads and a little more.
     let mut map = field(6, 2, vec![wall(1, beside(3, 0), HIGH)]);
     map.tiles
         .retain(|tile| ![at(2, 0), at(3, 0)].contains(&tile.at));

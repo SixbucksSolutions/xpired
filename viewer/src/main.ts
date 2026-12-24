@@ -21,17 +21,14 @@ import {
   toggleThrow,
 } from "./session.ts";
 
-/** Only the server says whether what somebody typed is a seed. */
 function typedSeed(): Seed {
   const seed = page.seed.value.trim();
   return seed === "" ? {} : { seed };
 }
 
-/** The seed that somebody typed counts once, and stays when the server refuses it. */
 async function withSeed<Reply>(start: (seed: Seed) => Promise<Reply>): Promise<Reply> {
   const reply = await start(typedSeed());
   page.seed.value = "";
-  // Otherwise, the next letter for the soldiers would go into the field.
   page.seed.blur();
   return reply;
 }
@@ -41,7 +38,6 @@ async function watchBots(): Promise<void> {
   await refreshSaves();
 }
 
-/** Go back to the last unfinished game, or start one. */
 async function begin(): Promise<void> {
   const games = await listGames();
   const unfinished = games.find(({ over, playable }) => playable && !over);
@@ -50,10 +46,6 @@ async function begin(): Promise<void> {
   );
 }
 
-/**
- * Start the battle on screen again. If the person typed a seed, start a new battle with it instead:
- * a game if a person plays or played the one on screen, and otherwise one between bots.
- */
 async function restart(): Promise<void> {
   const game = currentGame();
   const typed = "seed" in typedSeed();
@@ -181,7 +173,6 @@ page.position.addEventListener("input", () => {
 });
 page.side.addEventListener("change", show);
 page.fog.addEventListener("change", () => {
-  // Without this, Space would switch the fog again instead of pausing the battle.
   page.fog.blur();
   show();
 });
@@ -220,7 +211,6 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     pressSpace();
   }
-  // Letters work with Caps Lock on, while names such as ArrowLeft keep their capitals.
   KEYS.get(event.key.length === 1 ? event.key.toLowerCase() : event.key)?.();
 });
 

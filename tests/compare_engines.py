@@ -65,7 +65,6 @@ class Judge:
         self.name = name
         self.map = BattleMap(data, rules)
         self._rust = rust
-        # The questions that changed the map. They go into a saved disagreement.
         self._so_far: list[dict[str, Any]] = []
         self._change("load", answer=True, map=codec.encode(data), rules=codec.encode(rules))
 
@@ -114,7 +113,6 @@ class Judge:
         self._count_floors()
         everywhere = sorted(self.map.tiles)
         starts = [tile for tile in everywhere if self.map.standable(tile)]
-        # Stairs and ladders are rare, so both of their ends are always asked about.
         ends = {end for link in self.map.links for end in (link.a, link.b)}
         starts = [at for number, at in enumerate(starts) if number % every == 0 or at in ends]
 
@@ -146,7 +144,6 @@ class Judge:
             near = [at for at in sorted(self.map.tiles) if _is_near(start, at, radius)]
             pairs = [(start, at) for at in near]
             lines = [witness.lines(*pair) for pair in pairs]
-            # Python comes first. If Rust agrees with it and not with the rules, both are wrong.
             for by, found in (
                 ("Python", [sight.sight_lines(*pair) for pair in pairs]),
                 ("the written rules", lines),
@@ -226,7 +223,6 @@ class Judge:
         for unit, end in zip(pair, line or pair, strict=True):
             way = (end.x - unit.x, end.y - unit.y)
             if way != (0, 0):
-                # Two sides can have high cover. The first one is what the unit leans around.
                 cover = next(
                     side
                     for side in _sides_of(way)
@@ -240,7 +236,6 @@ def _is_near(a: Position, b: Position, radius: int) -> bool:
 
 
 def _sides_of(way: tuple[int, int]) -> list[tuple[int, int]]:
-    """List the directions to the left and right of another one, in the usual order."""
     return [side for side in DIRECTIONS if side[0] * way[0] + side[1] * way[1] == 0]
 
 
@@ -249,7 +244,6 @@ def _leaning(cover: tuple[int, int], way: tuple[int, int]) -> str:
     return f"Somebody leaned {names[way]} around cover to the {names[cover]}"
 
 
-# How often each of these came up. A comparison proves nothing about what never did.
 COVERED = dict.fromkeys(
     (
         "A door was opened",
@@ -299,15 +293,12 @@ def compare_seed(rust: RustEngine, seed: int, every: int) -> None:
         ("floors", more),
         ("both", with_hills(more, seed)),
     )
-    # Each of these takes as long as the map itself, so every seed gets one of them. It also gets
-    # rules of its own, because a sim engine that ignores the saved ones would pass otherwise.
     name, data = changed[seed % len(changed)]
     judge = Judge(rust, f"Seed {seed} with {name}", data, other_rules(dice))
     _compare_battle(judge, dice, every)
 
 
 def compare_dice(rust: RustEngine) -> None:
-    # The widest roll shows every bit of a number.
     widest = (-(2**31), 2**31 - 1)
     limits = [widest] * 20 + [(low, low + 37 * low * low) for low in range(-20, 20)]
     purposes: tuple[Purpose, ...] = ("map", "battle")
@@ -332,7 +323,6 @@ def compare_dice(rust: RustEngine) -> None:
 
 
 def other_rules(dice: Dice) -> Rules:
-    """Change every number that movement, sight and throws read."""
     easy_step = dice.roll(0, 3)
     rules = replace(
         RULES,
@@ -352,7 +342,6 @@ def other_rules(dice: Dice) -> Rules:
 
 
 def with_terraces(data: MapData) -> MapData:
-    """Make ledges that people can climb, with a low wall on some of them, which is too high."""
     raised = with_tiles(data, lambda tile: tile._replace(height=tile.height + tile.x // 6 % 2 * 4))
     first = max(obstacle.id for obstacle in data.obstacles) + 1
     ledges = sorted(BattleMap(raised).steps)[::3]
@@ -408,8 +397,6 @@ def compare_rough_maps(rust: RustEngine, count: int) -> None:
         for obstacle in list(grid.obstacles.values()):
             if obstacle.starts_open is not None:
                 judge.use_door(obstacle.id)
-        # Both sim engines get it wrong when a wall on the ground level without any ground is
-        # destroyed. See "Where both sim engines are wrong" in docs/rules.md.
         unlucky = [
             obstacle.id
             for obstacle in grid.obstacles.values()
@@ -442,9 +429,7 @@ def _has_ground(judge: Judge, edge: Edge) -> bool:
 
 
 def strip(seed: int = 1, count: int = MAPS_IN_STRIP) -> MapData:
-    """Join maps from west to east along a bending river, so that the whole is no rectangle."""
     parts = [generate(seed + number).map for number in range(count)]
-    # How many tiles south each map is moved. The river runs north, south and north again.
     bends = [abs((number * 7) % 48 - 24) for number in range(count)]
     joined: list[MapData] = []
     x = first_id = first_link = 0
@@ -530,7 +515,6 @@ def _measure_map(name: str, data: MapData) -> None:
 
 
 def _measure[T](name: str, work: Callable[[], T]) -> T:
-    """Print how long the first time takes. After that, Python remembers a lot."""
     start = time.perf_counter()
     result = work()
     print(f"    {name}: {(time.perf_counter() - start) * 1_000_000:.0f} microseconds")

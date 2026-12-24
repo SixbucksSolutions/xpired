@@ -24,7 +24,6 @@ impl Team {
         }
     }
 
-    /// Say whether somebody is on this team, alive or dead.
     pub(super) fn has(&self, unit: u32) -> bool {
         self.units.contains_key(&unit) || self.fallen.contains_key(&unit)
     }

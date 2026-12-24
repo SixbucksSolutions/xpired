@@ -201,7 +201,6 @@ impl SimMediator {
         check_players(&started.0, &players)?;
         let id = Uuid::new_v4();
         let folder = self.folder_of(id);
-        // If this does not work, neither do the save and the log, and both say so.
         fs::create_dir_all(&folder).unwrap_or_default();
         let mut open = OpenBattle::new(id, folder, players, started, &self.build);
         let failed = |stop| problem_with(stop, START_FAILED);
@@ -318,7 +317,6 @@ impl SimMediator {
     pub fn update(&mut self, id: Uuid, team: TeamId, known: usize) -> Result<TeamUpdate, Problem> {
         let open = self.find(id, team)?;
         let asked = open.ask(move |battle| {
-            // The sim engine answers this for whoever moves, and that can be another team.
             let is_moving = battle.team_moving() == team;
             let choices = if is_moving {
                 battle.choices()
@@ -517,7 +515,6 @@ where
     Problem::new(ProblemKind::Crash, START_FAILED).with_detail(detail)
 }
 
-/// A crash gets the message that fits to what the player did.
 fn problem_with(stop: Stop, crash_message: &str) -> Problem {
     match stop {
         Stop::Refused(why) => Problem::new(ProblemKind::Refused, why),

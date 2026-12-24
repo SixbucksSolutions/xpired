@@ -18,7 +18,6 @@ class DisagreementError(AssertionError):
     """The two sim engines gave different answers."""
 
 
-# What `Program.ask` returns when the program stopped instead of answering.
 STOPPED = '"The program stopped without an answer."'
 
 
@@ -53,16 +52,9 @@ class Program:
         )
 
     def ask(self, question: dict[str, Any]) -> str:
-        """Return the answer as text, because comparing text is much faster than reading it.
-
-        A program that stops instead of answering has made a mistake too. It is started again, so
-        that the next battle can still be compared.
-        """
         questions, answers = self._process.stdin, self._process.stdout
         if questions is None or answers is None:
             raise RuntimeError("The program has no input or output.")
-        # Writing to a program that is gone fails, unless the pipe has room for the whole question.
-        # That room is much smaller on Windows than on Linux.
         with suppress(OSError):
             questions.write(text(question) + "\n")
             questions.flush()
@@ -74,7 +66,6 @@ class Program:
         return STOPPED
 
     def peak_memory(self) -> int | None:
-        """Return the most memory the program has had so far, in KiB, which only Linux tells."""
         if sys.platform != "linux":
             return None
         status = Path(f"/proc/{self._process.pid}/status").read_text(encoding="utf-8")
@@ -87,8 +78,6 @@ class Program:
 
 
 class RustEngine(Program):
-    """The Rust program, built from the code as it is now."""
-
     def __init__(self, program: str = "answers") -> None:
         build = ["cargo", "build", "--quiet", "--release", "--locked"]
         subprocess.run(build, cwd=ENGINE, check=True)  # noqa: S603  Nothing here comes from outside
@@ -97,7 +86,6 @@ class RustEngine(Program):
 
 
 def text(value: object) -> str:
-    """Write a value as JSON, exactly like `codec.to_lines` writes an event, and faster."""
     return json.dumps(value, separators=(",", ":"), ensure_ascii=False, default=_fields_of)
 
 
@@ -110,7 +98,6 @@ def _fields_of(value: object) -> dict[str, Any]:
 
 
 def only_in(answer: object, other: object) -> object:
-    """Leave out what is in both of two lists, because that is most of a long answer."""
     if not isinstance(answer, list) or not isinstance(other, list):
         return cast("object", answer)
     known = cast("list[object]", other)
@@ -118,7 +105,6 @@ def only_in(answer: object, other: object) -> object:
 
 
 def save(name: str, questions: Sequence[object], python: object, rust: object) -> Path:
-    """Save questions in the format of engine/tests/saved, with both answers to the last one."""
     DISAGREEMENTS.mkdir(parents=True, exist_ok=True)
     file = DISAGREEMENTS / f"{name.lower().replace(' ', '-')}.json"
     saved = {"questions": questions, "expected": python, "rust": rust}

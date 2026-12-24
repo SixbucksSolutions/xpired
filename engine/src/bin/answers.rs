@@ -33,7 +33,6 @@ use xpired_engine::{paths, sight};
     reason = "There is never more than one of them"
 )]
 enum Question {
-    /// What do these pairs of a lowest and a highest number roll, one after the other?
     Rolls {
         seed: Seed,
         purpose: Purpose,
@@ -52,7 +51,6 @@ enum Question {
     Collapse {
         building: usize,
     },
-    /// What does a step to each neighbor cost?
     Neighbors {
         tile: Position,
     },
@@ -68,13 +66,10 @@ enum Question {
     SightLines {
         pairs: Vec<(Position, Position)>,
     },
-    /// Which glass breaks on the way from the first tile of each pair to the second one? The answer
-    /// is null when the way is blocked. Nobody leans here.
     Flights {
         pairs: Vec<(Position, Position)>,
         arc: bool,
     },
-    /// Use this battle from now on. What happened first, and who learned what of it?
     StartBattle {
         #[serde(deserialize_with = "read_setup")]
         setup: BattleSetup,
@@ -91,7 +86,6 @@ enum Question {
     BotOrder {
         temper: TemperName,
     },
-    /// Let two bots play the battle to its end. What happened from the start on?
     Play,
     NewBattle {
         seed: Seed,
@@ -132,7 +126,6 @@ struct Learned<'loaded> {
     aliens: Vec<RecordedEvent<'loaded>>,
 }
 
-/// Every list is in the order of its IDs or positions.
 #[derive(Serialize)]
 struct State {
     turn: u32,
@@ -146,8 +139,6 @@ struct State {
     aliens: TeamState,
 }
 
-/// The ID, position, hp, ammunition, grenades left and actions of a unit, and whether it is on
-/// overwatch.
 type UnitState = (u32, Position, i32, u32, usize, u32, bool);
 
 #[derive(Serialize)]
@@ -364,7 +355,6 @@ fn state_of(battle: &Battle) -> State {
         }
     };
     State {
-        // The Python sim engine leaves the number as it is when time has run out.
         turn: battle.turn().min(battle.setup().max_turns),
         active: battle.team_moving(),
         units,

@@ -71,8 +71,6 @@ ORDERS: dict[type[Order], str] = {
     UseDoor: "a door",
 }
 
-# Every kind of event. Then those that leave out who did it when a side did not see that, and those
-# that a side does not learn of at all when it did not see them.
 _EVENTS: dict[type[Event], str] = {
     BattleStarted: "The battle started",
     TeamBriefed: "A side learned how the battle starts",
@@ -122,8 +120,6 @@ _CAUSES = (
     "a falling roof",
 )
 
-# Part of what the sim engine says when it refuses an order, and what that means. Three more reasons
-# share one message, and `count_refusal` tells them apart by looking at the unit.
 _REFUSALS = {
     "has no actions left": "the unit had no actions left",
     "actions to fire": "the unit had too few actions to fire",
@@ -298,13 +294,10 @@ COVERED = dict.fromkeys(_NAMES, 0)
 
 
 def count(name: str, times: int = 1) -> None:
-    """Count something that is in the list. Anything else is a spelling mistake."""
     COVERED[name] += times
 
 
 class CountingBattle(Battle):
-    """A battle that goes exactly like any other, and counts what happens in it."""
-
     @override
     def __init__(self, setup: BattleStarted) -> None:
         self._order: Order | None = None
@@ -411,7 +404,6 @@ class CountingBattle(Battle):
 
     @override
     def _refresh_sight(self) -> None:
-        # Every step ends here, while the map is still as it was during the step.
         event = self.events[-1]
         if isinstance(event, UnitMoved) and isinstance(self._order, Move):
             unit = self.units[event.unit]
@@ -421,7 +413,6 @@ class CountingBattle(Battle):
         super()._refresh_sight()
 
     def _count_steps(self, start: Position, moves: Iterable[UnitMoved]) -> None:
-        """Count the steps of a move that is over, when all of its doors are open."""
         grid, here = self.map, start
         for event in moves:
             to, before = event.to, here

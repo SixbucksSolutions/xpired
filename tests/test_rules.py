@@ -18,7 +18,6 @@ from xpired.map_data import ANYTHING, Position
 from xpired.rules import RULES, Rules
 from xpired.scenario import MAX_TURNS, new_battle
 
-# Everything in this set differs from what a new battle gets.
 OTHER = Rules(
     version=99,
     actions_per_turn=3,
@@ -51,8 +50,6 @@ OTHER = Rules(
     rubble_toughness=ANYTHING,
 )
 
-# Raise the version in `rules.py` whenever something about the balance changes, and then record
-# both of these again.
 VERSION = 3
 FINGERPRINT = "981927ad470455c9"
 

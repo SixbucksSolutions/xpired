@@ -1,6 +1,5 @@
 import type { MapData, Position } from "./events.ts";
 
-/** How many map pixels one tile takes. */
 export const TILE = 30;
 export const FULL_CIRCLE = Math.PI * 2;
 
@@ -23,12 +22,10 @@ export const COLORS = {
   relief: "rgb(232 214 170 / 65%)",
 } as const;
 
-/** Return the number of a tile, counted as in the `sight_changed` events. */
 export function tileNumber(map: MapData, [x, y, level]: Position): number {
   return x + map.width * (y + map.height * level);
 }
 
-/** Return the middle of a tile in map pixels. */
 export function center([x, y]: Position): readonly [x: number, y: number] {
   return [(x + 0.5) * TILE, (y + 0.5) * TILE];
 }

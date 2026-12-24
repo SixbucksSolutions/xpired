@@ -45,11 +45,6 @@ class GameError(ValueError):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Step:
-    """A tile a unit can reach with one action. Follow `before` back to the unit to get the path.
-
-    `cover` is what somebody there has to the north, east, south and west.
-    """
-
     to: Position
     before: Position
     cost: int
@@ -81,11 +76,7 @@ class UnitChoices:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Blast:
-    """What a grenade would do, as far as the side that throws it knows."""
-
-    # Everywhere people would be hurt, on any level, after the walls have broken.
     tiles: tuple[Position, ...]
-    # Who stands there, friends and enemies alike.
     units: tuple[int, ...]
 
 
@@ -153,10 +144,6 @@ def blast_of(battle: Battle, throw: ThrowGrenade) -> Blast:
 
 
 def _cover_after(battle: Battle, before: Position, tile: Position) -> tuple[int, ...]:
-    """Return the cover around a tile for a unit that comes from the one before it.
-
-    A door it came through stays open, so that one protects nobody.
-    """
     cover = battle.map.cover_around(tile)
     if not battle.map.closed_doors_between(before, tile):
         return cover
@@ -244,7 +231,6 @@ class Games:
     def recording(self, number: int) -> str:
         with self._lock:
             battle = self._find(number).battle
-            # It gives everything away, so the battle has to be over.
             if not battle.ended:
                 raise GameError("The full recording is ready when the battle is over.")
             return codec.to_lines(battle.events)
@@ -252,7 +238,6 @@ class Games:
     def list(self) -> list[GameSummary]:
         with self._lock:
             found = [_summary(number, path) for number, path in self._saves().items()]
-        # The one that was written last comes first.
         return sorted(found, key=lambda game: (game.saved_at, game.game), reverse=True)
 
     def _saves(self) -> dict[int, Path]:
@@ -268,7 +253,6 @@ class Games:
         return self._open[number]
 
     def _save(self, number: int, game: Game) -> None:
-        # Replacing the file in one step means a crash cannot leave half a save.
         path = self._folder / f"{number}.jsonl"
         unfinished = path.with_suffix(".tmp")
         codec.save(unfinished, game.battle.events)

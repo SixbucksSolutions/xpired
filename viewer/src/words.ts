@@ -13,17 +13,14 @@ import type { BattleState } from "./state.ts";
 import { known, otherSide } from "./state.ts";
 
 export interface LogLine {
-  /** How many events have happened once this line is true. */
   readonly count: number;
   readonly text: string;
-  /** What a side reads instead when it cannot see who did this. */
   readonly unseen: { readonly side: Side; readonly text: string } | null;
   readonly detail: string;
   readonly tone: "turn" | "order" | "good" | "bad" | "plain";
   readonly knownTo: readonly Side[];
 }
 
-/** A log line before it has a place in the battle. */
 export type Line = Omit<LogLine, "count" | "unseen"> & Partial<Pick<LogLine, "unseen">>;
 
 const BOTH: readonly Side[] = ["soldiers", "aliens"];
@@ -37,7 +34,6 @@ const SHOT_RESULTS = {
 
 export const SIDE_NAMES = { aliens: "Aliens", soldiers: "Soldiers" } as const;
 
-/** What it takes to break an obstacle, by its `toughness`. */
 const TOUGHNESS = ["anything can break it", "only explosions can break it", "nothing can break it"];
 
 export function describeCover(rules: Rules, cover: number): string {
@@ -71,7 +67,6 @@ function buildingName(state: BattleState, number: number): string {
   return state.map.structures[number]?.name ?? "Building";
 }
 
-/** What a side is told has the ID 0 for a unit that it does not see. */
 function nameOf(state: BattleState, id: number): string {
   return state.units.get(id)?.setup.name ?? "Something";
 }
@@ -79,7 +74,6 @@ function nameOf(state: BattleState, id: number): string {
 function describeShot(state: BattleState, shot: ShotFired): Line {
   const enemy = known(state.units, shot.target).setup.side;
   const { spotted, tiles } = state.sight[enemy];
-  // A person playing is never told what the enemy sees, so say nothing about it.
   const enemySightKnown = tiles.size > 0;
   const hidden = !state.units.has(shot.unit) || (enemySightKnown && !spotted.has(shot.unit));
   const reaction = shot.reaction ? " on overwatch" : "";

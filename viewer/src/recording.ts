@@ -1,6 +1,5 @@
 import type { BattleStarted, Event, TeamBriefed } from "./events.ts";
 
-/** A whole battle, or what one side has learned of it so far. */
 export interface Recording {
   readonly setup: BattleStarted | TeamBriefed;
   readonly events: readonly Event[];
@@ -44,7 +43,6 @@ export function parseRecording(text: string): Recording {
   return checked(setup, events);
 }
 
-/** Take what the soldiers have learned since the start of a game that a person plays. */
 export function recordingOfGame(events: readonly Event[]): Recording {
   const [briefing] = events;
   if (briefing?.type !== "team_briefed") {

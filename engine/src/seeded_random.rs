@@ -45,12 +45,10 @@ pub fn block(key: &[u8; 32], counter: u32, nonce: &[u8; 12]) -> [u32; 16] {
     }
     let mut s = start;
     for _ in 0..10 {
-        // The columns of a table with 4 by 4 numbers.
         [s[0], s[4], s[8], s[12]] = mix([s[0], s[4], s[8], s[12]]);
         [s[1], s[5], s[9], s[13]] = mix([s[1], s[5], s[9], s[13]]);
         [s[2], s[6], s[10], s[14]] = mix([s[2], s[6], s[10], s[14]]);
         [s[3], s[7], s[11], s[15]] = mix([s[3], s[7], s[11], s[15]]);
-        // Its diagonals.
         [s[0], s[5], s[10], s[15]] = mix([s[0], s[5], s[10], s[15]]);
         [s[1], s[6], s[11], s[12]] = mix([s[1], s[6], s[11], s[12]]);
         [s[2], s[7], s[8], s[13]] = mix([s[2], s[7], s[8], s[13]]);
@@ -62,7 +60,6 @@ pub fn block(key: &[u8; 32], counter: u32, nonce: &[u8; 12]) -> [u32; 16] {
     s
 }
 
-/// The quarter round of RFC 8439.
 const fn mix([mut a, mut b, mut c, mut d]: [u32; 4]) -> [u32; 4] {
     a = a.wrapping_add(b);
     d = (d ^ a).rotate_left(16);
@@ -82,9 +79,7 @@ const fn mix([mut a, mut b, mut c, mut d]: [u32; 4]) -> [u32; 4] {
 pub struct SeededRandom {
     seed: Seed,
     purpose: Purpose,
-    /// What is left of the current block.
     numbers: array::IntoIter<u32, 16>,
-    /// The counter has 32 bits, so there is room here for the end of it.
     next_block: u64,
     #[cfg(feature = "loaded-dice")]
     loaded: Option<VecDeque<i32>>,
@@ -159,7 +154,6 @@ impl SeededRandom {
         }
         let choices = u64::from(high.max(low).abs_diff(low)) + 1;
         let chosen = (u64::from(self.next()) * choices) >> 32;
-        // It is less than the number of choices, so it always fits.
         low.saturating_add_unsigned(u32::try_from(chosen).unwrap_or(0))
     }
 }
@@ -175,7 +169,6 @@ mod tests {
     fn the_numbers_never_start_over() {
         let mut random = SeededRandom::new(Seed::from(1), Purpose::Battle);
         random.next_block = u32::MAX.into();
-        // The first 16 numbers come from the first block, and the next 16 from the last one.
         let numbers: Vec<u32> = repeat_with(|| random.next()).take(32).collect();
         assert_eq!(numbers.get(16), Some(&0x8EA3_8377));
         random.next();

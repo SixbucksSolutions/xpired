@@ -25,7 +25,6 @@ struct Case {
     folder: Folder,
     mediator: SimMediator,
     id: Uuid,
-    /// The lines of the right save, without their ends.
     lines: Vec<String>,
 }
 
@@ -56,7 +55,6 @@ impl Case {
         })
     }
 
-    /// Return what is wrong with a save, or None if it can be loaded.
     fn blame<Bytes>(&mut self, save: Bytes) -> io::Result<Option<ProblemKind>>
     where
         Bytes: AsRef<[u8]>,
@@ -71,8 +69,6 @@ impl Case {
         Ok(checked)
     }
 
-    /// Change the lines without the last one, and return what is wrong before and after somebody
-    /// makes a new `file_checksum`.
     fn change(
         &mut self,
         change: impl FnOnce(&mut Vec<String>),
@@ -105,7 +101,6 @@ fn sealed(above: &str) -> String {
     format!("{above}{checksum}\n")
 }
 
-/// The file is to blame first, and this kind of problem comes up with a new `file_checksum`.
 const fn then(kind: ProblemKind) -> [Option<ProblemKind>; 2] {
     [Some(ProblemKind::File), Some(kind)]
 }
@@ -133,7 +128,6 @@ fn other(value: &Value) -> Value {
     match value {
         Value::Bool(is_true) => json!(!is_true),
         Value::Number(number) => json!(number.as_i64().unwrap_or_default() + 1),
-        // A letter of the map has to stay one letter, or it could not be read.
         Value::String(text) if text.chars().count() == 1 => json!("?"),
         Value::String(text) => json!(format!("{text}s")),
         Value::Null | Value::Array(_) | Value::Object(_) => json!([[1, 1, 0]]),
@@ -143,7 +137,6 @@ fn other(value: &Value) -> Value {
 #[test]
 fn the_right_save_can_be_loaded() -> Tested {
     let mut case = Case::new()?;
-    // Otherwise, the tests here would not say anything.
     assert_eq!(case.change(|_| {})?, [None, None]);
     assert!(case.lines.len() > FIRST_ORDER + 5);
     Ok(())
@@ -176,7 +169,6 @@ fn every_field_of_the_setup_counts() -> Tested {
     ];
     let mut seen = Vec::new();
     for leaf in leaves {
-        // There are 144 tiles that are all alike, and four of a roof.
         let tile = leaf.strip_prefix("/battle_setup/map/tiles/");
         if tile.is_some_and(|tile| !tile.starts_with("0/") && !tile.starts_with("147/")) {
             continue;
@@ -209,7 +201,6 @@ fn every_order_counts() -> Tested {
     let not_allowed = json!({"order": {"type": "reload", "unit": 1}});
     let result = case.change_json(FIRST_ORDER, |json| *json = not_allowed)?;
     assert_eq!(result, then(ProblemKind::Replay));
-    // This is allowed, but nobody did it.
     let other = json!({"order": {"type": "end_turn"}});
     let result = case.change(|lines| {
         let end = lines.len() - 1;
@@ -220,7 +211,6 @@ fn every_order_counts() -> Tested {
     assert_eq!(result, then(ProblemKind::Replay));
     let result = case.change_json(FIRST_ORDER, |json| json["more"] = json!(1))?;
     assert_eq!(result, then(ProblemKind::Replay));
-    // The last order is missing.
     let result = case.change(|lines| {
         lines.remove(lines.len() - 2);
     })?;
@@ -267,7 +257,6 @@ fn only_a_random_id_names_a_battle() -> Tested {
         Ok(kind_of(case.mediator.check(id)))
     };
     assert_eq!(copy_to(Uuid::new_v4())?, None);
-    // This is one of version 7.
     let other = Uuid::from_u128(0x0193_6f3e_7b1c_7000_8000_0000_0000_0000);
     assert_eq!(copy_to(other)?, Some(ProblemKind::File));
     Ok(())
@@ -276,12 +265,10 @@ fn only_a_random_id_names_a_battle() -> Tested {
 #[test]
 fn the_layout_counts() -> Tested {
     let mut case = Case::new()?;
-    // Whatever takes the place of the setup or of an order is judged as one.
     let missing = [
         (0, ProblemKind::File),
         (LABEL, ProblemKind::File),
         (SETUP, ProblemKind::Setup),
-        // Without the end of the turn, it is not the turn of whoever comes next.
         (FIRST_ORDER + 1, ProblemKind::Replay),
     ];
     for (line, kind) in missing {
@@ -349,7 +336,6 @@ fn every_other_algorithm_is_refused() -> Tested {
     let mut lines = case.lines.clone();
     rename(&mut lines[checksum + 1]);
     assert_eq!(case.blame(joined(&lines, "\n"))?, Some(ProblemKind::File));
-    // This one has the right algorithm and is that of something else.
     let wrong = json!({"replay_checksum": Checksum::of(b"")}).to_string();
     let result = case.change(|lines| lines[checksum] = wrong)?;
     assert_eq!(result, then(ProblemKind::ReplayChecksum));

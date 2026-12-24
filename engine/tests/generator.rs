@@ -113,7 +113,6 @@ fn a_drawing_becomes_a_map() -> Outcome {
     };
     assert_eq!(edges(&map, "wall"), [wall]);
     assert_eq!(edges(&map, "window"), [window]);
-    // The roof has no neighbors, so there is a low wall on each side: north, east, south and west.
     let tile = at(1, 0, 1);
     let sides = [(0, -1), (1, 0), (0, 1), (-1, 0)].map(|(dx, dy)| Edge::beside(tile, dx, dy));
     assert_eq!(edges(&map, "parapet"), sides);
@@ -144,7 +143,6 @@ fn a_drawing_becomes_a_map() -> Outcome {
     assert_eq!(building.tiles, [at(1, 0, 0), at(1, 0, 1)]);
     assert_eq!(building.obstacles, [1, 2, 4, 5, 6, 7]);
     assert_eq!(building.links, [0]);
-    // Two supports are too few for a building that can collapse.
     assert_eq!(
         (building.supports.as_slice(), building.needs),
         ([1, 2].as_slice(), 0)
@@ -179,7 +177,6 @@ fn a_joined_thing_gets_its_number_at_its_first_tile() -> Outcome {
     Ok(())
 }
 
-/// Plan a house with two floors. The stairs go up to the east from its first tile.
 fn house() -> Result<Plan, GeneratorError> {
     let mut house = plan(
         &["_//_"],
@@ -216,8 +213,6 @@ fn stairs_climb_to_the_floor_above() -> Outcome {
         .map(|link| (link.a, link.b, link.cost))
         .collect();
     assert_eq!(links, [(at(2, 0, 0), at(3, 0, 1), 2)]);
-    // Ten walls on the ground carry it. It falls when fewer than half of them are left, and takes the
-    // walls upstairs along.
     let [built] = map.structures.as_slice() else {
         return Err("There is one building.".into());
     };
@@ -231,7 +226,6 @@ fn stairs_climb_to_the_floor_above() -> Outcome {
 fn a_roof_has_no_low_wall_where_stairs_come_up_or_a_wall_stands() -> Outcome {
     let mut terrace = house()?;
     for building in &mut terrace.buildings {
-        // The stairs lead out to a roof, which has a railing to the east.
         building.roof = draw(&["_OO^"])?;
         for storey in &mut building.upper {
             storey.marks = draw(&["         ", "        i", "         "])?;
@@ -251,7 +245,6 @@ fn a_roof_has_no_low_wall_where_stairs_come_up_or_a_wall_stands() -> Outcome {
 
 #[test]
 fn a_ladder_leads_up_to_the_lowest_roof_beside_its_foot() -> Outcome {
-    // One leans against two storeys, and one stands on the lower roof beside them.
     let mut house = plan(&[".___"], &["         ", " L       ", "         "])?;
     house.buildings.push(Building {
         name: "House".to_owned(),
@@ -271,19 +264,14 @@ fn a_ladder_leads_up_to_the_lowest_roof_beside_its_foot() -> Outcome {
 
 #[test]
 fn a_door_swings_into_the_smaller_room() -> Outcome {
-    // Everything between the first and the last wall is indoors.
     for (marks, expected) in [
-        // Both rooms have one tile, so the door swings to the east.
         (["  | ( |  ", "         "], 2),
-        // Outdoors is larger than any room.
         (["  ( | |  ", "         "], 1),
         (["  | | (  ", "         "], 2),
         (["  | (   |  ", "           "], 1),
         (["  |   ( |  ", "           "], 3),
-        // A railing and an open door end a room too.
         (["  |   ( i   |  ", "               "], 3),
         (["  |   ( )   |  ", "               "], 3),
-        // Both sides belong to one room, which goes on in the second row.
         (["  |   (     |  ", "  |         |  "], 3),
     ] {
         let blank = " ".repeat(marks[0].len());
@@ -296,7 +284,6 @@ fn a_door_swings_into_the_smaller_room() -> Outcome {
                 roof.set(x, y, '^');
             }
         }
-        // Way 4 swaps X and Y, so east becomes south.
         for (number, into) in [(0, at(expected, 0, 0)), (4, at(0, expected, 0))] {
             let way = Way::numbered(number);
             let turned = Plan {
@@ -339,7 +326,6 @@ fn a_slope_shares_the_way_up_between_its_tiles() -> Outcome {
     Ok(())
 }
 
-/// Put things on some of eight tiles under one roof, or north of them, and return the building.
 fn hall(letter: char, count: i32) -> Result<Structure, Box<dyn Error>> {
     let mut hall = field(8, 2);
     let mut roof = Drawing::blank(8, 2, ' ');
@@ -405,14 +391,12 @@ fn a_wall_of_nothing_but_glass_gives_no_cover() -> Outcome {
         .map(|each| each.cover)
         .collect();
     assert!(!covers.is_empty() && covers.iter().all(|&cover| cover == 0));
-    // Everything that can be drawn is something that a battle can start with.
     TerrainGrid::new(&map, data.rules)?;
     Ok(())
 }
 
 #[test]
 fn buildings_that_touch_stay_apart() -> Outcome {
-    // A stable and a house with two floors share a wall. Hay and a fence are outside.
     let mut plan = plan(
         &["......", ".oo__.", "......"],
         &[
@@ -454,7 +438,6 @@ fn buildings_that_touch_stay_apart() -> Outcome {
         kinds.dedup_by(|next, first| next == first && next == "parapet");
         kinds
     };
-    // The wall that they share belongs to the first one in the list.
     let of_the_house = [
         "parapet", "table", "wall", "wall", "wall", "wall", "wall", "window",
     ];
@@ -475,7 +458,6 @@ fn buildings_that_touch_stay_apart() -> Outcome {
         (house.links.as_slice(), stable.links.as_slice()),
         ([].as_slice(), [0].as_slice())
     );
-    // The same map is always saved as the same text.
     assert!(
         map.tiles
             .is_sorted_by_key(|tile| (tile.at.level, tile.at.y, tile.at.x))
@@ -483,11 +465,8 @@ fn buildings_that_touch_stay_apart() -> Outcome {
     Ok(())
 }
 
-/// For every tile that people can stand on: where one step leads and what it costs, which tiles are
-/// in view, and the cover on its four sides, the lowest first.
 type Play = BTreeMap<Position, (BTreeSet<(Position, u32)>, BTreeSet<Position>, Vec<i32>)>;
 
-/// Describe how a map plays, with every position moved to another one.
 fn play_of(plan: &Plan, moved: impl Fn(Position) -> Position) -> Result<Play, Box<dyn Error>> {
     let map = to_map(game()?, plan)?;
     let grid = TerrainGrid::new(&map, game()?.rules)?;
@@ -507,8 +486,6 @@ fn play_of(plan: &Plan, moved: impl Fn(Position) -> Position) -> Result<Play, Bo
 
 #[test]
 fn a_map_plays_the_same_whichever_way_it_is_turned() -> Outcome {
-    // A house with two floors and a door, a hill with a cliff, a crate on two tiles, water,
-    // a bush, walls and fences.
     let mut whole = plan(
         &["........", "._//_...", "........", "......~.", "........"],
         &[
@@ -535,7 +512,6 @@ fn a_map_plays_the_same_whichever_way_it_is_turned() -> Outcome {
             roof: draw(&["        ", " ^^^^   ", "        ", "        ", "        "])?,
         }],
     });
-    // Give every tile a letter of its own, to find it again after the turn.
     let letters: String = ('!'..).take(40).collect();
     let rows: Vec<String> = (0..5)
         .map(|y| letters.chars().skip(8 * y).take(8).collect())
@@ -640,7 +616,6 @@ fn stairs_that_lead_nowhere_are_an_error() -> Outcome {
     for (above, expected) in [
         ("___^", "have no hole above"),
         ("_OOO", "lead nowhere"),
-        // Nobody can stand on a steep roof.
         ("_OOA", "lead nowhere"),
         ("_OO^", ""),
     ] {
@@ -665,7 +640,6 @@ fn stairs_that_lead_nowhere_are_an_error() -> Outcome {
     Ok(())
 }
 
-/// Plan level ground with one letter for each tile, where `~` is water and a dot is grass.
 fn land(rows: &[&str]) -> Result<Plan, GeneratorError> {
     let letters = draw(rows)?;
     let mut plan = field(letters.width(), letters.height());
@@ -695,11 +669,9 @@ fn a_map_is_thrown_away_when_it_would_play_badly() -> Outcome {
         (
             None,
             vec![
-                // The squads are 13 tiles apart.
                 "
 SSSS............AAAAA
 ....b......b......b..",
-                // 12 tiles across and 5 down are 13.
                 "
 SSSS................
 ....b...............
@@ -707,7 +679,6 @@ SSSS................
 ....................
 ..............b.....
 ...............AAAAA",
-                // The way costs 64, and a straight one 32.
                 "
 SSSS.t....t.....AAAAA
 .....t.t..t....b.....
@@ -715,7 +686,6 @@ SSSS.t....t.....AAAAA
 .....t.t..t..........
 .....t.t..t..........
 .......t.............",
-                // Cover is 6 movement points away.
                 "
 SSSS............AAAAA
 ~~~~~b~~~~~~b~~~~~~b~",
@@ -724,11 +694,9 @@ SSSS............AAAAA
         (
             Some(Problem::TooClose),
             vec![
-                // 12 tiles are too few.
                 "
 SSSS...........AAAAA
 ....b......b......b.",
-                // 12 tiles across and 4 down are less.
                 "
 SSSS................
 ....b...............
@@ -740,11 +708,9 @@ SSSS................
         (
             Some(Problem::NoPlaceToStart),
             vec![
-                // A soldier is missing.
                 "
 SSS.............AAAAA
 ....b......b......b..",
-                // An alien is missing.
                 "
 SSSS............AAAA.
 ....b......b......b..",
@@ -753,11 +719,9 @@ SSSS............AAAA.
         (
             Some(Problem::OutOfReach),
             vec![
-                // The squads cannot get to each other.
                 "
 SSSS.....t......AAAAA
 ....b....t.b......b..",
-                // Nobody gets to the last tile.
                 "
 SSSS............AAAAA
 ....b......b......b..
@@ -768,7 +732,6 @@ SSSS............AAAAA
         (
             Some(Problem::TooLong),
             vec![
-                // The way costs 65.
                 "
 SSSS.t...t......AAAAA
 .....t.t.t.....b.....
@@ -781,11 +744,9 @@ SSSS.t...t......AAAAA
         (
             Some(Problem::NoCover),
             vec![
-                // In the middle, cover is 7 movement points away.
                 "
 SSSS............AAAAA
 .....b.......b......b",
-                // There is cover only near the squads.
                 "
 SSSS............AAAAA
 ....b.............b..",
@@ -812,7 +773,6 @@ fn a_roof_that_nobody_gets_to_is_out_of_reach() -> Outcome {
         upper: Vec::new(),
     });
     assert_eq!(judged(&hut)?, Some(Problem::OutOfReach));
-    // A ladder in the tile to the left of it leads up.
     hut.marks.set(15, 3, 'L');
     assert_eq!(judged(&hut)?, None);
     Ok(())
@@ -820,7 +780,6 @@ fn a_roof_that_nobody_gets_to_is_out_of_reach() -> Outcome {
 
 #[test]
 fn nobody_sees_as_far_as_the_squads_start_apart() -> Outcome {
-    // The map that is thrown away for less is above.
     let mut units = game()?.units.iter();
     assert!(units.all(|unit| unit.sight < 13));
     Ok(())
@@ -858,13 +817,11 @@ fn a_mistake_in_the_data_is_an_error() -> Outcome {
 #[test]
 fn a_theme_without_a_map_that_can_be_played_is_an_error() -> Outcome {
     let nothing_protects = |data: &mut Game| {
-        // The second theme is a town, which has no ditches.
         data.themes = data.themes.iter().skip(1).take(1).cloned().collect();
         for kind in data.walls.values_mut().chain(data.blocks.values_mut()) {
             kind.cover = 0;
         }
     };
-    // It does not name the seed, because a player can get to see this.
     let expected = "There is no map that can be played: there is no cover along the way.";
     assert_eq!(after(nothing_protects)?, expected);
     let flooded = |data: &mut Game| {

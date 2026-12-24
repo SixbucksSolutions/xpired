@@ -15,7 +15,6 @@ use crate::helpers::{
 const CENTER: Position = at(5, 5);
 const BESIDE: Position = at(6, 5);
 
-/// An obstacle with this much health still stands after a grenade of `frag`.
 const TOUGH: i32 = 99;
 
 fn with_hp(mut obstacle: ObstacleData, hp: i32) -> ObstacleData {
@@ -30,12 +29,10 @@ fn with_toughness(mut obstacle: ObstacleData, toughness: i32) -> ObstacleData {
 
 struct Explosion {
     tiles: Vec<Position>,
-    /// Each obstacle that was damaged, with what it has left.
     damaged: Vec<(u32, i32)>,
     hurt: Vec<u32>,
 }
 
-/// Let unit 1 throw, and check that the preview says the same about everybody in view.
 fn explode(fight: &mut Fight, tile: Position) -> Explosion {
     let preview = fight.0.preview(1, tile);
     let view = fight.0.view(fight.0.team_moving());
@@ -121,8 +118,6 @@ fn damaged_among(obstacles: Vec<ObstacleData>) -> Vec<u32> {
 
 #[test]
 fn obstacles_are_damaged_that_touch_a_tile_in_reach_from_any_side() {
-    // The middle and the eight tiles around it are in reach. What stands on a tile right beside one
-    // of them touches it. The IDs go down, and the events still go by them.
     let square = || (2..9_i32).flat_map(|x| (2..9_i32).map(move |y| (x, y)));
     let numbered = || square().zip((100..200_u32).rev());
     let ids = |is_hit: &dyn Fn(i32, i32) -> bool| {
@@ -151,11 +146,9 @@ fn height_says_who_and_what_is_in_reach() {
         (8, 0, false),
         (-7, 0, true),
         (-8, 0, false),
-        // The middle of a slope counts.
         (5, 4, true),
         (6, 4, false),
     ] {
-        // The crate touches no other tile in reach than the one that the alien is on.
         let crate_behind = with_hp(a_crate(1, at(7, 5), 0), TOUGH);
         let mut map = field(11, 11, vec![crate_behind]);
         for tile in map.tiles.iter_mut().filter(|tile| tile.at.x > 5) {
@@ -172,14 +165,10 @@ fn height_says_who_and_what_is_in_reach() {
 
 #[test]
 fn an_obstacle_on_another_level_needs_a_line_of_sight_from_before_the_explosion() {
-    // The ground from column 6 on is as high as a roof of one tile that ends there. The low wall is
-    // on the far side of that roof, and the alien stands in between.
     let cliff = |y, hp| with_hp(wall(y, edge(6, y.cast_signed(), WEST_EDGE), HIGH), hp);
     for (name, walls, is_damaged, is_hurt) in [
         ("Nothing in between", vec![], true, true),
-        // Somebody in the middle could lean out and see the roof. Nobody leans to be hurt.
         ("Around a wall", vec![cliff(5, TOUGH)], true, false),
-        // What to damage is decided before anything breaks, and who is hurt is decided after that.
         (
             "Behind walls that break",
             vec![cliff(4, 1), cliff(5, 1), cliff(6, 1)],
@@ -202,10 +191,8 @@ fn an_obstacle_on_another_level_needs_a_line_of_sight_from_before_the_explosion(
     }
 }
 
-/// This rule will change, as `docs/rules.md` says under "Decided, but not built yet".
 #[test]
 fn a_wall_does_not_protect_the_obstacles_behind_it_on_the_same_level() {
-    // From the middle, nobody could see the tile that the crate touches, not even by leaning out.
     let front = (1..4).zip(4..7);
     let front = front.map(|(id, y)| wall(id, edge(6, y, WEST_EDGE), HIGH));
     let mut obstacles: Vec<_> = front
@@ -259,7 +246,6 @@ fn only_what_still_stands_and_is_high_protects_people() {
         ("A container", vec![container(HIGH, 9)], behind, false),
         ("One that breaks", vec![container(HIGH, 8)], behind, true),
         ("A low one", vec![container(LOW, 9)], behind, true),
-        // Everything breaks first, whatever its ID.
         (
             "Two that break",
             vec![between(HIGH), next(2, 8)],
@@ -294,7 +280,6 @@ fn only_what_still_stands_and_is_high_protects_people() {
 
 #[test]
 fn a_low_wall_on_top_of_a_step_protects_whoever_is_behind_it() {
-    // It is a high one from below. The step alone protects nobody.
     let low = with_hp(wall(1, edge(6, 5, WEST_EDGE), LOW), TOUGH);
     for (obstacles, is_hurt) in [(vec![], true), (vec![low], false)] {
         let map = raise(
@@ -307,13 +292,11 @@ fn a_low_wall_on_top_of_a_step_protects_whoever_is_behind_it() {
 
 #[test]
 fn nobody_leans_into_a_blast_and_a_ladder_gives_no_way_in() {
-    // Whoever is beside the end of this wall could look around it.
     let screen = with_hp(wall(1, edge(7, 5, WEST_EDGE), HIGH), TOUGH);
     let around = field(11, 11, vec![screen]);
     assert!(can_see(&grid(&around), CENTER, at(7, 5)));
     assert_eq!(explode_near(around, at(7, 5)).hurt, [0_u32; 0]);
 
-    // The upper end of a ladder is a little lower than usual, and so it is in reach.
     let top = upstairs(6, 5, 1);
     let mut roof = field(11, 11, vec![]);
     roof.tiles.push(floor(top, 7));
@@ -353,7 +336,6 @@ fn whoever_is_in_the_middle_is_always_hurt() {
 #[test]
 fn a_floor_protects_people_and_walls_on_the_other_side_of_it() {
     for (level, hurt, damaged) in [(0, 3, 1), (1, 2, 2)] {
-        // The floor is a little lower than usual, and so everything is in reach.
         let mut map = field(11, 11, vec![]);
         let above = (0..11).flat_map(|x| (0..11).map(move |y| floor(upstairs(x, y, 1), 7)));
         map.tiles.extend(above);
@@ -380,7 +362,6 @@ fn a_floor_protects_people_and_walls_on_the_other_side_of_it() {
 
 #[test]
 fn a_grenade_can_land_where_nobody_can_stand() {
-    // Nobody is in the water, so it is not among the tiles where people are hurt.
     let mut pond = field(11, 11, vec![]);
     for tile in pond.tiles.iter_mut().filter(|tile| tile.at == CENTER) {
         tile.terrain = '~';
@@ -389,8 +370,6 @@ fn a_grenade_can_land_where_nobody_can_stand() {
     assert_eq!((found.tiles.len(), found.hurt), (12, vec![2]));
     assert!(!found.tiles.contains(&CENTER));
 
-    // From high above, the thrower looks into a container, which has no lid. Its sides keep the
-    // blast inside, unless they break.
     for (hp, tiles) in [(9, 1), (8, 13)] {
         let map = field(11, 11, vec![with_hp(a_crate(1, CENTER, HIGH), hp)]);
         let map = raise(map, |tile| if tile.x > 7 { 16 } else { 0 });
@@ -405,10 +384,8 @@ fn a_grenade_can_land_where_nobody_can_stand() {
 
 #[test]
 fn an_explosion_comes_before_the_damage_and_people_come_last() {
-    // One soldier dies in the hut whose western wall breaks, and an alien behind that wall is hurt.
     let mut map = hut(12);
     let stone = with_toughness(a_crate(9, at(2, 5), LOW), UNBREAKABLE);
-    // This one stands on two tiles in reach, and is damaged once.
     let mut long = with_hp(a_crate(7, at(3, 3), LOW), 10);
     long.tiles.push(at(2, 3));
     map.obstacles.extend([stone, long]);
@@ -441,14 +418,12 @@ fn an_explosion_comes_before_the_damage_and_people_come_last() {
     ];
     assert_eq!(names(&events), expected);
     assert_eq!(damaged(&events), [(1, 0), (2, 0), (7, 2)]);
-    // Friends and enemies go by their IDs.
     assert_eq!(hurt(&events), [(2, 3), (3, 3), (6, 3), (7, 3)]);
     assert!(events.contains(&Event::UnitKilled { unit: 6, by: 1 }));
 }
 
 #[test]
 fn a_bot_expects_walls_to_break_too() {
-    // A friend is behind a wall, right beside an alien that one grenade would kill.
     for (hp, throws) in [(8, false), (9, true)] {
         let screen = with_hp(wall(1, edge(6, 5, WEST_EDGE), HIGH), hp);
         let mut weak = alien(2, CENTER);
@@ -457,7 +432,6 @@ fn a_bot_expects_walls_to_break_too() {
         friend.grenades.clear();
         let units = vec![soldier(1, at(5, 1)), friend, weak];
         let mut fight = Fight::new(field(11, 11, vec![screen]), units, &[]);
-        // The friend has nothing left to do, so that only the thrower is asked.
         fight.give(Order::Overwatch { unit: 3 });
         let (order, _) = next_order(&fight.0.view(fight.0.team_moving()), &HUNTER);
         let throw = Order::ThrowGrenade {

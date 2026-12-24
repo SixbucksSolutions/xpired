@@ -23,8 +23,6 @@ use crate::to_map::{Building, DITCH, LEVEL, Plan, tiles_marked, to_map};
 const FORD: char = ':';
 const CREEK: char = ';';
 
-/// How many rows at the top and at the bottom are kept free of buildings, streams and creeks. A
-/// street or a canal can cross them.
 const START_DEPTH: i32 = 4;
 const SOLDIERS: usize = 4;
 const ALIENS: usize = 5;
@@ -32,29 +30,16 @@ const SOLDIER: char = 'S';
 const ALIEN: char = 'A';
 const LOW_WALL: char = 's';
 
-/// Nobody should see an enemy before the first move, and aliens see 11 tiles.
 const SAFE_DISTANCE: i32 = 13;
-/// The way to the enemy may cost this many times as much as a straight walk.
 const LONGEST_DETOUR: u32 = 2;
-/// How far a unit on its way to the enemy may be from cover, in movement points.
 const NEAR_COVER: u32 = 6;
 
-/// On a map without streets, buildings with at most this many tiles between them are close.
 const NEIGHBORS: i32 = 4;
-/// How many places to try when there may be no room for one.
 const TRIES: usize = 5;
-/// How often the first building after the main place is picked only from those with several floors,
-/// in percent.
 const TALL: i32 = 35;
-/// At most one layout in ten is thrown away, so this many in a row means a drawing is broken.
 const MOST_LAYOUTS: u32 = 50;
-/// How often something is parked on an empty tile of a street, in percent. Next to something else
-/// that stands on a tile, it is left out.
 const PARKED: i32 = 14;
-/// What each tile under a street adds to the price of a way for water. The tile itself costs 1 to
-/// 9, like all others.
 const UNDER_STREET: i32 = 20;
-/// How many footbridges cross a canal that takes the place of a street, if there is room.
 const BRIDGES: i32 = 3;
 
 /// A map, and the tiles where each squad starts. They are listed row by row.
@@ -96,7 +81,6 @@ fn lay_out(
 ) -> Result<Terrain, GeneratorError> {
     let way = Way::numbered(random.roll(0, WAYS - 1));
     let (long, short) = (random.roll(24, 27), random.roll(20, 22));
-    // A finished map is always wider than it is tall, because screens are.
     let size = if way.sideways {
         (short, long)
     } else {
@@ -160,7 +144,6 @@ struct Fit<'data> {
 }
 
 impl<'data> Fit<'data> {
-    /// Turn a place in a random way, and list where it fits then, row by row.
     fn find(land: &mut Land<'data>, key: &'data str) -> Result<Self, GeneratorError> {
         let way = Way::numbered(land.random.roll(0, WAYS - 1));
         let place = land.data.place(key)?.turned(way);
@@ -193,9 +176,6 @@ impl<'data> Fit<'data> {
     }
 }
 
-/// Build the place that the map is named after, in the third of all areas nearest to the middle.
-///
-/// Areas that are equally near stay in the order row by row.
 fn add_main_place(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let key = pick(land.random, &land.theme.main)?;
     let fit = Fit::find(land, key)?;
@@ -226,15 +206,12 @@ fn add_buildings(land: &mut Land<'_>) -> Result<(), GeneratorError> {
                 }
             }
         }
-        // A tall one comes first, while there is still room for it. If none of those that are tried
-        // fits, the map gets no other places at all.
         if is_tall && number == 0 && !unused_tall.is_empty() {
             unused = unused_tall;
         }
         let Some(fit) = first_that_fits(land, unused)? else {
             return Ok(());
         };
-        // Most buildings stand along a street or close to another one, like the parts of a farm.
         let areas_near = if land.chance(65) {
             let (others, near): (Vec<Area>, i32) = if land.streets.is_empty() {
                 (land.sites.iter().map(|site| site.area).collect(), NEIGHBORS)
@@ -256,7 +233,6 @@ fn add_buildings(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     Ok(())
 }
 
-/// Try a few places in a random order, because big ones often have no room left.
 fn first_that_fits<'data>(
     land: &mut Land<'data>,
     keys: Vec<&'data str>,
@@ -270,7 +246,6 @@ fn first_that_fits<'data>(
     Ok(None)
 }
 
-/// Return every building, turned like the finished map. A place without a roof is not one.
 fn buildings(land: &Land<'_>, way: Way) -> Vec<Building> {
     let (width, height) = (land.width(), land.height());
     land.sites
@@ -305,9 +280,6 @@ fn buildings(land: &Land<'_>, way: Way) -> Vec<Building> {
         .collect()
 }
 
-/// Lay a straight street past the main place, and sometimes another one across it.
-///
-/// Each street is two tiles wide and has pavement on both sides.
 fn add_streets(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let theme = land.theme;
     let (width, height) = (land.width(), land.height());
@@ -361,12 +333,10 @@ fn add_streets(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     Ok(())
 }
 
-/// Say whether a street runs from left to right.
 const fn is_flat(street: Area) -> bool {
     street.right - street.left > street.bottom - street.top
 }
 
-/// Return a street without its pavement.
 const fn lane_of(street: Area) -> Area {
     if is_flat(street) {
         Area {
@@ -383,7 +353,6 @@ const fn lane_of(street: Area) -> Area {
     }
 }
 
-/// Lay footbridges with a low wall on both sides over a canal, away from other canals.
 fn add_bridges(land: &mut Land<'_>, canal: Area, others: &[Area]) -> Result<(), GeneratorError> {
     let (length, sides) = if is_flat(canal) {
         (canal.right + 1, [(-1, 0), (1, 0)])
@@ -410,7 +379,6 @@ fn add_bridges(land: &mut Land<'_>, canal: Area, others: &[Area]) -> Result<(), 
             })
             .filter(|bridge| others.iter().all(|&other| bridge.gap(other) > 0))
             .collect();
-        // Nothing is rolled where there is no room for one.
         if bridges.is_empty() {
             continue;
         }
@@ -424,7 +392,6 @@ fn add_bridges(land: &mut Land<'_>, canal: Area, others: &[Area]) -> Result<(), 
     Ok(())
 }
 
-/// Give both squads starting tiles, on opposite sides of the map.
 fn place_squads(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     for (mark, count, spread) in [(SOLDIER, 4, 2), (ALIEN, 5, 3)] {
         let room = land.width() - 2 - spread * (count - 1);
@@ -437,7 +404,6 @@ fn place_squads(land: &mut Land<'_>) -> Result<(), GeneratorError> {
                 land.height() - 1 - depth
             };
             let wanted = left + number * spread;
-            // Of two that are equally near, the left one counts.
             let x = (0..land.width())
                 .filter(|&x| land.ground_at((x, y)) != WATER && land.mark_at((x, y)) == NOTHING)
                 .min_by_key(|x| (x - wanted).abs())
@@ -451,8 +417,6 @@ fn place_squads(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     Ok(())
 }
 
-/// Add a stream or a creek to some maps, and return what the name of the map says about it. That is
-/// empty when there is no water.
 fn add_water<'data>(land: &mut Land<'data>) -> &'data str {
     let theme = land.theme;
     if !land.chance(theme.water) {
@@ -461,7 +425,6 @@ fn add_water<'data>(land: &mut Land<'data>) -> &'data str {
     let is_stream = match (theme.by_stream.is_empty(), theme.by_creek.is_empty()) {
         (false, true) => true,
         (true, false) => false,
-        // Nobody rolls for this when there is only one kind.
         _ => land.chance(50),
     };
     let (name, is_there) = if is_stream {
@@ -472,9 +435,6 @@ fn add_water<'data>(land: &mut Land<'data>) -> &'data str {
     if is_there { name } else { "" }
 }
 
-/// Find a way for water from one side of the map to the other, around the buildings.
-///
-/// It may go under a street. The street then stays as it is, like a bridge.
 fn winding_way(land: &mut Land<'_>) -> Vec<Square> {
     let rows = START_DEPTH..land.height() - START_DEPTH - 1;
     let start = (0, land.random.roll(rows.start, rows.end - 1));
@@ -489,7 +449,6 @@ fn winding_way(land: &mut Land<'_>) -> Vec<Square> {
         }
     });
     let hidden = way.iter().filter(|&&tile| land.is_on_street(tile)).count();
-    // A way with more than a third of its tiles under streets is not worth having.
     if 3 * hidden <= way.len() {
         way
     } else {
@@ -497,7 +456,6 @@ fn winding_way(land: &mut Land<'_>) -> Vec<Square> {
     }
 }
 
-/// Run a creek over the land, and say whether there was room for it.
 fn add_creek(land: &mut Land<'_>) -> bool {
     let way = winding_way(land);
     for &tile in &way {
@@ -508,7 +466,6 @@ fn add_creek(land: &mut Land<'_>) -> bool {
     !way.is_empty()
 }
 
-/// Run a stream that nobody can wade through, with places to cross it.
 fn add_stream(land: &mut Land<'_>) -> bool {
     let way = winding_way(land);
     let mut wet = BTreeSet::new();
@@ -518,7 +475,6 @@ fn add_stream(land: &mut Land<'_>) -> bool {
             wet.insert(tile);
         }
     }
-    // This is rolled even when there is no stream.
     let crossings = land.random.roll(2, 3);
     if way.is_empty() {
         return false;
@@ -534,7 +490,6 @@ fn add_stream(land: &mut Land<'_>) -> bool {
     true
 }
 
-/// Lower the bed of a creek, except where a road or a path crosses it on a culvert.
 fn dig_ditches(land: &mut Land<'_>) {
     for (x, y) in land.tiles() {
         if land.ground_at((x, y)) == CREEK {
@@ -543,7 +498,6 @@ fn dig_ditches(land: &mut Land<'_>) {
     }
 }
 
-/// Make sure a road crosses the map, and lead a path to it from every house.
 fn add_roads(land: &mut Land<'_>) {
     let (road, path) = (land.theme.road, land.theme.path);
     let (width, height) = (land.width(), land.height());
@@ -571,10 +525,6 @@ fn add_roads(land: &mut Land<'_>) {
     }
 }
 
-/// Lay a road or a path around the buildings. It winds unless the map has streets.
-///
-/// A way that winds rolls for its prices even when there is nowhere to start, such as for a place
-/// without a roof.
 fn lead_way(land: &mut Land<'_>, starts: &[Square], ends: &BTreeSet<Square>, surface: char) {
     let prices = if land.streets.is_empty() {
         land.roughness()
@@ -617,7 +567,6 @@ fn doorsteps(land: &Land<'_>, site: &Site<'_>) -> Vec<Square> {
     steps
 }
 
-/// Plant a field, with something such as a hedge or a stone wall around most of it.
 fn add_field(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let (wide, tall) = (land.random.roll(5, 9), land.random.roll(4, 7));
     let left = land.random.roll(0, land.width() - wide);
@@ -628,7 +577,6 @@ fn add_field(land: &mut Land<'_>) -> Result<(), GeneratorError> {
         right: left + wide - 1,
         bottom: top + tall - 1,
     };
-    // Which side gets a hedge is rolled column by column.
     let planted: BTreeSet<Square> = field
         .tiles()
         .filter(|&tile| land.is_free(tile) && land.ground_at(tile) == land.theme.ground)
@@ -651,7 +599,6 @@ fn add_field(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     Ok(())
 }
 
-/// Grow trees that stand closer together near the middle of the woods.
 fn add_woods(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let x = land.random.roll(1, land.width() - 2);
     let y = land.random.roll(3, land.height() - 4);
@@ -666,15 +613,12 @@ fn add_woods(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     Ok(())
 }
 
-/// Leave cars and other things on the streets, never next to something else, not even diagonally.
 fn park(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let theme = land.theme;
     if theme.parked.0.is_empty() {
         return Ok(());
     }
-    // A floor can be made of the same thing as the street.
     let indoors: BTreeSet<Square> = land.sites.iter().flat_map(Site::covered).collect();
-    // Without streets nothing is parked, but the shuffling is rolled all the same.
     let is_street = !land.streets.is_empty();
     for (x, y) in shuffled(land.random, land.tiles().collect()) {
         let has_room = is_street
@@ -700,7 +644,6 @@ fn park(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     Ok(())
 }
 
-/// Put something to hide behind wherever there is nothing nearby.
 fn scatter(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let theme = land.theme;
     let spacing = land.random.roll(theme.spacing.0, theme.spacing.1);
@@ -719,7 +662,6 @@ fn scatter(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     Ok(())
 }
 
-/// Somebody can hide behind a change in height by getting below it.
 fn has_cover_nearby(land: &Land<'_>, (x, y): Square, distance: i32) -> bool {
     let around = Area {
         left: x,
@@ -746,7 +688,6 @@ fn has_cover_nearby(land: &Land<'_>, (x, y): Square, distance: i32) -> bool {
     !is_even || marks.tiles().any(is_solid)
 }
 
-/// Fill tiles nobody can reach, such as a gap in the middle of a thicket.
 fn fill_pockets(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let is_open = |tile| {
         land.is_inside(tile)
@@ -814,7 +755,6 @@ pub fn problem_with(data: &Game, terrain: &Terrain) -> Result<Option<Problem>, G
         aliens,
     } = terrain;
     let grid = TerrainGrid::new(map, data.rules)?;
-    // The way between the middle units of both squads stands for the ways of all of them.
     let (Some(&start), Some(&end), SOLDIERS, ALIENS) = (
         soldiers.get(SOLDIERS / 2),
         aliens.get(ALIENS / 2),

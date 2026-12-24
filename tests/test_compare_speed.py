@@ -71,7 +71,6 @@ def test_larger_battles_keep_everything_else() -> None:
     crowded = more_units(small, 3)
     assert len(crowded.units) == 3 * len(small.units)
     assert replace(crowded, units=small.units) == small
-    # A battle refuses two units on the same tile, or with the same ID.
     for setup in (small, large, crowded):
         Battle(setup)
 

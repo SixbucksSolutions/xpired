@@ -21,28 +21,14 @@ use xpired_engine::recordings::{Recording, Step, read, write, write_event};
 use xpired_engine::scenario::new_battle;
 use xpired_engine::seed::Seed;
 
-/// A recording has one event on each line. One with only a setup is a battle that has yet to start.
 #[derive(Deserialize)]
 #[serde(tag = "ask", rename_all = "snake_case", deny_unknown_fields)]
 enum Question {
-    Map {
-        seed: Seed,
-    },
-    /// Start a battle and let bots play it to its end.
-    Play {
-        recording: String,
-    },
-    Replay {
-        recording: String,
-    },
-    /// Give the recorded orders again, and list after each one what can be done next.
-    Orders {
-        recording: String,
-    },
-    /// Read a saved battle, run it again and list what can be done next.
-    Load {
-        recording: String,
-    },
+    Map { seed: Seed },
+    Play { recording: String },
+    Replay { recording: String },
+    Orders { recording: String },
+    Load { recording: String },
 }
 
 #[derive(Serialize)]
@@ -52,7 +38,6 @@ enum Answer {
     Failed { error: String },
 }
 
-/// How many nanoseconds each kind of work took, every time it was done.
 type Times = BTreeMap<&'static str, Vec<u128>>;
 
 #[derive(Default)]
@@ -132,8 +117,6 @@ fn answer(line: &str) -> Result<Answer, Box<dyn Error>> {
     })
 }
 
-/// Put the reasons next to what came of the orders. The start of the battle, which comes first, has
-/// none.
 fn with_reasons(outcomes: Vec<Outcome>, reasons: Vec<String>) -> Vec<Step> {
     let reasons = iter::once(String::new()).chain(reasons);
     outcomes.into_iter().zip(reasons).collect()

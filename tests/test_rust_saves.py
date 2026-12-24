@@ -52,10 +52,6 @@ def with_more_floors(setup: BattleStarted) -> BattleStarted:
 
 
 def everybody_walks(setup: BattleStarted) -> Battle:
-    """Let everybody walk as far as they can with every action, which takes the longest to replay.
-
-    Both teams look around after every step, and nobody may die before the time is up.
-    """
     battle = Battle(setup)
     while not battle.ended:
         for unit in battle.living(battle.active):
@@ -94,7 +90,6 @@ def test_rust_loads_and_starts_the_longest_battles_in_time(
     load, again = (min(map(int, times)) / 1000 for times in zip(*tries, strict=True))
     assert load < LOAD_LIMIT_SECONDS
     assert again < LOAD_LIMIT_SECONDS
-    # A new battle also needs a map. This even plays it to its end.
     before = perf_counter()
     battles.run("play", setup.seed)
     assert perf_counter() - before < LOAD_LIMIT_SECONDS

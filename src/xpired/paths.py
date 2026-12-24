@@ -49,7 +49,6 @@ class Paths:
             if step > rules.highest_step:
                 return None
             return rules.vault_cost if step else rules.step_cost
-        # A low wall and a step in the ground on the same edge are too high together.
         return rules.vault_cost if barrier.crossable and not step else None
 
     def _extra(self, a: Position, b: Position) -> int:
@@ -80,11 +79,6 @@ class Paths:
         budget: int | None = None,
         avoid: frozenset[Position] = frozenset(),
     ) -> dict[Position, tuple[int, Position | None]]:
-        """Map each reachable tile to its cost and the tile before it on a cheapest path.
-
-        Of several such tiles before it, the one that is cheapest to get to counts, and then the
-        first position. No path costs more than the budget or enters a tile to avoid.
-        """
         found: dict[Position, tuple[int, Position | None]] = {start: (0, None)}
         queue = [(0, start)]
         while queue:

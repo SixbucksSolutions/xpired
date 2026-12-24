@@ -9,11 +9,9 @@ export interface Plan {
   readonly choices: UnitChoices;
   readonly throwing: boolean;
   readonly hover: Position | null;
-  /** What the grenade that is being aimed would do, once the sim engine has said so. */
   readonly blast: Blast | null;
 }
 
-/** Return how wide the mark for some cover is, in tiles. */
 function markWidth(rules: Rules, cover: number): number {
   if (cover === 0) {
     return 0;
@@ -24,7 +22,6 @@ function markWidth(rules: Rules, cover: number): number {
   return cover >= rules.high_cover ? 0.75 : 0.3;
 }
 
-/** Which way each side of a tile lies: north, east, south, west, as in the `cover` of a step. */
 const SIDES = [
   [0, -1],
   [1, 0],
@@ -32,7 +29,6 @@ const SIDES = [
   [-1, 0],
 ] as const;
 
-/** Units are drawn on top of this. */
 export function drawReach(context: CanvasRenderingContext2D, plan: Plan, level: number): void {
   const { choices, throwing } = plan;
   const tiles = throwing ? choices.throws : choices.steps.map(({ to }) => to);
@@ -50,10 +46,6 @@ function outlineTile(context: CanvasRenderingContext2D, [x, y]: Position, width 
   context.strokeRect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2);
 }
 
-/**
- * Return the rows of two tiles whose labels leave some marked tiles free. The labels are above
- * those, or below them at the top of the map. A label is written a row above its tile.
- */
 function rowsBeside(marked: readonly Position[]): readonly [first: number, second: number] {
   const rows = marked.map((tile) => tile[1]);
   const top = Math.min(...rows);
@@ -167,7 +159,6 @@ export function drawAim(
     if (shot === aimed) {
       drawPath(context, position, [target]);
     }
-    // Of two enemies one above the other, only one can be clicked on.
     if (shotAt(choices, state, [target[0], target[1], level]) === shot) {
       drawLabel(context, `${shot.chance}%`, target, shot === aimed ? COLORS.danger : COLORS.text);
     }

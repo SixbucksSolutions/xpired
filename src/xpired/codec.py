@@ -35,7 +35,6 @@ def encode(value: Any) -> Any:
 
 @cache
 def field_hints(cls: type) -> dict[str, Any]:
-    """Return the type of each stored field, leaving out class-level tags."""
     hints = typing.get_type_hints(cls)
     if dataclasses.is_dataclass(cls):
         return {field.name: hints[field.name] for field in dataclasses.fields(cls)}
@@ -52,7 +51,6 @@ def decode(hint: Any, value: Any) -> Any:
 
 @cache
 def _reader(hint: Any) -> Reader:
-    """Work out once how to read a type, because a recording repeats the same few types."""
     if isinstance(hint, typing.TypeAliasType):
         return _reader(hint.__value__)
     origin = typing.get_origin(hint)
@@ -137,7 +135,6 @@ def _dataclass_reader(cls: Any) -> Reader:
 
 
 def to_lines(events: Iterable[Event]) -> str:
-    """Letters outside of ASCII are not escaped, so that both sim engines write the same."""
 
     def line(event: Event) -> str:
         return json.dumps(encode(event), separators=(",", ":"), ensure_ascii=False) + "\n"
@@ -146,7 +143,6 @@ def to_lines(events: Iterable[Event]) -> str:
 
 
 def lines_of(text: str) -> list[str]:
-    # A name can hold marks where `splitlines` would split too.
     return text.removesuffix("\n").split("\n") if text else []
 
 
@@ -163,7 +159,6 @@ def from_lines(text: str) -> list[Event]:
 
 
 def _check_format(value: Any) -> None:
-    """Name another format before anything else, because its other fields can differ too."""
     fields = cast("dict[str, Any]", value) if isinstance(value, dict) else {}
     found = fields.get("format", FORMAT)
     if found != FORMAT:

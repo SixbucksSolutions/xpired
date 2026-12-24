@@ -15,7 +15,6 @@ use crate::to_map::{JOINT, LADDER, LEVEL};
 
 pub const CROPS: char = ',';
 pub const WATER: char = '~';
-/// In the ground of a place, a tile that keeps the ground of the land.
 const SAME: char = ' ';
 
 /// A rectangle of tiles. The right and bottom ones are still part of it.
@@ -199,7 +198,6 @@ impl<'data> Land<'data> {
             let is_edge = is_odd(column) != is_odd(row);
             let is_corner = !is_odd(column) && !is_odd(row);
             let is_thing = self.data.is_solid(mark) || mark == LADDER;
-            // Letters on corners are about the drawing, and so are most dots.
             if (is_edge && mark == JOINT) || (!is_corner && is_thing) {
                 self.marks
                     .set(2 * area.left + column, 2 * area.top + row, mark);
@@ -255,7 +253,6 @@ pub fn pick<'list, T>(
 #[must_use]
 pub fn shuffled<T>(random: &mut SeededRandom, items: Vec<T>) -> Vec<T> {
     let mut order = items;
-    // From the last place to the second, each gets one of the things that have no place yet.
     for last in (1..order.len()).rev() {
         let limit = i32::try_from(last).unwrap_or(i32::MAX);
         order.swap(last, usize::try_from(random.roll(0, limit)).unwrap_or(last));

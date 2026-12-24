@@ -13,7 +13,6 @@ pub struct Checksum {
     value: Value,
 }
 
-/// There is only one, so that every other one is refused.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 enum Algo {
     #[serde(rename = "sha2-256")]
@@ -34,7 +33,6 @@ impl TryFrom<String> for Value {
             *byte = u8::from_str_radix(digits, 16).unwrap_or_default();
         }
         let value = Self(bytes);
-        // Whatever was not read as it should be comes out differently here.
         if String::from(value) == text {
             Ok(value)
         } else {
@@ -92,7 +90,6 @@ impl Hasher {
 mod tests {
     use super::Checksum;
 
-    /// These come from `sha256sum`, which is SHA2-256 in spite of its name.
     #[test]
     fn checksums_are_those_of_other_programs() {
         let known = [

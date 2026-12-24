@@ -10,11 +10,9 @@ use crate::crash::catch;
 use crate::problem::{Problem, ProblemKind};
 use crate::save_file::{IntactSave, bad_order, bad_setup, json_line};
 
-/// What came of a battle so far, which the battle itself does not keep.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Progress {
     learned: BTreeMap<TeamId, Vec<Event>>,
-    /// Goes over every event, one in JSON on each line.
     hasher: Hasher,
     winner: Option<TeamId>,
 }
@@ -47,10 +45,6 @@ impl Progress {
     }
 }
 
-/// Run the battle of a save again, and return it as it was after some of its orders, or after all.
-///
-/// The whole save has to come out the same, also when only its first orders are wanted. Otherwise,
-/// the game would go on from a battle that nobody has played.
 pub(crate) fn replay(
     save: &IntactSave<'_>,
     orders: Option<usize>,

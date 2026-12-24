@@ -37,16 +37,13 @@ fn as_json(event: &Event) -> Value {
     serde_json::to_value(event).unwrap_or_default()
 }
 
-/// What somebody knows who hears all the news of a team, and nothing else.
 struct Listener {
     team: TeamId,
     own: BTreeSet<u32>,
-    /// Where everybody is that the team sees, itself included, and their hp.
     people: BTreeMap<u32, (Position, i32)>,
 }
 
 impl Listener {
-    /// Check that an event names nobody else, and learn from it.
     fn hear(&mut self, event: &Event) {
         let told = as_json(event);
         for role in ["unit", "target", "by"] {
@@ -82,7 +79,6 @@ impl Listener {
             Event::BattleStarted(_) | Event::UnitSpotted { .. } => {
                 unreachable!("Nobody is told this: {told}");
             }
-            // The names in these were checked above, and everybody may know the rest.
             Event::TurnStarted { .. }
             | Event::UnitRevealed { .. }
             | Event::ShotFired { .. }
@@ -144,7 +140,6 @@ fn the_news_of_a_team_is_exactly_what_it_sees() {
     assert!(unnamed.is_superset(&expected.into()), "{unnamed:?}");
 }
 
-/// Ask for everything that whoever commands the soldiers can find out without giving an order.
 fn ask_everything(battle: &Battle, places: &BTreeSet<Position>) -> Vec<String> {
     let view = battle.view(TeamId::Soldiers);
     let mut answers: Vec<String> = [CAREFUL, HUNTER]
@@ -166,8 +161,6 @@ fn ask_everything(battle: &Battle, places: &BTreeSet<Position>) -> Vec<String> {
                 target: id,
             },
         ];
-        // Not a shot at an enemy out of view, because that refusal tells its name, and whether
-        // it is alive.
         let enemies = view.enemies().iter();
         orders.extend(enemies.map(|enemy| Order::Shoot {
             unit: id,
@@ -199,7 +192,6 @@ fn ask_everything(battle: &Battle, places: &BTreeSet<Position>) -> Vec<String> {
                 .map(|order| format!("{:?}", battle.check(order))),
         );
     }
-    // The soldiers may not order an alien around, whether there is one or not.
     for unit in battle.setup().units.iter().map(|unit| unit.id) {
         if battle.team_of(unit) == Some(TeamId::Aliens) {
             let refusal = battle.check(&Order::Overwatch { unit });
@@ -210,11 +202,6 @@ fn ask_everything(battle: &Battle, places: &BTreeSet<Position>) -> Vec<String> {
     answers
 }
 
-/// Give the same orders in two battles where only something hidden differs, for as long as the
-/// soldiers get the same news. Until then, they must not find out by asking either.
-///
-/// In the first battle the aliens move, and in the second one they wait. Returns how many times the
-/// two were compared, and the first news that differ.
 fn compare(first: BattleSetup, second: BattleSetup) -> (usize, Option<Event>) {
     let places = first.units.iter().chain(&second.units);
     let places: BTreeSet<_> = places.map(|unit| unit.position).collect();
@@ -260,7 +247,6 @@ fn nobody_finds_out_by_asking_what_their_team_does_not_know() {
         let first = generated(seed);
         let mut second = first.clone();
         second.seed = Seed::from(seed + 1_000);
-        // One alien fewer. The others are all different, and all but one are somewhere else.
         second.units.pop();
         let aliens = second.units.iter_mut();
         let aliens = aliens.filter(|unit| unit.team == TeamId::Aliens);
@@ -311,7 +297,6 @@ fn nobody_finds_out_by_asking_who_is_behind_a_door_or_in_the_dark() {
             start.learned_by(TeamId::Soldiers).to_vec(),
         )
     };
-    // One holds the door, one stands where a grenade and a walk could go, and one is far away.
     let away = hidden(at(11, 6));
     assert_eq!(hidden(at(4, 1)), away);
     assert_eq!(hidden(at(2, 4)), away);
@@ -347,7 +332,6 @@ fn what_somebody_does_out_of_view_is_no_news_and_their_grenade_names_nobody() {
         news,
         [
             "turn_started null null",
-            // Their own order to end the turn
             "order_given null null",
             "turn_started null null",
             "grenade_exploded 0 null",

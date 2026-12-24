@@ -4,11 +4,8 @@ import { applyEvent, stateAfter } from "./state.ts";
 import type { LogLine } from "./words.ts";
 import { describe } from "./words.ts";
 
-/** A point worth pausing at, with everything that happens quietly after it. */
 export interface Moment {
-  /** How many events have happened by the end of this moment. */
   readonly count: number;
-  /** How long to stay here at normal speed, in milliseconds. */
   readonly duration: number;
 }
 
@@ -68,13 +65,11 @@ export function findMoments({ events }: Recording): readonly Moment[] {
   }
   moments.push({ count: events.length, duration });
   if (isAttack(events[moments.at(-2)?.count ?? 0])) {
-    // Nothing that takes time follows this attack, so add a moment to stop at after it.
     moments.push({ count: events.length, duration: 0 });
   }
   return moments;
 }
 
-/** Return the shot or explosion whose consequences are still playing out. */
 export function currentAttack(
   { events }: Recording,
   count: number,

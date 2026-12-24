@@ -37,7 +37,6 @@ use crate::problem::{Problem, ProblemKind};
 /// old save would be called damaged, or be blamed on a mistake in the game.
 pub const FORMAT: u32 = 16;
 
-/// The first two lines are much shorter than this. Whatever is longer is no save.
 const LONGEST_START: u64 = 4096;
 
 /// What the list of saves shows. It is there so that nobody has to play a battle again for a list.
@@ -79,7 +78,6 @@ impl Line<'_> {
     }
 }
 
-/// Write something as JSON on a line of its own. Its end is the same on every system.
 pub(crate) fn json_line<Value>(value: &Value) -> serde_json::Result<String>
 where
     Value: Serialize,
@@ -89,7 +87,6 @@ where
     Ok(line)
 }
 
-/// A save whose file is intact and has the right format. Nobody has looked at the battle in it yet.
 #[derive(Debug)]
 pub(crate) struct IntactSave<'text> {
     pub label: Label,
@@ -116,7 +113,6 @@ pub(crate) fn write(
     Ok(text)
 }
 
-/// Return the checksum of a setup, which is that of its whole line in a save.
 pub(crate) fn setup_checksum(setup: &BattleSetup) -> serde_json::Result<Checksum> {
     setup_line(setup).map(|line| Checksum::of(line.as_bytes()))
 }
@@ -142,10 +138,8 @@ pub(crate) fn check_file(bytes: &[u8]) -> Result<IntactSave<'_>, Problem> {
     }
 
     let mut lines: Vec<&str> = above.split('\n').collect();
-    // Every line has an end, so nothing comes after the last one.
     lines.pop();
     check_format(lines.first().copied().unwrap_or_default())?;
-    // JSON would accept this at the end of a line, even when the checksum is right.
     if above.contains('\r') {
         return Err(damaged("A line does not end with a single line feed."));
     }
@@ -185,9 +179,6 @@ impl IntactSave<'_> {
     }
 }
 
-/// Read only what the list of saves shows. Nobody has checked whether any of it is true.
-///
-/// A save of another format has a problem and may have a label too.
 pub(crate) fn read_start<File>(file: File) -> io::Result<(Option<Label>, Option<Problem>)>
 where
     File: BufRead,

@@ -10,7 +10,6 @@ export interface Turn {
   readonly state: BattleState;
   readonly choices: UnitChoices;
   readonly throwing: boolean;
-  /** Whether any unit can still act. */
   readonly unfinished: boolean;
 }
 
@@ -49,7 +48,6 @@ export function showEnd(bar: HTMLElement, ending: BattleEnded): void {
   showNote(bar, `${describeEnd(ending)}. Turn off Fog of war to see what you missed.`);
 }
 
-/** Return what a button for an order without a target does, or null if it is not allowed. */
 function simple(type: SimpleOrder, choices: UnitChoices, controls: Controls): (() => void) | null {
   const order = simpleOrder(choices, type);
   return (
@@ -60,10 +58,6 @@ function simple(type: SimpleOrder, choices: UnitChoices, controls: Controls): ((
   );
 }
 
-/**
- * Show the selected unit and a button for each order except a move, which needs a click on the map.
- * What the unit cannot do now is disabled, and shots it does not have are left out.
- */
 export function showOrders(bar: HTMLElement, turn: Turn, controls: Controls): void {
   const { state, choices, throwing, unfinished } = turn;
   const { unit, actions, ammo, grenades } = choices;
@@ -108,12 +102,10 @@ export function showOrders(bar: HTMLElement, turn: Turn, controls: Controls): vo
     );
   }
   const doors = choices.doors.map((door, index) =>
-    // The key uses the first door.
     doorButton(known(state.obstacles, door), index === 0 ? " (D)" : "", "", () => {
       controls.give({ type: "use_door", unit, door });
     }),
   );
-  // Without actions no door can be used, so there is nothing to explain.
   const held = choices.actions > 0 ? heldDoors(state, position, choices.doors) : [];
   const heldButtons = held.map((door) => doorButton(door, "", ", something is in its way", null));
   const end = button("End turn (E)", "", () => {

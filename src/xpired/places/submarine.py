@@ -4,8 +4,6 @@ from xpired.drawing import PAVEMENT, STREET, WATER
 from xpired.places.place import draw
 from xpired.places.theme import Theme
 
-# The boat is the open part in the middle of the water. A gangway at each end leads onto it, and the
-# only other way across is around the whole dock.
 SUBMARINE_DOCK = draw(
     "Submarine dock",
     """
@@ -31,8 +29,6 @@ SUBMARINE_DOCK = draw(
     yard=STREET,
 )
 
-# The wall in the middle of the water is the gate of a lock. The way across runs right beside it,
-# and the only other one is around the whole place.
 SEA_GATE = draw(
     "Sea gate",
     """
@@ -292,7 +288,6 @@ THEME = Theme(
         PILLAR_CAVE,
         FUEL_BAY,
         DRY_DOCK,
-        # A place that is in this list twice is more likely to be picked.
         CRANE_QUAY,
         SUBMARINE_DOCK,
         SUBMARINE_DOCK,
@@ -305,7 +300,6 @@ THEME = Theme(
     clutter="!!!!Ikrc%BBP",
     streets=True,
     parked="N",
-    # Rock pillars left standing, in groups.
     woods=(1, 4),
     trees="!!!!kr",
     more_places=(2, 4),

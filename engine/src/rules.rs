@@ -5,8 +5,6 @@ use serde::{Deserialize, Serialize};
 use crate::errors::{BadMapError, check};
 use crate::map_data::UNBREAKABLE;
 
-// These limits are far beyond any battle we want. They keep every sum in the sim engine inside its
-// type.
 pub(crate) const HIGHEST_COST: u32 = 1_000;
 pub(crate) const GREATEST_HEIGHT: i32 = 10_000;
 pub(crate) const HIGHEST_CHANCE: i32 = 1_000;

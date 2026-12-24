@@ -8,7 +8,6 @@ use std::panic::{UnwindSafe, catch_unwind};
 #[cfg(panic = "abort")]
 compile_error!("A panic of the sim engine has to be caught, so it must not end the program.");
 
-/// The sim engine made a mistake and stopped. This is what it said.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Crash(pub String);
 
@@ -20,8 +19,6 @@ impl fmt::Display for Crash {
 
 impl Error for Crash {}
 
-/// The compiler accepts only work that owns whatever it changes. After a panic, nobody can use
-/// something that is half changed, because it is gone.
 pub(crate) fn catch<Answer, Work>(work: Work) -> Result<Answer, Crash>
 where
     Work: FnOnce() -> Answer + UnwindSafe,

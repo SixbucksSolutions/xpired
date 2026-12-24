@@ -21,7 +21,6 @@ RIFLE = Weapon(
     tears=False,
 )
 
-# The best one up close.
 SHOTGUN = Weapon(
     name="Shotgun",
     aim=0,
@@ -37,8 +36,6 @@ SHOTGUN = Weapon(
     tears=False,
 )
 
-# Hits what only a teammate sees, twice as far away as a soldier can see. It takes both actions, so
-# nobody can move and fire in the same turn.
 SNIPER_RIFLE = Weapon(
     name="Sniper rifle",
     aim=10,
@@ -54,7 +51,6 @@ SNIPER_RIFLE = Weapon(
     tears=False,
 )
 
-# Even a miss destroys a crate, a hedge or a car that the target hides behind.
 AUTOCANNON = Weapon(
     name="Autocannon",
     aim=-15,

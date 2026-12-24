@@ -32,7 +32,6 @@ def rough_maps(draw: st.DrawFn) -> MapData:
         st.integers(0, max(at.level for at in places)),
         st.sampled_from([WEST_EDGE, NORTH_EDGE]),
     )
-    # A shot has to break glass at a corner only if there is some on both ways around it.
     many = (10, ["low", "high", "high", "glass", "window", "fence", "door", "open door"])
     least, kinds = draw(
         st.sampled_from([many, many, (30, ["glass"] * 6 + ["high", "high", "window", "fence"])])
@@ -62,7 +61,6 @@ def _on_edge(number: int, edge: Edge, kind: str, places: set[Position]) -> Obsta
         before = here._replace(
             x=edge.x - (edge.axis == WEST_EDGE), y=edge.y - (edge.axis == NORTH_EDGE)
         )
-        # A door needs a tile beside it to swing into. Without one, this is a wall.
         for space in (here, before):
             if space in places:
                 closed = door(number, edge, is_open=kind == "open door")
@@ -75,9 +73,7 @@ def _on_edge(number: int, edge: Edge, kind: str, places: set[Position]) -> Obsta
 
 @st.composite
 def _lands(draw: st.DrawFn) -> list[Tile]:
-    """Make up to four levels, each above the one below it. A slope can reach up through one."""
     size = range(SIZE)
-    # On steep ground, hardly any wall is ever in the way of a line.
     steep = [0, 0, 0, 0, 2, 4, 8, -4, 1, 11]
     grounds = st.sampled_from(draw(st.sampled_from([steep, [0] * 9 + [2, 3, 4, -4], [0]])))
     under = [[draw(grounds) for _ in size] for _ in size]

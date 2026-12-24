@@ -74,9 +74,7 @@ type RareFight = tuple[str, BattleStarted, Sequence[Order | Refused]]
 
 SEED = 1
 
-# Every shot hits, also on overwatch.
 SURE = replace(RULES, lowest_chance=100, highest_chance=100)
-# The chance of a shot can be 0.
 UNSURE = replace(RULES, lowest_chance=0)
 WEAK = Grenade(name="popper", reach=9, blast=2, damage=1, wall_blast=1, wall_damage=1)
 
@@ -127,7 +125,6 @@ def _doors() -> Iterator[RareFight]:
         several,
         [Overwatch(3), Overwatch(2), Overwatch(1), EndTurn(), Move(9, (EAST, ground(6, 5)))],
     )
-    # The door that opens first is the one with the lower ID, and then somebody holds the other.
     double = divided(swings_into=EAST)
     extra = replace(door(98, Edge(5, 5, 0, WEST_EDGE)), swings_into=WEST)
     double = replace(double, obstacles=(*double.obstacles, extra))
@@ -159,7 +156,6 @@ def _collapses() -> Iterator[RareFight]:
         alien(ground(10, 9), 14, hp=3),
         alien(roof(8, 9), 15, hp=2),
     )
-    # Which tiles of the upper floors are holes is up to the dice.
     needed = {each.position for each in crowd}
     towers = (with_floors(village(4, 9), seed=seed) for seed in range(100))
     tall = next(each for each in towers if needed <= {tile.position for tile in each.tiles})
@@ -226,8 +222,6 @@ def _collapses() -> Iterator[RareFight]:
 
 
 def _landings() -> Iterator[RareFight]:
-    # Only the top floor falls. Its people stay on the floor below it, however far the free tile is,
-    # and do not drop to the ground right under them.
     terrace = tuple(Position(x, y, 1) for x in (6, 7, 8) for y in (4, 5))
     data = field(wall(1, Edge(6, 5, 0, WEST_EDGE), HIGH), roof=terrace)
     top = Tile(7, 5, 2, ROOF, 2 * STOREY)
@@ -245,7 +239,6 @@ def _landings() -> Iterator[RareFight]:
         _setup(data, THROWER, alien(top.position, hp=9), alien(roof(7, 5), 8, hp=9)),
         [ThrowGrenade(1, ground(5, 5)), EndTurn(), EndTurn()],
     )
-    # Nobody sees that the one on the roof cannot land right below, because somebody is there.
     yield (
         "somebody falls out of sight onto a tile that is taken",
         _setup(
@@ -276,7 +269,6 @@ def _cover() -> Iterator[RareFight]:
     rifleman = unit(2, "soldiers", ground(1, 6), aim=0)
     gunner = replace(unit(1, "soldiers", ground(1, 5), AUTOCANNON), aim=0)
     for name, obstacle in kinds.items():
-        # A shot that misses almost always hits this cover.
         setup = _setup(field(replace(obstacle, cover=99)), gunner, rifleman, target, rules=UNSURE)
         yield (
             f"cover behind {name}",
@@ -287,27 +279,22 @@ def _cover() -> Iterator[RareFight]:
         thin = field(replace(kinds[name], cover=10))
         poor = _setup(thin, gunner, rifleman, target, rules=SURE)
         yield f"poor cover behind {name}", poor, [Shoot(1, 9), Shoot(2, 9)]
-    # The first roll is exactly the last one that hits the cover.
     exact = replace(crate(1, 5, 5, LOW, hp=9), cover=Dice(SEED, "battle").roll(1, 100))
     yield (
         "a shot that just hits the cover",
         _setup(field(exact), gunner, target, rules=UNSURE),
         [Shoot(1, 9)],
     )
-    # Two crates protect equally well, and the one in the north comes first.
     corner = field(crate(2, 6, 4, LOW, hp=30), crate(1, 7, 5, LOW, hp=30))
     northeast = replace(gunner, position=ground(10, 1))
-    # What stands on a tile comes before a wall on the edge, whatever their IDs are.
     both = field(wall(1, beside, LOW, hp=30), crate(2, 5, 5, LOW, hp=30))
     yield "a crate before a wall", _setup(both, gunner, target), [Shoot(1, 9)]
     yield "two equal crates", _setup(corner, northeast, target), [Shoot(1, 9)]
-    # A step in the ground protects as well as the bars on top of it, and it comes first.
     bars = field(wall(1, Edge(6, 5, 0, WEST_EDGE), 0, hp=30))
     ledge = with_tiles(bars, lambda tile: tile._replace(height=4 if tile.x > 5 else 0))
     above = replace(gunner, position=ground(9, 5))
     below = alien(ground(5, 5), hp=30)
     yield "bars on a ledge", _setup(ledge, above, below), [Shoot(1, 9)]
-    # The shot shatters the glass before it could damage it as cover.
     glass = replace(pane(1, beside), cover=40)
     yield "cover that shatters", _setup(field(glass), gunner, target), [Shoot(1, 9)]
     blank = " " * 11
@@ -320,7 +307,6 @@ def _cover() -> Iterator[RareFight]:
 
 
 def _glass() -> Iterator[RareFight]:
-    # Both ways around the corner in the middle of the line have to be looked at.
     first, second = Edge(5, 4, 0, WEST_EDGE), Edge(5, 5, 0, NORTH_EDGE)
     third, fourth = Edge(4, 5, 0, NORTH_EDGE), Edge(5, 5, 0, WEST_EDGE)
     ceiling = tuple(Position(x, y, 1) for x in range(12) for y in range(12))
@@ -344,7 +330,6 @@ def _glass() -> Iterator[RareFight]:
         )
         yield f"a shot at a corner with {name}", setup, [Shoot(1, 9), Shoot(2, 8)]
         yield f"a throw at a corner with {name}", setup, [ThrowGrenade(1, ground(6, 6))]
-    # Glass above glass: only the pane that the line goes through breaks.
     decks = tuple(Position(x, y, 1) for x in (2, 3, 7, 8) for y in (4, 5))
     stacked = field(
         pane(3, Edge(3, 5, 0, WEST_EDGE)),
@@ -357,7 +342,6 @@ def _glass() -> Iterator[RareFight]:
         _setup(stacked, soldier(roof(2, 5)), alien(roof(8, 5), hp=30), alien(ground(8, 5), 8)),
         [Shoot(1, 9), EndTurn(), ThrowGrenade(9, roof(2, 5))],
     )
-    # High above the wall between the two, a pane stands on a floor that nothing else is near.
     over = field(
         *(wall(y + 10, Edge(5, y, 0, WEST_EDGE), HIGH) for y in range(12)),
         pane(1, Edge(5, 5, 2, WEST_EDGE)),
@@ -368,8 +352,6 @@ def _glass() -> Iterator[RareFight]:
         _setup(over, soldier(ground(2, 5)), soldier(ground(9, 11), 2), alien(ground(8, 5))),
         [ThrowGrenade(1, ground(8, 5))],
     )
-    # Straight ahead there is glass. A pillar and a ceiling leave one other way, which is to lean
-    # out to the north.
     glass = [pane(y + 1, Edge(4, y, 0, WEST_EDGE)) for y in range(5, 12)]
     pillar = (crate(30, 3, 6, HIGH), wall(31, Edge(3, 5, 0, WEST_EDGE), HIGH))
     yield (
@@ -380,7 +362,6 @@ def _glass() -> Iterator[RareFight]:
 
 
 def _glass_heights() -> Iterator[RareFight]:
-    """Let a shot pass exactly at the lower and the upper end of a glass wall."""
     glass = pane(1, Edge(5, 5, 0, WEST_EDGE))
     units = soldier(ground(2, 5)), alien(ground(8, 5), hp=30)
     eyes = RULES.eye_height
@@ -401,7 +382,6 @@ def _explosions() -> Iterator[RareFight]:
         _setup(field(), soldier(here, hp=3), alien(ground(6, 5), hp=2)),
         [ThrowGrenade(1, here)],
     )
-    # The list of obstacles is not in the order of their IDs, which is the order of the damage.
     row = [crate(number, x, 4, LOW, hp=hp) for number, x, hp in ((8, 4, 1), (3, 5, 9), (5, 6, 8))]
     log = replace(crate(2, 4, 7, LOW, hp=1), tiles=(ground(4, 7), ground(5, 7), ground(6, 7)))
     walls = [
@@ -455,7 +435,6 @@ def _land() -> Iterator[RareFight]:
         [Shoot(1, 9)],
     )
 
-    # The target is exactly as far away as the weapon reaches.
     just = replace(sniper, weapon=replace(SNIPER_RIFLE, reach=10))
     yield (
         "a target at the end of the reach",
@@ -465,7 +444,6 @@ def _land() -> Iterator[RareFight]:
 
 
 def _turns() -> Iterator[RareFight]:
-    # Without ammunition and with too few actions, the sim engine names the actions.
     single = replace(soldier(ground(2, 5), hp=30), weapon=replace(SNIPER_RIFLE, clip=1))
     yield (
         "several reasons to refuse",
@@ -486,7 +464,6 @@ def _turns() -> Iterator[RareFight]:
         _setup(field(), soldier(ground(0, 0)), alien(ground(11, 11)), max_turns=2),
         [EndTurn()] * 4,
     )
-    # The alien goes behind a wall, and later nobody is where it was last seen.
     behind = _setup(
         field(*CORNER),
         replace(soldier(ground(5, 7), hp=30), sight=4),
@@ -509,7 +486,6 @@ def _turns() -> Iterator[RareFight]:
 
 
 def _bots_at_doors() -> Iterator[RareFight]:
-    """Bring bots to doors that somebody unseen holds. They are asked before every order."""
     near, far = soldier(WEST, hp=9), soldier(ground(1, 5), 3, hp=9)
     find_out = [UseDoor(1, DOOR), EndTurn(), EndTurn()]
     yield "bots at a held door", _setup(divided(), near, alien(EAST, hp=9)), find_out
@@ -525,17 +501,13 @@ def _bots_at_doors() -> Iterator[RareFight]:
         _setup(crated, near, alien(FAR_EAST, hp=9)),
         [Refused(UseDoor(1, DOOR))],
     )
-    # Only somebody on the other side sees an enemy, and the way there leads through the door.
     scout = replace(soldier(ground(9, 0), 2, hp=9), sight=3, aim=10)
     prey = replace(alien(ground(11, 1), 8, hp=9), aim=10)
     yield (
         "a better tile behind a held door",
         _setup(divided(), near, scout, alien(EAST, hp=9), prey, max_turns=20),
-        # In the end, the bots have waited so long that they try the door.
         [*find_out, *[EndTurn()] * 30],
     )
-    # The wall has a low end now. A shot over it from this side is best for a careful bot, while the
-    # best tile for a hunter is still behind the door.
     low_end = replace(wall(1, Edge(5, 0, 0, WEST_EDGE), LOW), crossable=False)
     with_low_end = replace(
         room, obstacles=tuple(low_end if each.id == 1 else each for each in room.obstacles)
@@ -545,7 +517,6 @@ def _bots_at_doors() -> Iterator[RareFight]:
         _setup(with_low_end, near, scout, alien(EAST, hp=9), prey),
         find_out,
     )
-    # Nobody can get into the corner where the alien is, and everything else is in view.
     corner = (Edge(1, 0, 0, WEST_EDGE), Edge(0, 1, 0, NORTH_EDGE))
     closed = field(*(wall(number, edge, HIGH) for number, edge in enumerate(corner, start=1)))
     yield (
@@ -580,7 +551,6 @@ def _bots_in_a_falling_building() -> Iterator[RareFight]:
             EndTurn(),
         ],
     )
-    # The door is open, so it does not matter that somebody stood in its way.
     open_hut = replace(
         hut,
         obstacles=tuple(
@@ -603,7 +573,6 @@ def _bots_in_a_falling_building() -> Iterator[RareFight]:
             EndTurn(),
         ],
     )
-    # The first place where this alien looks for the enemy is in the building.
     yield (
         "a search in a building that will collapse",
         _setup(village(4), THROWER, replace(alien(ground(8, 9), hp=9), sight=2)),
@@ -620,7 +589,6 @@ def _bots_in_a_falling_building() -> Iterator[RareFight]:
 def _bots_in_the_open() -> Iterator[RareFight]:
     yield from _bots_at_a_limit()
     yield from _bots_that_search()
-    # Nobody has a good shot for so long that the bots move closer. Two enemies are equally near.
     crowd = (
         replace(each, aim=1, grenades=())
         for each in (soldier(ground(5, 0)), alien(ground(8, 8), 8), alien(ground(2, 8)))
@@ -646,7 +614,6 @@ def _bots_in_the_open() -> Iterator[RareFight]:
 
 
 def _bots_at_a_limit() -> Iterator[RareFight]:
-    """Give somebody a chance to hit that is at a limit of the bots, and one on its other side."""
     here, there = ground(2, 5), ground(8, 5)
     usual = shot_odds(BattleMap(field()), soldier(here), here, there).chance
     for chance in (44, 45):
@@ -656,7 +623,6 @@ def _bots_at_a_limit() -> Iterator[RareFight]:
             _setup(field(), replace(gunner, aim=gunner.aim + chance - usual), alien(there, hp=30)),
             [],
         )
-    # The sniper could hide behind a wall instead of firing.
     shelter = field(*(wall(y, Edge(3, y, 0, WEST_EDGE), HIGH) for y in (6, 7, 8)))
     sniper = replace(soldier(here), weapon=SNIPER_RIFLE, grenades=())
     usual = shot_odds(BattleMap(shelter), sniper, here, there).chance
@@ -673,14 +639,12 @@ def _bots_at_a_limit() -> Iterator[RareFight]:
 
 
 def _bots_that_search() -> Iterator[RareFight]:
-    # Two enemies that are out of view now are equally far away.
     blind = (replace(alien(ground(x, 6), number), sight=1) for x, number in ((8, 8), (2, 9)))
     yield (
         "two last known positions at the same distance",
         _setup(field(), replace(soldier(ground(5, 4), hp=9), sight=4), *blind),
         [Move(1, tuple(ground(5, y) for y in (3, 2, 1, 0))), EndTurn(), EndTurn()],
     )
-    # The squad sees the first places that a bot searches, so it goes on to the next one.
     for name, places in (
         ("the middle", ((7, 4), (1, 8))),
         ("the third corner", ((6, 7), (6, 6), (3, 3), (8, 3))),
@@ -690,7 +654,6 @@ def _bots_that_search() -> Iterator[RareFight]:
             for number, (x, y) in enumerate(places, start=1)
         ]
         yield f"a search that starts at {name}", _setup(field(), *squad, alien(ground(0, 0))), []
-    # Nobody ever finds the alien on the roof, so the bot looks everywhere.
     hidden = Position(1, 9, 1)
     in_the_way = [
         crate(number, x, y, LOW)
@@ -706,7 +669,6 @@ def _bots_that_search() -> Iterator[RareFight]:
         ),
         [],
     )
-    # Nobody can stand on the ground, so there is no place to search.
     roofs = tuple(Position(x, y, 1) for x in (2, 3, 4, 8, 9) for y in (4, 5))
     flood = with_tiles(
         field(roof=roofs), lambda tile: tile if tile.level else tile._replace(terrain=WATER)

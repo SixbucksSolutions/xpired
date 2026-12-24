@@ -12,7 +12,6 @@ use crate::helpers::{a_crate, at, door, edge, field, floor, grid, pane, raise, u
 
 const DIAGONALS: [(i32, i32); 4] = [(1, -1), (1, 1), (-1, 1), (-1, -1)];
 
-/// Return what a step costs, which has to be the same in both directions.
 fn cost(map: &MapData, start: Position, end: Position) -> Option<u32> {
     let ground = grid(map);
     let step = |a, b| {
@@ -42,7 +41,6 @@ fn with_ladder(a: Position, b: Position, mut map: MapData) -> MapData {
     map
 }
 
-/// Lay out one row of tiles that rise toward the east, each with its height and its rise.
 fn slopes(tiles: &[(i32, i32)]) -> MapData {
     let mut map = field(4, 1, vec![]);
     let places = (0..).zip(tiles);
@@ -110,7 +108,6 @@ fn a_slope_leads_up_to_what_is_too_high_to_climb() {
     for x in 0..3 {
         assert_eq!(cost(&hill, at(x, 0), at(x + 1, 0)), Some(2));
     }
-    // Only the two sides that meet count. Here the top of a slope meets the ground.
     let ramp = slopes(&[(0, 0), (0, 4), (0, 0)]);
     assert_eq!(cost(&ramp, at(1, 0), at(2, 0)), Some(3));
     let steep = slopes(&[(0, 0), (0, 8), (0, 0)]);
@@ -150,7 +147,6 @@ fn nobody_walks_into_water_or_an_obstacle_or_off_a_floor() {
     assert_eq!(neighbors(&grid(&pond), at(0, 0)), []);
     let crates = field(2, 1, vec![a_crate(1, at(1, 0), LOW)]);
     assert_eq!(neighbors(&grid(&crates), at(0, 0)), []);
-    // This roof is as high as the ground beside it, and still on another level.
     let mut roof = field(2, 1, vec![]);
     roof.tiles.push(floor(upstairs(0, 0, 1), 0));
     assert_eq!(neighbors(&grid(&roof), upstairs(0, 0, 1)), []);
@@ -166,7 +162,6 @@ fn a_ladder_leads_up_a_cliff_and_only_to_a_tile_that_is_free() {
     assert_eq!(neighbors(&grid(&blocked), at(0, 0)), []);
 }
 
-/// List the tiles around the corner of a diagonal step from (1, 1), in a circle.
 fn around_the_corner(dx: i32, dy: i32) -> [Position; 4] {
     [at(1, 1), at(1 + dx, 1), at(1 + dx, 1 + dy), at(1, 1 + dy)]
 }
@@ -195,8 +190,6 @@ fn a_diagonal_step_needs_both_tiles_beside_it_and_all_four_edges() {
             let pond = made_of('~', &[tile], field(3, 3, vec![]));
             assert_eq!(step(&pond), None);
         }
-        // Around the corner, each tile is at most 1 higher than the last one. So only the edge
-        // between the last one and the first one can be too high.
         for first in 0..4 {
             let spiral = |heights: [i32; 4]| {
                 let place = |tile| circle.iter().position(|&each| each == tile);
@@ -225,12 +218,9 @@ fn of_equally_cheap_paths_the_cheapest_tile_before_counts_and_then_the_first_one
             previous,
         })
     };
-    // There is a way around the pond on each side, and both tiles before the last one cost 6.
     let pond = made_of('~', &[at(1, 1)], field(3, 3, vec![]));
     let around = stop_at(&pond, at(0, 0), at(2, 2));
     assert_eq!(around, expect(at(2, 2), 8, at(1, 2)));
-    // A straight step and a diagonal one cost 5 in any order. The tile after the straight one is
-    // cheaper to get to. So it counts, although the other one comes first by position.
     let open = stop_at(&field(3, 3, vec![]), at(2, 1), at(0, 0));
     assert_eq!(open, expect(at(0, 0), 5, at(1, 1)));
 }
@@ -239,7 +229,6 @@ fn rough(seed: u32) -> MapData {
     let mut random = SeededRandom::new(Seed::from(seed), Purpose::Map);
     let mut map = field(7, 7, vec![]);
     for tile in &mut map.tiles {
-        // Half of the ground is level, and the rest is 2, 3, 4 or 8 high.
         tile.height = match random.roll(0, 7) {
             0..=3 => 0,
             4 => 2,
@@ -276,8 +265,6 @@ fn every_path_is_the_cheapest_one_there_is() {
         let ground = grid(&rough(seed));
         for start in ground.spots().iter().map(Spot::position) {
             let stops = reach(&ground, start, None, &[]);
-            // Every way to a tile is one step from another tile. So the search is right if its
-            // answer for each tile fits the answers for the tiles around it.
             let mut ways: BTreeMap<Position, Vec<(u32, u32, Position)>> = BTreeMap::new();
             for stop in &stops {
                 for (tile, step) in neighbors(&ground, stop.tile) {

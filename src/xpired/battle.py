@@ -69,7 +69,6 @@ class Unit:
     position: Position
     hp: int
     ammo: int
-    # A throw uses the first one.
     grenades: tuple[Grenade, ...]
     actions: int = 0
     overwatch: bool = False
@@ -93,12 +92,6 @@ class Unit:
 
 @dataclass(frozen=True, slots=True)
 class ShotOdds:
-    """The line a shot takes, and what that means for it.
-
-    `cover_owner` is the ID of the obstacle that gives the cover. It is None for the ground, and
-    when there is no cover.
-    """
-
     start: Position
     end: Position
     chance: int
@@ -108,7 +101,6 @@ class ShotOdds:
 
 
 def has_shot(battle_map: BattleMap, shooter: UnitSetup, start: Position, target: Position) -> bool:
-    """Say whether a unit on one tile could hit another, if its side sees the target."""
     if target in battle_map.sight.visible_from(start, shooter.sight):
         return True
     in_reach = distance_squared(start, target) <= shooter.weapon.reach**2
@@ -123,11 +115,6 @@ def shot_odds(
     *,
     reaction: bool = False,
 ) -> ShotOdds:
-    """Work out the chance to hit between two tiles, ignoring whether the shooter can see.
-
-    Of all open lines, the shooter takes the first one that leaves the target the least cover. If no
-    line is open, the one between the two tiles counts.
-    """
     lines = battle_map.sight.sight_lines(start, target) or ((start, target),)
     covers = [battle_map.cover(target, line[0]) for line in lines]
     best = min(range(len(lines)), key=lambda index: covers[index][0])
@@ -143,7 +130,6 @@ def shot_odds(
     if reaction:
         chance = chance * rules.reaction_percent // 100
     chance = max(rules.lowest_chance, min(rules.highest_chance, chance))
-    # Poor cover, such as a wire fence, does not keep anybody from being flanked.
     return ShotOdds(*lines[best], chance, cover, owner, flanked=cover < rules.low_cover)
 
 
@@ -152,11 +138,6 @@ def can_throw(battle_map: BattleMap, start: Position, at: Position) -> bool:
 
 
 def glass_in_the_way(battle_map: BattleMap, start: Position, at: Position) -> tuple[int, ...]:
-    """Return the IDs of what a grenade shatters on its way.
-
-    It takes the first way without any glass, or the first one of all. The lines of sight come
-    first, in their own order, and then the arc.
-    """
     sight = battle_map.sight
     ways = [sight.shattered_by(*line) for line in sight.sight_lines(start, at)]
     if sight.clear_arc(start, at):
@@ -165,12 +146,10 @@ def glass_in_the_way(battle_map: BattleMap, start: Position, at: Position) -> tu
 
 
 def critical_chance(rules: Rules, shooter: UnitSetup, odds: ShotOdds) -> int:
-    """Return the chance that a hit is critical. Shots on overwatch never are."""
     return shooter.weapon.critical + (rules.flank_critical_bonus if odds.flanked else 0)
 
 
 def _tiles_in_reach(battle_map: BattleMap, center: Position, limit: int) -> set[Position]:
-    # A blast can be far larger than the map.
     reach = min(isqrt(limit), max(battle_map.width, battle_map.height))
     tiles = battle_map.tiles
     height, reach_up = tiles[center].middle, battle_map.rules.blast_height
@@ -186,10 +165,6 @@ def _tiles_in_reach(battle_map: BattleMap, center: Position, limit: int) -> set[
 
 
 def blast_tiles(battle_map: BattleMap, center: Position, limit: int) -> set[Position]:
-    """List the tiles where an explosion hurts people.
-
-    Nobody leans for this, and a ladder does not help.
-    """
     return {
         tile
         for tile in _tiles_in_reach(battle_map, center, limit)
@@ -198,7 +173,6 @@ def blast_tiles(battle_map: BattleMap, center: Position, limit: int) -> set[Posi
 
 
 def obstacles_in_blast(battle_map: BattleMap, center: Position, grenade: Grenade) -> list[int]:
-    """List the IDs of the obstacles that an explosion damages, from the lowest to the highest."""
     tiles = {
         tile
         for tile in _tiles_in_reach(battle_map, center, grenade.wall_blast)
@@ -223,7 +197,6 @@ def obstacles_in_blast(battle_map: BattleMap, center: Position, grenade: Grenade
 def hurt_by(
     battle_map: BattleMap, center: Position, grenade: Grenade, people: Collection[Position]
 ) -> set[Position]:
-    """Return which of these people a grenade would hurt, after it has broken what it can."""
     near = _tiles_in_reach(battle_map, center, grenade.blast).intersection(people)
     hurt = near & blast_tiles(battle_map, center, grenade.blast)
     broken = [
@@ -237,11 +210,6 @@ def hurt_by(
 
 
 def landing(battle_map: BattleMap, start: Position, taken: frozenset[Position]) -> Position:
-    """Return where somebody lands who falls.
-
-    That is the nearest free tile on the level of the next surface below, or else on a lower level.
-    Of equally near ones, the first position counts.
-    """
     levels = range(start.level)
     below = [level for level in levels if start._replace(level=level) in battle_map.tiles]
     free = (
@@ -268,15 +236,11 @@ class Battle:
         self.active: Side = SIDES[0]
         self.ended: BattleEnded | None = None
         self.events: list[Event] = []
-        # The same events, as far as each side learns of them.
         self.known: dict[Side, list[Event]] = {side: [] for side in SIDES}
         self.sight: dict[Side, frozenset[Position]] = {side: frozenset() for side in SIDES}
         self.spotted: dict[Side, set[int]] = {side: set() for side in SIDES}
-        # Where each side last knew of an enemy, also of those it sees now.
         self.last_known: dict[Side, dict[int, Position]] = {side: {} for side in SIDES}
-        # How many events there were when a side last lost sight of a tile.
         self.last_seen: dict[Side, dict[Position, int]] = {side: {} for side in SIDES}
-        # The buildings that are about to collapse, each with the unit that caused it.
         self.collapsing: dict[int, Unit] = {}
         self._dice = Dice(seed_from_text(setup.seed), "battle")
         self._record(setup)
@@ -295,7 +259,6 @@ class Battle:
                 raise ValueError(f"{unit.setup.name} cannot stand at {tuple(unit.position)}.")
         if {unit.side for unit in self.units.values()} != set(SIDES):
             raise ValueError("Both sides need at least one unit.")
-        # The ground never loses any room, so there will always be a tile left to land on.
         room = sum(tile.level == 0 and self.map.standable(tile) for tile in self.map.floors)
         if self.map.structures and room < len(self.units):
             raise ValueError("The ground needs room for everybody, in case a building falls.")
@@ -312,16 +275,13 @@ class Battle:
         )
 
     def occupied(self, side: Side) -> frozenset[Position]:
-        """Return the tiles where a side knows somebody is standing."""
         tiles = {unit.position for unit in self.living(side)}
         return frozenset(tiles | {self.units[enemy].position for enemy in self.spotted[side]})
 
     def can_use_door(self, unit: Unit, door: int) -> bool:
-        """Say whether a unit's side knows of nothing in the way of a door beside the unit."""
         return self.map.can_swing(door, self.occupied(unit.side) - {unit.position})
 
     def unsafe(self) -> frozenset[Position]:
-        """Return the tiles of every building that is about to collapse. Both sides know them."""
         buildings = (self.map.structures[number] for number in self.collapsing)
         return frozenset(tile for building in buildings for tile in building.tiles)
 
@@ -416,7 +376,6 @@ class Battle:
             raise IllegalOrderError("That tile is too far to throw to.")
         if at not in self.sight[unit.side]:
             raise IllegalOrderError("Nobody on this side can see that tile.")
-        # Both sides know the map, so this tells nobody anything new.
         if not can_throw(self.map, unit.position, at):
             raise IllegalOrderError("Something solid is in the way of a throw to that tile.")
 
@@ -425,7 +384,6 @@ class Battle:
             raise IllegalOrderError("A move needs at least one step.")
         total = 0
         tile = unit.position
-        # Only units this side knows about count here. An unseen one stops the move instead.
         occupied = self.occupied(unit.side)
         for step in path:
             cost = self.map.paths.step_cost(tile, step)
@@ -453,7 +411,6 @@ class Battle:
             unit.position = step
             enemy = other_side(unit.side)
             if unit.id in self.spotted[enemy]:
-                # Whoever watches this step knows where it leads, even if that is out of sight.
                 self.last_known[enemy][unit.id] = step
             self._record(UnitMoved(unit.id, step))
             self._refresh_sight()
@@ -461,10 +418,6 @@ class Battle:
                 return
 
     def _survives_overwatch(self, unit: Unit) -> bool:
-        """Let every enemy on overwatch who has a shot at a unit fire, until it is dead.
-
-        Say whether the unit is still alive and the battle goes on.
-        """
         for watcher in self.living(other_side(unit.side)):
             if watcher.overwatch and self.can_target(watcher, unit):
                 watcher.overwatch = False
@@ -474,7 +427,6 @@ class Battle:
         return True
 
     def _use_door(self, unit: Unit, door: int) -> bool:
-        """Open or close a door, and say whether it could move."""
         others = [u for u in self.units.values() if u.alive and u is not unit]
         if self.map.can_swing(door, [other.position for other in others]):
             self._record(DoorUsed(unit.id, door, self.map.use_door(door)))
@@ -527,7 +479,6 @@ class Battle:
         self._after_losses()
 
     def _shatter(self, obstacles: tuple[int, ...], by: Unit) -> None:
-        """Break all glass that a shot or a grenade went through, whatever it could still take."""
         enough = max((self.map.obstacle_hp[obstacle] for obstacle in obstacles), default=0)
         self._damage_obstacles(obstacles, enough, UNBREAKABLE, by)
 
@@ -541,7 +492,6 @@ class Battle:
         unit.actions = 0
         grenade, unit.grenades = unit.grenades[0], unit.grenades[1:]
         self._shatter(glass_in_the_way(self.map, unit.position, at), unit)
-        # Break things first, because only what is still there after that protects anybody.
         obstacles = obstacles_in_blast(self.map, at, grenade)
         damage = self._damage(obstacles, grenade.wall_damage, EXPLOSIONS)
         blast = blast_tiles(self.map, at, grenade.blast) & self.map.floors
@@ -579,7 +529,6 @@ class Battle:
                 self._record(BuildingWeakened(number, other_side(by.side)))
 
     def _collapse_buildings(self) -> None:
-        """Bring down what the other side broke, now that the active side had a turn to get out."""
         falling = [n for n, by in sorted(self.collapsing.items()) if by.side != self.active]
         for number in falling:
             self._collapse(number, self.collapsing.pop(number))
@@ -600,7 +549,6 @@ class Battle:
             (unit, self.map.tiles[unit.position].middle) for unit in inside if unit.position.level
         ]
         self._record(BuildingCollapsed(number, self.map.collapse(number)))
-        # Both sides know that whoever they last saw up there is not up there any more.
         for known in self.last_known.values():
             for enemy, tile in known.items():
                 if tile not in self.map.tiles:
@@ -611,10 +559,6 @@ class Battle:
                 self._hurt(unit, self.setup.rules.collapse_damage, by)
 
     def _fall(self, falling: list[tuple[Unit, int]], by: Unit) -> None:
-        """Drop units whose tiles are gone, each from a height, to the surface below.
-
-        They all land before anybody looks around, because nobody can see from a tile that is gone.
-        """
         rules = self.setup.rules
         taken = {unit.position for unit in self.units.values() if unit.alive}
         for unit, _ in falling:

@@ -29,7 +29,6 @@ export class Playback {
     return this.#index === this.last;
   }
 
-  /** How many events have happened by now. */
   get count(): number {
     return this.#moments[this.#index]?.count ?? 0;
   }
@@ -70,7 +69,6 @@ export class Playback {
     }
   }
 
-  /** Wait for the current moment to pass, at the speed chosen now. */
   schedule(): void {
     clearTimeout(this.#timer);
     const moment = this.#moments[this.#index];

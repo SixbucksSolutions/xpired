@@ -16,14 +16,12 @@ SHOT = "unit.ammo -= 1"
 
 
 def test_a_program_that_stops_is_started_again() -> None:
-    # No pipe has room for a question this long, so writing it fails when the program is gone.
     questions = [{"ask": "x" * 1_000_000}, {"ask": "short"}]
     with Program([sys.executable, "-c", ""]) as program:
         assert [program.ask(question) for question in questions] == [STOPPED, STOPPED]
 
 
 def played_by_bots() -> Fight:
-    """Return a battle about which nothing is asked before bots have played it to its end."""
     fighters = unit(1, "soldiers", ground(2, 5), hp=99), unit(2, "aliens", ground(9, 5), hp=99)
     return "Played by bots", battle(field(), *fighters).setup, lambda duel: duel.play()
 
@@ -31,7 +29,6 @@ def played_by_bots() -> Fight:
 @pytest.mark.parametrize(
     ("asked", "mistake"),
     [
-        # Each mistake shows only in the answers to one question, apart from the last one.
         ("submit", ("battle.py", "replace(event, unit=UNKNOWN_UNIT)", "event")),
         ("choices", ("games.py", "reload=ready and", "reload=")),
         ("blast", ("games.py", "if each.position in tiles)", "if each.position == throw.at)")),
@@ -49,7 +46,6 @@ def test_a_wrong_rule_is_found_and_saved(
         assert compare(program, fights, most=1) == 1
         (file,) = tmp_path.iterdir()
         saved = json.loads(file.read_text(encoding="utf-8"))
-        # A program that only stops has not played by a wrong rule.
         assert saved["rust"] != json.loads(STOPPED)
         *before, last = saved["questions"]
         assert last["ask"] == asked or asked == "play"
@@ -59,5 +55,4 @@ def test_a_wrong_rule_is_found_and_saved(
             program.ask(question)
         assert json.loads(answer_line(right_engine, last)) == saved["expected"]
         assert json.loads(program.ask(last)) == saved["rust"] != saved["expected"]
-        # A battle that shows one mistake does not need much of the map.
         assert len(before[0]["setup"]["map"]["tiles"]) < 20

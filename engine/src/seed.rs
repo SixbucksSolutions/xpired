@@ -62,7 +62,6 @@ impl FromStr for Seed {
             if !digit.is_ascii_digit() {
                 return Err(BadSeedError);
             }
-            // Multiply by ten and add the digit, one byte after the other.
             let mut carry = digit - b'0';
             for byte in &mut bytes {
                 [*byte, carry] = (u16::from(*byte) * 10 + u16::from(carry)).to_le_bytes();
@@ -80,7 +79,6 @@ impl fmt::Display for Seed {
         let mut rest = self.0;
         let mut digits = Vec::new();
         while digits.is_empty() || rest != [0; 32] {
-            // Divide by ten, one byte after the other. What is left over is the next digit.
             let mut left = 0;
             for byte in rest.iter_mut().rev() {
                 let part = u16::from_le_bytes([*byte, left]);

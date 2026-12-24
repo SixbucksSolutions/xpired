@@ -11,7 +11,6 @@ fn a_recording_without_a_setup_or_in_another_format_is_refused() {
     let without_a_setup = refusal(r#"{"type":"reloaded","unit":1}"#);
     assert!(without_a_setup.contains("starts with a battle_started event"));
     assert!(refusal("").contains("starts with a battle_started event"));
-    // The message names the format even when that format has other fields too.
     let right = format!(r#""format":{FORMAT},"#);
     for rest in ["", r#""luck":1,"#] {
         let other = format!(r#""format":{},{rest}"#, FORMAT - 1);

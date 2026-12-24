@@ -1,5 +1,3 @@
-/** A screen without a browser, which writes down everything that is drawn on it. */
-
 import type { MapData } from "../src/events.ts";
 
 export function paper(map: MapData): {
@@ -9,7 +7,6 @@ export function paper(map: MapData): {
   const drawn: string[] = [];
   const known: Record<string, unknown> = {
     canvas: { width: map.width * 30 },
-    // How large the map is drawn, by the name that it has in a browser.
     // oxlint-disable-next-line id-length
     getTransform: (): object => ({ a: 1 }),
     measureText: (text: string): Pick<TextMetrics, "width"> => ({ width: text.length * 8 }),
@@ -26,12 +23,10 @@ export function paper(map: MapData): {
       return true;
     },
   });
-  // The drawing code reads nothing else of a context. Everything it calls or sets is written down.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return { context: context as unknown as CanvasRenderingContext2D, drawn };
 }
 
-/** The part of an element of a page that lists and buttons use. */
 export class Part {
   readonly classes = new Set<string>();
   readonly classList = {
@@ -76,11 +71,9 @@ export class Part {
   }
 }
 
-/** From then on, `document` creates such parts too. */
 export function emptyPart(): { readonly part: Part; readonly element: HTMLElement } {
   Object.assign(globalThis, { document: { createElement: (): Part => new Part() } });
   const part = new Part();
-  // The viewer uses nothing else of an element here.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return { element: part as unknown as HTMLElement, part };
 }

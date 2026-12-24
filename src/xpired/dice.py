@@ -12,19 +12,15 @@ from typing import Literal
 SEED_BITS = 256
 MAX_SEED = (1 << SEED_BITS) - 1
 
-# The same seed gives other numbers for each of these.
 type Purpose = Literal["map", "battle"]
 
 _MASK = (1 << 32) - 1
 _BLOCKS = 1 << 32
 _CONSTANTS = unpack("<4I", b"expand 32-byte k")
-# The places that each step mixes: first the columns of a table with 4 by 4 numbers, then its
-# diagonals.
 _COLUMNS = (0, 4, 8, 12), (1, 5, 9, 13), (2, 6, 10, 14), (3, 7, 11, 15)
 _DIAGONALS = (0, 5, 10, 15), (1, 6, 11, 12), (2, 7, 8, 13), (3, 4, 9, 14)
 _STEPS = (*_COLUMNS, *_DIAGONALS) * 10
 
-# Python would also read signs, spaces, underscores and the digits of other scripts.
 _SEED = re.compile("0|[1-9][0-9]{0,77}")
 _BAD_SEED = "A seed is a whole number from 0 to 2^256 - 1, without anything but its digits."
 
@@ -66,12 +62,10 @@ class Dice:
         self._numbers = numbers(seed, purpose)
 
     def roll(self, low: int, high: int) -> int:
-        """Return a whole number from low to high, including both ends."""
         return low + ((next(self._numbers) * (high - low + 1)) >> 32)
 
 
 def seed_from_text(text: str) -> int:
-    """Read a seed. There is exactly one way to write each."""
     if not _SEED.fullmatch(text):
         raise ValueError(_BAD_SEED)
     seed = int(text)

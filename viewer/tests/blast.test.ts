@@ -23,7 +23,6 @@ interface Question {
   readonly answer: (blast: Blast | null) => void;
 }
 
-/** Make a preview whose questions wait until the test answers them. */
 function startPreview(): {
   readonly preview: BlastPreview;
   readonly questions: readonly Question[];
@@ -44,7 +43,6 @@ function startPreview(): {
   return { preview, questions, redraws: () => redrawn };
 }
 
-/** Let everything that waits for an answer run. */
 async function settle(): Promise<void> {
   const { promise, resolve } = Promise.withResolvers<undefined>();
   setImmediate(resolve, undefined);
@@ -59,7 +57,6 @@ void test("The engine is asked once, when the pointer rests on a tile", async (c
   preview.aim(throwAt(2));
   context.mock.timers.tick(REST - 1);
   assert.equal(questions.length, 0);
-  // Moving within the tile does not start the wait again.
   preview.aim(throwAt(2));
   context.mock.timers.tick(1);
   assert.deepEqual(
@@ -101,7 +98,6 @@ void test("Putting the grenade away forgets the blast and any answer to come", a
   await settle();
   assert.equal(preview.blast, null);
   assert.equal(redraws(), 0);
-  // A grenade that is put away before the wait is over is never asked about.
   preview.aim(throwAt(1));
   preview.aim(null);
   context.mock.timers.tick(REST);

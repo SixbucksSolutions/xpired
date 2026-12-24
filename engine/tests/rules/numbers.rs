@@ -23,7 +23,6 @@ use crate::helpers::{
     upstairs, wall,
 };
 
-/// Change one number by its name. There is no such set of rules when it does not fit its type.
 fn with(name: &str, number: i64) -> Option<Rules> {
     let mut rules = serde_json::to_value(RULES).ok()?;
     *rules.get_mut(name)? = number.into();
@@ -75,7 +74,6 @@ fn damage(rules: Rules, is_covered: bool, rolls: &[i32]) -> i32 {
     99 - fight.hp(2)
 }
 
-/// Count the steps somebody can take in one turn when each is an order of its own.
 fn steps_in_a_turn(rules: Rules) -> i32 {
     let units = vec![soldier(1, at(0, 0)), alien(2, at(9, 0))];
     let mut fight = fight(rules, field(10, 1, vec![]), units, &[]);
@@ -89,7 +87,6 @@ fn steps_in_a_turn(rules: Rules) -> i32 {
         .unwrap_or(0)
 }
 
-/// Return the cover to the east of (0, 0), where the ground is this much higher.
 fn cover_below(rules: Rules, height: i32) -> i32 {
     let step = raise(
         field(3, 1, vec![]),
@@ -98,7 +95,6 @@ fn cover_below(rules: Rules, height: i32) -> i32 {
     cover_around(&grid(rules, &step), at(0, 0))[1]
 }
 
-/// Return the cover of a crate that sticks out this far from ground that is this much lower.
 fn cover_from_a_ditch(rules: Rules, depth: i32, out: i32) -> i32 {
     let ditch = raise(
         field(3, 1, vec![a_crate(1, at(1, 0), depth + out)]),
@@ -109,7 +105,6 @@ fn cover_from_a_ditch(rules: Rules, depth: i32, out: i32) -> i32 {
     cover_around(&grid(rules, &ditch), at(0, 0))[1]
 }
 
-/// Return what a step from (1, 1) costs, or -1 if there is no way.
 fn cost(rules: Rules, map: &MapData, to: Position) -> i32 {
     let steps = paths::neighbors(&grid(rules, map), at(1, 1));
     let found = steps.into_iter().find(|&(tile, _)| tile == to);
@@ -128,7 +123,6 @@ fn sees_over_a_high_wall(rules: Rules) -> i32 {
     can_see(&grid(rules, &row), at(0, 0), at(7, 0)).into()
 }
 
-/// Say whether somebody sees around a crate by leaning into a tile that is this much higher.
 fn sees_around(rules: Rules, crate_height: i32, height: i32) -> i32 {
     let map = raise(
         field(8, 2, vec![a_crate(1, at(1, 0), crate_height)]),
@@ -156,7 +150,6 @@ fn reaches_up(rules: Rules) -> i32 {
         .into()
 }
 
-/// Bring the hut down. One alien is on its roof then, and one is inside.
 fn after_a_collapse(rules: Rules) -> Fight {
     let mut units = vec![alien(2, upstairs(5, 4, 1)), alien(3, at(5, 5))];
     for unit in &mut units {
@@ -186,7 +179,6 @@ fn rubble(rules: Rules) -> [i32; 4] {
 
 type Question = fn(Rules) -> i32;
 
-/// What to change, a question about a battle, and its answer before and after the change.
 const EFFECTS: [(&str, i64, Question, i32, i32); 38] = [
     ("actions_per_turn", 3, steps_in_a_turn, 2, 3),
     ("close_range", 6, |rules| chance(rules, 5, |_| ()), 70, 76),
@@ -229,7 +221,6 @@ const EFFECTS: [(&str, i64, Question, i32, i32); 38] = [
         7,
     ),
     ("low_cover", 15, |rules| cover_below(rules, 4), 20, 15),
-    // Behind a fence that gives 20, somebody is flanked when low cover is more than that.
     (
         "low_cover",
         21,
@@ -284,7 +275,6 @@ const EFFECTS: [(&str, i64, Question, i32, i32); 38] = [
         20,
         0,
     ),
-    // This deep, it counts as level ground then, and what stands on it protects as it does there.
     (
         "easy_step",
         3,
@@ -365,7 +355,6 @@ fn nothing_goes_by_the_version() {
 #[test]
 fn every_number_of_the_rules_has_its_limits() {
     let (chance, height, hp) = (1_000, 10_000, 1_000_000);
-    // Some limits are other numbers of the rules: `easy_step` ends at `highest_step`, for example.
     let limits = [
         ("version", 1, u32::MAX.into()),
         ("actions_per_turn", 1, 1_000),

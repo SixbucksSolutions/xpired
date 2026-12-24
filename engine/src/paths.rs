@@ -63,8 +63,6 @@ pub fn reach(
     }
     let mut found = vec![None; count];
     found[start] = Some((0, None));
-    // Spots are in the order of their positions, so the lower of two numbers comes first by
-    // position too.
     let mut queue = BinaryHeap::from([Reverse((0, start))]);
     while let Some(Reverse((cost, tile))) = queue.pop() {
         if found[tile].is_some_and(|(best, _)| best < cost) {
@@ -117,7 +115,6 @@ fn steps_from(grid: &TerrainGrid, start: usize) -> impl Iterator<Item = (usize, 
         .map(|(target, cost)| (target, cost + extra(here, grid.numbered(target))))
 }
 
-/// Return what the ground adds to a step: the higher cost of the two tiles.
 fn extra(a: &Spot, b: &Spot) -> u32 {
     a.cost().max(b.cost())
 }
@@ -127,7 +124,6 @@ fn standable(grid: &TerrainGrid, tile: Position) -> Option<usize> {
         .filter(|&index| grid.numbered(index).is_standable())
 }
 
-/// A low wall and a step in the ground on the same edge are too high together.
 fn cost_over(grid: &TerrainGrid, edge: Edge) -> Option<u32> {
     let (rules, side) = (grid.rules(), grid.side(edge)?);
     let is_easy = side.step <= rules.easy_step;

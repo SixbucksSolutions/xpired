@@ -34,30 +34,18 @@ from xpired.events import (
 )
 from xpired.map_data import Position, distance_squared
 
-# A grenade is worth it for two hits, one kill, or when no shot is any good.
 WORTH_A_GRENADE = 2
 POOR_SHOT = 45
 
-# What a rifle does on average. Weapons that hit harder are worth more than their hit chance.
 TYPICAL_DAMAGE = 3
 
-# How far a sniper lets the squad get ahead, in tiles, before giving up a shot to follow.
 SNIPER_GAP = 5
 
-# After this many turns, a unit without a good shot at the enemies in view moves closer. Before that
-# it waits for one, and two squads that both wait would never finish.
 PATIENCE = 15
 
 
 @dataclass(frozen=True, slots=True)
 class Temper:
-    """How a squad behaves.
-
-    `caution` is how much a point of the enemy's hit chance matters compared
-    with a point of its own, in percent. A squad that `creeps` moves once and
-    then goes on overwatch. Otherwise it uses both actions to close in.
-    """
-
     caution: int
     creeps: bool
     lowest_shot: int = 25
@@ -70,11 +58,6 @@ HUNTER = Temper(caution=40, creeps=False)
 
 @dataclass(frozen=True, slots=True)
 class View:
-    """What one side knows.
-
-    The `Unit` of an enemy has more than that, such as its `ammo`. A bot MUST NOT read that.
-    """
-
     side: Side
     turn: int
     map: BattleMap
@@ -84,7 +67,6 @@ class View:
     last_known: tuple[Position, ...]
     last_seen: Mapping[Position, int]
     occupied: frozenset[Position]
-    # Inside or on top of a building that is about to collapse.
     unsafe: frozenset[Position]
 
     @property
@@ -93,7 +75,6 @@ class View:
 
     @property
     def held(self) -> frozenset[Position]:
-        """Return where somebody was last known to stand in the way of a closed door."""
         return frozenset(
             tile
             for tile in self.last_known
@@ -129,7 +110,6 @@ class Bot:
         width, height = setup.map.width, setup.map.height
         middle = (width // 2, height // 2)
         corners = ((3, 3), (width - 4, 3), (width - 4, height - 4), (3, height - 4))
-        # The enemy most likely starts straight across the map from this side.
         own = [unit.position for unit in setup.units if unit.side == side]
         across = (
             width - 1 - sum(tile.x for tile in own) // len(own),
@@ -142,7 +122,6 @@ class Bot:
         battle.submit(order, why)
 
     def next_order(self, view: View) -> tuple[Order, str]:
-        # Whoever breaks cover goes first, so that the others get better shots.
         for unit in sorted(view.units, key=lambda unit: not unit.setup.weapon.tears):
             choice = self._order_for(unit, view) if unit.actions else None
             if choice:
@@ -152,7 +131,6 @@ class Bot:
     def _order_for(self, unit: Unit, view: View) -> tuple[Order, str] | None:
         if unit.position in view.unsafe and (way_out := self._leave(unit, view)):
             return way_out
-        # Loading a weapon that never holds anything is not an order anybody can carry out.
         if unit.ammo == 0 and unit.setup.weapon.clip:
             return Reload(unit.id), "Out of ammunition"
         if not view.enemies:
@@ -170,8 +148,6 @@ class Bot:
         if grenade:
             return grenade
         all_actions = view.map.rules.actions_per_turn
-        # A sniper who moves cannot fire. So it stays for a shot worth taking, and also while
-        # no enemy in view can shoot at it.
         settled = unit.setup.weapon.actions == all_actions and (
             chance >= self.temper.lowest_shot
             or not any(
@@ -198,7 +174,6 @@ class Bot:
             return None
         path = _path(reach, min(outside)[1])
         now = tuple(tile for tile in path if reach[tile][0] <= speed)
-        # Climbing something can take more than one action has.
         return (Move(unit.id, now), "Getting out before the building collapses") if now else None
 
     def _wait(self, unit: Unit, why: str) -> tuple[Order, str] | None:
@@ -259,7 +234,6 @@ class Bot:
                 danger = max(danger, worth(enemy.setup, odds))
         all_actions = view.map.rules.actions_per_turn
         if tile != unit.position and unit.setup.weapon.actions == all_actions:
-            # Moving means firing next turn instead of now, if the target is still there.
             shot //= 2
         return shot - danger * self.temper.caution // 100, chance
 
@@ -276,8 +250,6 @@ class Bot:
 
         def score(tile: Position) -> tuple[int, Position]:
             cover, owner = view.map.cover(tile, goal)
-            # Whoever hides behind a closed door still has to go through it. If it counted as much
-            # as a wall, the bot would wait there forever.
             lasting = owner is None or not view.map.obstacles[owner].crossable
             high = cover >= rules.high_cover and lasting
             worth = 3 if high else 2 if cover >= rules.low_cover else 0
@@ -294,7 +266,6 @@ class Bot:
         before = _part_before_held_door(unit, path, view)
         if before:
             return Move(unit.id, before), why
-        # Whoever held the door may have left without anybody noticing.
         if unit.actions == rules.actions_per_turn:
             return Move(unit.id, path[:1]), "Trying the door"
         return self._wait(unit, "Waiting for whoever holds the door")
@@ -324,8 +295,6 @@ class Bot:
         known = view.sight | view.last_seen.keys()
         goal = next((tile for tile in search if tile not in known), None)
         if goal is None:
-            # Whoever is left hides somewhere else, maybe upstairs. Start with places nobody has
-            # looked at, then the ones seen longest ago, and take the closest of them.
             ways = view.map.paths.reach(unit.position)
             unseen = (tile for tile in ways if tile not in view.sight)
             goal = min(
@@ -358,11 +327,6 @@ def _path(
 def _part_before_held_door(
     unit: Unit, path: tuple[Position, ...], view: View
 ) -> tuple[Position, ...]:
-    """Cut a path off in front of a door that somebody was last known to stand in the way of.
-
-    A bot tries such a door once a turn and waits the rest of it. Whoever is behind it can still
-    open it, because the door swings toward them.
-    """
     here = unit.position
     for index, step in enumerate(path):
         doors = view.map.closed_doors_between(here, step)

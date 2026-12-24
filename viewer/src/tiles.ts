@@ -1,13 +1,11 @@
 import type { MapData, Position, Tile } from "./events.ts";
 import { tileNumber } from "./paint.ts";
 
-/** Where in a tile to find what it is made of, how high its low side is, and how it slopes. */
 export const TERRAIN = 3;
 export const HEIGHT = 4;
 export const UP = 5;
 export const RISE = 6;
 
-/** The tiles of every map that was asked about, by number. A map itself never changes. */
 const lookups = new WeakMap<MapData, ReadonlyMap<number, Tile>>();
 
 export function positionOf([x, y, level]: Tile): Position {
@@ -26,7 +24,6 @@ function lookupOf(map: MapData): ReadonlyMap<number, Tile> {
 
 export function tileAt(map: MapData, position: Position): Tile | undefined {
   const [x, y] = position;
-  // A place outside the map would have the number of a tile inside it.
   const inside = x >= 0 && x < map.width && y >= 0 && y < map.height;
   return inside ? lookupOf(map).get(tileNumber(map, position)) : undefined;
 }

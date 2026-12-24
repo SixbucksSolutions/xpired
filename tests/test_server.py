@@ -61,7 +61,6 @@ def give(port: int, game: int, order: dict[str, Any]) -> dict[str, Any]:
 
 
 def simple_order(update: dict[str, Any]) -> dict[str, Any]:
-    """Stand still, shoot whatever comes into view and wait for the rest."""
     order: dict[str, Any] = {"type": "end_turn"}
     for unit in update["choices"]:
         if unit["shots"]:
@@ -115,7 +114,6 @@ def test_a_game_can_be_started_again(port: int, saves: Path) -> None:
 
 def test_a_game_that_cannot_be_loaded_cannot_be_started_again(port: int, saves: Path) -> None:
     game = start_game(port, {"seed": "1"})["game"]
-    # The server has not opened this one, so it has to read the file.
     bad = game + 100
     save = (saves / f"{game}.jsonl").read_text(encoding="utf-8")
     (saves / f"{bad}.jsonl").write_text(save.replace('"max_turns":20', '"max_turns":-1'))
@@ -161,13 +159,11 @@ def test_what_makes_no_sense_is_refused_and_says_why(port: int) -> None:
 
 def test_a_web_page_on_another_site_cannot_play(port: int) -> None:
     assert request(port, "GET", "/api/battles", headers={"Host": "example.com"})[0] == 403
-    # A form can send this type without asking first.
     headers = {"Content-Type": "text/plain"}
     assert request(port, "POST", "/api/battles", '{"seed": "7"}', headers)[0] == 400
 
 
 def shows(seed: int, text: str) -> bool:
-    """Look for a seed in decimal digits, and in hexadecimal ones from both ends."""
     size = (seed.bit_length() + 7) // 8
     ends = (seed.to_bytes(size, "big").hex(), seed.to_bytes(size, "little").hex())
     return any(written in text.lower() for written in (str(seed), *ends))
@@ -176,7 +172,6 @@ def shows(seed: int, text: str) -> bool:
 def test_nobody_who_plays_is_told_the_seed_before_the_battle_is_over(
     port: int, saves: Path
 ) -> None:
-    # It has all 256 bits, and its digits cannot be in an answer by accident.
     seed = MAX_SEED // 3 * 2 + 2**200 // 7
     told: list[str] = []
     statuses: set[int] = set()
@@ -192,7 +187,6 @@ def test_nobody_who_plays_is_told_the_seed_before_the_battle_is_over(
     assert [unit["side"] for unit in update["events"][0]["units"]] == ["soldiers"] * 4
     number = update["game"]
     game = f"/api/games/{number}"
-    # The save has it, so it would be found if an answer had it too.
     assert shows(seed, (saves / f"{number}.jsonl").read_text(encoding="utf-8"))
     ask("POST", "/api/games", {"again": number})
     throws = 0

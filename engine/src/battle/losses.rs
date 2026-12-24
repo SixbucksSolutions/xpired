@@ -14,7 +14,6 @@ pub(super) struct Damage {
 }
 
 impl Referee<'_> {
-    /// Nobody is told of it before `report`.
     pub(super) fn damage(&mut self, obstacles: &[u32], amount: i32, breaks: i32) -> Vec<Damage> {
         let mut damage = Vec::new();
         for &obstacle in obstacles {
@@ -47,7 +46,6 @@ impl Referee<'_> {
         }
     }
 
-    /// All of it takes as much damage as the strongest pane needs.
     pub(super) fn shatter(&mut self, panes: &[u32], by: u32) {
         let there = panes
             .iter()
@@ -62,7 +60,6 @@ impl Referee<'_> {
         let Some(cause) = battlefield.team_of(by) else {
             return;
         };
-        // This is the last team to move before the team that did it moves again.
         let team = battlefield.team_before(cause);
         for building in battlefield.weaken(PendingCollapse::new(team, by)) {
             self.record(Event::BuildingWeakened { building, team });

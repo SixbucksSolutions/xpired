@@ -112,7 +112,6 @@ void test("What a side does not see is dimmed, and what it never saw is dark", (
 });
 
 void test("A side reads only what it learned", () => {
-  // Nobody is ever spotted here, so every shot comes from the dark.
   const events = recording.events.filter(({ type }) => type !== "unit_spotted");
   const log = writeLog({ ...recording, events });
   function read(perspective: Perspective, count = events.length): readonly Part[] {

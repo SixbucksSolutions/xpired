@@ -13,7 +13,6 @@ use crate::engine_helpers::{alien, at, field, setup, soldier};
 use crate::folder::Folder;
 use crate::helpers::{SOLDIERS, events_of, kind_of, mediator, play_on, read_save};
 
-/// Leave out when it was saved, and the checksum that covers that too.
 fn without_time(save: &str) -> Vec<&str> {
     let lines = save.lines();
     lines
@@ -37,7 +36,6 @@ fn a_battle_goes_on_after_loading_as_if_nothing_had_happened() -> Tested {
         assert_eq!(known, first.update(id, SOLDIERS, 0)?);
         assert_eq!(known.events, events_of(&played));
 
-        // Both play the same orders from here on, and the save has all of them in the end.
         let mut same_dice = dice.clone();
         let rest = play_on(&mut first, &mut dice, id, 200)?;
         let save = read_save(&folder, id);
@@ -74,7 +72,6 @@ fn bots_play_the_battle_that_the_sim_engine_plays_alone() -> Tested {
 fn going_back_plays_on_from_an_earlier_order_of_the_same_battle() -> Tested {
     let folder = Folder::new();
     let mut mediator = mediator(&folder);
-    // Everybody is far apart, so nothing depends on the dice.
     let soldiers = [
         soldier(1, at(0, 1)),
         soldier(2, at(0, 3)),
@@ -96,19 +93,15 @@ fn going_back_plays_on_from_an_earlier_order_of_the_same_battle() -> Tested {
     let save = read_save(&folder, id);
     let orders = mediator.check(id)?.orders;
 
-    // Order 4 ended the turn, so the bot plays on as soon as this is loaded. That is not saved
-    // before the person gives an order.
     assert!(orders > 4);
     mediator.load(id, person_against_bot(), Some(4))?;
     assert_eq!(read_save(&folder, id), save);
     let back = mediator.load(id, person_against_bot(), Some(2))?;
     assert_eq!(back.battle_id, id);
     assert_eq!(mediator.update(id, SOLDIERS, 0)?.events, after_two);
-    // Whoever only looks loses nothing.
     assert_eq!(read_save(&folder, id), save);
     let too_many = mediator.load(id, person_against_bot(), Some(orders + 1));
     assert_eq!(kind_of(too_many), Some(ProblemKind::Missing));
-    // The battle that was open still is.
     let path = vec![at(1, 5)];
     mediator.order(id, SOLDIERS, Order::Move { unit: 3, path })?;
     assert_eq!(mediator.check(id)?.orders, 3);
@@ -128,7 +121,6 @@ fn bots_finish_a_battle_that_goes_back() -> Tested {
         assert_eq!(without_time(&read_save(&folder, id)), without_time(&save));
         assert_eq!(mediator.check(id)?.log, Belonging::Yes);
     }
-    // A battle that a person began is saved at its new end, because nobody gives an order now.
     let begun = mediator
         .start(Seed::from(3), person_against_bot())?
         .battle_id;

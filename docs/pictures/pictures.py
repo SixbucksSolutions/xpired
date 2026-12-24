@@ -50,7 +50,6 @@ class Font:
         self._units: int = self._glyphs["head"].unitsPerEm
 
     def outline(self, words: str, x: float, y: float, size: float, anchor: str) -> str:
-        """Return the outline of a line of text that stands on y."""
         buffer = hb.Buffer()
         buffer.add_str(words)
         buffer.guess_segment_properties()

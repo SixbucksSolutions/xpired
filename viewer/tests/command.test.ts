@@ -93,7 +93,6 @@ const state: BattleState = {
 
 void test("A click moves, shoots or does nothing, depending on the tile", () => {
   const choices = choicesFor(1);
-  // The path has every step in order, across floors.
   assert.deepEqual(orderAt(choices, state, [2, 0, 1], false), {
     path: [
       [1, 0, 0],
@@ -103,7 +102,6 @@ void test("A click moves, shoots or does nothing, depending on the tile", () => 
     type: "move",
     unit: 1,
   });
-  // The enemy is on the roof, but clicking on it from the ground floor still counts.
   assert.deepEqual(orderAt(choices, state, [5, 0, 0], false), {
     target: 5,
     type: "shoot",

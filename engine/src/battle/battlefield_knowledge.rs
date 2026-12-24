@@ -16,11 +16,8 @@ pub struct BattlefieldKnowledge {
 
 #[derive(Clone, Debug, Default)]
 struct FogOfWar {
-    /// The tiles in view when the team last looked around, in the order of their positions. What it
-    /// gains and loses is counted from here.
     sight: Vec<Position>,
     spotted: BTreeSet<u32>,
-    /// How many events the battle had when a tile went out of view.
     last_seen: BTreeMap<Position, usize>,
 }
 
@@ -66,8 +63,6 @@ impl BattlefieldKnowledge {
         &self.fog_of_war.last_seen
     }
 
-    /// - `now` has to be in the order of the positions, without repeating any.
-    /// - `time` is how many events the battle has.
     pub(super) fn look(&mut self, now: Vec<Position>, time: usize) -> [Vec<Position>; 2] {
         let fog = &mut self.fog_of_war;
         if now == fog.sight {
@@ -84,15 +79,10 @@ impl BattlefieldKnowledge {
         self.last_known.tiles.insert(enemy, at);
     }
 
-    /// Take note of an enemy in view, and say whether it was not in view before.
     pub(super) fn spot(&mut self, enemy: u32) -> bool {
         self.fog_of_war.spotted.insert(enemy)
     }
 
-    /// Take note that an enemy is out of view, and say whether it was in view before.
-    ///
-    /// Somebody who is not where the team last saw them could be anywhere, so that is forgotten as
-    /// soon as the team sees the tile.
     pub(super) fn lose(&mut self, enemy: u32) -> bool {
         let last = self.last_known.tiles.get(&enemy);
         if last.is_some_and(|&last| self.sees(last)) {
@@ -116,7 +106,6 @@ impl BattlefieldKnowledge {
     }
 }
 
-/// List what is in `tiles` and not in `other`. Both have to be sorted.
 fn missing_from(other: &[Position], tiles: &[Position]) -> Vec<Position> {
     let mut others = other.iter().peekable();
     let is_missing = |tile: &&Position| {

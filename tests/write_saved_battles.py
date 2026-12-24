@@ -34,7 +34,6 @@ from xpired.events import FORMAT, BattleStarted, Order, OrderGiven
 ROOT = ENGINE.parent
 RECORDINGS = ENGINE / "tests" / "recordings"
 SAVES = ENGINE / "mediator" / "tests" / "saves"
-# The tests of the viewer read this one.
 FOR_THE_VIEWER = ROOT / "viewer" / "tests" / "battle.jsonl"
 
 
@@ -43,8 +42,6 @@ class CannotWriteError(Exception):
 
 
 class Played(NamedTuple):
-    """A battle that went the same in both sim engines, and the events that Rust gave."""
-
     battle: Battle
     events: str
 
@@ -56,7 +53,6 @@ class Written(NamedTuple):
 
 
 def save_format() -> int:
-    """Return the FORMAT that the SimMediator writes, which is not the one of the recordings."""
     source = ENGINE / "mediator" / "src" / "save_file.rs"
     line = r"pub const FORMAT: u32 = (\d+);"
     found = re.search(line, source.read_text(encoding="utf-8"))
@@ -70,15 +66,10 @@ def checksum(lines: bytes) -> dict[str, str]:
 
 
 def replay_checksum(battle: Battle) -> dict[str, str]:
-    """Return the checksum of all events of a battle, worked out by the sim engine in Python."""
     return checksum("".join(map(_line_of, battle.events)).encode())
 
 
 def _line_of(event: object) -> str:
-    """Write an event as the SimMediator does for her checksum.
-
-    Recordings have two more fields: the format, and why an order was given.
-    """
     fields: dict[str, Any] = codec.encode(event)
     if isinstance(event, BattleStarted):
         del fields["format"]
@@ -88,12 +79,10 @@ def _line_of(event: object) -> str:
 
 
 def id_for(name: str) -> str:
-    """Make an ID that is always the same for a name, and looks like a random one."""
     return str(UUID(bytes=sha256(name.encode()).digest()[:16], version=4))
 
 
 def save_of(battle: Battle, battle_id: str) -> bytes:
-    """Write a save without any help from Rust."""
     start = codec.encode(battle.setup)
     del start["type"], start["format"]
     label = {
@@ -116,7 +105,6 @@ def save_of(battle: Battle, battle_id: str) -> bytes:
 
 
 def play_again(path: Path, rust: RustEngine) -> Played:
-    """Run a recording of any FORMAT again. Only its setup and its orders matter, and no event."""
     lines = [json.loads(line) for line in codec.lines_of(path.read_text(encoding="utf-8"))]
     try:
         setup = codec.decode(BattleStarted, lines[0] | {"format": FORMAT})
@@ -164,7 +152,6 @@ def format_of(path: Path) -> int | None:
 
 
 def write(added: Path | None) -> int:
-    """Write every file that changes, or none if one of them must not change."""
     sources = [*sorted(RECORDINGS.glob("*.jsonl")), FOR_THE_VIEWER]
     files: list[Written] = []
     with RustEngine() as rust:

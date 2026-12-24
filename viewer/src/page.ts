@@ -48,7 +48,6 @@ export async function attempt(action: () => Promise<void>): Promise<void> {
   }
 }
 
-/** A person who is playing always sees what the soldiers do. */
 export function chosenPerspective(playing: boolean): Perspective {
   if (playing) {
     return "soldiers";

@@ -33,7 +33,6 @@ class BattleMap(Grid):
     @override
     def collapse(self, number: int) -> tuple[ObstacleData, ...]:
         rubble = super().collapse(number)
-        # A collapse is rare, so start over instead of working out what stays the same.
         self.paths = Paths(self)
         self.sight = Sight(self)
         return rubble

@@ -6,7 +6,6 @@ import { traceOf } from "./weapons.ts";
 
 const LABELS = { cover: "Cover", critical: "Critical", hit: "Hit", miss: "Miss" } as const;
 
-/** How many tiles beyond the target a shot ends, so a miss flies on and cover stops it short. */
 const PAST_TARGET = { cover: -0.5, critical: 0, hit: 0, miss: 1.8 } as const;
 
 function isHit({ result }: ShotFired): boolean {
@@ -31,7 +30,6 @@ function drawShot(context: CanvasRenderingContext2D, state: BattleState, shot: S
   for (const offset of spread) {
     const aside = TILE * (offset + (shot.result === "miss" ? 0.45 : 0));
     context.beginPath();
-    // A unit that leaned out fires from the tile beside it, so join the two.
     context.moveTo(...center(shooter?.position ?? shot.start));
     context.lineTo(startX, startY);
     context.lineTo(endX + alongX * past - alongY * aside, endY + alongY * past + alongX * aside);

@@ -21,8 +21,6 @@ ALIENS = ("Lurker A", "Lurker B", "Lurker C", "Lurker D", "Lurker E")
 
 
 def _soldier(unit_id: int, name: str, position: Position, weapon: Weapon) -> UnitSetup:
-    # Everybody sees less far than in XCOM on purpose, and aliens see a little farther than
-    # soldiers.
     return UnitSetup(
         id=unit_id,
         name=name,

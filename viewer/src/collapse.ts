@@ -10,7 +10,6 @@ function tilesAbove(map: MapData, building: number): ReadonlySet<string> {
   return new Set(tiles.filter((tile) => tile[2] > 0).map(String));
 }
 
-/** Every building keeps its number. */
 function withoutBuilding(map: MapData, building: number, gone: ReadonlySet<string>): MapData {
   return {
     ...map,
@@ -33,7 +32,6 @@ export function collapse(state: BattleState, { building, rubble }: BuildingColla
   function below(position: Position): Position {
     return gone.has(String(position)) ? [position[0], position[1], 0] : position;
   }
-  // Whoever was up there is on the ground now. The sim engine says where, if anybody saw it.
   for (const unit of state.units.values()) {
     unit.position = below(unit.position);
   }
@@ -47,7 +45,6 @@ export function collapse(state: BattleState, { building, rubble }: BuildingColla
   state.weakened.delete(building);
 }
 
-/** Hatch every building that is about to collapse, even in the dark, because both sides know. */
 export function drawWarnings(
   context: CanvasRenderingContext2D,
   { map, state }: Scene,

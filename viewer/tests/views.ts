@@ -1,10 +1,3 @@
-/**
- * Prints what the viewer shows of battles, for `tests/test_viewer.py` to compare with the battles.
- *
- * Each line of input is a battle, with how much of it had happened at the start and after each
- * order.
- */
-
 import { readFileSync } from "node:fs";
 
 import type { Event, Position, Side } from "../src/events.ts";
@@ -15,7 +8,6 @@ import { applyEvent, stateAfter } from "../src/state.ts";
 
 interface Battle {
   readonly events: readonly Event[];
-  /** Whether these are the events that a person who plays was told. */
   readonly played: boolean;
   readonly side: Side;
   readonly counts: readonly number[];
@@ -54,7 +46,6 @@ function recordingOf({ events, played }: Battle): Recording {
 }
 
 for (const line of readFileSync(0, "utf8").trim().split("\n")) {
-  // The test that starts this wrote these lines.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   const battle = JSON.parse(line) as Battle;
   const { events } = battle;

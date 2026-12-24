@@ -91,7 +91,6 @@ fn nobody_wins_when_the_last_of_both_teams_die_together() {
 fn moves_reloads_and_doors_cost_one_action_and_everything_else_costs_all() {
     let way_out = door(1, edge(1, 0, WEST_EDGE), false);
     let units = vec![soldier(1, at(1, 0)), tough(alien(2, at(7, 0)))];
-    // The only shot is a miss.
     let mut fight = Fight::new(field(8, 1, vec![way_out]), units, &[100]);
     let walk = |x| Order::Move {
         unit: 1,
@@ -126,7 +125,6 @@ fn moves_reloads_and_doors_cost_one_action_and_everything_else_costs_all() {
         fight.end_turn();
         assert_eq!((actions(&fight), theirs(&fight)), (Some(2), Some(0)));
     }
-    // The clip is full again after the reload.
     assert_eq!(fight.0.unit(1).map(Unit::ammo), Some(4));
 }
 
@@ -166,7 +164,6 @@ fn a_path_has_to_be_open_free_and_short_enough() {
         ),
         (row(&[2, 4]), "There is no way from (2, 0, 0) to (4, 0, 0)."),
         (row(&[1]), "There is no way from (1, 0, 0) to (1, 0, 0)."),
-        // Nobody comes back to where they started, not even on the way to somewhere else.
         (row(&[2, 1]), "Somebody is standing at (1, 0, 0)."),
         (row(&[2, 1, 0]), "Somebody is standing at (1, 0, 0)."),
         (
@@ -181,8 +178,6 @@ fn a_path_has_to_be_open_free_and_short_enough() {
     for (path, why) in refused {
         assert_eq!(crossroads().refusal(Order::Move { unit: 1, path }), why);
     }
-    // All of the speed can be used up, and any other tile can be crossed twice. The diagonal step
-    // leads past the friend.
     for path in [
         row(&[2, 3, 4, 5, 6, 7]),
         row(&[2, 3, 2, 3, 2, 3]),
@@ -207,7 +202,6 @@ fn somebody_unseen_ends_a_move_and_nobody_is_told_why() {
     let expected = [given(row(&[1, 2, 3])), moved(1, at(1, 0))];
     assert_eq!(without_tiles(&events), expected);
     assert_eq!(actions(&fight), Some(1));
-    // When not even the first step is possible, the action is gone all the same.
     assert_eq!(fight.give(order(row(&[2]))), [given(row(&[2]))]);
     assert_eq!(actions(&fight), Some(0));
     let told = fight.1.iter().skip(1);

@@ -28,7 +28,6 @@ def generate() -> str:
 
 
 def _reference(hint: Any, declarations: dict[str, str]) -> str:
-    """Return how TypeScript spells a type, declaring any named types it needs."""
     if isinstance(hint, typing.TypeAliasType):
         if hint.__name__ not in declarations:
             declarations[hint.__name__] = ""

@@ -26,7 +26,6 @@ impl<'battle> Referee<'battle> {
         self.outcome
     }
 
-    /// Carry out a legal order, and return everything that happened.
     pub(super) fn follow(mut self, order: Order) -> Outcome {
         self.battle.orders.push(order.clone());
         self.record(Event::OrderGiven {
@@ -76,7 +75,6 @@ impl<'battle> Referee<'battle> {
         self.record(Event::BattleEnded {
             winner,
             reason,
-            // The number has moved on already when time has run out.
             turn: self.battle.turn().min(self.battle.setup.max_turns),
         });
     }

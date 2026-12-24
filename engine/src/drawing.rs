@@ -26,7 +26,6 @@ pub type Square = (i32, i32);
 pub struct Drawing {
     width: i32,
     height: i32,
-    /// One row after the other.
     letters: Vec<char>,
 }
 

@@ -13,28 +13,19 @@ export interface Unit {
 export interface Obstacle {
   readonly data: ObstacleData;
   hp: number;
-  /** Whether it is a door that stands open. */
   isOpen: boolean;
 }
 
 export interface Sight {
-  /** In view right now. */
   readonly tiles: Set<number>;
-  /** In view now or earlier in the battle. */
   readonly explored: Set<number>;
   readonly spotted: Set<number>;
-  /** Where it lost sight of each enemy, until it can see that nobody is there. */
   readonly lastSeen: Map<number, Position>;
 }
 
 export interface BattleState {
   readonly rules: Rules;
-  /**
-   * The map without what collapsed buildings had above the ground. Its `obstacles` are still those
-   * from the start of the battle.
-   */
   map: MapData;
-  /** The buildings about to collapse, each with the side at the end of whose turn that happens. */
   readonly weakened: Map<number, Side>;
   readonly units: Map<number, Unit>;
   readonly obstacles: Map<number, Obstacle>;
@@ -123,7 +114,6 @@ function damageObstacle(state: BattleState, id: number, hp: number): void {
   }
 }
 
-/** The sim engine has already applied every rule. */
 export function applyEvent(state: BattleState, event: Event): void {
   switch (event.type) {
     case "turn_started": {
@@ -165,7 +155,6 @@ export function applyEvent(state: BattleState, event: Event): void {
       break;
     }
     case "shot_fired": {
-      // A person who is playing may not know which enemy fired.
       const shooter = state.units.get(event.unit);
       if (event.reaction && shooter !== undefined) {
         shooter.overwatch = false;

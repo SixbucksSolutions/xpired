@@ -67,7 +67,6 @@ fn load(map: Value) -> Result<TerrainGrid, String> {
     TerrainGrid::new(&data, RULES).map_err(|error: BadMapError| error.to_string())
 }
 
-/// Make small maps with rough ground, slopes, a floor above it and walls.
 fn rough_maps() -> impl Strategy<Value = Value> {
     let side = 0..SIZE;
     let surface = (
@@ -106,7 +105,6 @@ fn rough_maps() -> impl Strategy<Value = Value> {
     })
 }
 
-/// Replace one number somewhere in a map.
 fn spoil(value: &mut Value, skip: &mut usize, number: i64) {
     match value {
         Value::Number(_) => {

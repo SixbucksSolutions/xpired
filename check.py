@@ -36,7 +36,6 @@ CHECKS = (
     Check("Python types", ROOT, "uv run pyright --warnings"),
     Check("Python tests", ROOT, "uv run pytest -q -n 6 -m 'not timing'"),
     Check("Rust format", ENGINE, "cargo fmt --all --check"),
-    # The workspace has two packages: the sim engine, and the SimMediator around it.
     Check(
         "Rust lint",
         ENGINE,
@@ -53,14 +52,11 @@ CHECKS = (
         ROOT,
         "uv run python tests/compare_fights.py --short",
     ),
-    # Some places and some reasons to throw a layout away take thousands of seeds to come up. This
-    # short run asks only for what is common.
     Check(
         "Same maps in Python and Rust",
         ROOT,
         "uv run python tests/compare_maps.py --seeds 300 --partly",
     ),
-    # The numbers that ADR0008 wants to be the same everywhere.
     Check(
         "Same battles on every computer",
         ROOT,
@@ -71,21 +67,17 @@ CHECKS = (
     Check("Viewer types", VIEWER, "npm run --silent typecheck"),
     Check("Viewer tests", VIEWER, "npm run --silent test"),
 )
-# How long loading takes can only be measured when nothing else is running.
 TIMING = Check("Python timing", ROOT, "uv run pytest -q -m timing")
 
 
 def environment() -> dict[str, str]:
-    """Return the environment for every command, without what was meant for this script only."""
     values = {name: value for name, value in os.environ.items() if name != "VIRTUAL_ENV"}
-    # A UV_PYTHON setting elsewhere would override this project's .python-version.
     values["UV_PYTHON"] = (ROOT / ".python-version").read_text(encoding="utf-8").strip()
     return values
 
 
 def run(folder: Path, command: str) -> tuple[bool, str]:
     program, *arguments = shlex.split(command)
-    # Windows starts npm, which is a script there, only by its full name.
     found = shutil.which(program)
     if found is None:
         return False, f"{program} is not installed.\n"
@@ -114,14 +106,12 @@ def set_up() -> None:
 
 
 def say(text: str) -> None:
-    """Print a line in UTF-8, because tools print marks that Windows has no room for otherwise."""
     sys.stdout.buffer.write(f"{text}\n".encode())
     sys.stdout.buffer.flush()
 
 
 def passes(check: Check) -> bool:
     passed, output = run(check.folder, check.command)
-    # One call, so that two checks that end together do not mix their lines.
     say(f"{check.name}: {'Passed' if passed else f'Failed\n{output}'}")
     return passed
 

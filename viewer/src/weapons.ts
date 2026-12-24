@@ -1,9 +1,6 @@
-/** What a weapon is good for and how its shots look, worked out from its numbers. */
-
 import type { Weapon } from "./events.ts";
 
 export interface Trace {
-  /** Where each line ends up, in tiles to the side of the target. */
   readonly spread: readonly number[];
   readonly width: number;
   readonly dash: readonly number[];
@@ -21,7 +18,6 @@ export function describeWeapon({ actions, far, reach, tears }: Weapon): string {
   return far > 0 ? "deadly up close, weak from far away" : "good at any range";
 }
 
-/** Return how a weapon's shots look, or a plain line when nobody saw who fired. */
 export function traceOf(weapon: Weapon | undefined): Trace {
   if (weapon === undefined) {
     return PLAIN;

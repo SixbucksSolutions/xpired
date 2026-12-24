@@ -78,7 +78,6 @@ void test("Pointing at something says how well it protects and what breaks it", 
     nameOf(stateWith(glass), [2, 3.5], 0),
     "Glass wall, no cover, any shot through it breaks it",
   );
-  // What counts as high cover belongs to the rules of the battle.
   const strict = { ...state, rules: { ...RULES, high_cover: 50 } };
   assert.equal(nameOf(strict, [2.5, 3.5], 0), "Crate, low cover, anything can break it");
   assert.equal(nameOf(state, [2.1, 4.5], 0), "");
@@ -95,7 +94,6 @@ void test("Something on several tiles is drawn without gaps between them", () =>
     [45, 35, 30, 20],
     [35, 45, 20, 30],
   ]);
-  // Four tiles in a square also have a gap in the middle.
   const square = gapsBetween([...corner, [2, 2, 0]], 20);
   assert.equal(square.length, 5);
   assert.deepEqual(square[2], [45, 45, 30, 30]);

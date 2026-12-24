@@ -20,14 +20,11 @@ from xpired.rules import RULES
 from xpired.scenario import ALIENS, MAX_TURNS, SOLDIERS, squads
 from xpired.themes import THEMES
 
-# A value that fits into this many columns stays on one line.
 LONGEST_LINE = 100
-# Everybody in the file stands here, because only a map can say where they start.
 NOWHERE = Position(0, 0, 0)
 
 
 def generate() -> str:
-    """Long lists have one item on each line, so a small change stays small."""
     drawn = _places()
     keys = {place: key for key, place in drawn.items()}
     data = {
@@ -45,7 +42,6 @@ def generate() -> str:
 
 
 def _places() -> dict[str, Place]:
-    """Return every place by its file and its name, because two files can use the same name."""
     names = [module.name for module in pkgutil.iter_modules(places.__path__)]
     return {
         f"{name}/{place.name}": place

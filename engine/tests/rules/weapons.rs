@@ -17,7 +17,6 @@ fn weapon(name: &str) -> Weapon {
     found.clone()
 }
 
-/// Return the average damage of a shot over open ground, in thousandths.
 fn harm(name: &str, distance: i32, actions: u32) -> i32 {
     let weapon = weapon(name);
     if actions < weapon.actions {
@@ -28,7 +27,6 @@ fn harm(name: &str, distance: i32, actions: u32) -> i32 {
         weapon: weapon.clone(),
         ..soldier(1, at(0, 0))
     };
-    // Somebody else sees the target, however far away it is.
     let units = vec![
         shooter,
         soldier(2, at(distance, 4)),
@@ -51,11 +49,9 @@ fn best(distance: i32, actions: u32) -> Option<&'static str> {
 #[test]
 fn each_weapon_is_the_best_choice_somewhere() {
     assert_eq!(best(2, 2), Some("Shotgun"));
-    // Whoever has moved cannot fire a sniper rifle any more.
     assert_eq!(best(8, 1), Some("Rifle"));
     assert_eq!(best(8, 2), Some("Sniper rifle"));
     assert_eq!(best(15, 2), Some("Sniper rifle"));
-    // The autocannon is missing here. It destroys cover, which the test below shows.
 }
 
 #[test]

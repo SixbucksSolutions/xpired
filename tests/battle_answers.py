@@ -24,7 +24,6 @@ from xpired.scenario import new_battle
 SOURCE = Path(__file__).parent.parent / "src" / "xpired"
 
 TEMPERS = {"careful": CAREFUL, "hunter": HUNTER}
-# Who plays each side when bots play a battle to its end.
 PLAYERS: dict[Side, str] = {"soldiers": "careful", "aliens": "hunter"}
 
 type Learned = dict[str, list[Event]]
@@ -108,7 +107,6 @@ class BattleAnswers:
         return {"order": order, "why": why}
 
     def play(self) -> Learned:
-        """Let bots play the battle to its end, and return all of it."""
         battle = self.battle
         bots = {
             side: self._bot(battle.setup, side, TEMPERS[temper]) for side, temper in PLAYERS.items()
@@ -118,10 +116,6 @@ class BattleAnswers:
         return self._learned_since(_Marks(0, (0, 0)))
 
     def state(self) -> dict[str, object]:
-        """Return what is true in the battle now. Rust calls the same thing `State`.
-
-        The dice are not in it, and neither is who caused a building to collapse.
-        """
         battle, grid = self.battle, self.battle.map
         return {
             "turn": battle.turn,
@@ -156,7 +150,6 @@ class BattleAnswers:
 
 
 def answer_line(answers: BattleAnswers, question: dict[str, Any]) -> str:
-    """Answer a question like the Rust program does, which never stops because of a bad one."""
     try:
         return text(answers.answer(question))
     except (ValueError, LookupError) as error:
@@ -164,12 +157,10 @@ def answer_line(answers: BattleAnswers, question: dict[str, Any]) -> str:
 
 
 def python_program(module: str, right: str, wrong: str, program: Path = Path(__file__)) -> Program:
-    """Start a copy of the sim engine in Python with one piece of its code replaced by another."""
     code = (SOURCE / module).read_text(encoding="utf-8")
     if code.count(right) != 1:
         raise ValueError(f"{module} has this {code.count(right)} times and not once: {right}")
     changed = code.replace(right, wrong)
-    # A copy that cannot even start would look like one with a mistake that was found.
     compile(changed, module, "exec")
     folder = Path(mkdtemp(prefix="xpired-mistake-"))
     shutil.copytree(SOURCE, folder / SOURCE.name)

@@ -85,9 +85,7 @@ pub enum Entry {
 
 #[derive(Debug)]
 pub(crate) struct Log {
-    /// Is gone after the first line that could not be written.
     file: Option<File>,
-    /// Why nothing is written any more, until somebody was told.
     notice: Option<String>,
 }
 
@@ -115,7 +113,6 @@ impl Log {
         log
     }
 
-    /// The first time that this does not work is also the last.
     pub(crate) fn write(&mut self, entry: &Entry) {
         if let Some(file) = &mut self.file
             && let Err(error) = write_line(file, entry)
@@ -136,7 +133,6 @@ impl Log {
     }
 }
 
-/// Nobody has to know when this does not work, because they are told of the problem itself.
 pub(crate) fn add_to_existing(path: &Path, entry: &Entry) {
     if path.exists()
         && let Ok((mut file, false)) = open_file(path)
@@ -153,7 +149,6 @@ fn open_file(path: &Path) -> io::Result<(File, bool)> {
         let mut last = [0];
         file.seek(SeekFrom::End(-1))?;
         file.read_exact(&mut last)?;
-        // The program died, or the disk was full, in the middle of a line.
         if last != *b"\n" {
             file.write_all(b"\n")?;
         }
@@ -161,7 +156,6 @@ fn open_file(path: &Path) -> io::Result<(File, bool)> {
     Ok((file, is_new))
 }
 
-/// Hand a line to the system in one piece, so that it is there even if the program dies next.
 fn write_line(file: &mut File, entry: &Entry) -> io::Result<()> {
     let line = json_line(entry)?;
     file.write_all(line.as_bytes())
@@ -208,9 +202,7 @@ pub fn do_they_belong(save: &[u8], log: &[u8]) -> Result<Belonging, Problem> {
         _ => return Ok(Belonging::CannotTell),
     }
     let mut answer = Belonging::No;
-    // An order is None when the log does not have it, because it could not be written.
     let mut list: Vec<Option<Order>> = Vec::new();
-    // A line that is only half there leaves a gap in the numbers, unless it was the last one.
     for entry in lines.filter_map(|line| serde_json::from_slice(line).ok()) {
         match entry {
             Entry::Opened { orders, .. } => list.resize(orders, None),

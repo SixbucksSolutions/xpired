@@ -79,9 +79,7 @@ impl Referee<'_> {
         self.battle.state.event_count += 1;
     }
 
-    /// Return what a team learns from an event, or None if it learns nothing.
     fn as_known_to(&self, me: TeamId, event: &Event) -> Option<Event> {
-        // Orders and what a team sees are its own business.
         if let Event::OrderGiven { team, .. }
         | Event::SightChanged { team, .. }
         | Event::UnitSpotted { team, .. }
@@ -91,7 +89,6 @@ impl Referee<'_> {
         {
             return None;
         }
-        // What happens to somebody out of view goes unnoticed.
         if let Event::UnitMoved { unit, .. }
         | Event::UnitDamaged { unit, .. }
         | Event::UnitKilled { unit, .. }
@@ -111,7 +108,6 @@ impl Referee<'_> {
                 .map(|enemy| self.sighting(*team, enemy));
         }
         let mut learned = event.clone();
-        // Whoever learns of one of these does not always see who did it.
         if let Event::UnitRevealed { unit, .. }
         | Event::ShotFired { unit, .. }
         | Event::GrenadeExploded { unit, .. }
@@ -129,7 +125,6 @@ impl Referee<'_> {
         self.battle.team_of(unit) == Some(team) || self.battle.known(team).spotted().contains(&unit)
     }
 
-    /// Return the numbers that events have for these tiles, from the lowest to the highest.
     fn numbers(&self, tiles: &[Position]) -> Vec<u32> {
         let (width, height) = self.battle.grid().size();
         let number = |tile: &Position| {

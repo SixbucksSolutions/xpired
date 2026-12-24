@@ -6,7 +6,6 @@ use crate::map_data::Position;
 use crate::rules::{HIGHEST_CHANCE, HIGHEST_HP};
 use crate::shots::Shooter;
 
-/// This is far beyond any sight we want. Finding out what somebody sees takes long beyond it.
 const FARTHEST_SIGHT: u32 = 100;
 
 /// Somebody alive, as they are now. Only the battle can change them.
@@ -16,7 +15,6 @@ pub struct Unit {
     position: Position,
     hp: i32,
     ammo: u32,
-    /// How many of its grenades it has thrown. It throws them in the order of the list.
     thrown: usize,
     actions: u32,
     is_on_overwatch: bool,
@@ -136,7 +134,6 @@ impl Unit {
         self.thrown += 1;
     }
 
-    /// `Battlefield::hurt` takes away whoever has no health left.
     pub(super) fn lose_hp(&mut self, amount: i32) {
         self.hp = (self.hp - amount).max(0);
     }

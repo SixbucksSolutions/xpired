@@ -46,34 +46,20 @@ from xpired.places.place import SAME, Place
 from xpired.places.theme import Theme
 from xpired.themes import THEMES
 
-# How many rows at the top and at the bottom are kept free of buildings, streams and creeks. Streets
-# can run through them, and so can the canals that take their place.
 START_DEPTH = 4
 SOLDIERS = 4
 ALIENS = 5
 
-# Nobody should see an enemy before the first move, and aliens see 11 tiles.
 SAFE_DISTANCE = 13
-# The way to the enemy may cost this many times as much as a straight walk.
 LONGEST_DETOUR = 2
-# How far a unit on its way to the enemy may be from cover, in movement points.
 NEAR_COVER = 6
 
-# Buildings at most this many tiles apart look as if they belong together.
 NEIGHBORS = 4
-# How many places to try when there may be no room for one.
 TRIES = 5
-# How many maps choose the first building after the main place only from those with several floors,
-# in percent. Others get one by chance.
 TALL = 35
-# At most one layout in ten is thrown away, so this many in a row means a drawing is broken.
 MOST_LAYOUTS = 50
-# How many tiles of a street get something parked on them, in percent. Those with something right
-# beside them already stay empty.
 PARKED = 14
-# What each tile under a street costs water, on top of the 1 to 9 that every tile costs.
 UNDER_STREET = 20
-# How many footbridges cross a canal that takes the place of a street, where there is room.
 BRIDGES = 3
 
 type Tile = tuple[int, int]
@@ -86,21 +72,17 @@ class Terrain(NamedTuple):
 
 
 class _Box(NamedTuple):
-    """A rectangle of tiles. The right and bottom ones are still part of it."""
-
     left: int
     top: int
     right: int
     bottom: int
 
     def gap(self, other: _Box) -> int:
-        """Return how many tiles are between two boxes. It is below 0 when they overlap."""
         across = max(self.left - other.right, other.left - self.right)
         down = max(self.top - other.bottom, other.top - self.bottom)
         return max(across, down) - 1
 
     def tiles(self, around: int = 0) -> Iterable[Tile]:
-        """Return the tiles inside and up to a distance around it, row by row."""
         for y in range(self.top - around, self.bottom + around + 1):
             for x in range(self.left - around, self.right + around + 1):
                 yield x, y
@@ -125,10 +107,8 @@ class _Land:
         self.ground = [[theme.ground] * width for _ in range(height)]
         self.relief = [[LEVEL] * width for _ in range(height)]
         self.marks = [[" "] * (2 * width + 1) for _ in range(2 * height + 1)]
-        # Tiles that must stay open, such as the ones around a building.
         self.kept: set[Tile] = set()
         self.sites: list[_Site] = []
-        # Straight streets, with the pavement on both sides.
         self.streets: list[_Box] = []
 
     def tiles(self) -> Iterable[Tile]:
@@ -179,14 +159,6 @@ class _Land:
         *,
         winding: bool = True,
     ) -> list[Tile]:
-        """Find the cheapest way, and list it from its end. It is empty when there is none.
-
-        A `winding` way rolls for how hard each tile is, row by row. `cost` adds to the price of a
-        tile, or rules it out by returning None.
-
-        Of ways that cost the same, the one wins whose last tile comes first by X and then Y. The
-        same goes for the tile before each tile.
-        """
         rough = {tile: self.dice.roll(1, 9) if winding else 5 for tile in self.tiles()}
         queue: list[tuple[int, Tile, Tile | None]] = [
             (0, tile, None) for tile in starts if cost(tile) is not None
@@ -213,7 +185,6 @@ class _Land:
 
 
 def _spots(land: _Land, place: Place) -> list[_Site]:
-    """Turn a place in a random way, and list where it fits then, row by row."""
     way = land.dice.roll(0, WAYS - 1)
     rows, ground, roof = (turn(part, way) for part in (place.rows, place.ground, place.roof))
     relief = turn_relief(place.relief, way)
@@ -249,7 +220,6 @@ def _build(land: _Land, site: _Site) -> None:
 
 
 def _add_main_place(land: _Land) -> None:
-    """Build the place that names the map, on one of the third of all spots nearest the middle."""
     middle = Position(land.width // 2, land.height // 2, 0)
 
     def off_center(site: _Site) -> int:
@@ -261,9 +231,7 @@ def _add_main_place(land: _Land) -> None:
 
 
 def _add_streets(land: _Land) -> None:
-    """Lay a straight street past the main place, and sometimes another one across it."""
     left, top, right, bottom = land.sites[0].box
-    # Each street is two tiles wide and has pavement on both sides.
     across = [
         _Box(0, first, land.width - 1, first + 3)
         for first in (top - 4, bottom + 1)
@@ -297,7 +265,6 @@ def _add_streets(land: _Land) -> None:
 
 
 def _add_bridges(land: _Land, canal: _Box, others: list[_Box]) -> None:
-    """Lay footbridges with a low wall on both sides over a canal, away from other canals."""
     flat = canal.right - canal.left > canal.bottom - canal.top
     length = canal.right + 1 if flat else canal.bottom + 1
     part = length // BRIDGES
@@ -320,14 +287,11 @@ def _add_buildings(land: _Land) -> None:
         used = [site.place for site in land.sites]
         unused = [place for place in land.theme.others if place not in used]
         if tall and number == 0:
-            # It comes first, while there is still room for it.
             unused = [place for place in unused if place.upper] or unused
-        # Big places often have no room left, so try a few before giving up.
         tries = (_spots(land, place) for place in land.shuffled(unused)[:TRIES])
         spots = next((found for found in tries if found), None)
         if spots is None:
             return
-        # Most buildings stand along a street or close to another one, like the parts of a farm.
         beside = land.streets or [site.box for site in land.sites]
         near = 1 if land.streets else NEIGHBORS
         if land.chance(65):
@@ -336,10 +300,6 @@ def _add_buildings(land: _Land) -> None:
 
 
 def _winding_way(land: _Land) -> list[Tile]:
-    """Find a way for water from one side of the map to the other, around the buildings.
-
-    It may go under a street. The street then stays as it is, like a bridge.
-    """
     rows = range(START_DEPTH, land.height - START_DEPTH - 1)
 
     def cost(tile: Tile) -> int | None:
@@ -348,12 +308,10 @@ def _winding_way(land: _Land) -> list[Tile]:
         return None if tile in land.kept or tile[1] not in rows else 0
 
     way = land.wander([(0, land.pick(rows))], {(land.width - 1, y) for y in rows}, cost)
-    # Water that is out of sight for more than a third of its way is not worth having.
     return way if 3 * sum(map(land.on_street, way)) <= len(way) else []
 
 
 def _add_creek(land: _Land) -> bool:
-    """Run a creek over the land, and say whether there was room. `_dig_ditches` lowers it later."""
     way = _winding_way(land)
     for x, y in way:
         if not land.on_street((x, y)):
@@ -362,17 +320,12 @@ def _add_creek(land: _Land) -> bool:
 
 
 def _dig_ditches(land: _Land) -> None:
-    """Lower the bed of a creek, except where a road or a path crosses it on a culvert."""
     for x, y in land.tiles():
         if land.ground[y][x] == CREEK:
             land.relief[y][x] = DITCH
 
 
 def _add_stream(land: _Land) -> bool:
-    """Run a stream that nobody can wade through, with places to cross it.
-
-    Say whether there was room for it.
-    """
     way = _winding_way(land)
     wet: set[Tile] = set()
     for x, y in way:
@@ -380,7 +333,6 @@ def _add_stream(land: _Land) -> bool:
             if tile not in land.kept and not land.on_street(tile):
                 land.ground[tile[1]][tile[0]] = WATER
                 wet.add(tile)
-    # This is rolled even when there is no stream.
     crossings = land.dice.roll(2, 3)
     part = land.width // crossings
     for number in range(crossings if way else 0):
@@ -399,7 +351,6 @@ def _covered(site: _Site) -> dict[Tile, str]:
 
 
 def _buildings(land: _Land, way: int) -> Iterable[Building]:
-    """Return every building, turned like the finished map. A place without a roof is not one."""
     for site in land.sites:
         if _covered(site):
             upper = [
@@ -418,10 +369,6 @@ def _buildings(land: _Land, way: int) -> Iterable[Building]:
 
 
 def _spread(land: _Land, site: _Site, drawing: Sequence[str], scale: int = 1) -> list[str]:
-    """Put a drawing of one building on an empty one of the whole map.
-
-    The `scale` is 2 for a drawing with edges, which has one more row and column.
-    """
     edge = scale - 1
     left, top = scale * site.box.left, scale * site.box.top
     width = scale * land.width + edge
@@ -445,7 +392,6 @@ def _doorsteps(land: _Land, site: _Site) -> list[Tile]:
 
 
 def _add_roads(land: _Land) -> None:
-    """Make sure a road crosses the map, and lead a path to it from every house."""
     built = {tile for site in land.sites for tile in site.box.tiles()}
 
     def cost(tile: Tile) -> int | None:
@@ -473,7 +419,6 @@ def _add_roads(land: _Land) -> None:
 
 
 def _add_field(land: _Land) -> None:
-    """Plant a field, with something such as a hedge or a stone wall around most of it."""
     wide, tall = land.dice.roll(5, 9), land.dice.roll(4, 7)
     left, top = land.dice.roll(0, land.width - wide), land.dice.roll(1, land.height - tall - 1)
     field = {(x, y) for y in range(top, top + tall) for x in range(left, left + wide)}
@@ -487,7 +432,6 @@ def _add_field(land: _Land) -> None:
     for x, y in planted:
         land.ground[y][x] = CROPS
     border = land.pick(land.theme.borders)
-    # Every open side rolls the dice, so the order counts: column by column.
     for x, y in sorted(planted):
         for dx, dy in DIRECTIONS:
             beside = (x + dx, y + dy)
@@ -496,7 +440,6 @@ def _add_field(land: _Land) -> None:
 
 
 def _add_woods(land: _Land) -> None:
-    """Grow trees that stand closer together near the middle of the woods."""
     middle = Position(land.dice.roll(1, land.width - 2), land.dice.roll(3, land.height - 4), 0)
     size = land.dice.roll(3, 5)
     for x, y in land.tiles():
@@ -506,14 +449,12 @@ def _add_woods(land: _Land) -> None:
 
 
 def _scatter(land: _Land) -> None:
-    """Put something to hide behind wherever there is nothing nearby."""
     spacing = land.dice.roll(*land.theme.spacing)
     for x, y in land.shuffled(land.tiles()):
         if not land.free((x, y)):
             continue
         rows = land.marks[max(0, 2 * (y - spacing)) : 2 * (y + spacing) + 3]
         left, right = max(0, 2 * (x - spacing)), 2 * (x + spacing) + 3
-        # Where the ground changes height, somebody can get below it.
         heights = {
             letter
             for row in land.relief[max(0, y - spacing) : y + spacing + 1]
@@ -529,8 +470,6 @@ def _scatter(land: _Land) -> None:
 
 
 def _park(land: _Land) -> None:
-    """Leave cars and other things on the streets, never two side by side."""
-    # A floor can be made of the same thing as the street.
     indoors = {tile for site in land.sites for tile in _covered(site)}
     for x, y in land.shuffled(land.tiles()) if land.theme.parked else ():
         level = land.relief[y][x] == LEVEL
@@ -543,7 +482,6 @@ def _park(land: _Land) -> None:
 
 
 def _place_squads(land: _Land) -> None:
-    """Give both squads starting tiles, on opposite sides of the map."""
     for mark, count, spread, edge in ((SOLDIER, SOLDIERS, 2, -1), (ALIEN, ALIENS, 3, 1)):
         room = land.width - 2 - spread * (count - 1)
         left = 1 + land.dice.roll(0, max(0, room - 1))
@@ -556,14 +494,12 @@ def _place_squads(land: _Land) -> None:
                 if land.ground[y][x] != WATER and land.mark((x, y)) == " "
             ]
             wanted = left + number * spread
-            # Of two that are equally near, the left one counts.
             tile = (min(dry, key=lambda x: abs(x - wanted)), y)
             land.put(tile, mark)
             land.kept.add(tile)
 
 
 def _fill_pockets(land: _Land) -> None:
-    """Fill tiles nobody can reach, such as a gap in the middle of a thicket."""
 
     def solid(tile: Tile) -> bool:
         return land.ground[tile[1]][tile[0]] == WATER or land.mark(tile) in BLOCKS
@@ -611,7 +547,6 @@ def problem_with(terrain: Terrain) -> str | None:
 def _lay_out(dice: Dice, theme: Theme) -> Terrain:
     way = dice.roll(0, WAYS - 1)
     long, short = dice.roll(24, 27), dice.roll(20, 22)
-    # A finished map is always wider than it is tall, because screens are.
     land = _Land(dice, theme, *((short, long) if way >= SIDEWAYS else (long, short)))
     _add_main_place(land)
     if theme.streets:
@@ -620,7 +555,6 @@ def _lay_out(dice: Dice, theme: Theme) -> Terrain:
     _add_buildings(land)
     where = ""
     if land.chance(theme.water):
-        # Nobody rolls for the kind of water when there is only one.
         only_one = bool(theme.by_stream) != bool(theme.by_creek)
         if theme.by_stream if only_one else land.chance(50):
             where = theme.by_stream if _add_stream(land) else where

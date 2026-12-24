@@ -16,10 +16,6 @@ export function pathTo({ steps }: UnitChoices, tile: Position): readonly Positio
   return path;
 }
 
-/**
- * Return the shot a unit has at whoever stands on a tile, or above or below it. Somebody on the
- * tile itself comes first, and then the first one in the list of shots.
- */
 export function shotAt(
   { shots }: UnitChoices,
   { units }: BattleState,
@@ -56,7 +52,6 @@ export function orderAt(
   return path.length > 0 ? { type: "move", unit, path } : null;
 }
 
-/** An order that needs no target. A door is the first one beside the unit. */
 export type SimpleOrder = "overwatch" | "reload" | "use_door";
 
 export function simpleOrder(choices: UnitChoices, type: SimpleOrder): Order | null {
@@ -71,12 +66,10 @@ export function simpleOrder(choices: UnitChoices, type: SimpleOrder): Order | nu
 const COMPASS = ["north", "east", "south", "west"] as const;
 
 export function sideOf([x, y]: Position, [column, row, , axis]: Edge): string {
-  // Axis 0 is the west side of a tile and axis 1 the north side.
   const [before, after] = axis === 0 ? [3, 1] : [0, 2];
   return COMPASS[column === x && row === y ? before : after] ?? "";
 }
 
-/** Return the doors beside a tile that something is known to be in the way of. */
 export function heldDoors(
   { obstacles }: Pick<BattleState, "obstacles">,
   [x, y, level]: Position,

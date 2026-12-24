@@ -68,7 +68,6 @@ fn check_changes(changes: &[(MapChange, &str)]) {
     }
 }
 
-/// Return what is wrong with a map after a change to it. It has a hut, a crate and a door.
 fn map_error(change: impl Fn(&mut MapData)) -> String {
     error(|setup| {
         let map = &mut setup.map;

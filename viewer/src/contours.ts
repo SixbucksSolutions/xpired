@@ -1,15 +1,11 @@
-/** Shows heights the way a walking map does: a line for every 2 of height, and colors between them. */
-
 import type { MapData, Position } from "./events.ts";
 import { FULL_CIRCLE, TILE, center, fillTile } from "./paint.ts";
 import { heightToward, slopeAt } from "./relief.ts";
 import { TERRAIN, tileAt, tilesOn } from "./tiles.ts";
 
-/** The distance between lines. They are at odd heights, and most level ground is at even ones. */
 const INTERVAL = 2;
 const LINE = "#33230f";
 const STRENGTH = 0.8;
-/** The colors from a ditch 4 deep up to a hill 12 high, one for each interval. */
 const BANDS = [
   "#2a6f86",
   "#3f8f86",
@@ -24,7 +20,6 @@ const BANDS = [
 const LOWEST_BAND = -4;
 
 type Point = readonly [x: number, y: number];
-/** The heights at both ends of an edge, or how far along it something starts and ends. */
 type Pair = readonly [start: number, end: number];
 
 export interface Spot {
@@ -52,7 +47,6 @@ function along([start, end]: Pair, at: number): number {
   return start + (end - start) * at;
 }
 
-/** Find the part of an edge where one side is above a line and the other is below it. */
 function partAt(line: number, here: Pair, there: Pair): Pair | null {
   const crossings = [here, there]
     .map(([start, end]) => (line - start) / (end - start))
@@ -84,7 +78,6 @@ function contoursAcross(map: MapData, tile: Position): readonly Contour[] {
   });
 }
 
-/** Return the heights at both ends of one side of a tile. */
 function heightsAt(map: MapData, tile: Position, axis: 0 | 1, side: -1 | 1): Pair | null {
   const [start, end] = [-1, 1].map((corner) =>
     axis === 0 ? heightToward(map, tile, side, corner) : heightToward(map, tile, corner, side),
@@ -92,7 +85,6 @@ function heightsAt(map: MapData, tile: Position, axis: 0 | 1, side: -1 | 1): Pai
   return typeof start === "number" && typeof end === "number" ? [start, end] : null;
 }
 
-/** List the lines that run along the west (axis 0) or north (axis 1) edge of a tile. */
 function contoursAlong(map: MapData, tile: Position, axis: 0 | 1): readonly Contour[] {
   const [x, y, level] = tile;
   const here = heightsAt(map, tile, axis, -1);
@@ -119,11 +111,9 @@ export function contoursOn(map: MapData, level: number): readonly Contour[] {
   ];
 }
 
-/** Take a tile and all others around it that are level and equally high out of the ones left. */
 function takeArea(left: Map<string, Spot>, first: Spot): readonly Spot[] {
   const area = [first];
   left.delete(String(first.tile));
-  // The list grows while the loop walks along it.
   for (const { tile } of area) {
     const [x, y, level] = tile;
     for (const beside of [
@@ -153,7 +143,6 @@ function middleOf(area: readonly Spot[], taken: ReadonlySet<string>): Spot | und
     .toSorted((one, other) => distance(one) - distance(other))[0];
 }
 
-/** Pick a tile in every level area that is not at height 0, to write its height on. */
 export function spotHeights(map: MapData, level: number): readonly Spot[] {
   const taken = new Set(map.obstacles.flatMap(({ tiles }) => tiles.map(String)));
   const left = new Map<string, Spot>();

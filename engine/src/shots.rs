@@ -10,7 +10,6 @@ use crate::map_data::Position;
 use crate::rules::Rules;
 use crate::sight;
 
-/// This is farther than any two tiles on a map can be apart.
 const FARTHEST: i32 = 10_000;
 
 /// What the odds of a shot need to know about whoever fires it.
@@ -96,7 +95,6 @@ pub fn shot_odds(
         end: to,
         chance: chance.clamp(rules.lowest_chance, rules.highest_chance),
         cover,
-        // Poor cover, such as a wire fence, does not keep anybody from being flanked.
         is_flanked: cover.amount < rules.low_cover,
     }
 }

@@ -92,7 +92,6 @@ pub fn shattered_by(
     let route = Route::between(start, end);
     let heights = Heights::new(grid, from, to, flight, route.length);
     let mut found = Vec::new();
-    // The last step ends in the middle of a tile, so it crosses nothing.
     for step in route.filter(|step| step.out != (0, 0)) {
         let height = heights.at(step.time);
         let open_ways: Vec<BTreeSet<u32>> = ways_out(step.x, step.y, step.out)
@@ -111,7 +110,6 @@ pub fn shattered_by(
             found.extend(broken);
         }
     }
-    // A long pane can be in the way twice, and breaks the first time.
     let mut known = BTreeSet::new();
     found.retain(|&pane| known.insert(pane));
     found
@@ -153,7 +151,6 @@ pub fn visible_from(grid: &TerrainGrid, tile: Position, radius: u32) -> Vec<Posi
         .collect()
 }
 
-/// Find the clear lines between two units one by one, when it is known where the first can lean.
 fn find_lines(
     grid: &TerrainGrid,
     start: &Spot,
@@ -215,8 +212,6 @@ fn is_clear(grid: &TerrainGrid, start: &Spot, end: &Spot, flight: Flight) -> boo
     };
     let mut before = 0;
     for step in route {
-        // An arc may turn above the middle of a tile. That is the end of one line and the start of
-        // another, without an edge between them.
         if let Some(turn) = heights
             .turn
             .filter(|&turn| before < turn && turn < step.time)
@@ -248,8 +243,6 @@ fn is_clear(grid: &TerrainGrid, start: &Spot, end: &Spot, flight: Flight) -> boo
     true
 }
 
-/// How a line passes through one tile. It leaves at some time through a side or a corner, which is
-/// named by the way to it from the middle. The last step ends in the middle instead.
 struct Step {
     x: i32,
     y: i32,
@@ -257,19 +250,13 @@ struct Step {
     time: i64,
 }
 
-/// The tiles on a straight line, from the one where it starts to the one where it ends.
-///
-/// The line takes `length` to get there, which makes the time at every edge a whole number, and
-/// also half of the whole time.
 struct Route {
     x: i32,
     y: i32,
     way: (i32, i32),
     length: i64,
-    /// How long the line takes from one column of tiles to the next, and from one row to the next.
     per_column: i64,
     per_row: i64,
-    /// When it gets to the next column and to the next row.
     next_column: i64,
     next_row: i64,
     is_done: bool,
@@ -332,9 +319,6 @@ impl Iterator for Route {
     }
 }
 
-/// How high something is: a whole number, and whether it is a little more than that.
-///
-/// All surfaces are at whole numbers, so nothing has to know how much more it is.
 #[derive(Clone, Copy)]
 struct Height {
     whole: i64,
@@ -342,7 +326,6 @@ struct Height {
 }
 
 impl Height {
-    /// Say whether this is at a surface or above it.
     fn is_from(self, surface: i32) -> bool {
         self.whole >= i64::from(surface)
     }
@@ -353,15 +336,11 @@ impl Height {
     }
 }
 
-/// How high something is on its way. Inside, all heights are multiplied by `length`, so that they
-/// are whole numbers.
 struct Heights {
     length: i64,
     start: i64,
-    /// How much it climbs in each unit of time, before and after its turn.
     climb: i64,
     descent: i64,
-    /// When an arc turns, which is after half of its time.
     turn: Option<i64>,
 }
 
@@ -397,24 +376,18 @@ impl Heights {
     }
 }
 
-/// Where a line enters a tile: a side or a corner, named by the way to it from the middle, or the
-/// middle itself.
 struct Point {
     side: (i32, i32),
     height: Height,
     slips: Slips,
 }
 
-/// Whether a line left the last tile exactly at the end of a surface, after it was above or below.
 #[derive(Clone, Copy, Default)]
 struct Slips {
     from_above: bool,
     from_below: bool,
 }
 
-/// Follow a line through the surfaces of one tile, or return None if one of them blocks it.
-///
-/// It goes from one point to another, which is given by the way to it and its height.
 #[expect(clippy::inline_always, reason = "The same as for `Route::next`")]
 #[inline(always)]
 fn pass_floors(
@@ -429,13 +402,11 @@ fn pass_floors(
         let before = from.height.cmp(spot.toward(from.side));
         let after = height.cmp(spot.toward(out));
         match (before, after) {
-            // The ground has no underside, so its edges are what blocks a line.
             (Ordering::Less, Ordering::Greater) | (Ordering::Greater, Ordering::Less)
                 if spot.position().level > 0 =>
             {
                 return None;
             }
-            // Two surfaces meet exactly here, and the line goes through between them.
             (Ordering::Equal, Ordering::Less) if slips.from_above => return None,
             (Ordering::Equal, Ordering::Greater) if slips.from_below => return None,
             (Ordering::Greater, Ordering::Equal) => leaving.from_above = true,
@@ -459,7 +430,6 @@ fn gets_out(grid: &TerrainGrid, step: &Step, height: Height) -> bool {
         .any(|way| way.into_iter().all(is_open))
 }
 
-/// Only a corner has two different ones. Otherwise all four edges are the same.
 const fn ways_out(x: i32, y: i32, (dx, dy): (i32, i32)) -> [[Edge; 2]; 2] {
     let tile = ground_at(x, y);
     if dx == 0 || dy == 0 {

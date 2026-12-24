@@ -8,7 +8,6 @@ use xpired_engine::sight::{Flight, shattered_by};
 
 use crate::helpers::{Fight, alien, at, edge, field, grid, pane, shots, soldier, wall};
 
-/// List the obstacles that were damaged, each with the damage and what is left of it.
 fn damaged(events: &[Event]) -> Vec<(u32, i32, i32)> {
     let damage = |event: &Event| {
         if let Event::ObstacleDamaged {
@@ -34,10 +33,8 @@ fn every_shot_breaks_the_glass_on_its_way_and_it_protects_nobody() {
     fence.toughness = EXPLOSIONS;
     let glass = vec![
         tough,
-        // Two on one edge break in the order of their IDs.
         pane(7, edge(4, 1, WEST_EDGE)),
         pane(2, edge(4, 1, WEST_EDGE)),
-        // This one is behind the target.
         pane(5, edge(9, 1, WEST_EDGE)),
     ];
     for (rolls, cover, result) in [
@@ -56,7 +53,6 @@ fn every_shot_breaks_the_glass_on_its_way_and_it_protects_nobody() {
             .map(|shot| (shot.cover, shot.result))
             .collect();
         assert_eq!(fired, [(cover, result)]);
-        // All of them take what the strongest one needs.
         assert_eq!(damaged(&events), [(2, 50, 0), (7, 50, 0), (1, 50, 0)]);
     }
 }
@@ -89,7 +85,6 @@ fn a_shot_through_a_corner_takes_the_way_without_glass() {
     assert_eq!(broken(vec![north_way.clone()]), [0_u32; 0]);
     assert_eq!(broken(vec![south_way.clone()]), [0_u32; 0]);
     assert_eq!(broken(vec![north_way.clone(), south_way.clone()]), [3, 5]);
-    // A closed way does not count.
     let closed = wall(1, edge(1, 2, NORTH_EDGE), HIGH);
     assert_eq!(broken(vec![north_way, closed]), [5]);
 }

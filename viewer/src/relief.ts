@@ -2,7 +2,6 @@ import type { MapData, Position, Rules } from "./events.ts";
 import { COLORS, TILE } from "./paint.ts";
 import { HEIGHT, RISE, UP, tileAt, tilesOn } from "./tiles.ts";
 
-/** Which way is up on a slope, in the order that a tile counts them in its `up`. */
 const WAYS_UP = [
   { name: "north", dx: 0, dy: -1 },
   { name: "east", dx: 1, dy: 0 },
@@ -10,17 +9,14 @@ const WAYS_UP = [
   { name: "west", dx: -1, dy: 0 },
 ] as const;
 
-/** Where the ground changes height, on the west (axis 0) or north (axis 1) side of a tile. */
 export interface Step {
   readonly tile: Position;
   readonly axis: 0 | 1;
-  /** How much higher this tile is there than the one across the edge. */
   readonly rise: number;
 }
 
 export interface Slope {
   readonly up: (typeof WAYS_UP)[number];
-  /** The height of its low side. */
   readonly low: number;
   readonly rise: number;
 }
@@ -34,10 +30,6 @@ export function slopeAt(map: MapData, position: Position): Slope | undefined {
   return { low: tile[HEIGHT], rise: tile[RISE], up };
 }
 
-/**
- * Return how high a tile is at a side or a corner, or in the middle when both numbers are 0. It is
- * null where there is no tile.
- */
 export function heightToward(map: MapData, tile: Position, dx: number, dy: number): number | null {
   const slope = slopeAt(map, tile);
   if (slope === undefined) {
@@ -83,7 +75,6 @@ function drawStep(
   rules: Rules,
 ): void {
   const [left, top] = [x * TILE, y * TILE];
-  // Nobody can climb it.
   const cliff = Math.abs(rise) > rules.highest_step;
   context.lineWidth = cliff ? 3 : 1;
   context.beginPath();

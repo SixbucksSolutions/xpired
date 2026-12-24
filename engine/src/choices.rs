@@ -152,9 +152,6 @@ fn steps_of(view: &TeamView<'_>, unit: &Unit) -> Vec<Step> {
         .collect()
 }
 
-/// Return the cover around a tile for a unit that comes from the one before it.
-///
-/// A door it came through stays open, so that one protects nobody.
 fn cover_after(view: &TeamView<'_>, before: Position, tile: Position) -> [i32; 4] {
     let mut cover = cover_around(view.grid(), tile);
     if !view.grid().closed_doors_between(before, tile).is_empty() {

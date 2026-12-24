@@ -88,7 +88,6 @@ fn battle(word: &str) -> Result<Uuid, Box<dyn Error>> {
 
 fn play(mut mediator: SimMediator, seed: &str) -> Answer {
     let opened = mediator.start(seed.parse()?, only_bots());
-    // The problem does not name it, because a player must not learn it.
     let opened = opened.inspect_err(|_| eprintln!("Seed {seed} did not start a battle."))?;
     show_notices(&opened);
     println!("Battle: {}", opened.battle_id);
@@ -103,7 +102,6 @@ fn back(mut mediator: SimMediator, id: Uuid, orders: usize) -> Answer {
     check(&mediator, id)
 }
 
-/// The battle that starts again is a new one, with its own save.
 fn time(mut mediator: SimMediator, id: Uuid) -> Answer {
     let start = Instant::now();
     mediator.load(id, person_against_bot(), None)?;
@@ -158,7 +156,6 @@ fn list(mediator: &SimMediator) -> Answer {
     Ok(())
 }
 
-/// Turn over the lowest bit of a byte, so that doing it twice changes nothing.
 fn flip(mediator: &SimMediator, id: Uuid, number: usize) -> Answer {
     let path = mediator.folder_of(id).join("save.jsonl");
     let mut bytes = fs::read(&path)?;
@@ -186,7 +183,6 @@ fn describe(label: &Label) -> String {
     format!("Turn {turn}, {result}, saved {}", ago(label.saved_at))
 }
 
-/// Say how long ago something was, because the standard library does not know the local time.
 fn ago(time: i64) -> String {
     let time = Duration::from_millis(u64::try_from(time).unwrap_or_default());
     let now = SystemTime::now().duration_since(UNIX_EPOCH);

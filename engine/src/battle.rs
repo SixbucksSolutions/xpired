@@ -63,15 +63,12 @@ pub struct Battle {
 struct BattleState {
     random: SeededRandom,
     turn: Turn,
-    /// How many events there were so far. It dates when a tile was last in view.
     event_count: usize,
     battlefield: Battlefield,
 }
 
-/// Whose turn it is. Every team has one with the same number, one after the other.
 #[derive(Clone, Copy, Debug)]
 struct Turn {
-    /// Counts from 1. When time has run out, it is one higher than the limit.
     number: u32,
     team_moving: TeamId,
 }

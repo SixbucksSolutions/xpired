@@ -10,7 +10,6 @@ use crate::helpers::{
     upstairs, wall,
 };
 
-/// Let a soldier fire from one tile at an alien on another. The shot misses.
 fn shot_between(map: &MapData, start: Position, target: Position) -> Shot {
     let units = vec![soldier(1, start), alien(2, target)];
     let mut fight = Fight::new(map.clone(), units, &[100]);
@@ -32,13 +31,11 @@ fn chance_at(target: Position, change: impl Fn(&mut UnitSetup)) -> i32 {
 
 #[test]
 fn a_weapon_gains_and_loses_with_the_distance() {
-    // A rifle gets 6 for every tile that the target is closer than 5.
     assert_eq!(chance_at(at(6, 1), |_| ()), 70);
     assert_eq!(chance_at(at(10, 1), |_| ()), 70);
     assert_eq!(chance_at(at(4, 1), |_| ()), 82);
     assert_eq!(chance_at(at(9, 1), |unit| unit.weapon.far = 10), 40);
     assert_eq!(chance_at(at(6, 1), |unit| unit.weapon.aim = -15), 55);
-    // Distances are rounded down: 4.2 and 5.7.
     assert_eq!(chance_at(at(4, 4), |_| ()), 76);
     assert_eq!(chance_at(at(5, 5), |unit| unit.weapon.far = 10), 70);
 }
@@ -53,7 +50,6 @@ fn a_chance_stays_within_its_limits() {
 #[test]
 fn only_a_storey_of_height_gives_the_bonus() {
     for (height, chance) in [(7, 70), (8, 90), (-8, 70)] {
-        // The edge of a pit is in nobody's way when it is right beside the target.
         let rim = if height > 0 { 2 } else { 8 };
         let map = raise(
             field(12, 3, vec![]),
@@ -61,10 +57,8 @@ fn only_a_storey_of_height_gives_the_bonus() {
         );
         assert_eq!(shot_between(&map, at(1, 1), at(8, 1)).chance, chance);
     }
-    // It is no help when the target is as high.
     let plateau = raise(field(12, 3, vec![]), |_| 8);
     assert_eq!(shot_between(&plateau, at(1, 1), at(8, 1)).chance, 70);
-    // The number of a level says nothing about its height.
     let mut low_roof = field(12, 3, vec![]);
     low_roof.tiles.push(floor(upstairs(1, 1, 1), 7));
     let roof = upstairs(1, 1, 1);
@@ -73,8 +67,6 @@ fn only_a_storey_of_height_gives_the_bonus() {
 
 #[test]
 fn a_roll_right_at_a_limit_counts_as_the_better_result() {
-    // Low cover takes the chance down to 50, so the cover stops whatever rolls 51 to 70. It comes
-    // on top of the lowest chance too, and then stops 6 to 25.
     let cases = [
         (70, vec![50, 61, 3], ShotResult::Hit),
         (70, vec![50, 11, 3], ShotResult::Hit),
@@ -132,11 +124,9 @@ fn somebody_without_low_cover_is_flanked_and_easier_to_hit_badly() {
 fn a_hit_rolls_for_a_critical_one_without_any_chance_and_then_for_its_damage() {
     let mut shooter = soldier(1, at(1, 1));
     shooter.weapon.critical = -50;
-    // It rolls for its damage even if only one number is possible.
     for (highest, damage) in [(4, 2), (4, 4), (2, 2)] {
         shooter.weapon.damage_high = highest;
         let units = vec![shooter.clone(), alien(2, at(8, 1))];
-        // Without the second roll, the 1 would be the damage, and a rifle never rolls that.
         let mut fight = Fight::new(field(12, 3, vec![]), units, &[1, 1, damage]);
         fight.shoot(1, 2);
         assert_eq!(fight.hp(2), 5 - damage);
@@ -187,8 +177,6 @@ fn line_of(map: &MapData, start: Position, target: Position) -> ((Position, Posi
 
 #[test]
 fn a_shooter_leans_out_to_leave_the_target_the_least_cover() {
-    // Between the two is a high crate beside the shooter. North of it, the wall in the north of the
-    // target would protect it. South of it, nothing does.
     let obstacles = vec![
         a_crate(1, at(2, 3), HIGH),
         wall(2, edge(8, 3, NORTH_EDGE), LOW),
@@ -196,7 +184,6 @@ fn a_shooter_leans_out_to_leave_the_target_the_least_cover() {
     let map = field(12, 7, obstacles.clone());
     let (start, target) = (at(1, 3), at(8, 3));
     assert_eq!(line_of(&map, start, target), ((at(1, 4), target), 0));
-    // With the wall in the south, it is the other way around.
     let mut other = map;
     other.obstacles = vec![
         a_crate(1, at(2, 3), HIGH),
@@ -211,10 +198,8 @@ fn of_lines_that_are_equally_good_a_shot_takes_the_first() {
     let line = |obstacles: Vec<ObstacleData>, start, target| {
         line_of(&field(12, 7, obstacles), start, target).0
     };
-    // Nobody leans when there is a straight line.
     let beside = vec![a_crate(1, at(2, 2), HIGH)];
     assert_eq!(line(beside, west, east), (west, east));
-    // Around something in the east, somebody leans south first, and in the west, north.
     let in_the_way = vec![a_crate(1, at(3, 3), HIGH)];
     assert_eq!(line(in_the_way.clone(), west, east), (at(2, 4), east));
     assert_eq!(line(in_the_way, east, west), (east, at(2, 4)));
@@ -222,7 +207,6 @@ fn of_lines_that_are_equally_good_a_shot_takes_the_first() {
     let middle = wall(2, edge(6, 3, WEST_EDGE), HIGH);
     let other = vec![behind(1), middle.clone()];
     assert_eq!(line(other, west, east), (at(2, 2), east));
-    // When both can lean, the one farther west does, whoever of the two fires.
     let mut far = behind(10);
     far.id = 3;
     let both = vec![behind(1), middle, far];
@@ -239,9 +223,6 @@ fn a_target_that_leans_out_has_the_cover_around_its_own_tile() {
 
 #[test]
 fn distance_and_height_count_from_where_the_shooter_stands() {
-    // The first tile to lean into is one tile closer to the target, where a rifle would hit more
-    // often. On the hill, it is also 2 lower than the shooter, and so not a whole storey above the
-    // target.
     let obstacles = vec![
         wall(1, edge(6, 5, WEST_EDGE), HIGH),
         wall(2, edge(5, 6, NORTH_EDGE), HIGH),
@@ -260,7 +241,6 @@ fn distance_and_height_count_from_where_the_shooter_stands() {
 
 #[test]
 fn everything_about_a_shot_happens_in_its_order() {
-    // The aliens see less far. Behind the high wall that protects one of them is another.
     let screen = (0..4_i32).map(|y| wall(10 + y.unsigned_abs(), edge(8, y, WEST_EDGE), HIGH));
     let mut obstacles: Vec<_> = screen.collect();
     obstacles.push(pane(1, edge(4, 3, WEST_EDGE)));
@@ -294,7 +274,6 @@ fn everything_about_a_shot_happens_in_its_order() {
         },
         broken(1, 1),
         broken(13, 6),
-        // The hole in the wall shows this one before anybody is hurt.
         Event::UnitSpotted {
             team: TeamId::Soldiers,
             unit: 3,
@@ -310,7 +289,6 @@ fn everything_about_a_shot_happens_in_its_order() {
         |event: &&Event| matches!(event, Event::ShotFired { .. } | Event::SightChanged { .. });
     let rest = events.iter().filter(|event| !is_other(event));
     assert_eq!(rest.collect::<Vec<_>>(), expected.each_ref());
-    // What the dead alien saw is out of view only after all of that.
     let last = events.last();
     assert!(matches!(
         last,
@@ -338,7 +316,6 @@ fn firing_tells_where_the_shooter_is_and_throwing_does_not() {
         (3, vec![shoot.clone()], miss.clone(), true),
         (3, vec![watch, Order::EndTurn {}, walk], miss.clone(), true),
         (3, vec![throw], vec![], false),
-        // Nobody is told about somebody in plain view.
         (10, vec![shoot], miss, false),
     ] {
         let mut target = soldier(1, at(0, 1));
@@ -388,7 +365,6 @@ fn a_refused_order_says_the_first_reason_against_it() {
     let map = field(20, 3, vec![door(1, edge(12, 1, WEST_EDGE), false)]);
     let mut fight = Fight::new(map, units, &[]);
     fight.end_turn();
-    // It hurts whoever threw it too.
     fight.throw(5, at(9, 0));
     fight.end_turn();
     fight.walk(1, &[at(2, 1)]);
@@ -428,8 +404,6 @@ fn a_refused_order_says_the_first_reason_against_it() {
 
 #[test]
 fn a_shot_needs_an_enemy_the_team_sees_within_sight_or_reach_and_an_open_line() {
-    // How far the shooter sees and its weapon reaches, how far its teammate sees, and whether there
-    // is a wall between the shooter and the other two. The alien is 14 tiles from the shooter.
     for (sight, reach, spotter, is_walled, is_fine) in [
         (14, 0, 0, false, true),
         (13, 0, 9, false, false),
@@ -457,7 +431,6 @@ fn a_shot_needs_an_enemy_the_team_sees_within_sight_or_reach_and_an_open_line() 
             let refused = fight.refusal(Order::Shoot { unit: 1, target: 2 });
             assert_eq!(refused, "Unit 1 has no shot at Unit 2.", "{case}");
         }
-        // The same goes for a shot on overwatch.
         let mut other = Fight::new(map, units(16), rolls);
         other.give(Order::Overwatch { unit: 1 });
         other.end_turn();

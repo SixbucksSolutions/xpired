@@ -44,13 +44,10 @@ HOST = "127.0.0.1"
 DEFAULT_PORT = 8770
 LOCAL_NAMES = {"127.0.0.1", "localhost"}
 MAX_BODY = 1_000
-# How much of a request to read before refusing it for being too long.
 MOST_TO_READ = 100_000
 
 
 class Engine:
-    """The battles this process has fought, and the games people play."""
-
     def __init__(self, saves: Path) -> None:
         self.games = Games(saves)
         self._battles: dict[int, Battle] = {}
@@ -94,7 +91,6 @@ class Handler(BaseHTTPRequestHandler):
         client_address: tuple[str, int],
         server: ThreadingHTTPServer,
     ) -> None:
-        # The base class answers the request before its own __init__ returns.
         self._engine = engine
         self._body = b""
         super().__init__(request, client_address, server)
@@ -103,7 +99,6 @@ class Handler(BaseHTTPRequestHandler):
         self._answer(self._get)
 
     def do_POST(self) -> None:
-        # Read the request even if it will be refused. Windows may drop the reply otherwise.
         length = self.headers.get("Content-Length", "")
         if length.isdecimal():
             self._body = self.rfile.read(min(int(length), MOST_TO_READ))
@@ -154,7 +149,6 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_error(HTTPStatus.NOT_FOUND, "There is nothing at this address.")
 
     def _from_this_computer(self) -> bool:
-        """Refuse requests a web page sends under another site's name."""
         host = self.headers.get("Host", "").rsplit(":", 1)[0]
         if host in LOCAL_NAMES:
             return True
@@ -162,7 +156,6 @@ class Handler(BaseHTTPRequestHandler):
         return False
 
     def _read_json(self) -> object:
-        # A web page on another site cannot send this type unasked.
         if self.headers.get_content_type() != "application/json" or len(self._body) > MAX_BODY:
             raise codec.BadRecordingError(f"Send JSON of at most {MAX_BODY} characters.")
         try:
@@ -208,7 +201,6 @@ def _seed_in(body: object, or_else: str = "") -> int:
             try:
                 return seed_from_text(text)
             except ValueError as error:
-                # A person typed this seed, and reads the message.
                 raise codec.BadRecordingError(str(error)) from error
         case _:
             message = f'Send {{}}, or only a "seed" as text, such as "7"{or_else}.'

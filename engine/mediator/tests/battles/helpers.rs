@@ -26,8 +26,6 @@ pub(crate) fn kind_of<Answer>(answer: Result<Answer, Problem>) -> Option<Problem
     answer.err().map(|problem| problem.kind)
 }
 
-/// A soldier can throw a grenade that makes a hut fall at the end of the aliens' next turn, with an
-/// alien on its roof.
 pub(crate) fn doomed_hut() -> BattleSetup {
     let above = alien(
         2,
@@ -36,7 +34,6 @@ pub(crate) fn doomed_hut() -> BattleSetup {
             ..at(4, 4)
         },
     );
-    // Nobody can win before the hut falls, whatever the dice roll.
     let hardy = UnitSetup {
         hp: 99,
         ..soldier(1, at(0, 4))

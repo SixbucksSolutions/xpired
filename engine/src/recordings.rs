@@ -41,13 +41,10 @@ pub struct RecordedEvent<'event> {
     pub why: &'event str,
 }
 
-/// The two events that hold more in a recording than in [`Event`].
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 enum Longer {
     BattleStarted {
-        /// Comes first in a recording. So one with another format is refused for that, and not for
-        /// a field that only the other format has.
         format: Format,
         seed: Seed,
         max_turns: u32,

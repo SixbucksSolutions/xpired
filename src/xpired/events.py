@@ -13,7 +13,6 @@ from xpired.rules import Rules
 
 FORMAT = 15
 
-# Stands for a unit in what a side knows, when the side has not seen which one it was.
 UNKNOWN_UNIT = 0
 
 type Side = Literal["soldiers", "aliens"]
@@ -156,7 +155,6 @@ type Order = Move | Shoot | ThrowGrenade | Overwatch | Reload | UseDoor | EndTur
 class BattleStarted:
     tag: ClassVar[str] = "battle_started"
     format: int
-    # A whole number from 0 to 2^256 - 1 in digits, because many programs round a JSON number.
     seed: str
     max_turns: int
     rules: Rules

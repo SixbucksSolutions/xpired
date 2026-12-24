@@ -21,7 +21,6 @@ from xpired.map_data import Position, distance_squared
 
 _COVERING = "Covering the others"
 _WAITING = "Waiting for whoever holds the door"
-# What a bot says about its orders, up to the first comma.
 _REASONS = (
     "Getting out before the building collapses",
     "Out of ammunition",
@@ -45,8 +44,6 @@ _NAMES = (
         f"A {temper} bot said: {why}"
         for temper in TEMPERS
         for why in _REASONS
-        # Hunters never stop to cover the others. A careful unit does that once it has moved or
-        # tried a door, so it never waits at the door.
         if (temper, why) not in {("hunter", _COVERING), ("careful", _WAITING)}
     ),
     *(f"A bot gave an order to the {side}" for side in SIDES),
@@ -112,12 +109,9 @@ COVERED.update(dict.fromkeys(_NAMES, 0))
 
 
 class CountingBot(Bot):
-    """A bot that gives the same orders as any other, and counts how it chooses them."""
-
     @override
     def __init__(self, setup: BattleStarted, side: Side, temper: Temper) -> None:
         super().__init__(setup, side, temper)
-        # What the tiles were worth and where the goal was, for the unit that is thought about now.
         self._values: dict[Position, tuple[int, int]] = {}
         self._goal_at: Position | None = None
 
@@ -313,7 +307,6 @@ class CountingBot(Bot):
 
     @staticmethod
     def _count_next_tiles(unit: Unit, view: View, goal: Position) -> Position:
-        """Count what the tiles that somebody could move on to are worth, and return the best."""
         rules, grid = view.map.rules, view.map
         to_goal = grid.paths.reach(goal)
         reach = grid.paths.reach(unit.position, unit.setup.speed, view.avoid)

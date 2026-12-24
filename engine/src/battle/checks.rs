@@ -126,7 +126,6 @@ impl Battle {
         demand(self.known(self.team_moving()).sees(at), || {
             "Nobody on this side can see that tile.".to_owned()
         })?;
-        // All teams know the map, so this tells nobody anything new.
         demand(can_throw(self.grid(), unit.position(), at), || {
             "Something solid is in the way of a throw to that tile.".to_owned()
         })
@@ -164,7 +163,6 @@ fn check_reload(unit: &Unit) -> Answer {
     })
 }
 
-/// Write a position as the sim engine in Python does, because both give the same reasons.
 fn show(tile: Position) -> String {
     let Position { x, y, level } = tile;
     format!("({x}, {y}, {level})")

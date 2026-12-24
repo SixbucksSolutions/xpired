@@ -19,7 +19,6 @@ export function swingOf({
   return space[1] === y ? "south" : "north";
 }
 
-/** Draw an open door as a leaf that has swung into a tile, at an angle to all walls. */
 function drawOpenDoor(
   context: CanvasRenderingContext2D,
   [x, y, , axis]: Edge,
@@ -44,7 +43,6 @@ export function drawWall(
   context.strokeStyle = color;
   context.lineWidth = width;
   context.lineCap = high ? "square" : "butt";
-  // Dots show that everybody can see through it. Glass is a thin solid line instead.
   context.setLineDash(data.height === 0 && !data.glass ? [3, 3] : []);
   context.beginPath();
   if (isOpen) {

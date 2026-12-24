@@ -43,7 +43,6 @@ impl Referee<'_> {
         }
     }
 
-    /// Enemies on overwatch look twice at a step through a door: when it opens, and after the step.
     fn walk(&mut self, unit: u32, path: &[Position]) {
         for &step in path {
             let Some(from) = self.battle.unit(unit).map(Unit::position) else {
@@ -56,14 +55,12 @@ impl Referee<'_> {
             if !doors.is_empty() && !self.survives_overwatch(unit) {
                 return;
             }
-            // Somebody unseen can be in the way.
             if !self.battlefield().move_unit(unit, step) {
                 return;
             }
             for enemy in self.enemies_of(unit) {
                 let known = self.battlefield().knowledge_mut(enemy);
                 if known.spotted().contains(&unit) {
-                    // Whoever watches this step knows where it leads, even if that is out of sight.
                     known.locate(unit, step);
                 }
             }
@@ -75,8 +72,6 @@ impl Referee<'_> {
         }
     }
 
-    /// Let every enemy on overwatch who could shoot at a unit fire, in the order of their IDs, and
-    /// say whether the unit lives. Nobody fires at it any more once it is dead.
     fn survives_overwatch(&mut self, unit: u32) -> bool {
         let team = self.battle.team_of(unit);
         let enemies = team.map(|team| self.battle.state.battlefield.enemy_units(team));
@@ -99,7 +94,6 @@ impl Referee<'_> {
         true
     }
 
-    /// Open or close a door, and say whether it could move.
     fn use_door(&mut self, unit: u32, door: u32) -> bool {
         let others: Vec<(u32, Position)> = self
             .battle
@@ -125,7 +119,6 @@ impl Referee<'_> {
         let space = obstacle.and_then(|there| there.data().swings_into);
         for (other, position) in others {
             if Some(position) == space {
-                // Each of the two now knows that somebody is on the other side of the door.
                 self.reveal(unit);
                 self.reveal(other);
             }
@@ -133,9 +126,6 @@ impl Referee<'_> {
         false
     }
 
-    /// Fire at an enemy. The dice roll for a hit, then for a critical one, then for the damage.
-    ///
-    /// A shot on overwatch is never critical and does not roll for that.
     fn fire(&mut self, unit: u32, target: u32, is_reaction: bool) {
         let battlefield = self.battlefield();
         battlefield.change(unit, Unit::use_one_shot);
@@ -211,7 +201,6 @@ impl Referee<'_> {
             unit.use_one_grenade();
         });
         self.shatter(&glass, unit);
-        // Break things first, because only what is still there after that protects anybody.
         let obstacles = obstacles_in_blast(self.battle.grid(), at, &grenade);
         let damage = self.damage(&obstacles, grenade.wall_damage, EXPLOSIONS);
         let tiles = blast_tiles(self.battle.grid(), at, grenade.blast);

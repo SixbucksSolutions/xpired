@@ -5,10 +5,8 @@ import { TERRAIN, tileAt, tilesOn } from "./tiles.ts";
 
 const STAIRS = "/";
 
-/** Where the steps of a stair are, counted from the middle of its tile toward the top. */
 const TREADS = [-0.4, -0.2, 0, 0.2, 0.4] as const;
 
-/** How wide a stair is drawn at its low end and how much wider at its high end, in tiles. */
 const NARROW = 0.4;
 const WIDER = 0.4;
 
@@ -17,7 +15,6 @@ function ordinal(number: number): string {
   return `${number}${endings[number] ?? "th"}`;
 }
 
-/** The highest one has nothing but roofs. */
 export function floorNames(map: MapData): readonly string[] {
   const top = Math.max(0, ...map.tiles.map((tile) => tile[2]));
   return Array.from({ length: top + 1 }, (_value, level) => {

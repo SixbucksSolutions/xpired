@@ -45,18 +45,13 @@ SLOWEST = "slowest"
 WHOLE = "whole"
 MEMORY = "memory"
 
-# The battle that is started in new processes and made larger.
 SEED = 32
 NEW_PROCESSES = 3
 TURNS = 10
-# How often a larger battle counts, after a first time that does not.
 TIMES = 2
 
 type Engines = Mapping[str, Callable[[], Program]]
-# Every time in milliseconds, or the peak memory in MiB, for each kind of work and each sim
-# engine.
 type Times = dict[str, dict[str, list[float]]]
-# The times of each case, such as a map of some size, for each part of the comparison.
 type Results = dict[str, dict[str, Times]]
 
 ENGINES: Engines = {
@@ -110,7 +105,6 @@ class Pair:
             program.stop()
 
     def ask(self, ask: str, **details: str | int) -> str:
-        """Measure some work in both sim engines, and return the recording that they agree on."""
         recordings: dict[str, str] = {}
         for engine, program in self._programs.items():
             answer: dict[str, Any] = json.loads(program.ask({"ask": ask, **details}))
@@ -122,7 +116,6 @@ class Pair:
                 measured[SLOWEST] = [max(measured["orders"])]
             for work, times in measured.items():
                 self.times[work][engine] += [each / 1_000_000 for each in times]
-        # These run a recording again, which has to give the same one.
         if ask in {"replay", "orders", "load"}:
             recordings["The recording"] = str(details["recording"])
         (first, right), *others = recordings.items()
@@ -157,7 +150,6 @@ def _first_difference(first: str, right: str, other: str, recording: str) -> str
 
 
 def until_last_order(recording: str) -> str:
-    """Return the save of a battle that has one order to go. After its end, there are no choices."""
     before, _, _ = recording.rpartition('{"type":"order_given"')
     return before
 
@@ -173,7 +165,6 @@ def join(parts: Iterable[Times]) -> Times:
 
 def measure_seeds(engines: Engines, seeds: Iterable[int]) -> Times:
     with Pair(engines) as pair:
-        # The first battle in a process is slower, and is measured on its own.
         pair.measure(SEED)
         pair.times.clear()
         for seed in seeds:
@@ -186,7 +177,6 @@ def measure_seeds(engines: Engines, seeds: Iterable[int]) -> Times:
 
 
 def measure_new_processes(engines: Engines) -> dict[str, Times]:
-    """Do the same twice in each new process. Loading has its own, so that nothing prepares it."""
     parts: tuple[list[Times], list[Times]] = ([], [])
     recording = ""
 
@@ -221,7 +211,6 @@ def measure_growth(engines: Engines, setups: Mapping[str, BattleStarted]) -> dic
 
 
 def growing_battles() -> dict[str, dict[str, BattleStarted]]:
-    """Make one thing at a time larger. Nobody can die, so every battle lasts all of its turns."""
     one = more_maps(1)
     maps = {count: more_maps(count) for count in (1, 2, 4, 8)}
     units = [more_units(one, count) for count in (1, 2, 4)]
@@ -237,10 +226,8 @@ def growing_battles() -> dict[str, dict[str, BattleStarted]]:
 
 
 def more_maps(count: int) -> BattleStarted:
-    """Set up the same tough squads in the same places, on a map with more to the east of it."""
     setup = new_battle(SEED)
     joined = strip(SEED, count)
-    # The strip does not begin at the top.
     down = strip(SEED, 1).height - setup.map.height
     units = tuple(
         replace(each, hp=HIGHEST_HP, position=each.position._replace(y=each.position.y + down))
@@ -316,7 +303,6 @@ def print_details(title: str, works: Mapping[str, str], times: Times) -> None:
 
 
 def percentile(times: list[float], percent: int) -> float:
-    """Return the lowest time that at least this many percent do not exceed."""
     return sorted(times)[math.ceil(len(times) * percent / 100) - 1]
 
 

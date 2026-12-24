@@ -21,23 +21,15 @@ use crate::map_data::Position;
 use crate::paths::{Stop, reach};
 use crate::shots::{Shooter, ShotOdds, has_shot, shot_odds};
 
-/// A grenade is worth it for two hits or for one kill.
 const WORTH_A_GRENADE: usize = 2;
-/// If the best shot has a lower chance to hit than this, a grenade is worth it for a single hit
-/// too.
 const POOR_SHOT: i32 = 45;
 
-/// What a rifle does on average. Weapons that hit harder are worth more than their hit chance.
 const TYPICAL_DAMAGE: i64 = 3;
 
-/// How far a sniper lets the squad get ahead, in tiles, before giving up a shot to follow.
 const SNIPER_GAP: u64 = 5;
 
-/// After this many turns, a unit without a good shot at the enemies in view moves closer. Before
-/// that it waits for one, and two squads that both wait would never finish.
 const PATIENCE: u32 = 15;
 
-/// Where to look for the enemy: this many tiles from the edges of the map.
 const FROM_THE_EDGE: i32 = 3;
 
 /// How a squad behaves.
@@ -73,7 +65,6 @@ pub const HUNTER: Temper = Temper {
     ..CAREFUL
 };
 
-/// An order, and why the bot gives it.
 type Choice = (Order, String);
 
 /// Choose the next order for a team, which has to be the one whose turn it is. The text says why
@@ -120,7 +111,6 @@ pub fn play(battle: &mut Battle) -> Result<Vec<(Outcome, String)>, IllegalOrderE
 #[derive(Clone, Copy)]
 struct Worth {
     value: i64,
-    /// The best chance to hit somebody from there.
     chance: i32,
 }
 
@@ -138,7 +128,6 @@ impl Mind<'_> {
         {
             return Some(way_out);
         }
-        // Loading a weapon that never holds anything is not an order anybody can carry out.
         if unit.ammo() == 0 && unit.setup().weapon.clip > 0 {
             let order = Order::Reload { unit: unit.id() };
             return Some((order, "Out of ammunition".to_owned()));
@@ -176,12 +165,10 @@ impl Mind<'_> {
         self.unit.actions() == self.view.grid().rules().actions_per_turn
     }
 
-    /// Say whether firing takes the unit's whole turn, so that it cannot move and fire.
     const fn is_slow(&self) -> bool {
         self.unit.setup().weapon.actions == self.view.grid().rules().actions_per_turn
     }
 
-    /// Of equal chances, it is the target with the fewest hp, and then the one with the lowest ID.
     fn best_shot(&self) -> Option<(u32, i32)> {
         let unit = self.unit;
         if !unit.can_fire() {
@@ -204,8 +191,6 @@ impl Mind<'_> {
             .then(|| shot_odds(grid, shooter, start, target, false))
     }
 
-    /// A sniper who moves cannot fire, so it leaves only when it has no shot worth taking and
-    /// somebody could shoot at it.
     fn is_settled(&self, chance: i32) -> bool {
         let here = self.unit.position();
         let is_threat =
@@ -225,10 +210,6 @@ impl Mind<'_> {
         (Order::Move { unit, path }, why.to_owned())
     }
 
-    /// Take the shortest way out of a building that is about to collapse, as far as one action goes.
-    ///
-    /// Of two tiles outside that cost the same, it is the first by position. Returns None when there
-    /// is no time to get out, or when climbing something takes more than one action has.
     fn leave(&self) -> Option<Choice> {
         let (view, unit) = (self.view, self.unit);
         let mut avoid: Vec<Position> = view.occupied().into_iter().collect();
@@ -246,7 +227,6 @@ impl Mind<'_> {
         (!path.is_empty()).then(|| self.walk(path, why))
     }
 
-    /// List where an enemy was last known to stand in the way of a closed door.
     fn held_tiles(&self) -> Vec<Position> {
         let known = self.view.knowledge().last_known();
         self.view
@@ -258,11 +238,6 @@ impl Mind<'_> {
             .collect()
     }
 
-    /// Throw a grenade if that beats a shot with this chance to hit.
-    ///
-    /// The bot aims at an enemy, and never where the grenade would hurt its own team. Each enemy it
-    /// hurts counts once, and once more if it dies. Of equal targets, it is the enemy with the
-    /// lowest ID.
     fn grenade(&self, chance: i32) -> Option<Choice> {
         let (view, unit) = (self.view, self.unit);
         let grenade = unit.grenades().first()?;
@@ -297,11 +272,6 @@ impl Mind<'_> {
         Some((order, "A grenade beats any shot from here".to_owned()))
     }
 
-    /// Move to the best tile to fight from, if one action gets the unit there and it is better by
-    /// at least `move_gain`.
-    ///
-    /// Of equal tiles, it is the first by position. If the way there leads through a door that an
-    /// enemy holds, the unit does not go anywhere, not even to the second best tile.
     fn better_tile(&self) -> Option<Choice> {
         let unit = self.unit;
         let stops = self.reach_safely();
@@ -321,8 +291,6 @@ impl Mind<'_> {
         Some(self.walk(path, &why))
     }
 
-    /// List where one action can get the unit, around everybody it knows of and without entering
-    /// buildings that are about to collapse. They come in the order of their positions.
     fn reach_safely(&self) -> Vec<Stop> {
         let (view, unit) = (self.view, self.unit);
         let mut avoid: Vec<Position> = view.occupied().into_iter().collect();
@@ -335,10 +303,6 @@ impl Mind<'_> {
         )
     }
 
-    /// Score a tile by the best shot from it and the worst shot at it.
-    ///
-    /// The unit may fire at one enemy and be in danger from another one. A share of the danger is
-    /// rounded down before it is taken off.
     fn worth_of(&self, tile: Position) -> Worth {
         let own = self.unit.shooter();
         let (mut chance, mut shot, mut danger) = (0, 0, 0);
@@ -353,7 +317,6 @@ impl Mind<'_> {
             }
         }
         if tile != self.unit.position() && self.is_slow() {
-            // Moving means firing next turn instead of now, if the target is still there.
             shot = shot.div_euclid(2);
         }
         let share = (danger * i64::from(self.temper.caution)).div_euclid(100);
@@ -384,7 +347,6 @@ impl Mind<'_> {
             path.truncate(free);
             return Some(self.walk(path, why));
         }
-        // Whoever held the door may have left without anybody noticing.
         if self.is_fresh() {
             path.truncate(1);
             return Some(self.walk(path, "Trying the door"));
@@ -392,12 +354,7 @@ impl Mind<'_> {
         self.wait("Waiting for whoever holds the door")
     }
 
-    /// Return which of some tiles is closest to a goal on foot, where cover makes up for a detour.
-    ///
-    /// Of equal tiles, it is the first by position. A tile without any way to the goal does not
-    /// count, so this is None when there is no way from any of them.
     fn closest_to(&self, goal: Position, stops: &[Stop]) -> Option<Position> {
-        // Every step costs the same in both directions.
         let ways = reach(self.view.grid(), goal, None, &[]);
         stops
             .iter()
@@ -407,10 +364,6 @@ impl Mind<'_> {
             .map(|(_, tile)| tile)
     }
 
-    /// Return how much of a detour the cover on a tile is worth.
-    ///
-    /// Whoever hides behind a closed door still has to go through it. If it counted as much as a
-    /// wall, the bot would wait there forever.
     fn shelter(&self, tile: Position, goal: Position) -> i64 {
         let grid = self.view.grid();
         let cover = cover_against(grid, tile, goal);
@@ -433,10 +386,6 @@ impl Mind<'_> {
         })
     }
 
-    /// Return where to go, and why.
-    ///
-    /// That is the nearest enemy in view, or else the nearest place where one was last known to be.
-    /// Of two that are equally near, it is the first by position. Without either, the bot searches.
     fn goal(&self) -> (Position, &'static str) {
         let view = self.view;
         let here = self.unit.position();
@@ -452,13 +401,6 @@ impl Mind<'_> {
         (self.place_to_search(), "Searching for the enemy")
     }
 
-    /// Return where to look for the enemy next.
-    ///
-    /// That is the first of the usual places that nobody has looked at yet. After those, whoever is
-    /// left hides somewhere else, maybe upstairs. Then it is a tile that the unit can get to and
-    /// that nobody sees now: one that nobody has ever seen, or else the one that was seen longest
-    /// ago. Of equal ones, it is the one with the cheapest way there, and then the first by
-    /// position. When everything is in view, it is the first of the usual places again.
     fn place_to_search(&self) -> Position {
         let (view, here) = (self.view, self.unit.position());
         let knowledge = view.knowledge();
@@ -476,12 +418,6 @@ impl Mind<'_> {
             .map_or(first, |stop| stop.tile)
     }
 
-    /// Return how many steps of a path come before a closed door that has no room to open, because
-    /// of an obstacle or of somebody who was last known to stand there. That is all of them if
-    /// there is no such door.
-    ///
-    /// A bot tries such a door once a turn and waits the rest of it. Whoever is behind it can still
-    /// open it, because the door swings toward them.
     fn before_held_door(&self, path: &[Position]) -> usize {
         let (grid, known) = (self.view.grid(), self.view.knowledge().last_known());
         let is_taken = |tile| known.values().any(|&at| at == tile);
@@ -506,12 +442,6 @@ fn worth_of_shot(shooter: Shooter<'_>, odds: &ShotOdds) -> i64 {
     (i64::from(odds.chance) * twice_the_damage).div_euclid(2 * TYPICAL_DAMAGE)
 }
 
-/// List where the enemy might be when nobody knows: as far from the middle of the map as this team
-/// started, but on the opposite side, then in the middle, and then near the northwest, northeast,
-/// southeast and southwest corners.
-///
-/// Where the team started is the average of its units, rounded down. On a small map, some of these
-/// places are outside of it.
 fn usual_places(view: &TeamView<'_>) -> [Position; 6] {
     let (width, height) = view.grid().size();
     let across = |size: i32, of: fn(&Position) -> i32| {
@@ -533,10 +463,6 @@ fn usual_places(view: &TeamView<'_>) -> [Position; 6] {
     .map(|(x, y)| Position { x, y, level: 0 })
 }
 
-/// Return the tile nearest to a place on the ground that somebody can stand on.
-///
-/// Of two that are equally near, it is the first by position. When nobody can stand anywhere on the
-/// ground, it is `here`.
 fn open_tile_near(grid: &TerrainGrid, place: Position, here: Position) -> Position {
     let spots = grid.spots().iter().filter(|spot| spot.is_standable());
     spots
@@ -546,13 +472,11 @@ fn open_tile_near(grid: &TerrainGrid, place: Position, here: Position) -> Positi
         .unwrap_or(here)
 }
 
-/// Find a tile in a list that is in the order of the positions.
 fn find(stops: &[Stop], tile: Position) -> Option<&Stop> {
     let index = stops.binary_search_by_key(&tile, |stop| stop.tile).ok()?;
     stops.get(index)
 }
 
-/// List the steps to a tile, without the one where the path starts.
 fn path_to(stops: &[Stop], end: Position) -> Vec<Position> {
     let mut path = Vec::new();
     let mut tile = end;

@@ -11,12 +11,10 @@ from xpired.places.place import Place, draw
 
 WIDTH = 17
 HEIGHT = 14
-# A grenade at this tile breaks 8 of the 13 supports of a hut in row 4, and it needs 7 of them.
 TARGET = ground(7, 4)
 
 
 def village(*tops: int, door: str = " ") -> MapData:
-    """Draw a hut for each row given: 5 tiles by 2, with its doorway in the southeast."""
     marks = [[" "] * (2 * WIDTH + 1) for _ in range(2 * HEIGHT + 1)]
 
     def put(x: int, y: int, down: int, across: int, mark: str) -> None:
@@ -64,7 +62,6 @@ THROWER = soldier(ground(2, 4))
 
 
 DOOR = 99
-# The tiles on both sides of the door.
 WEST, EAST = ground(4, 5), ground(5, 5)
 FAR_EAST = ground(9, 5)
 
@@ -146,7 +143,6 @@ def around(place: Place) -> MapData:
 
 
 def at(x: int, y: int, level: int = 0) -> Position:
-    """Count tiles from the northwest corner of the house."""
     return Position(YARD + x, YARD + y, level)
 
 
@@ -157,5 +153,4 @@ def land_data(relief: Sequence[str], marks: Sequence[str]) -> MapData:
     return to_map("Land", [GRASS * len(relief[0])] * len(relief), marks, relief=relief)
 
 
-# A high wall that runs south from the northern end of a map and stops after row 5.
 CORNER = [wall(y + 1, Edge(6, y, 0, WEST_EDGE), HIGH) for y in range(6)]

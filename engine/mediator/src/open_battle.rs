@@ -23,11 +23,8 @@ const UNFINISHED_SAVE: &str = "save.tmp";
 
 #[derive(Debug)]
 pub(crate) enum Stop {
-    /// Nothing has changed.
     Refused(String),
-    /// The battle was thrown away just now.
     Crashed(Crash),
-    /// The battle was thrown away before.
     Gone,
 }
 
@@ -36,7 +33,6 @@ pub(crate) struct OpenBattle {
     id: Uuid,
     folder: PathBuf,
     players: Players,
-    /// Is gone after a crash.
     battle: Option<Battle>,
     progress: Progress,
     log: Log,
@@ -70,7 +66,6 @@ impl OpenBattle {
         }
     }
 
-    /// Ask the sim engine for something. If it panics, the battle is gone.
     pub(crate) fn ask<Answer, Work>(&mut self, work: Work) -> Result<Answer, Stop>
     where
         Work: FnOnce(&mut Battle) -> Answer + UnwindSafe,
@@ -94,7 +89,6 @@ impl OpenBattle {
         Stop::Crashed(crash)
     }
 
-    /// The log has it before anything happens.
     pub(crate) fn give(
         &mut self,
         team: TeamId,
@@ -112,7 +106,6 @@ impl OpenBattle {
             if !battle.is_over() && battle.team_moving() != team {
                 return Err("It is not the turn of this team.".to_owned());
             }
-            // The sim engine would refuse this too, but its answer says who is alive and their name.
             if let Order::Shoot { target, .. } = order
                 && !battle.known(team).spotted().contains(&target)
             {
@@ -159,14 +152,12 @@ impl OpenBattle {
         }
     }
 
-    /// Save the battle. If that does not work, the player is told and can play on.
     pub(crate) fn save(&mut self) -> Result<(), Stop> {
         let (battle_id, saved_at) = (self.id, now());
         let (winner, checksum) = (self.progress.winner(), self.progress.replay_checksum());
         let save = self.ask(move |battle| {
             let label = Label {
                 battle_id,
-                // The number has moved on already when time has run out.
                 turn: battle.turn().min(battle.setup().max_turns),
                 is_over: battle.is_over(),
                 winner,
@@ -188,9 +179,6 @@ impl OpenBattle {
         Ok(())
     }
 
-    /// Leave the sim engine without dice, so that it panics as soon as it needs one.
-    ///
-    /// This works only as long as no order has rolled any.
     #[cfg(test)]
     pub(crate) fn take_dice_away(&mut self) {
         let battle = self.battle.take();
@@ -212,7 +200,6 @@ impl OpenBattle {
         self.players.get(&team) == Some(&Player::Person)
     }
 
-    /// Return how many events a team learned since the start of the battle.
     pub(crate) fn known_to(&self, team: TeamId) -> usize {
         self.progress.learned_by(team).len()
     }
@@ -228,22 +215,16 @@ impl OpenBattle {
     }
 }
 
-/// Write a save beside the old one, and let it take the old one's place in one step.
-///
-/// A crash can then never leave half a save. The bytes are written as they are, so that no system
-/// changes the ends of the lines.
 fn replace_save(folder: &Path, text: &str) -> io::Result<()> {
     fs::create_dir_all(folder)?;
     let unfinished = folder.join(UNFINISHED_SAVE);
     let mut file = File::create(&unfinished)?;
     file.write_all(text.as_bytes())?;
-    // Otherwise the new name could reach the disk before the text does.
     file.sync_all()?;
     drop(file);
     fs::rename(unfinished, folder.join(SAVE))
 }
 
-/// Return the time in milliseconds since the start of 1970, in UTC.
 pub(crate) fn now() -> i64 {
     let since = SystemTime::now().duration_since(UNIX_EPOCH);
     since.map_or(0, |time| i64::try_from(time.as_millis()).unwrap_or(0))

@@ -11,7 +11,6 @@ import { TERRAIN, tileAt, tilesOn } from "./tiles.ts";
 import { WEST_EDGE, drawWall, swingOf } from "./walls.ts";
 import { buildingAt, describeCover, describeToughness } from "./words.ts";
 
-/** How close to a wall somebody has to point to mean the wall, in tiles. */
 const NEAR_WALL = 0.2;
 
 function tintSight(context: CanvasRenderingContext2D, { map, state }: Scene, tile: Position): void {
@@ -22,7 +21,6 @@ function tintSight(context: CanvasRenderingContext2D, { map, state }: Scene, til
   }
 }
 
-/** Add lines and dots to crops, pavement, water, creeks, fords and slow ground. */
 function drawTexture(context: CanvasRenderingContext2D, [x, y]: Position, ground: string): void {
   const [left, top] = [x * TILE, y * TILE];
   context.fillStyle = "rgb(255 255 255 / 7%)";
@@ -132,10 +130,8 @@ function has(tiles: readonly Position[], wanted: Position): boolean {
 
 type Box = readonly [left: number, top: number, width: number, height: number];
 
-/** A place on the map, measured in tiles. */
 export type Point = readonly [x: number, y: number];
 
-/** Return what to fill between the tiles of an obstacle. Each tile is drawn `size` wide. */
 export function gapsBetween(tiles: readonly Position[], size: number): readonly Box[] {
   return tiles.flatMap((tile) => {
     const [column, row, level] = tile;
@@ -173,7 +169,6 @@ function drawBlock(context: CanvasRenderingContext2D, { data }: Obstacle): void 
   for (const box of gapsBetween(data.tiles, half * 2)) {
     context.rect(...box);
   }
-  // One fill for the whole shape, so that a damaged one does not show where its parts overlap.
   context.fill();
 }
 
@@ -254,7 +249,6 @@ export function drawObstacles(
 ): void {
   for (const obstacle of state.obstacles.values()) {
     const { edge, tiles, hp } = obstacle.data;
-    // What nothing can break has no hp at all.
     context.globalAlpha = hp === 0 ? 1 : 0.45 + (0.55 * obstacle.hp) / hp;
     if (edge !== null && edge[2] === level) {
       drawWall(context, obstacle, edge, state.rules);

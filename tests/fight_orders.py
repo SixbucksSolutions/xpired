@@ -20,8 +20,6 @@ from xpired.events import (
 from xpired.games import UnitChoices
 from xpired.map_data import DIRECTIONS, Position, distance_squared
 
-# How often each kind of order is chosen when it is possible. Shots, throws and doors are rare
-# compared with everywhere a unit can go, so they get more than their share.
 _WEIGHTS: dict[type[Order], int] = {
     Move: 8,
     Shoot: 6,
@@ -31,7 +29,6 @@ _WEIGHTS: dict[type[Order], int] = {
     Reload: 1,
 }
 
-# What a recording says about why an order was given. It has to come back unchanged.
 _REASONS = (
     "",
     "At random",
@@ -101,7 +98,6 @@ def path_to(choices: UnitChoices, tile: Position) -> tuple[Position, ...]:
 
 
 def _random_path(dice: Dice, battle: Battle, choices: UnitChoices) -> tuple[Position, ...]:
-    """Move toward an enemy 4 times out of 10, and otherwise to a door, up, or just anywhere."""
     unit = battle.units[choices.unit]
     tiles = [step.to for step in choices.steps]
     aim = dice.roll(1, 10)
@@ -109,7 +105,6 @@ def _random_path(dice: Dice, battle: Battle, choices: UnitChoices) -> tuple[Posi
         return walk
     goals: list[Position] = []
     if aim in (2, 3, 4, 5):
-        # This includes enemies nobody has seen, who may stand in the way.
         goals = [enemy.position for enemy in battle.living(other_side(unit.side))]
     elif aim == 6:
         doors = battle.map.obstacles.values()
@@ -123,7 +118,6 @@ def _random_path(dice: Dice, battle: Battle, choices: UnitChoices) -> tuple[Posi
 
 
 def _random_walk(dice: Dice, battle: Battle, unit: Unit) -> tuple[Position, ...]:
-    """Go from tile to tile without any goal, for up to 9 steps, as far as the speed allows."""
     occupied = battle.occupied(unit.side)
     path: list[Position] = []
     here, left = unit.position, unit.setup.speed
@@ -139,7 +133,6 @@ def _random_walk(dice: Dice, battle: Battle, unit: Unit) -> tuple[Position, ...]
 
 
 def _random_target(dice: Dice, battle: Battle, choices: UnitChoices) -> Position:
-    """Aim at people or at what carries a building most of the time, as well as that is possible."""
     aim = dice.roll(1, 10)
     unit = battle.units[choices.unit]
     goals: list[Position] = []
@@ -162,7 +155,6 @@ def _random_target(dice: Dice, battle: Battle, choices: UnitChoices) -> Position
 
 
 def strange_order(dice: Dice, battle: Battle) -> Order:
-    """Make up an order without asking whether it is allowed, though often it nearly is."""
     ids = [*battle.units, UNKNOWN_UNIT, max(battle.units) + 1]
     able = [unit.id for unit in battle.living(battle.active)]
     unit_id = pick(dice, able if able and chance(dice, 85) else ids)
@@ -184,7 +176,6 @@ def strange_order(dice: Dice, battle: Battle) -> Order:
 
 
 def _any_tile(dice: Dice, battle: Battle) -> Position:
-    """Return a tile, or sometimes a place just outside the map or in the air."""
     if chance(dice, 80):
         return pick(dice, battle.setup.map.tiles).position
     grid = battle.map
@@ -197,13 +188,11 @@ def _strange_path(dice: Dice, battle: Battle, unit: Unit | None) -> tuple[Positi
     if unit is None or way == 1:
         return ()
     here = unit.position
-    # Somebody who died upstairs stays where a floor was, even after the building fell.
     if way == 2 or here not in battle.map.tiles:
         return (_any_tile(dice, battle),)
     if way == 3:
         dx, dy = pick(dice, DIRECTIONS)
         return (here._replace(x=here.x + dx, y=here.y + dy),)
-    # Somebody can stand in the way of this one, and it can be too long or end with a jump.
     path: list[Position] = []
     for _ in range(dice.roll(1, 2 * _LONGEST_WALK)):
         ways = battle.map.paths.neighbors(here)

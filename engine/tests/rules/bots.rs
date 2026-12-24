@@ -36,7 +36,6 @@ fn sniper(mut unit: UnitSetup) -> UnitSetup {
     unarmed(unit)
 }
 
-/// Close off the east of a map that is 3 tiles high, with a door in the middle.
 fn front(swings_into: Position) -> Vec<ObstacleData> {
     let mut way_through = door(1, edge(4, 1, WEST_EDGE), false);
     way_through.swings_into = Some(swings_into);
@@ -57,7 +56,6 @@ fn a_bot_knows_what_to_do_in_odd_situations() {
     }
     let mut weak = alien(9, at(6, 1));
     weak.hp = 1;
-    // Something so high that no grenade gets over it, and a friend who sees behind it
     let tower = (1..).zip(0..3);
     let tower = tower.map(|(id, y)| wall(id, edge(4, y, WEST_EDGE), 40));
     let hidden = vec![
@@ -99,7 +97,6 @@ fn a_bot_knows_what_to_do_in_odd_situations() {
             let Ok((mut battle, _)) = Battle::new(setup(map.clone(), units.clone())) else {
                 unreachable!("The setup is fine: {what}");
             };
-            // Nobody has more than a few orders for one turn.
             let mut left = 10;
             while !battle.is_over() && battle.team_moving() == TeamId::Soldiers {
                 left -= 1;
@@ -111,7 +108,6 @@ fn a_bot_knows_what_to_do_in_odd_situations() {
     }
 }
 
-/// Let a bot command the soldiers until they win. The only alien gets these orders and then waits.
 fn hunt(what: &str, setup: &BattleSetup, orders: &[Order]) {
     for temper in TEMPERS {
         let Ok((mut battle, _)) = Battle::new(BattleSetup {
@@ -150,7 +146,6 @@ fn a_bot_finds_and_defeats_whoever_only_waits() {
     ];
     hunt("On a roof", &setup(hut(12), squad), &[]);
 
-    // Nobody can see into this room before its door is open.
     let room = vec![
         wall(2, edge(9, 4, WEST_EDGE), HIGH),
         wall(3, edge(10, 4, WEST_EDGE), HIGH),
@@ -167,7 +162,6 @@ fn a_bot_finds_and_defeats_whoever_only_waits() {
         &[],
     );
 
-    // The bot finds out that somebody holds the door, but not that they leave.
     let held = vec![soldier(1, at(3, 1)), weak(at(4, 1))];
     let leave = Order::Move {
         unit: 9,
@@ -194,7 +188,6 @@ fn a_bot_finds_and_defeats_whoever_only_waits() {
         &[],
     );
 
-    // Too far for a good shot, and nobody shoots back, so that nothing makes the sniper move.
     let mut poor = sniper(soldier(1, at(1, 1)));
     poor.aim = 20;
     let mut blind = weak(at(10, 1));
@@ -318,7 +311,6 @@ fn a_bot_hurts_nobody_of_its_own_squad_with_a_grenade() {
         target.hp = 1;
         let units = vec![thrower, unarmed(soldier(2, friend)), target];
         let mut fight = Fight::new(field(12, 7, obstacles), units, &[]);
-        // The friend has nothing left to do, so that only the thrower is asked.
         fight.give(Order::Overwatch { unit: 2 });
         TEMPERS.map(|temper| matches!(ask(&fight.0, temper), Order::ThrowGrenade { .. }))
     };
@@ -329,11 +321,8 @@ fn a_bot_hurts_nobody_of_its_own_squad_with_a_grenade() {
     };
     assert_eq!(throws(at(6, 6), 4, vec![]), [true; 2]);
     assert_eq!(throws(at(6, 5), 4, vec![]), [false; 2]);
-    // The grenade that somebody has counts, and not the usual one.
     assert_eq!(throws(at(6, 6), 9, vec![]), [false; 2]);
-    // The thrower stands 5 tiles away.
     assert_eq!(throws(at(11, 6), 25, vec![]), [false; 2]);
-    // A wall protects the friend only if it would still stand after the explosion.
     assert_eq!(throws(at(7, 3), 4, between(9)), [true; 2]);
     assert_eq!(throws(at(7, 3), 4, between(8)), [false; 2]);
 }
@@ -350,7 +339,6 @@ const AT_THE_HUT: Position = at(3, 4);
 
 #[test]
 fn a_bot_gets_out_of_a_building_that_is_about_to_fall() {
-    // From the roof, the ladder is one step or two away, and costs 4.
     for (inside, speed) in [
         (at(5, 5), 2),
         (at(5, 5), 12),
@@ -378,8 +366,6 @@ fn a_bot_gets_out_of_a_building_that_is_about_to_fall() {
 
 #[test]
 fn a_bot_without_the_time_to_get_out_does_something_else() {
-    // The ladder costs 4, and with a speed of 2 no move may cost more than 2. So there is no way
-    // down.
     for inside in [upstairs(4, 5, 1), upstairs(5, 5, 1)] {
         let mut unit = alien(9, inside);
         unit.speed = 2;

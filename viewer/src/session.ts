@@ -22,9 +22,7 @@ interface Shown {
   readonly recording: Recording;
   readonly log: readonly LogLine[];
   readonly context: CanvasRenderingContext2D;
-  /** The game's number if a person is or was playing. */
   readonly game: number | null;
-  /** The last answer of the server while a person plays, or null when a recording is shown. */
   readonly update: PlayerUpdate | null;
 }
 
@@ -52,7 +50,6 @@ function perspective(): Perspective {
   return chosenPerspective(Boolean(shown?.update));
 }
 
-/** Return what the person can do now: nothing unless the last event is shown and no order waits. */
 function choices(): readonly UnitChoices[] {
   const ready = playback.atEnd && !playback.playing && !waiting;
   return ready ? (shown?.update?.choices ?? []) : [];
@@ -115,7 +112,6 @@ export function show(): void {
   page.seeAs.hidden = shown.update !== null || !page.fog.checked;
 }
 
-/** Return where the unit is whose floor to show: the selected one, or one that acts in view. */
 function followed(): Position | undefined {
   const unit = state?.units.get(selection()?.unit ?? state.acting ?? 0);
   return state && unit && canSee(state, perspective(), unit) ? unit.position : undefined;
@@ -152,7 +148,6 @@ export function select(unit: number): void {
 
 function open(recording: Recording, game: number | null, update: PlayerUpdate | null): void {
   const { map } = recording.setup;
-  // What a grenade would do in the battle that was on screen means nothing in this one.
   preview.aim(null);
   shown = {
     recording,
@@ -186,7 +181,6 @@ export async function openGame(update: PlayerUpdate): Promise<void> {
   await refreshSaves();
 }
 
-/** The fog stays on until the person turns it off. */
 async function review(game: number): Promise<void> {
   const recording = parseRecording(await gameRecording(game));
   page.fog.checked = true;
@@ -214,7 +208,6 @@ export function give(order: Order | null): void {
       open(longer, game, next);
       selected = readyUnit(next.choices, selected);
       waiting = false;
-      // Start with what is new, because everything before it has been shown.
       const first = moments.findIndex(({ count }) => count > recording.events.length);
       playback.load(moments, first);
       playback.play();

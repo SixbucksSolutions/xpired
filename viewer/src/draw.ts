@@ -18,15 +18,11 @@ export interface Scene {
   readonly attack: GrenadeExploded | ShotFired | null;
   readonly perspective: Perspective;
   readonly level: number;
-  /** What the person is about to do, or null when nobody is choosing. */
   readonly plan: Plan | null;
-  /** Whether to mark where enemies were last seen. */
   readonly remember: boolean;
-  /** Whether to color the ground by its height. */
   readonly heights: boolean;
 }
 
-/** Size a canvas for a map and return a context that draws in map pixels. */
 export function prepareCanvas(canvas: HTMLCanvasElement, map: MapData): CanvasRenderingContext2D {
   const scale = Math.max(2, globalThis.devicePixelRatio);
   canvas.width = map.width * TILE * scale;
@@ -40,7 +36,6 @@ export function prepareCanvas(canvas: HTMLCanvasElement, map: MapData): CanvasRe
   return context;
 }
 
-/** Return where on a map the pointer is, in tiles. */
 export function pointUnder(canvas: HTMLCanvasElement, map: MapData, event: MouseEvent): Point {
   const box = canvas.getBoundingClientRect();
   return [
@@ -49,7 +44,6 @@ export function pointUnder(canvas: HTMLCanvasElement, map: MapData, event: Mouse
   ];
 }
 
-/** Its own units and the dead always count. */
 export function canSee(state: BattleState, perspective: Perspective, unit: Unit): boolean {
   return (
     perspective === "everything" ||
@@ -161,10 +155,8 @@ export function draw(context: CanvasRenderingContext2D, scene: Scene): void {
   context.fillRect(0, 0, map.width * TILE, map.height * TILE);
   for (let floor = 0; floor <= level; floor += 1) {
     if (floor > 0) {
-      // Dim the floors below, so that somebody on the roof can still see what to shoot at.
       context.fillStyle = "rgb(12 17 23 / 50%)";
       context.fillRect(0, 0, map.width * TILE, map.height * TILE);
-      // The floor has a hole above these, so they stay bright.
       drawStairs(context, map, floor - 1);
     }
     drawTiles(context, scene, floor);
@@ -180,7 +172,6 @@ export function draw(context: CanvasRenderingContext2D, scene: Scene): void {
   for (const unit of shown.filter(({ hp }) => hp === 0)) {
     drawDead(context, unit, level);
   }
-  // Whoever is on the floor that is showing stands in front of people above and below.
   const living = shown.filter(({ hp }) => hp > 0);
   const elsewhere = living.filter(({ position }) => position[2] !== level);
   for (const unit of [...elsewhere, ...living.filter((other) => !elsewhere.includes(other))]) {

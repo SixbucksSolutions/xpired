@@ -35,11 +35,9 @@ fn happened(events: &[Event]) -> Vec<String> {
 fn a_watcher_fires_once_after_the_first_step_in_view() {
     let mut watcher = soldier(1, at(1, 1));
     watcher.sight = 7;
-    // On overwatch, not even this is critical.
     watcher.weapon.critical = 1_000;
     let units = vec![watcher, alien(2, at(10, 1))];
     let glass = pane(4, edge(4, 1, WEST_EDGE));
-    // A roll for a hit and one for the damage, and none for a critical hit in between.
     let mut fight = Fight::new(field(12, 3, vec![glass]), units, &[49, 2]);
     fight.give(overwatch(1));
     fight.end_turn();
@@ -60,9 +58,7 @@ fn a_watcher_fires_once_after_the_first_step_in_view() {
 fn a_shot_on_overwatch_has_70_percent_of_the_chance_before_its_limits() {
     for (aim, height, is_covered, chance) in [
         (70, 0, false, 49),
-        // 49.7 percent are rounded down.
         (71, 0, false, 49),
-        // Height and cover come first, and the limits come last.
         (70, 8, false, 63),
         (70, 0, true, 35),
         (200, 0, false, 95),
@@ -123,7 +119,6 @@ fn overwatch_ends_when_the_next_turn_of_its_team_starts() {
 
 #[test]
 fn nobody_fires_at_somebody_who_stays_out_of_view() {
-    // The alien starts beside the end of a wall, and its first step leads behind the wall.
     let ids = (1..).zip(0..5);
     let screen = ids.map(|(id, y)| wall(id, edge(6, y, WEST_EDGE), HIGH));
     let units = vec![soldier(1, at(1, 1)), alien(2, at(6, 5))];
@@ -192,7 +187,6 @@ fn a_dead_watcher_does_not_fire() {
         hp: 3,
         ..soldier(1, at(2, 1))
     };
-    // The other soldier sees the alien too, so nothing but the death keeps the first from firing.
     let units = vec![
         weak,
         soldier(2, at(0, 2)),

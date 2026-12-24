@@ -3,7 +3,6 @@ import type { Blast, ThrowGrenade } from "./events.ts";
 import type { BattleState } from "./state.ts";
 import { known } from "./state.ts";
 
-/** How long the pointer rests on a tile before the sim engine is asked, in milliseconds. */
 export const REST = 60;
 
 function sameThrow(one: ThrowGrenade | null, other: ThrowGrenade | null): boolean {
@@ -13,7 +12,6 @@ function sameThrow(one: ThrowGrenade | null, other: ThrowGrenade | null): boolea
   return one.unit === other.unit && sameTile(one.at, other.at);
 }
 
-/** Asks what the grenade that is being aimed would do, and forgets answers that come too late. */
 export class BlastPreview {
   #aimed: ThrowGrenade | null = null;
   #blast: Blast | null = null;
@@ -26,12 +24,10 @@ export class BlastPreview {
     this.#answered = answered;
   }
 
-  /** Null without an answer, or when no grenade is aimed. */
   get blast(): Blast | null {
     return this.#blast;
   }
 
-  /** Aiming the same one again changes nothing. */
   aim(order: ThrowGrenade | null): void {
     if (sameThrow(order, this.#aimed)) {
       return;
@@ -48,7 +44,6 @@ export class BlastPreview {
 
   async #find(order: ThrowGrenade): Promise<void> {
     const blast = await this.#ask(order);
-    // Somebody may have aimed elsewhere and back again, so compare the order itself.
     if (this.#aimed === order) {
       this.#blast = blast;
       this.#answered();

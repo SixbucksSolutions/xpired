@@ -41,14 +41,12 @@ def door(
     *,
     is_open: bool = False,
 ) -> ObstacleData:
-    """Put a door on an edge. It swings to the south or east."""
     closed = wall(obstacle_id, edge, height, toughness=toughness)
     space = Position(edge.x, edge.y, edge.level)
     return replace(closed, kind="door", crossable=True, starts_open=is_open, swings_into=space)
 
 
 def pane(obstacle_id: int, edge: Edge, hp: int = 1) -> ObstacleData:
-    """Put a glass wall on an edge."""
     solid = wall(obstacle_id, edge, 0, hp)
     return replace(solid, kind="glass wall", crossable=False, cover=0, glass=True)
 

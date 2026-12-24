@@ -154,7 +154,6 @@ SUNKEN_LANE = draw(
     roof=False,
 )
 
-# In the drawing, slopes lead up from the left, the top and the bottom. The right side is a cliff.
 HILLOCK = draw(
     "Hillock",
     """

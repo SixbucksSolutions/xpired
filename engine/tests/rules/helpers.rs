@@ -13,10 +13,6 @@ use xpired_engine::map_data::{
 use xpired_engine::rules::Rules;
 use xpired_engine::seed::Seed;
 
-/// The rules of every test that does not change them.
-///
-/// New battles may start with others. These stay as they are, so that a change to the balance of the
-/// game breaks none of these tests.
 pub(crate) const RULES: Rules = Rules {
     version: 3,
     actions_per_turn: 2,
@@ -57,7 +53,6 @@ pub(crate) const fn upstairs(x: i32, y: i32, level: i32) -> Position {
     Position { x, y, level }
 }
 
-/// Name the west side (axis 0) or the north side (axis 1) of a tile on the ground.
 pub(crate) const fn edge(x: i32, y: i32, axis: usize) -> Edge {
     Edge {
         x,
@@ -67,8 +62,6 @@ pub(crate) const fn edge(x: i32, y: i32, axis: usize) -> Edge {
     }
 }
 
-/// Make flat ground with obstacles. All of it is grass. A test can turn tiles into mud or water
-/// with the letters `m` and `~`.
 pub(crate) fn field(width: i32, height: i32, obstacles: Vec<ObstacleData>) -> MapData {
     let terrain = |letter, name: &str, passable, cost| TerrainType {
         letter,
@@ -147,7 +140,6 @@ pub(crate) fn grid(map: &MapData) -> TerrainGrid {
     TerrainGrid::new(map, RULES).unwrap_or_else(|error| panic!("{error}"))
 }
 
-/// It swings to the south or east.
 pub(crate) fn door(id: u32, place: Edge, is_open: bool) -> ObstacleData {
     ObstacleData {
         kind: "door".to_owned(),
@@ -169,10 +161,6 @@ pub(crate) fn pane(id: u32, place: Edge) -> ObstacleData {
     }
 }
 
-/// Make ground with a hut on it, which is 2 by 2 tiles with a roof, a ladder and four supports.
-///
-/// The hut is at (4, 4) to (5, 5). Its western and eastern walls are supports with the IDs 1 to 4,
-/// and it needs 3 of them. The other sides are open. The ladder is on the south side.
 pub(crate) fn hut(size: i32) -> MapData {
     let walls = [(4, 4), (4, 5), (6, 4), (6, 5)];
     let supports = (1..).zip(walls);
@@ -263,9 +251,6 @@ pub(crate) fn setup(map: MapData, units: Vec<UnitSetup>) -> BattleSetup {
     }
 }
 
-/// A battle in which a test says what the dice roll. All of it has to come up before the end.
-///
-/// Next to the battle is what came of its start and of every order so far.
 pub(crate) struct Fight(pub Battle, pub Vec<Outcome>);
 
 impl Fight {
@@ -319,7 +304,6 @@ impl Fight {
         self.give(Order::EndTurn {})
     }
 
-    /// Return why an order is refused, after checking that it changed nothing.
     pub(crate) fn refusal(&mut self, order: Order) -> String {
         let before = format!("{:?}", self.0);
         let refused = self.0.submit(order);
@@ -331,7 +315,6 @@ impl Fight {
         self.0.unit(unit).map_or(0, Unit::hp)
     }
 
-    /// Return where somebody is, or where they died.
     pub(crate) fn position(&self, unit: u32) -> Option<Position> {
         let mut fallen = self.0.fallen();
         let died = fallen.find(|each| each.id() == unit).map(Fallen::position);
@@ -395,7 +378,6 @@ pub(crate) fn names(events: &[Event]) -> Vec<String> {
     events.iter().map(name).collect()
 }
 
-/// List who was hurt in some events, and how much.
 pub(crate) fn hurt(events: &[Event]) -> Vec<(u32, i32)> {
     let damage = |event: &Event| {
         let Event::UnitDamaged { unit, amount, .. } = event else {
@@ -406,7 +388,6 @@ pub(crate) fn hurt(events: &[Event]) -> Vec<(u32, i32)> {
     events.iter().filter_map(damage).collect()
 }
 
-/// List what was damaged in some events, and what it has left.
 pub(crate) fn damaged(events: &[Event]) -> Vec<(u32, i32)> {
     let damage = |event: &Event| {
         let Event::ObstacleDamaged { obstacle, hp, .. } = event else {

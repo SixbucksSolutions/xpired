@@ -30,11 +30,9 @@ pub const LADDER: char = 'L';
 /// On the edge between two tiles, this means that the thing on one continues on the other.
 pub const JOINT: char = '.';
 
-/// What it costs to climb a ladder up or down, for each storey.
 const LADDER_COST: i32 = 4;
 const STAIRS_COST: u32 = 2;
 
-/// A building with fewer supports, such as a tea house with paper walls, never collapses.
 const FEWEST_SUPPORTS: usize = 4;
 
 /// A building, in drawings as large as the whole map.
@@ -222,7 +220,6 @@ fn tiles_above(building: &Building) -> Result<Vec<Tile>, GeneratorError> {
     Ok(tiles)
 }
 
-/// List the drawings of what is above each floor, each with the level that this puts it on.
 fn roofs(building: &Building) -> impl Iterator<Item = (i32, &Drawing)> {
     let upper = building.upper.iter().map(|storey| &storey.roof);
     (1..).zip([&building.roof].into_iter().chain(upper))
@@ -241,7 +238,6 @@ fn height_of(letter: char) -> Option<i32> {
     }
 }
 
-/// Arrows in a row share the way up between the level tiles at both ends.
 fn surface(relief: &Drawing, tile: Square) -> Result<Surface, GeneratorError> {
     let letter = relief.get(tile.0, tile.1);
     if let Some(height) = height_of(letter) {
@@ -253,7 +249,6 @@ fn surface(relief: &Drawing, tile: Square) -> Result<Surface, GeneratorError> {
     let (ahead, high) = end_of_slope(relief, tile, (dx, dy))?;
     let steps = behind + ahead - 1;
     let rise = (high - low) / steps;
-    // Half of the rise has to be a whole number too, because people stand in the middle.
     if rise <= 0 || rise % 2 != 0 || rise * steps != high - low {
         let why = format!("cannot rise evenly from {low} to {high}");
         return Err(wrong(tile, "slope", &why));
@@ -271,7 +266,6 @@ fn direction(arrow: char) -> Option<(usize, (i32, i32))> {
     Some((number, way))
 }
 
-/// Follow the same arrows one way. Return how far away they end, and the height there.
 fn end_of_slope(
     relief: &Drawing,
     (x, y): Square,
@@ -295,7 +289,6 @@ fn end_of_slope(
     }
 }
 
-/// Work out one of the two stairs in a row that climb a storey, counted from their floor.
 fn stair(letters: &Drawing, relief: &Drawing, tile: Square) -> Result<Surface, GeneratorError> {
     let (x, y) = tile;
     let arrow = relief.get(x, y);
@@ -325,7 +318,6 @@ fn lead_stairs_up(data: &Game, tiles: &[Tile]) -> Result<Vec<Link>, GeneratorErr
             return Err(wrong((x, y), "stairs", "have no hole above"));
         }
         if tile.height % STOREY == 0 {
-            // The upper one of the two leads on.
             continue;
         }
         let (dx, dy) = DIRECTIONS.get(tile.up).copied().unwrap_or_default();
@@ -352,15 +344,10 @@ fn lead_stairs_up(data: &Game, tiles: &[Tile]) -> Result<Vec<Link>, GeneratorErr
     Ok(links)
 }
 
-/// Lean a ladder against the building beside its foot, up to the lowest flat roof there that is
-/// higher than its foot.
-///
-/// When there are roofs on several sides, the first one in the order of `DIRECTIONS` counts.
 fn lean_ladder(foot: Position, roof: &BTreeSet<Position>) -> Result<Link, GeneratorError> {
     let top = DIRECTIONS
         .into_iter()
         .find_map(|(dx, dy)| {
-            // Positions are in order of X, Y and then level.
             let from = Position {
                 level: foot.level + 1,
                 ..foot.beside(dx, dy)
@@ -412,7 +399,6 @@ fn obstacle(id: u32, kind: &Kind, stand: Stand) -> ObstacleData {
     }
 }
 
-/// List what a drawing has on tiles and edges, each at its first place in reading order.
 fn read_marks<'data>(
     data: &'data Game,
     marks: &Drawing,
@@ -450,7 +436,6 @@ fn read_marks<'data>(
 }
 
 fn check_joint(data: &Game, marks: &Drawing, (column, row): Square) -> Result<(), GeneratorError> {
-    // An edge between tiles above each other is in an odd column.
     let (across, down) = (i32::from(is_odd(row)), i32::from(is_odd(column)));
     let before = marks.get(column - across, row - down);
     let after = marks.get(column + across, row + down);
@@ -467,9 +452,6 @@ const fn on_level((x, y): Square, level: i32) -> Position {
     Position { x, y, level }
 }
 
-/// Return a tile and every tile that joints connect it to, each as Y and then the tile.
-///
-/// The set is in reading order, because it compares Y first.
 fn joined_to(marks: &Drawing, first: Square) -> BTreeSet<(i32, Square)> {
     let mut found = BTreeSet::from([(first.1, first)]);
     let mut queue = vec![first];
@@ -485,7 +467,6 @@ fn joined_to(marks: &Drawing, first: Square) -> BTreeSet<(i32, Square)> {
     found
 }
 
-/// The roofs are in the order of their positions, and each one's sides in that of `DIRECTIONS`.
 fn parapets(
     roof: &BTreeSet<Position>,
     floors: &BTreeSet<Position>,
@@ -508,10 +489,6 @@ fn parapets(
     edges
 }
 
-/// Let every door swing into the smaller of the two rooms it is between.
-///
-/// Outdoors counts as larger than any room. When both sides are equally large, a door swings to the
-/// south or east.
 fn hang_doors(obstacles: &mut [ObstacleData], indoors: &BTreeSet<Position>) {
     let walls: BTreeSet<Edge> = obstacles.iter().filter_map(|each| each.edge).collect();
     for door in obstacles
@@ -524,10 +501,6 @@ fn hang_doors(obstacles: &mut [ObstacleData], indoors: &BTreeSet<Position>) {
     }
 }
 
-/// Count the tiles somebody under a roof can get to without crossing an edge that has anything on
-/// it, even a door.
-///
-/// Outdoors, return more than any room can have.
 fn room_size(tile: Position, walls: &BTreeSet<Edge>, indoors: &BTreeSet<Position>) -> usize {
     if !indoors.contains(&tile) {
         return indoors.len() + 1;
@@ -546,8 +519,6 @@ fn room_size(tile: Position, walls: &BTreeSet<Edge>, indoors: &BTreeSet<Position
     found.len()
 }
 
-/// Return the tiles an obstacle stands on, or the two beside its edge: first the one to the south
-/// or east.
 fn tiles_at(obstacle: &ObstacleData) -> Vec<Position> {
     obstacle.edge.map_or_else(
         || obstacle.tiles.clone(),
@@ -563,7 +534,6 @@ fn tiles_at(obstacle: &ObstacleData) -> Vec<Position> {
     )
 }
 
-/// List every place under the roof of a building, even where a floor has a hole.
 fn places_indoors(building: &Building) -> Vec<Position> {
     roofs(building)
         .flat_map(|(above, letters)| {
@@ -579,7 +549,6 @@ fn places_indoors(building: &Building) -> Vec<Position> {
         .collect()
 }
 
-/// Work out what belongs to each building. An obstacle that two of them share goes to the first.
 fn structures(
     buildings: &[Building],
     ground: &Drawing,
@@ -603,7 +572,6 @@ fn structures(
                     .map(move |((x, y), _)| Position { x, y, level })
             });
             let tiles: Vec<Position> = floors.chain(above).collect();
-            // What stands beside a hole in a floor belongs to the building too.
             let own: BTreeSet<Position> = tiles.iter().copied().chain(upstairs).collect();
             let (parts, others): (Vec<_>, Vec<_>) = left
                 .iter()
@@ -634,7 +602,6 @@ fn structures(
         .collect()
 }
 
-/// Only the ground floor counts, because everything above it stands on that.
 fn is_support(obstacle: &ObstacleData) -> bool {
     let lowest = if obstacle.edge.is_none() { HIGH } else { LOW };
     obstacle.starts_open.is_none()

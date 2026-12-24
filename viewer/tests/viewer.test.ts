@@ -66,14 +66,12 @@ void test("A person playing is not told whether the enemy sees their soldiers", 
   const told = events.filter(
     (event) => !(event.type === "sight_changed" && event.side === "aliens"),
   );
-  // The whole recording says that the aliens did not see one of the soldiers who fired.
   assert.ok(shotsFromTheDark(writeLog(recording)).length > 0);
   assert.deepEqual(shotsFromTheDark(writeLog({ setup, events: told })), []);
 });
 
 void test("A side does not learn who fired from the dark", () => {
   const { setup, events } = recording;
-  // Nobody ever spots anybody here, so every shot comes from the dark.
   const unseen = events.filter(({ type }) => type !== "unit_spotted");
   const hidden = writeLog({ setup, events: unseen }).filter(({ text }) => / fires /u.test(text));
   assert.ok(hidden.length > 0);

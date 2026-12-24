@@ -15,13 +15,10 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import NamedTuple
 
-# Heights share one scale, whether they belong to the ground, an obstacle or a pair of eyes.
 LOW = 4
 HIGH = 8
-# From one floor of a building to the next.
 STOREY = 8
 
-# What the cover of an obstacle takes off the chance to hit somebody behind it.
 POOR_COVER = 10
 LOW_COVER = 20
 HIGH_COVER = 40
@@ -29,7 +26,6 @@ HIGH_COVER = 40
 WEST_EDGE = 0
 NORTH_EDGE = 1
 
-# What it takes to break an obstacle.
 ANYTHING = 0
 EXPLOSIONS = 1
 UNBREAKABLE = 2
@@ -50,7 +46,6 @@ class Edge(NamedTuple):
     axis: int
 
 
-# North, east, south and west. A slope names its direction by its place in this list.
 DIRECTIONS = ((0, -1), (1, 0), (0, 1), (-1, 0))
 DIAGONALS = ((1, -1), (1, 1), (-1, 1), (-1, -1))
 

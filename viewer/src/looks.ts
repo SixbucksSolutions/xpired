@@ -1,6 +1,5 @@
 import { COLORS } from "./paint.ts";
 
-/** The color of each kind of ground, by its letter in the map. */
 export const GROUND: ReadonlyMap<string, string> = new Map([
   [".", COLORS.grass],
   ["_", COLORS.indoors],
@@ -26,7 +25,6 @@ export const GROUND: ReadonlyMap<string, string> = new Map([
 interface Look {
   readonly color: string;
   readonly round?: boolean;
-  /** How much of its tile it fills, from 0 to 1. Whatever gives high cover fills most of it. */
   readonly size: number;
 }
 
@@ -95,7 +93,6 @@ export const BLOCKS: ReadonlyMap<string, Look> = new Map<string, Look>([
 ]);
 export const PLAIN_BLOCK: Look = { color: COLORS.low, size: 0.7 };
 
-/** The walls that do not look like a plain high or low wall. */
 export const WALLS: ReadonlyMap<string, readonly [color: string, width: number]> = new Map([
   ["berm", ["#77694c", 5]],
   ["fence", ["#9a7748", 2]],

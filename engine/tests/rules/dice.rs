@@ -19,7 +19,6 @@ struct Facts {
     bad_seeds: Vec<String>,
 }
 
-/// One block as RFC 8439 shows it.
 #[derive(Deserialize)]
 struct Published {
     key: String,
@@ -47,7 +46,6 @@ fn bytes<const COUNT: usize>(digits: &str) -> [u8; COUNT] {
     })
 }
 
-/// Read numbers that are written with their lowest byte first.
 fn numbers(digits: &str) -> Vec<u32> {
     let number = |at| {
         let four: [u8; 4] = bytes(digits.get(at..).unwrap_or_default());
@@ -58,7 +56,6 @@ fn numbers(digits: &str) -> Vec<u32> {
     (0..digits.len()).step_by(8).map(number).collect()
 }
 
-/// The widest roll shows every bit of a number.
 fn whole_number(random: &mut SeededRandom) -> u32 {
     random.roll(i32::MIN, i32::MAX).abs_diff(i32::MIN)
 }
@@ -76,7 +73,6 @@ fn blocks_match_the_published_ones() {
 #[test]
 fn seeds_give_the_numbers_of_openssl() {
     for stream in facts().streams {
-        // Only the unit test of the module can start in the middle.
         if stream.first_block > 0 {
             continue;
         }
@@ -104,7 +100,6 @@ fn a_roll_takes_one_number_and_gives_every_choice_an_equal_part_of_it() {
             );
         }
     }
-    // When the second number is lower, the answer is the first one.
     assert_eq!(random.roll(3, -5), 3);
     assert_eq!(random.roll(i32::MAX, i32::MIN), i32::MAX);
 }
@@ -117,11 +112,9 @@ fn a_bad_text_is_not_a_seed() {
         assert_eq!(text.parse::<Seed>(), Err(BadSeedError), "{text:?}");
         assert_eq!(serde_json::from_value::<Seed>(text.into()).ok(), None);
     }
-    // A number is not a text.
     assert_eq!(serde_json::from_str::<Seed>("1").ok(), None);
 }
 
-/// Everything about a crash can reach a player, and that includes what `Debug` shows.
 #[test]
 fn debug_does_not_show_the_seed() {
     let bytes = *b"Nobody who plays may know this.\xFF";

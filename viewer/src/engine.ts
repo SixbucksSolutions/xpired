@@ -1,9 +1,3 @@
-/**
- * Talks to the server in Python, `src/xpired/server.py`, which passes orders on to the sim engine.
- *
- * When the server refuses something, that becomes an `Error` with the server's own words.
- */
-
 import type { Blast, GameSummary, Order, PlayerUpdate, ThrowGrenade } from "./events.ts";
 
 const ENGINE_DOWN = "The engine is not answering. Start it with: uv run xpired serve";
@@ -45,12 +39,10 @@ async function askForUpdate(path: string, body?: object): Promise<PlayerUpdate> 
   return reply;
 }
 
-/** The seed that a person typed. Without one, the server chooses it at random. */
 export interface Seed {
   readonly seed?: string;
 }
 
-/** Ask the server to let two bots fight a battle, and return its recording. */
 export async function fightBattle(seed: Seed): Promise<string> {
   const reply = parse(await ask("/api/battles", seed));
   if (typeof reply !== "object" || reply === null || !("id" in reply)) {
@@ -71,7 +63,6 @@ export async function loadGame(game: number): Promise<PlayerUpdate> {
   return askForUpdate(`/api/games/${game}`);
 }
 
-/** The events that come back are only the new ones. */
 export async function giveOrder(game: number, order: Order): Promise<PlayerUpdate> {
   return askForUpdate(`/api/games/${game}/orders`, order);
 }
@@ -88,7 +79,6 @@ export async function previewThrow(game: number, order: ThrowGrenade): Promise<B
   return reply;
 }
 
-/** Return the full recording of a finished game, including what the soldiers never saw. */
 export async function gameRecording(game: number): Promise<string> {
   return ask(`/api/games/${game}/events`);
 }
