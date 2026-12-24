@@ -75,9 +75,9 @@ pub struct Terrain {
 ///
 /// # Errors
 ///
-/// Returns an error when there is a mistake in a drawing, or when 50 layouts in a row cannot be
-/// played. The error does not name the seed, because a player may see the error. Whoever tries many
-/// seeds has to add the seed.
+/// Returns an error when there is a mistake in a drawing or a theme, or when 50 layouts in a row
+/// cannot be played. The error does not name the seed, because a player may see the error. Whoever
+/// tries many seeds has to add the seed.
 pub fn generate(data: &Game, seed: Seed) -> Result<Terrain, GeneratorError> {
     let mut random = SeededRandom::new(seed, Purpose::Map);
     let theme = pick(&mut random, &data.themes)?;

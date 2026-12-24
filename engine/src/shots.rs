@@ -68,7 +68,7 @@ pub fn has_shot(
 #[expect(
     clippy::expect_used,
     clippy::panic,
-    reason = "Every unit is on a tile of the map, and no two tiles are farther apart than that"
+    reason = "Every unit is on a tile, and the largest map is 2,000 by 2,000 tiles"
 )]
 pub fn shot_odds(
     grid: &TerrainGrid,
