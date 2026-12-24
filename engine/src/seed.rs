@@ -1,6 +1,6 @@
 //! The number that decides everything about a battle that nobody orders: the map and the dice.
 //!
-//! Whoever knows it knows every roll to come, so nobody is told before the battle is over.
+//! Whoever knows it knows every roll to come, so the game tells it to nobody, not even after the battle.
 //! `docs/adr/0008-secret-seeds-and-chacha20.md` says how a seed can get out, and why it is so long.
 
 #![expect(

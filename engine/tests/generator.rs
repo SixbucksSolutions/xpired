@@ -9,6 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 
+use serde_json::Value;
 use xpired_engine::battle::terrain_grid::TerrainGrid;
 use xpired_engine::cover::cover_around;
 use xpired_engine::data::{Game, GeneratorError, Storey, game};
@@ -267,21 +268,27 @@ fn a_roof_has_no_low_wall_where_stairs_come_up_or_a_wall_stands() -> Outcome {
 
 #[test]
 fn a_ladder_leads_up_to_the_lowest_roof_beside_its_foot() -> Outcome {
-    // One leans against two storeys, and one stands on the lower roof beside them.
-    let mut house = plan(&[".___"], &["         ", " L       ", "         "])?;
-    house.buildings.push(Building {
-        name: "House".to_owned(),
-        roof: draw(&[" _^^"])?,
-        upper: vec![Storey {
-            marks: draw(&["         ", "     L   ", "         "])?,
-            relief: draw(&["++++"])?,
-            roof: draw(&[" ^  "])?,
-        }],
-    });
-    let map = to_map(game()?, &house)?;
-    let ladders = map.links.iter().map(|link| (link.a, link.b, link.cost));
-    let expected = [(at(0, 0, 0), at(1, 0, 2), 8), (at(2, 0, 1), at(1, 0, 2), 4)];
-    assert_eq!(ladders.collect::<Vec<_>>(), expected);
+    // One leans against two storeys, and one stands on the lower roof beside them. In the second
+    // house, the floor between the two storeys is a flat roof too, so the first ladder ends there.
+    for (between, top, cost) in [(" _^^", 2, 8), (" ^^^", 1, 4)] {
+        let mut house = plan(&[".___"], &["         ", " L       ", "         "])?;
+        house.buildings.push(Building {
+            name: "House".to_owned(),
+            roof: draw(&[between])?,
+            upper: vec![Storey {
+                marks: draw(&["         ", "     L   ", "         "])?,
+                relief: draw(&["++++"])?,
+                roof: draw(&[" ^  "])?,
+            }],
+        });
+        let map = to_map(game()?, &house)?;
+        let ladders = map.links.iter().map(|link| (link.a, link.b, link.cost));
+        let expected = [
+            (at(0, 0, 0), at(1, 0, top), cost),
+            (at(2, 0, 1), at(1, 0, 2), 4),
+        ];
+        assert_eq!(ladders.collect::<Vec<_>>(), expected, "{between}");
+    }
     Ok(())
 }
 
@@ -627,7 +634,10 @@ fn a_drawing_that_makes_no_sense_is_an_error() -> Outcome {
         ("+>4>", "does not run between two level tiles"),
         ("+>>4", ""),
         ("+>>>", "does not run between two level tiles"),
+        ("+><4", "does not run between two level tiles"),
         ("+>>3", "cannot rise evenly from 0 to 3"),
+        // Half of 5, rounded down, is 2, which would be fine by itself.
+        ("+>>5", "cannot rise evenly from 0 to 5"),
         ("+>>2", "cannot rise evenly from 0 to 2"),
         ("4>>+", "cannot rise evenly from 4 to 0"),
         ("+?++", "height that means nothing"),
@@ -638,7 +648,7 @@ fn a_drawing_that_makes_no_sense_is_an_error() -> Outcome {
         assert!(found.contains(expected), "{relief}: {found}");
         assert_eq!(found.is_empty(), expected.is_empty(), "{relief}: {found}");
     }
-    for marks in [" c.b ", " c.  ", ".c   "] {
+    for marks in [" c.b ", " c.  ", ".c   ", "  .  "] {
         let wrong = plan(&[".."], &["     ", marks, "     "])?;
         assert!(message(to_map(data, &wrong)).contains("does not join one thing"));
     }
@@ -871,6 +881,25 @@ fn a_mistake_in_the_data_is_an_error() -> Outcome {
     assert!(message(Game::read(&missing)).contains("no drawing of \"farm/Barn\""));
     let short = text.replacen("\"name\":\"Barn\",", "\"name\":\"Barn\",\"x\":1,", 1);
     assert!(message(Game::read(&short)).contains("unknown field"));
+
+    // Every drawing of a place needs as many rows as the others. This place has an upper floor.
+    let house: Value = serde_json::from_str(text)?;
+    let drawings = [
+        "/roof",
+        "/rows",
+        "/ground",
+        "/relief",
+        "/upper/0/0",
+        "/upper/0/1",
+        "/upper/0/2",
+    ];
+    for drawing in drawings {
+        let mut wrong = house.clone();
+        let rows = wrong.pointer_mut(&format!("/places/farm~1Farmhouse{drawing}"));
+        rows.and_then(Value::as_array_mut).and_then(Vec::pop);
+        let found = message(Game::read(&wrong.to_string()));
+        assert!(found.contains("not have the same size"), "{drawing}");
+    }
 
     assert_eq!(after(|_| ())?, "");
     assert!(after(|data| data.themes.clear())?.contains("nothing to pick from"));

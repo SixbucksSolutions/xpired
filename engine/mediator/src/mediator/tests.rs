@@ -13,7 +13,9 @@ use xpired_engine::events::{BattleSetup, Order, TeamId};
 
 use self::engine_helpers::{alien, at, field, setup, soldier};
 use self::folder::Folder;
+use crate::checksum::Checksum;
 use crate::log::{Belonging, Entry, do_they_belong};
+use crate::open_battle::now;
 use crate::players::{Player, Players, person_against_bot};
 use crate::problem::{Problem, ProblemKind};
 
@@ -76,6 +78,7 @@ fn a_panic_ends_the_battle_until_somebody_loads_it() -> Tested {
     mediator.order(id, SOLDIERS, step)?;
     let safe = fs::read(folder.file(id, "save.jsonl"))?;
     take_dice_away(&mut mediator, id);
+    let before = now();
     let problem = mediator.order(id, SOLDIERS, SHOT).err();
     let problem = problem.ok_or("The shot needs a die.")?;
     assert_eq!(problem.kind, ProblemKind::Crash);
@@ -89,7 +92,7 @@ fn a_panic_ends_the_battle_until_somebody_loads_it() -> Tested {
             Entry::Order {
                 number: 2, order, ..
             },
-            Entry::Crashed { message, .. },
+            Entry::Crashed { message, at: time },
         ],
     ) = log.get(..)
     else {
@@ -97,6 +100,7 @@ fn a_panic_ends_the_battle_until_somebody_loads_it() -> Tested {
     };
     assert_eq!(order, &SHOT);
     assert_eq!(problem.detail.as_ref(), Some(message));
+    assert!((before..=now()).contains(time));
     assert!(message.starts_with("A roll from"), "{message}");
 
     // She loads nothing by herself.
@@ -235,6 +239,15 @@ fn saves_and_logs_belong_together_after_going_back_and_after_a_crash() -> Tested
     for save in [nothing, read(other, "save.jsonl")?] {
         assert_eq!(do_they_belong(&save, &log)?, Belonging::No);
     }
+    // A log with the same ID and orders is still about another battle when the setup is different.
+    let mut lines = str::from_utf8(&log)?.lines().map(str::to_owned);
+    let mut first: Entry = serde_json::from_str(&lines.next().ok_or("The log is empty.")?)?;
+    if let Entry::Battle { setup_checksum, .. } = &mut first {
+        *setup_checksum = Checksum::of(b"");
+    }
+    let changed = [serde_json::to_string(&first)?].into_iter().chain(lines);
+    let changed = changed.collect::<Vec<_>>().join("\n");
+    assert_eq!(do_they_belong(&with_40, changed.as_bytes())?, Belonging::No);
     // The same battle with other orders at the end. The old copy of the log does not have them.
     mediator.load(id, two_people(), Some(12))?;
     mediator.order(id, SOLDIERS, Order::Overwatch { unit: 1 })?;
@@ -248,6 +261,7 @@ fn saves_and_logs_belong_together_after_going_back_and_after_a_crash() -> Tested
     // A log that somebody deleted begins again, and it does not have the first orders.
     fs::remove_file(folder.file(id, "log.jsonl"))?;
     mediator.load(id, two_people(), None)?;
+    assert_eq!(mediator.check(id)?.log, Belonging::CannotTell);
     mediator.order(id, SOLDIERS, Order::EndTurn {})?;
     assert_eq!(mediator.check(id)?.log, Belonging::CannotTell);
     mediator.load(id, two_people(), Some(0))?;

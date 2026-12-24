@@ -263,26 +263,36 @@ fn the_order_in_which_a_setup_lists_things_changes_nothing() {
     }
     setup.map.links.extend(second);
     let mut backward = setup.clone();
+    backward.map.terrain.reverse();
     backward.map.tiles.reverse();
     backward.map.obstacles.reverse();
     backward.map.links.reverse();
     backward.units.reverse();
     let happened = [setup, backward].map(|setup| {
-        let Ok((mut battle, _)) = Battle::new(setup) else {
+        let Ok((mut battle, mut start)) = Battle::new(setup) else {
             unreachable!("The setup is fine.");
         };
+        // The first event is the setup itself, and a team is told its own part of that first. Both
+        // are in the order of the lists, so they have to differ.
+        start.events.remove(0);
+        for news in start.learned.values_mut() {
+            news.remove(0);
+        }
         // This makes the hut fall. After it, the bots break glass and destroy a door.
         let throw = Order::ThrowGrenade {
             unit: 1,
             at: at(3, 4),
         };
-        assert_eq!(battle.submit(throw).err(), None);
-        play(&mut battle).map(|steps| {
-            let outcomes = steps.into_iter().map(|(outcome, _)| outcome);
-            outcomes.collect::<Vec<_>>()
-        })
+        let Ok(thrown) = battle.submit(throw) else {
+            unreachable!("The throw is allowed.");
+        };
+        let Ok(steps) = play(&mut battle) else {
+            unreachable!("Bots give only orders that are allowed.");
+        };
+        let steps = steps.into_iter().map(|(outcome, _)| outcome);
+        [start, thrown].into_iter().chain(steps).collect::<Vec<_>>()
     });
     let [forward, backward] = happened;
-    assert!(forward.as_ref().is_ok_and(|steps| steps.len() > 20));
+    assert!(forward.len() > 22, "{}", forward.len());
     assert_eq!(forward, backward);
 }

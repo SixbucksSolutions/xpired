@@ -13,7 +13,7 @@ of alien. 3D graphics come later.
 
 - **A new map for every battle,** in [20 kinds of places](docs/playing.md#where-you-fight).
 - **Buildings you can fight in, on and through,** until the house comes down.
-- **Opponents that never cheat.** The computer knows only what its own side has seen or heard.
+- **Opponents that never cheat.** The computer knows only what its own team has seen or heard.
 - **Loading takes less than half a second.** If you remember the loading screens, you know why that matters.
 
 ## Play

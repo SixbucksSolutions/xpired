@@ -1,3 +1,4 @@
+use serde_json::{Value, json};
 use xpired_engine::battle::Battle;
 use xpired_engine::bots;
 use xpired_engine::events::{Event, Order};
@@ -13,11 +14,16 @@ use crate::engine_helpers::{alien, at, field, setup, soldier};
 use crate::folder::Folder;
 use crate::helpers::{SOLDIERS, events_of, kind_of, mediator, play_on, read_save};
 
-/// Leave out when it was saved, and the checksum that covers that too.
+/// Leave out when it was saved, and the checksum that covers that too. The time is the last thing in
+/// the label.
 fn without_time(save: &str) -> Vec<&str> {
     let lines = save.lines();
     lines
-        .filter(|line| !line.starts_with("{\"label\"") && !line.starts_with("{\"file_checksum\""))
+        .filter(|line| !line.starts_with("{\"file_checksum\""))
+        .map(|line| {
+            line.split_once(",\"saved_at\":")
+                .map_or(line, |(start, _)| start)
+        })
         .collect()
 }
 
@@ -61,8 +67,15 @@ fn bots_play_the_battle_that_the_sim_engine_plays_alone() -> Tested {
         let Some(&Event::BattleEnded { winner, turn, .. }) = last else {
             return Err("The battle has no end.".into());
         };
+        let text = read_save(&folder, opened.battle_id);
+        let played: Vec<Value> = text
+            .lines()
+            .filter(|line| line.starts_with("{\"order\""))
+            .map(serde_json::from_str)
+            .collect::<Result<_, _>>()?;
+        let alone = battle.orders().iter().map(|order| json!({"order": order}));
+        assert_eq!(played, alone.collect::<Vec<_>>());
         let save = mediator.check(opened.battle_id)?;
-        assert_eq!(save.orders, battle.orders().len());
         assert_eq!(save.log, Belonging::Yes);
         let label = (save.label.is_over, save.label.winner, save.label.turn);
         assert_eq!(label, (true, winner, turn));

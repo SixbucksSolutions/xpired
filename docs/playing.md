@@ -83,9 +83,9 @@ reaches another floor, a note says how many tiles it hits there.
 ## Buildings that come down
 
 The solid walls, windows and pillars on the ground floor carry a building, inside and outside. Blow away more
-than half of them, and it is about to collapse. Both sides are told, and the map marks the building in red.
+than half of them, and it is about to collapse. Both teams are told, and the map marks the building in red.
 
-It does not fall at once. The side that did not cause this gets one more turn, and the building comes down at the
+It does not fall at once. The team that did not cause this gets one more turn, and the building comes down at the
 end of it. Whoever has a floor or a roof above them loses 3 health. Whoever is upstairs also falls, and loses 2
 for every floor. Walls that were left become rubble that people can climb over and hide behind. A few light
 buildings, such as a tea house with paper walls, never collapse.
@@ -108,9 +108,10 @@ above its target hits more often.
   **Saves** lists the others.
 - **Restart** begins the same battle again from turn 1, as a new game. You cannot go back to a turn in between
   yet.
-- **Seed** is the number that a battle grows from. Leave it empty for a random one, which you learn when the
-  battle is over. The same number always gives the same map and the same start.
-- **Watch bots** plays a battle without you. Turn off **Fog of war** to see everything, or pick the side whose
+- **Seed** is the number that a battle grows from. Leave it empty for a random one. The same number always gives
+  the same map and the same start. For now, you see the number when the battle is over. The game with 3D graphics
+  will keep it to itself.
+- **Watch bots** plays a battle without you. Turn off **Fog of war** to see everything, or pick the team whose
   view you want under **See as**. Click a line in the log to jump to it. When your own battle is over, you can
   look back at it in the same way.
 - **Open recording** shows a battle from a file, such as one that `uv run xpired battle` saved.

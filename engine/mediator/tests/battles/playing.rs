@@ -7,11 +7,11 @@ use xpired_engine::events::{Event, Order, TeamId};
 use xpired_engine::seed::Seed;
 use xpired_engine::seeded_random::{Purpose, SeededRandom};
 use xpired_mediator::mediator::SimMediator;
-use xpired_mediator::players::{Player, person_against_bot};
+use xpired_mediator::players::{Player, Players, person_against_bot};
 use xpired_mediator::problem::ProblemKind;
 
 use crate::Tested;
-use crate::engine_helpers::{at, soldier};
+use crate::engine_helpers::{alien, at, field, setup, soldier};
 use crate::folder::Folder;
 use crate::helpers::{
     ALIENS, BREAK_THE_HUT, SOLDIERS, doomed_hut, kind_of, mediator, play_on, read_save,
@@ -113,6 +113,8 @@ fn only_the_team_that_moves_gives_orders_and_has_choices() -> Tested {
     assert_eq!(mediator.update(id, SOLDIERS, 0)?.choices.len(), 1);
     assert_eq!(kind_of(end(&mut mediator, ALIENS)), refused);
     assert_eq!(kind_of(mediator.preview(id, ALIENS, 2, at(3, 4))), refused);
+    // This throw is possible, but only for the soldiers, and the answer would say what they know.
+    assert_eq!(kind_of(mediator.preview(id, ALIENS, 1, at(3, 4))), refused);
     // The answer says nothing about what the aliens can do now.
     assert_eq!(end(&mut mediator, SOLDIERS)?.choices, []);
     assert_eq!(kind_of(end(&mut mediator, SOLDIERS)), refused);
@@ -135,6 +137,7 @@ fn nobody_can_ask_for_what_a_bot_knows() -> Tested {
     assert_eq!(kind_of(mediator.update(id, ALIENS, 0)), mistake);
     let order = mediator.order(id, ALIENS, Order::EndTurn {});
     assert_eq!(kind_of(order), mistake);
+    assert_eq!(kind_of(mediator.preview(id, ALIENS, 2, at(3, 4))), mistake);
     let blast = mediator.preview(id, SOLDIERS, 1, at(3, 4))?;
     // The one on the roof is too high up.
     assert_eq!(blast.units, [0_u32; 0]);
@@ -142,6 +145,19 @@ fn nobody_can_ask_for_what_a_bot_knows() -> Tested {
     mediator.close(id);
     let update = mediator.update(id, SOLDIERS, 0);
     assert_eq!(kind_of(update), Some(ProblemKind::NotOpen));
+
+    // Unit 1 sees one tile far. The alien is two tiles away, where the grenade would hurt it too.
+    let mut dark = setup(
+        field(8, 8, Vec::new()),
+        vec![soldier(1, at(0, 4)), alien(2, at(2, 4))],
+    );
+    for unit in &mut dark.units {
+        unit.sight = 1;
+    }
+    let id = mediator.start_from(dark, person_against_bot())?.battle_id;
+    let blast = mediator.preview(id, SOLDIERS, 1, at(1, 4))?;
+    assert!(blast.tiles.contains(&at(2, 4)));
+    assert_eq!(blast.units, [1]);
     Ok(())
 }
 
@@ -150,16 +166,28 @@ fn every_team_needs_a_player_and_every_setup_has_to_make_sense() -> Tested {
     let folder = Folder::new();
     let mut mediator = mediator(&folder);
     let mistake = Some(ProblemKind::Mistake);
-    let alone = [(SOLDIERS, Player::Person)];
-    assert_eq!(
-        kind_of(mediator.start(Seed::from(1), alone.into())),
-        mistake
-    );
+    let incomplete = [
+        Players::new(),
+        [(SOLDIERS, Player::Person)].into(),
+        [(ALIENS, Player::HunterBot)].into(),
+    ];
+    for players in incomplete.clone() {
+        assert_eq!(kind_of(mediator.start(Seed::from(1), players)), mistake);
+    }
     let mut crowded = doomed_hut();
     crowded.units.push(soldier(9, at(0, 4)));
     let crowded = mediator.start_from(crowded, person_against_bot());
     assert_eq!(kind_of(crowded), mistake);
     assert_eq!(mediator.saves()?, []);
+    // A battle that is saved already needs them just as much.
+    let id = mediator
+        .start_from(doomed_hut(), person_against_bot())?
+        .battle_id;
+    for players in incomplete {
+        assert_eq!(kind_of(mediator.load(id, players.clone(), None)), mistake);
+        assert_eq!(kind_of(mediator.start_again(id, players)), mistake);
+    }
+    assert_eq!(mediator.saves()?.len(), 1);
     Ok(())
 }
 
@@ -179,7 +207,13 @@ fn a_refused_order_changes_nothing() -> Tested {
     assert_eq!(problem.message, "Unit 1 is already loaded.");
     assert_eq!(mediator.update(id, SOLDIERS, 0)?, before);
     assert_eq!(read_save(&folder, id), save);
+    // The dice have not changed either. The save does not have the refused order, so if that had
+    // used up a roll, the shots of the bot would come out differently when the save is played again.
     mediator.order(id, SOLDIERS, BREAK_THE_HUT)?;
+    let events = mediator.order(id, SOLDIERS, Order::EndTurn {})?.events;
+    let is_shot = |event: &Event| matches!(event, Event::ShotFired { .. });
+    assert!(events.iter().any(is_shot), "Nobody rolled any dice.");
+    mediator.check(id)?;
     Ok(())
 }
 
@@ -199,6 +233,15 @@ fn a_refusal_does_not_say_who_is_out_there() -> Tested {
         let expected = "Nobody on this team sees that target.";
         assert_eq!(message.as_deref(), Some(expected));
     }
+    // It is the same when somebody tries to give orders to them.
+    for unit in [2, 3, 7] {
+        let watch = mediator.order(id, SOLDIERS, Order::Overwatch { unit });
+        let message = watch.err().map(|problem| problem.message);
+        assert_eq!(
+            message,
+            Some(format!("Unit {unit} cannot take orders now."))
+        );
+    }
     Ok(())
 }
 
@@ -212,6 +255,8 @@ fn answers_can_be_written_as_json() -> Tested {
     let update = serde_json::to_value(mediator.update(id, SOLDIERS, 0)?)?;
     assert_eq!(update["battle_id"], id.to_string());
     assert_eq!(update["events"][0]["type"], "team_briefed");
+    let blast = serde_json::to_value(mediator.preview(id, SOLDIERS, 1, at(3, 4))?)?;
+    assert!(blast["tiles"].is_array() && blast["units"].is_array());
     assert_eq!(serde_json::to_value(&opened)?["is_over"], false);
     assert_eq!(serde_json::to_value(mediator.check(id)?)?["log"], "yes");
     assert!(serde_json::to_value(mediator.saves()?)?[0]["problem"].is_null());

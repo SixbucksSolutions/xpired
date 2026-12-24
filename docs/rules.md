@@ -334,10 +334,11 @@ not flanked, so a second roll of up to 10 is critical. A third roll from 2 to 4 
 - Apart from [glass walls](#glass-walls), a shot damages only what can be broken by anything, such as a crate, a hedge or a paper wall. What takes an
   explosion to break, such as a plain wall or the wall below a window, does not notice it. Vehicles can be
   destroyed by shots too, and that is part of the fun.
-- Firing tells the other team where the shooter is, and bots remember that tile and may go there. It does not tell who it is, unless
-  the team [sees them](#what-a-team-knows). A person sees the line of the shot
+- Firing tells the other team where the shooter is. That team remembers the tile, and its bots may go there. Firing does not
+  tell who the shooter is, unless the team [sees them](#what-a-team-knows). A person sees the line of the shot
   while it plays, and no marker stays on the map. That is on purpose: aliens see farther than soldiers, and a shot
-  from the dark should stay frightening (Terry, December 24, 2026). Throwing a grenade tells nothing.
+  from the dark should stay frightening (Terry, December 24, 2026). Throwing a grenade does not tell where
+  the thrower is.
 
 ### Glass walls
 
@@ -463,8 +464,8 @@ A bot expects the same for the people its team knows about, and so does the prev
 - A soldier who dies in the blast that opens a wall still tells the squad what is behind it, and so does an alien. The teams look
   around when the wall breaks, and only then are people hurt.
 - Everybody notices every shot and every explosion, but a team is told who did it only if it sees them. Of a shot, it still
-  learns [from which tile it came](#rolls-and-damage). What
-  happens to an enemy out of view goes unnoticed. The function that decides this is `_as_known_to` in
+  learns [from which tile it came](#rolls-and-damage). Of an explosion, it learns on which tile it was, and not from where somebody threw
+  the grenade. What happens to an enemy out of view goes unnoticed. The function that decides this is `_as_known_to` in
   [`battle.py`](../src/xpired/battle.py), and in Rust it is in [`senses.rs`](../engine/src/battle/senses.rs).
 
 ## The order of events
