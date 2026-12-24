@@ -138,7 +138,6 @@ def _doors() -> Iterator[RareFight]:
 
 
 def _collapses() -> Iterator[RareFight]:
-    tall = with_floors(village(4, 9))
     crowd = (
         alien(Position(10, 5, 3), hp=20),
         alien(Position(9, 5, 2), 10, hp=20),
@@ -148,6 +147,10 @@ def _collapses() -> Iterator[RareFight]:
         alien(ground(10, 9), 14, hp=3),
         alien(roof(8, 9), 15, hp=2),
     )
+    # Which tiles of the upper floors are holes is up to the dice.
+    needed = {each.position for each in crowd}
+    towers = (with_floors(village(4, 9), seed=seed) for seed in range(100))
+    tall = next(each for each in towers if needed <= {tile.position for tile in each.tiles})
     break_both = [ThrowGrenade(2, ground(7, 9)), ThrowGrenade(1, TARGET), EndTurn(), EndTurn()]
     other = replace(
         RULES,
@@ -403,7 +406,7 @@ def _explosions() -> Iterator[RareFight]:
 
 
 def _land() -> Iterator[RareFight]:
-    gunner = replace(soldier(ground(0, 1), hp=9), weapon=AUTOCANNON)
+    gunner = replace(soldier(ground(0, 1), hp=30), weapon=AUTOCANNON)
     cliffs = land_data(["++++-+48++>4"] * 3)
     yield (
         "shots at people below the ground",
@@ -526,6 +529,14 @@ def _bots_at_doors() -> Iterator[RareFight]:
         "a better tile behind a held door, and another on this side",
         _setup(with_low_end, near, scout, alien(EAST, hp=9), prey),
         find_out,
+    )
+    # Nobody can get into the corner where the alien is, and everything else is in view.
+    corner = (Edge(1, 0, 0, WEST_EDGE), Edge(0, 1, 0, NORTH_EDGE))
+    closed = field(*(wall(number, edge, HIGH) for number, edge in enumerate(corner, start=1)))
+    yield (
+        "bots with nowhere left to search",
+        _setup(closed, replace(soldier(ground(6, 6)), sight=20), alien(ground(0, 0))),
+        [EndTurn()],
     )
     yield from _bots_in_a_falling_building()
 

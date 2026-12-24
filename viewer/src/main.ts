@@ -31,6 +31,8 @@ function typedSeed(): Seed {
 async function withSeed<Reply>(start: (seed: Seed) => Promise<Reply>): Promise<Reply> {
   const reply = await start(typedSeed());
   page.seed.value = "";
+  // Otherwise, the next letter for the soldiers would go into the field.
+  page.seed.blur();
   return reply;
 }
 

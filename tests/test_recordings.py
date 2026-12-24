@@ -1,3 +1,4 @@
+import json
 from dataclasses import replace
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from xpired.codec import BadRecordingError, decode, encode, from_lines, to_lines
 from xpired.dice import MAX_SEED
 from xpired.drawing import GRASS
 from xpired.events import (
+    FORMAT,
     SIDES,
     BattleEnded,
     BattleStarted,
@@ -67,6 +69,14 @@ def test_every_battle_follows_the_basic_rules(seed: int) -> None:
     assert isinstance(events[0], BattleStarted)
     assert isinstance(events[-1], BattleEnded)
     assert sum(isinstance(event, BattleEnded) for event in events) == 1
+
+
+def test_a_recording_in_another_format_is_refused_before_its_fields_are_read() -> None:
+    events = play(new_battle(3)).events
+    start = {**encode(events[0]), "format": FORMAT - 1, "seed": 3}
+    text = json.dumps(start) + "\n" + to_lines(events[1:])
+    with pytest.raises(BadRecordingError, match=f"reads format {FORMAT}, not {FORMAT - 1}"):
+        from_lines(text)
 
 
 def test_changed_recording_is_caught() -> None:

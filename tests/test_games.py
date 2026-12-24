@@ -168,7 +168,8 @@ def test_loaded_game_continues_exactly(tmp_path: Path, orders: int) -> None:
 
 
 def test_bots_remember_nothing_between_orders() -> None:
-    fight = Battle(new_battle(4))
+    # They open a door here, climb a building, throw, reload and shoot.
+    fight = Battle(new_battle(37))
     tempers = {"soldiers": CAREFUL, "aliens": HUNTER}
     experienced = {side: Bot(fight.setup, side, tempers[side]) for side in SIDES}
     while not fight.ended:
@@ -396,7 +397,7 @@ def replay_with_questions(fight: Battle) -> Battle:
 
 
 def test_asking_what_could_be_done_changes_nothing() -> None:
-    fight = play(new_battle(2))
+    fight = play(new_battle(37))
     assert replay_with_questions(fight).events == fight.events
 
 
