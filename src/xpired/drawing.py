@@ -1,7 +1,11 @@
 """Maps as text drawings, which are easy to write by hand, turn around and print.
 
-A drawing of W by H tiles has 2W + 1 columns and 2H + 1 rows. Tiles are at odd columns
-and odd rows, and the edges between them are at the places in between, so this is a room
+`xpired/places/place.py` says how to draw a place of your own. The letters are listed here:
+`TERRAIN` has those of the ground, `WALLS` what can be on an edge and `BLOCKS` what can stand on a
+tile. The same letter can mean something else in each of them.
+
+A drawing of W by H tiles has 2W + 1 columns and 2H + 1 rows. Counted from 0, tiles are at odd
+columns and odd rows, and the edges between them are at the places in between, so this is a room
 of two tiles with a window on its left, a hay bale and a doorway on its right:
 
     +-+-+
@@ -14,7 +18,8 @@ So `V.V V` is a long van beside a short one.
 A relief is a drawing with one letter for each tile, which says how high the ground is there. A
 `+` is level with most of the map, a digit is that much higher and a `-` is a ditch 4 deep. An arrow
 is a slope and points up. It rises evenly from the tile behind it to the one ahead, and so do
-several arrows in a row. This is a hill 8 high with a slope on its left and a cliff on its right:
+several arrows in a row. Each tile has to rise by the same even number. This is a hill 8 high with a
+slope on its left and a cliff on its right:
 
     +>>88+
 
@@ -72,11 +77,12 @@ STEEP_ROOF = "A"
 STAIRS = "/"
 # Where there is no tile at all.
 NOTHING = " "
-# In a drawing of what is above a floor, a tile with a roof somewhere above it but nothing right
-# above it, such as stairs.
+# In a drawing of what is above a floor, a hole, such as the one above some stairs. What is below it
+# still counts as indoors.
 HOLE = "O"
 
-# What each letter means to the rules: whether anybody can stand there, and what a step costs.
+# What each letter means to the rules: whether anybody can stand there, and what it adds to
+# the cost of a step.
 TERRAIN = {
     kind.letter: kind
     for kind in (
@@ -248,7 +254,9 @@ FEWEST_SUPPORTS = 4
 
 
 class Storey(NamedTuple):
-    """One floor of a building above the ground floor, in drawings as large as the whole map.
+    """One floor of a building above the ground floor, in drawings.
+
+    They are as large as the place it belongs to, or as the whole map in a `Building`.
 
     `marks` is what stands on it, `relief` has the arrows of its stairs and `roof` is what is
     above it.
@@ -297,7 +305,7 @@ def _turned_arrow(arrow: str, way: int) -> str:
 
 
 def places(marks: Sequence[str], mark: str) -> list[Position]:
-    """Return every tile with a mark on it, in reading order."""
+    """Return every tile with this mark on it, in reading order, as if all were on level 0."""
     return [
         Position(column, row, 0)
         for row, line in enumerate(marks[1::2])
@@ -427,7 +435,10 @@ def _stairs(tiles: Sequence[Tile]) -> Iterator[Link]:
 
 
 def _ladder(foot: Position, roof: set[Position]) -> Link:
-    """Lean a ladder against the building beside its foot, up to the roof there."""
+    """Lean a ladder against the building beside its foot, up to the lowest roof above it there.
+
+    When there are roofs on several sides, the first one in the order of `DIRECTIONS` counts.
+    """
     top = next(
         tile
         for dx, dy in DIRECTIONS
@@ -499,7 +510,10 @@ def _structures(
 
 
 def _is_support(obstacle: ObstacleData) -> bool:
-    """Say whether part of a building carries it: a solid wall, a window in one, or a pillar.
+    """Say whether part of a building carries it.
+
+    That is a wall, also a low one, a window or something as high as a wall, such as a pillar, if
+    only an explosion breaks it.
 
     Only the ground floor counts, because everything above it stands on that. A door never does.
     """
@@ -547,7 +561,10 @@ def _room_size(tile: Position, walls: set[Edge], indoors: set[Position]) -> int:
 
 
 def _tiles_at(obstacle: ObstacleData) -> tuple[Position, ...]:
-    """Return the tiles an obstacle stands on, or the two on either side of its edge."""
+    """Return the tiles an obstacle stands on, or the two beside its edge.
+
+    Of those two, the one to the south or east comes first.
+    """
     if obstacle.edge is None:
         return obstacle.tiles
     x, y, level, axis = obstacle.edge
