@@ -52,7 +52,7 @@ pub struct ShotChoice {
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[expect(
     clippy::module_name_repetitions,
-    reason = "The Python engine calls it that too"
+    reason = "The sim engine in Python calls it that too"
 )]
 pub struct UnitChoices {
     /// The ID of the unit.
@@ -91,7 +91,7 @@ pub struct Blast {
 #[must_use]
 #[expect(
     clippy::module_name_repetitions,
-    reason = "The Python engine calls it that too"
+    reason = "The sim engine in Python calls it that too"
 )]
 pub fn choices_for(view: &TeamView<'_>, unit: &Unit) -> UnitChoices {
     let mut choices = UnitChoices {

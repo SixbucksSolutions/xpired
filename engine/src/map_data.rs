@@ -12,7 +12,7 @@
 //! - A [`Structure`] lists what belongs to one building.
 //!
 //! Obstacles, links and structures say which tiles they belong to. A tile says nothing about them,
-//! so any of them can disappear without a change to the tiles.
+//! so an obstacle or a link can disappear without a change to the tiles.
 //!
 //! X grows to the east and Y to the south. The level says which surface a tile belongs to, counted
 //! from 0 for the ground, and not how high it is. A tile has a `height` for that.

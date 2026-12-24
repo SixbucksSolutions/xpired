@@ -25,8 +25,8 @@ use crate::map_data::{
 };
 use crate::rules::{GREATEST_HEIGHT, HIGHEST_CHANCE, HIGHEST_COST, HIGHEST_HP, Rules, check_rules};
 
-// These limits are far beyond any map we want. They keep every sum in the sim
-// engine inside its type.
+// These limits are far beyond any map we want. They keep every sum in the sim engine inside its
+// type.
 const MOST_TILES: usize = 1_000_000;
 const LONGEST_SIDE: i32 = 2_000;
 const HIGHEST_LEVEL: i32 = 1_000;
