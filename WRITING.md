@@ -55,8 +55,9 @@ TypeScript was not in those two years. Most of it reads like what they know, and
 ## The test
 
 Read the code without its comments, as the intern. Most logic is obvious, and gets no comment. Where you stop and think
-**"What on earth is this?"**, write one. That is where an algorithm or a data structure comes up that the intern has not
-seen, and where the code looks more complicated than it has to be. Say **why it is like this**.
+**"What on earth is this?"**, write one. That is where the code looks more complicated than it has to be. Say **why it is
+like this**. Where an algorithm or a data structure comes up that the intern has not seen, name it, and
+[link to its description](#a-comment-is-not-a-description).
 
 **If you are not sure why, ask Terry.** A reason that somebody guessed MUST NOT be written down as if it were known.
 Look in the history, in [speed.md](docs/speed.md) and in the [decisions](docs/adr) first. Put what is left on the
@@ -64,15 +65,11 @@ board.
 
 A comment that helps does one or more of these:
 
-- **It gives the thing its name.** "This is Dijkstra's algorithm" can be looked up. A link to a good page SHOULD follow,
-  and Wikipedia is fine.
-- **It starts from zero.** Whoever wrote the clever part understands it, and forgets what it takes to get there. Bits
-  that stand for a map are hard for people with 20 years of experience too. The top of
-  [sight.py](src/xpired/sight.py) goes there in four small steps.
+- **It gives the thing its name.** "This is Dijkstra's algorithm" can be looked up. A link to our own description follows.
 - **It says why.** Why not the simpler way that the intern would have taken, what breaks without this line, what was
   tried.
 - **It says what the pieces stand for.** What a bit, a pair of numbers or a unit of time means here.
-- **It shows a small example** with real numbers, when words alone get long.
+- **It shows a small example** with real numbers, in a line or two.
 - **It points to where the rest is:** the rule in [rules.md](docs/rules.md), the measurement in
   [speed.md](docs/speed.md), the decision in [an ADR](docs/adr), the big picture in
   [architecture.md](docs/architecture.md). The ADRs also say what we did not choose, and why.
@@ -88,6 +85,22 @@ a typo does not need that.
 ```bash
 git grep "rules.md#movement"
 ```
+
+## A comment is not a description
+
+How a standard algorithm or a clever data structure works MUST be described in a document, and exactly once:
+`docs/algorithms.md`, unless an ADR has it already. The code has its name and a link to that heading, with the anchor. So nobody has to read 80 lines of text before the code begins, and a correction
+is made in one place.
+
+- **In the document,** start from zero. Whoever wrote the clever part understands it, and forgets what it takes to get there.
+  Bits that stand for a map are hard for people with 20 years of experience too. Go there in small steps, with an example,
+  and link to a good page elsewhere. Wikipedia is fine.
+- **Beside the code** stays what is only about this place: why it is used here, what the pieces stand for, and which of several equal
+  choices counts. That is a few lines.
+- **What is our own stays in comments,** such as how a bot chooses or in which order land is laid out. That is no standard
+  algorithm, and the comments in `bots.rs` and `terrain.rs` are the place for it.
+- **Some old comments are still descriptions,** such as the top of [sight.py](src/xpired/sight.py). They move with a card of
+  their own. You SHOULD NOT take them as an example.
 
 ## Engineering documents
 
@@ -113,13 +126,13 @@ for unit in units {
 }
 ```
 
-**An algorithm.** Its name, and the two things that nobody can guess:
+**A clever data structure.** Its name, the link, and what nobody can guess at this place:
 
-```rust
-// This is Dijkstra's algorithm: go on from the cheapest tile found so far, until none is left.
-// https://en.wikipedia.org/wiki/Dijkstra%27s_algorithm
-// `BinaryHeap` gives the largest first, and `Reverse` turns that around.
-let mut queue = BinaryHeap::from([Reverse((0, start))]);
+```python
+# The number of rows in a slice (docs/adr/0005-sight-with-real-heights.md#the-idea). It is more than
+# the map has, because the south side of the last row is the north edge of the next one. It is a power
+# of two, so that maps of a similar height share what `@cache` keeps.
+self._rows = 1 << grid.height.bit_length()
 ```
 
 **Something for the compiler.** Looking up `inline` tells the intern what it is, and leaves the real questions open: why
@@ -146,7 +159,8 @@ fn pass_floors(
 - **Something that can be checked.** A limit, an order, a number that somebody measured. Not "fast", "clean" or
   "makes sense".
 - **About now.** It MUST NOT name a card, a commit or a day. The history has those.
-- **No excuse for a bad name.** Change the name instead, or put it on the board.
+- **No excuse for a bad name.** Change the name instead, or put it on the board. The three old names in
+  [AGENTS.md](AGENTS.md#names) have cards already.
 
 These MUST be written down, because nobody can see them in the code:
 
@@ -173,7 +187,7 @@ A code block in there is a test, and `cargo test` runs it.
 
 - Short sentences and plain words, for people whose first language is not English. American spelling.
 - A sentence, an item of a list and a line that a program prints start with a capital.
-- The words for the parts are under "Names" in [AGENTS.md](AGENTS.md). "Engine" never stands alone, and the
-  `SimMediator` is "she".
+- The words in [the glossary](docs/glossary.md) are fixed, and those for the parts are under "Names" in
+  [AGENTS.md](AGENTS.md#names). "Engine" never stands alone, and the `SimMediator` is "she".
 - MUST, MUST NOT and SHOULD in capitals are for real rules only. A document that uses them says so at its top.
 - This repository is public, so there is no swearing in it.

@@ -51,13 +51,22 @@ folder keeps its older name, `XSpired`.
   | `#agentspacexlarge` | XL, m9g.4xlarge | 16 | 64 GB | Long runs of many battles |
 
 - `uv run check.py` runs every linter, type checker and test. It MUST pass before
-  a push. [ADR0001](docs/adr/0001-strict-sane-linting.md) sets how strict the
-  tools are.
+  a push. A lint rule is on if it adds more value than work, and
+  [ADR0001](docs/adr/0001-strict-sane-linting.md) says how we decide that.
 - Instructions for agents go into this file, whichever AI they use, and there is no file for one vendor's tool. Claude
   Code reads this one by itself, from version 2.1.277 on. If a tool ever needs a file of its own, that file MUST hold
   exactly one link, to this one, and nothing else.
 - An agent MUST read [WRITING.md](WRITING.md) before it writes or changes a comment or a docstring. It says who
   reads them, and what helps that reader.
+- A standard algorithm, which is one that has a name in books, such as a flood fill, MUST have exactly one implementation
+  in Rust and exactly one description. The description goes into `docs/algorithms.md`, which whoever needs it first
+  creates. Code links to it with an anchor, in both languages. The sim engine in Python keeps implementations of its
+  own, because a witness that borrows them could not disagree. Some algorithms are in Rust twice today. They wait for a
+  card of their own. Until then, call one of them if it fits, and otherwise ask the architect. You MUST NOT add another
+  copy.
+- The web page, which is `viewer` and its server in Python, MUST NOT get new features, only what it needs to keep working.
+  Unreal Engine 5 takes its place. As soon as Unreal can do the same, the page is deleted, and it MUST NOT come back.
+  Until then, a small server in Rust MAY take the place of the one in Python, if the page itself does not change (#74).
 - `./play.ps1` serves a finished build of the viewer, so that work in progress
   never changes a game somebody is playing. Use `npm run dev` in `viewer` to see
   changes as you make them.
@@ -84,9 +93,19 @@ folder keeps its older name, `XSpired`.
 - The version of Rust is pinned in [rust-toolchain.toml](rust-toolchain.toml), as Python's is in
   `.python-version`. Moving to a new version MUST be a commit of its own. Before it is merged,
   `check.py`, `tests/check_fingerprints.py --python` and `tests/compare_fights.py --long` MUST pass.
+- Every sprint has the same ceremonies: a pass over the quality of the code and its tests, one over the documents,
+  one over the comments and names in the code, and a paydown of tech debt. The architect makes a card for each.
 
 ## Names
 
+- **Words in [the glossary](docs/glossary.md) matter.** Code, documents, cards and conversation MUST use them for the
+  things that it describes, and MUST NOT use another word for one of those. Whoever sees one misused, even slightly,
+  MUST say so at once, whoever it was. Whoever needs a new term of ours MUST put it into the glossary first. The
+  ordinary meaning of a word stays allowed: a page can have a link, and a wall has two sides.
+- Three names in the code are older than their term: `side` for a team, `reaction` for a shot on overwatch, and
+  `Structure` for a building. They are in saves too, so they change together with a `FORMAT`, on cards of their own. You
+  MUST NOT rename them in passing, and do not have to report them. New names MUST use the term, apart from a field in
+  JSON that every neighbor calls `side`.
 - The word "engine" MUST NOT stand alone, because most people in games think of Unreal or Unity then.
   Ours is the **sim engine**: it decides what happened.
 - What shows a battle and takes the clicks is the **UI subsystem**, such as the browser viewer or
@@ -112,16 +131,28 @@ folder keeps its older name, `XSpired`.
   Rust and the newest stable Python. There are no exceptions.
 - Rules MUST use whole numbers. Another language has to be able to reproduce
   every result exactly.
-- The sim engine in Python MUST stay up to date, as a witness for the one in Rust. Both MUST produce the
-  same events from the same setup and orders. A change to the rules MUST reach both in the same commit,
-  and `check.py` MUST fail when they disagree
+- **Rust gets everything first, and Python follows.** The sim engine in Python MUST stay up to date, as a witness for
+  the one in Rust. Both MUST produce the same events from the same setup and orders. A change to the rules MUST reach
+  both in the same commit, and `check.py` MUST fail when they disagree
   ([ADR0003](docs/adr/0003-python-engine-as-witness.md)).
+- The sim engine in Python MUST change only when its contract as a witness requires it: when [the rules](docs/rules.md)
+  have changed, when something else that the comparison covers has changed in Rust, which today includes bots and the
+  map generator, or when Python gives another result than it should. You MUST NOT try out a rule there first, or make
+  it simpler or faster for its own sake. Comments, and what a linter or a new version of Python demands, are no
+  change of what it does, and MAY change.
+- ADR0003 needs to know whether the witness still finds anything. So whoever changes a rule, a fix included, MUST report
+  what the comparison found once both languages had the rule, and `cargo test` had missed, or "nothing". The architect
+  writes that on the card, with the number of such cards in a row that found nothing, this one included.
 - The sim engine in Rust is authoritative, and the one that customers get. Written tests of the rules MUST be in Rust.
 - When the two sim engines disagree and nobody expected it, neither is right by default. All other work on them MUST
   stop until the root cause is known and both agree again, as
   [ADR0003](docs/adr/0003-python-engine-as-witness.md#when-they-disagree) says.
-- A computer-controlled squad MUST use only what its own side knows.
-- What a person is sent MUST hold only what their side has learned. In Python the events come from
+- A bot MUST use only what its team knows.
+- In the game, the seed MUST be in two places only: in the sim engine, and in the save. It MUST NOT be in an event that a
+  team is told, in the log of a battle, in the text of an error or in what a player sees after a battle. The web page
+  still shows it then, and that ends with the page. Tests and programs for developers MAY name a seed, because that is
+  how they repeat a battle.
+- What a person is sent MUST hold only what their team has learned. In Python the events come from
   `Battle.known`, and in Rust from `Outcome::learned`.
 - A bot MUST NOT remember anything between orders. Whatever it needs belongs in
   the battle, so that a loaded battle continues exactly as it would have.

@@ -5,6 +5,9 @@ look up elsewhere.
 
 You do not have to learn these. Read [The basics](#the-basics) once, which takes three minutes, and come back when a word stops you.
 
+**When you write, these words are fixed.** Use them in the sense that they have here, and no other word for the same thing. Whoever needs
+a new one adds it here first. [AGENTS.md](../AGENTS.md#names) has the rule.
+
 ## The basics
 
 ### Unit
@@ -13,7 +16,9 @@ One soldier or one alien.
 
 ### Team
 
-All soldiers, or all aliens. In the Python code and in recordings it is called **side**.
+Everybody who fights together. Today there are two, the soldiers and the aliens. Later there can be more, such as animals.
+
+Say team, and not side. Python, the viewer, saves and recordings still say `side`, which is older. A tile or a wall has sides, and that is fine.
 
 ### Order
 
@@ -31,7 +36,8 @@ How a battle starts: the map, the units, the rules and the seed.
 ### Seed
 
 One whole number that all randomness in a battle comes from. The map and every roll of the dice follow from it. So the same seed and
-the same orders always give the same battle. [ADR0008](adr/0008-secret-seeds-and-chacha20.md) says why a player must not know it.
+the same orders always give the same battle. The game keeps it in the sim engine and in the save, and tells it to nobody.
+[ADR0008](adr/0008-secret-seeds-and-chacha20.md) says what somebody could do with it.
 
 ### Sim engine
 
@@ -50,7 +56,7 @@ The part of the program that commands a team when no person does.
 ### UI subsystem
 
 What the player sees and clicks. UI is short for user interface. For now, it is a page in the browser, which we also call the
-**viewer**. Later, it can be 3D graphics.
+**viewer**. Unreal Engine 5 will take its place.
 
 ### Adapter
 
@@ -61,8 +67,8 @@ function.
 
 ### Overwatch
 
-A unit waits, and fires once at the next enemy who moves in its view. The name comes from the military and is common in games of this
-kind.
+A unit waits, and fires once at the next enemy who moves and whom it could shoot at. The name comes from the military and is common in games of this
+kind. Say "a shot on overwatch", and not "a reaction".
 
 ### Cover
 
@@ -78,9 +84,23 @@ be a critical one then, which does more damage.
 
 To look and shoot around a corner without leaving the tile. See [the rules](rules.md#leaning).
 
-### See and remember
+### Sense, see, learn, know and remember
 
-A team **sees** a tile or an enemy when one of its units has it in view right now. It **remembers** where an enemy was when it last knew.
+Five words that are close, and not the same:
+
+- A team **senses** something when one of its units notices it, in whatever way.
+- To **see** is one way to sense: one of its units has the tile or the enemy in view right now.
+- What a team senses, it **learns**. It gets an event about it, which can say less than what really happened.
+- What a team has learned, it **knows**, until it learns something else. Everybody knows the map from the start.
+- What it knows and does not sense any more, it **remembers**, such as the tile where an enemy was last.
+
+*Example: an alien fires out of the dark. No soldier sees it, but everybody notices a shot. So the soldiers sense it, and learn from which tile
+it came. They know that now, although they have seen nobody. They remember it until they see that tile without the alien.*
+
+### Fog of War
+
+Everything that a team does not sense. What happens in there did not happen, as far as that team is concerned. In the code, `FogOfWar` holds what
+a team sees, and when a tile went out of view.
 
 ### Look
 
@@ -119,9 +139,10 @@ Anything in the way: a wall on an edge, a crate on a tile, a truck on several.
 
 A ladder or stairs.
 
-### Structure
+### Building
 
-A building, as the map describes it: which tiles, obstacles and links belong to it.
+A house or anything else that can collapse, with the tiles, obstacles and links that belong to it. Say building, and not structure. In the
+code and in saves, what the map says about one is still called `Structure`, which is older.
 
 ### Support
 
@@ -204,6 +225,10 @@ given up.
 
 A piece of work on our board. A number such as #74 is a card. The board is called Xpired, in the program localswim. If you work with us and
 cannot open it, ask Terry.
+
+### Sprint
+
+A stretch of work that we plan together, and finish before we plan the next one.
 
 ### Terry
 
