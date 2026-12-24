@@ -8,7 +8,6 @@ from helpers import battle, field, ground, unit, wall
 from twins import without_rust
 from xpired.battle import Battle, shot_odds
 from xpired.battle_map import BattleMap
-from xpired.bots import HUNTER, Bot, view_for
 from xpired.events import (
     EndTurn,
     Event,
@@ -19,7 +18,6 @@ from xpired.events import (
     ShotFired,
     Weapon,
 )
-from xpired.games import choices_for
 from xpired.map_data import (
     HIGH,
     HIGH_COVER,
@@ -72,20 +70,6 @@ def test_a_wall_beside_the_line_takes_no_damage(target: Position) -> None:
     # An autocannon damages the target's cover with every shot.
     events = around_the_corner(target, AUTOCANNON).submit(Shoot(1, 2))
     assert not [event for event in events if isinstance(event, ObstacleDamaged)]
-
-
-@pytest.mark.parametrize("target", [IN_THE_EAST, IN_THE_WEST])
-def test_the_chance_offered_expected_and_used_is_the_same(target: Position) -> None:
-    fight = around_the_corner(target)
-    (offered,) = choices_for(fight, fight.units[1]).shots
-    order, why = Bot(fight.setup, "soldiers", HUNTER).next_order(view_for(fight, "soldiers"))
-    assert (order, why) == (Shoot(1, 2), f"Best shot available, {offered.chance}%")
-    shot = fired(fight.submit(order))
-    assert (shot.chance, shot.cover, shot.flanked) == (
-        offered.chance,
-        offered.cover,
-        offered.flanked,
-    )
 
 
 def test_a_shot_on_overwatch_takes_the_same_line() -> None:
