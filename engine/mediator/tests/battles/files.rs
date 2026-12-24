@@ -9,6 +9,7 @@ use xpired_engine::events::Order;
 use xpired_mediator::log::{Belonging, Entry};
 use xpired_mediator::players::{only_bots, person_against_bot};
 use xpired_mediator::problem::ProblemKind;
+use xpired_mediator::save_file::FORMAT;
 
 use crate::Tested;
 use crate::folder::Folder;
@@ -40,9 +41,10 @@ fn one_bad_save_does_not_hide_the_others() -> Tested {
     fs::write(save(empty), "")?;
     fs::remove_file(save(missing))?;
     let text = read_save(&folder, older);
+    let right = format!("{{\"format\":{FORMAT}}}");
     fs::write(
         save(older),
-        text.replace("{\"format\":16}", "{\"format\":15}"),
+        text.replacen(&right, &format!("{{\"format\":{}}}", FORMAT - 1), 1),
     )?;
     fs::copy(save(good), save(moved))?;
     fs::write(save(long), "x".repeat(1_000_000))?;

@@ -112,10 +112,13 @@ folder keeps its older name, `XSpired`.
   `uv run xpired data`. The sim engine in Rust reads all of these from the file that it writes.
 - When a change means that old recordings can no longer be read, or no longer
   replay the same, `FORMAT` MUST be raised in `events.py`, in `viewer/src/recording.ts` and in
-  `engine/src/recordings.rs`. Then save `viewer/tests/battle.jsonl` again.
+  `engine/src/recordings.rs`.
 - The save files of the `SimMediator` have a number of their own, `FORMAT` in
   `engine/mediator/src/save_file.rs`. It MUST go up when the layout of a save, an event or the logic of
-  a rule changes, a fix included. `tests/test_rust_saves.py` has the number too.
+  a rule changes, a fix included.
+- After raising a `FORMAT`, run `uv run python tests/write_saved_battles.py`. It writes the saved battles in
+  `engine/tests/recordings` and `engine/mediator/tests/saves` again, which notice a rule that changed without a
+  new `FORMAT`. They MUST NOT be changed in any other way to make a test pass.
 - From version 1.0 on, a new version MUST open every battle saved by version 1.0 or later
   and continue it under the rules it started with. Before that, any change MAY break old
   saves ([ADR0006](docs/adr/0006-old-saves-keep-working.md)).

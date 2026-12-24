@@ -109,9 +109,9 @@ fn time(mut mediator: SimMediator, id: Uuid) -> Answer {
     let start = Instant::now();
     mediator.load(id, person_against_bot(), None)?;
     println!("Load: {} ms", start.elapsed().as_millis());
-    let start = Instant::now();
+    let restart = Instant::now();
     mediator.start_again(id, person_against_bot())?;
-    println!("Start again: {} ms", start.elapsed().as_millis());
+    println!("Start again: {} ms", restart.elapsed().as_millis());
     Ok(())
 }
 
