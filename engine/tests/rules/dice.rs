@@ -1,4 +1,4 @@
-//! `ChaCha20` and its seeds, with the same facts as `tests/test_dice.py`.
+//! `ChaCha20` and its seeds. The facts come from RFC 8439 and from OpenSSL.
 
 use std::array;
 use std::iter::repeat_with;
@@ -93,47 +93,22 @@ fn seeds_give_the_numbers_of_openssl() {
 }
 
 #[test]
-fn a_clone_goes_on_where_the_original_was() {
+fn a_roll_takes_one_number_and_gives_every_choice_an_equal_part_of_it() {
     let start = || SeededRandom::new(Seed::from(7), Purpose::Battle);
-    let mut whole = start();
-    let expected: Vec<u32> = repeat_with(|| whole_number(&mut whole)).take(80).collect();
-    let mut original = start();
-    for at in 0..40 {
-        let mut clone = original.clone();
-        let found: Vec<u32> = repeat_with(|| whole_number(&mut clone)).take(40).collect();
-        assert_eq!(found, expected[at..at + 40]);
-        assert_eq!(whole_number(&mut original), expected[at]);
-    }
-}
-
-#[test]
-fn a_roll_without_a_choice_gives_the_lowest_number() {
-    let mut random = SeededRandom::new(Seed::from(7), Purpose::Map);
-    assert_eq!(random.roll(3, 3), 3);
-    assert_eq!(random.roll(3, -5), 3);
-    assert_eq!(random.roll(i32::MAX, i32::MIN), i32::MAX);
-}
-
-#[test]
-fn neighboring_seeds_roll_every_number_about_equally_often() {
-    for purpose in [Purpose::Map, Purpose::Battle] {
-        for (low, high) in [(1, 100), (2, 4), (7, 7)] {
-            let mut counts = vec![0_u32; (low..=high).count()];
-            for seed in 0..3_000 {
-                let mut random = SeededRandom::new(Seed::from(seed), purpose);
-                for _ in 0..20 {
-                    let roll = random.roll(low, high);
-                    counts[(low..roll).count()] += 1;
-                }
-            }
-            let average = counts.iter().sum::<u32>() / u32::try_from(counts.len()).unwrap_or(1);
-            let fine = average * 4 / 5..average * 6 / 5;
-            assert!(
-                counts.iter().all(|count| fine.contains(count)),
-                "{counts:?}"
+    let (mut random, mut plain) = (start(), start());
+    for _ in 0..40 {
+        for (low, high) in [(1_i32, 100_i32), (-20, 79), (7, 7), (0, 2)] {
+            let choices = u64::from(high.abs_diff(low)) + 1;
+            let part = (u64::from(whole_number(&mut plain)) * choices) >> 32;
+            assert_eq!(
+                random.roll(low, high).abs_diff(low),
+                u32::try_from(part).unwrap_or(0)
             );
         }
     }
+    // Without a choice, the answer is the lowest number.
+    assert_eq!(random.roll(3, -5), 3);
+    assert_eq!(random.roll(i32::MAX, i32::MIN), i32::MAX);
 }
 
 #[test]

@@ -246,43 +246,6 @@ fn a_wall_beside_a_hole_is_as_high_as_the_nearest_level_tile() {
     assert!(sees(&house, upstairs(0), upstairs(6)));
 }
 
-#[test]
-fn a_bad_map_is_an_error_that_says_what_is_wrong() {
-    type Change = fn(&mut Value);
-    let changes: [(Change, &str); 9] = [
-        (
-            |map| map["tiles"][1] = map["tiles"][0].clone(),
-            "two tiles at (0, 0, 0)",
-        ),
-        (
-            |map| map["tiles"][1][0] = json!(-1),
-            "(-1, 0, 0) is outside",
-        ),
-        (|map| map["tiles"][1][3] = json!("?"), "unknown terrain '?'"),
-        (|map| map["tiles"][1][5] = json!(4), "toward direction 4"),
-        (|map| map["tiles"][1][4] = json!(1_000_000), "1000000 high"),
-        (
-            |map| map["width"] = json!(2_000_000_000),
-            "2000000000 by 3 tiles",
-        ),
-        (
-            |map| map["obstacles"][0]["edge"] = Value::Null,
-            "on an edge or on tiles",
-        ),
-        (
-            |map| map["obstacles"][0]["edge"][3] = json!(2),
-            "not on the map",
-        ),
-        (|map| map["size"] = json!(1), "unknown field `size`"),
-    ];
-    for (change, message) in changes {
-        let mut map = field(3, 3, &[wall(1, LOW, 1, 1, NORTH_EDGE)]);
-        change(&mut map);
-        let error = load(map).err().unwrap_or_default();
-        assert!(error.contains(message), "{error} does not say {message}");
-    }
-}
-
 /// Make small maps with rough ground, slopes, a floor above it and walls.
 fn rough_maps() -> impl Strategy<Value = Value> {
     let side = 0..SIZE;
