@@ -85,7 +85,7 @@ def _good() -> BattleStarted:
     )
     return BattleStarted(
         format=FORMAT,
-        seed=1,
+        seed="1",
         max_turns=2,
         rules=RULES,
         map=replace(data, structures=(hut,)),

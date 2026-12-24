@@ -33,7 +33,7 @@ from rust_engine import ENGINE, DisagreementError, RustEngine, only_in, save, te
 from test_sight import rough_maps
 from xpired import codec
 from xpired.battle_map import BattleMap
-from xpired.dice import MAX_SEED, Dice
+from xpired.dice import MAX_SEED, Dice, Purpose, seed_to_text
 from xpired.map_data import (
     DIRECTIONS,
     LOW,
@@ -47,7 +47,6 @@ from xpired.map_data import (
     Tile,
     edge_beside,
 )
-from xpired.random_numbers import Purpose, RandomNumbers, seed_to_text
 from xpired.rules import RULES, Rules, check_rules
 from xpired.terrain import generate
 
@@ -241,12 +240,9 @@ def _stops(
 
 
 def compare_seed(rust: RustEngine, seed: int, every: int) -> None:
-    dice = Dice(seed)
-    rolls = [(low, low + dice.roll(0, 1000)) for low in range(-50, 50)]
+    dice = Dice(seed, "map")
     flat = generate(seed).map
     judge = Judge(rust, f"Seed {seed}", flat)
-    again = Dice(seed)
-    judge.compare("rolls", [again.roll(*limits) for limits in rolls], seed=seed, limits=rolls)
     _compare_battle(judge, dice, every)
     higher, more = with_hills(flat, seed), with_floors(flat, 2, seed)
     changed = (
@@ -261,27 +257,27 @@ def compare_seed(rust: RustEngine, seed: int, every: int) -> None:
     _compare_battle(judge, dice, every)
 
 
-def compare_random_numbers(rust: RustEngine) -> None:
-    """Compare ChaCha20 for many seeds. The widest roll shows every bit of a number."""
+def compare_dice(rust: RustEngine) -> None:
+    """Compare the dice of many seeds. The widest roll shows every bit of a number."""
     widest = (-(2**31), 2**31 - 1)
     limits = [widest] * 20 + [(low, low + 37 * low * low) for low in range(-20, 20)]
     purposes: tuple[Purpose, ...] = ("map", "battle")
     for number in range(300):
         seed = int.from_bytes(sha256(str(number).encode()).digest())
         for purpose in purposes:
-            random = RandomNumbers(seed, purpose)
-            expected = [random.roll(*each) for each in limits]
+            dice = Dice(seed, purpose)
+            expected = [dice.roll(*each) for each in limits]
             question = {
-                "ask": "random_numbers",
+                "ask": "rolls",
                 "seed": seed_to_text(seed),
                 "purpose": purpose,
                 "limits": limits,
             }
             found = rust.ask(question)
             if found != text(expected):
-                file = save(f"Random numbers {number}", [question], expected, json.loads(found))
+                file = save(f"Dice {number}", [question], expected, json.loads(found))
                 raise DisagreementError(
-                    f"The engines disagree about the random numbers of seed {seed} for the "
+                    f"The engines disagree about the dice of seed {seed} for the "
                     f"{purpose}.\n  Saved in {file}"
                 )
 
@@ -350,7 +346,7 @@ def compare_rough_maps(rust: RustEngine, count: int) -> None:
     )
     @given(rough_maps(), st.integers(0, MAX_SEED))
     def compare(data: MapData, seed: int) -> None:
-        dice = Dice(seed)
+        dice = Dice(seed, "map")
         judge = Judge(rust, "Rough map", data)
         judge.ask_everything(dice, radius=5)
         for obstacle in list(judge.map.obstacles)[::2]:
@@ -420,9 +416,9 @@ def _moved(data: MapData, dx: int, dy: int, first_id: int, first_link: int) -> M
 
 def compare_strip(rust: RustEngine) -> None:
     judge = Judge(rust, "Strip", strip())
-    judge.ask_everything(Dice(1), every=60)
+    judge.ask_everything(Dice(1, "map"), every=60)
     judge.collapse(0)
-    judge.ask_everything(Dice(2), every=60)
+    judge.ask_everything(Dice(2, "map"), every=60)
 
 
 def measure_speed() -> None:
@@ -481,7 +477,7 @@ def main() -> None:
             print(error, flush=True)
             failed += 1
     try:
-        compare_random_numbers(rust)
+        compare_dice(rust)
         if options.rough:
             compare_rough_maps(rust, options.rough)
         if options.strip:

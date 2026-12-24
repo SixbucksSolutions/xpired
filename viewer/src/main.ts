@@ -21,15 +21,21 @@ import {
   toggleThrow,
 } from "./session.ts";
 
-/** Return the seed the person typed, which counts once, or nothing. */
-function takeSeed(): Seed {
-  const seed = page.seed.valueAsNumber;
+/** Return the seed the person typed, or nothing. Only the engine says whether it is one. */
+function typedSeed(): Seed {
+  const seed = page.seed.value.trim();
+  return seed === "" ? {} : { seed };
+}
+
+/** Start something with the seed the person typed. It counts once, and stays when it is refused. */
+async function withSeed<Reply>(start: (seed: Seed) => Promise<Reply>): Promise<Reply> {
+  const reply = await start(typedSeed());
   page.seed.value = "";
-  return Number.isNaN(seed) ? {} : { seed };
+  return reply;
 }
 
 async function watchBots(): Promise<void> {
-  openRecording(await fightBattle(takeSeed()));
+  openRecording(await withSeed(fightBattle));
   await refreshSaves();
 }
 
@@ -38,21 +44,21 @@ async function begin(): Promise<void> {
   const games = await listGames();
   const unfinished = games.find(({ over, playable }) => playable && !over);
   await openGame(
-    unfinished === undefined ? await startGame(takeSeed()) : await loadGame(unfinished.game),
+    unfinished === undefined ? await withSeed(startGame) : await loadGame(unfinished.game),
   );
 }
 
 /** Start the battle on screen again. A seed the person typed gives the same kind of battle there. */
 async function restart(): Promise<void> {
   const game = currentGame();
-  const typed = page.seed.value !== "";
+  const typed = "seed" in typedSeed();
   if (game === null && typed) {
     await watchBots();
   } else if (game === null) {
     playback.goTo(0);
     playback.play();
   } else {
-    await openGame(await (typed ? startGame(takeSeed()) : startAgain(game)));
+    await openGame(await (typed ? withSeed(startGame) : startAgain(game)));
   }
 }
 
@@ -131,7 +137,7 @@ page.start.addEventListener("submit", (event) => {
   const bots = event.submitter?.id === "watch";
   event.submitter?.blur();
   void attempt(async () => {
-    await (bots ? watchBots() : openGame(await startGame(takeSeed())));
+    await (bots ? watchBots() : openGame(await withSeed(startGame)));
   });
 });
 page.restart.addEventListener("click", () => {

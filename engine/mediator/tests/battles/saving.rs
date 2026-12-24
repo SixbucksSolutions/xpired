@@ -4,7 +4,8 @@ use xpired_engine::battle::Battle;
 use xpired_engine::bots;
 use xpired_engine::events::{EndReason, Event, Order};
 use xpired_engine::scenario::new_battle;
-use xpired_engine::seeded_random::SeededRandom;
+use xpired_engine::seed::Seed;
+use xpired_engine::seeded_random::{Purpose, SeededRandom};
 use xpired_mediator::log::Belonging;
 use xpired_mediator::players::{Player, only_bots, person_against_bot};
 use xpired_mediator::problem::ProblemKind;
@@ -29,8 +30,10 @@ fn a_battle_goes_on_after_loading_as_if_nothing_had_happened() -> Tested {
     let folder = Folder::new();
     for seed in 0..12 {
         let mut first = mediator(&folder);
-        let id = first.start(seed, person_against_bot())?.battle_id;
-        let mut dice = SeededRandom::new(seed);
+        let id = first
+            .start(Seed::from(seed), person_against_bot())?
+            .battle_id;
+        let mut dice = SeededRandom::new(Seed::from(seed), Purpose::Map);
         let played = play_on(&mut first, &mut dice, id, 12)?;
         let mut second = mediator(&folder);
         assert_eq!(second.load(id, person_against_bot(), None)?.battle_id, id);
@@ -54,9 +57,9 @@ fn bots_play_the_battle_that_the_sim_engine_plays_alone() -> Tested {
     let folder = Folder::new();
     let mut mediator = mediator(&folder);
     for seed in 0..16 {
-        let opened = mediator.start(seed, only_bots())?;
+        let opened = mediator.start(Seed::from(seed), only_bots())?;
         assert!(opened.is_over);
-        let (mut battle, _) = Battle::new(new_battle(seed)?)?;
+        let (mut battle, _) = Battle::new(new_battle(Seed::from(seed))?)?;
         let steps = bots::play(&mut battle)?;
         let last = steps.last().and_then(|(outcome, _)| outcome.events.last());
         let Some(&Event::BattleEnded { winner, turn, .. }) = last else {
@@ -130,8 +133,10 @@ fn a_battle_that_runs_out_of_turns_comes_back() -> Tested {
 fn going_back_plays_on_from_an_earlier_order_of_the_same_battle() -> Tested {
     let folder = Folder::new();
     let mut mediator = mediator(&folder);
-    let id = mediator.start(4, person_against_bot())?.battle_id;
-    let mut dice = SeededRandom::new(4);
+    let id = mediator
+        .start(Seed::from(4), person_against_bot())?
+        .battle_id;
+    let mut dice = SeededRandom::new(Seed::from(4), Purpose::Map);
     let updates = play_on(&mut mediator, &mut dice, id, 4)?;
     let after_two = events_of(updates.get(..3).unwrap_or_default());
     let save = read_save(&folder, id);
@@ -155,7 +160,7 @@ fn going_back_plays_on_from_an_earlier_order_of_the_same_battle() -> Tested {
 fn bots_finish_a_battle_that_goes_back() -> Tested {
     let folder = Folder::new();
     let mut mediator = mediator(&folder);
-    let id = mediator.start(3, only_bots())?.battle_id;
+    let id = mediator.start(Seed::from(3), only_bots())?.battle_id;
     let save = read_save(&folder, id);
     for orders in [0, 7, 30] {
         assert!(mediator.load(id, only_bots(), Some(orders))?.is_over);
@@ -164,7 +169,9 @@ fn bots_finish_a_battle_that_goes_back() -> Tested {
         assert_eq!(mediator.check(id)?.log, Belonging::Yes);
     }
     // A battle that a person began is saved at its new end, because nobody gives an order now.
-    let begun = mediator.start(3, person_against_bot())?.battle_id;
+    let begun = mediator
+        .start(Seed::from(3), person_against_bot())?
+        .battle_id;
     assert!(!mediator.check(begun)?.label.is_over);
     assert!(mediator.load(begun, only_bots(), None)?.is_over);
     assert!(mediator.check(begun)?.label.is_over);

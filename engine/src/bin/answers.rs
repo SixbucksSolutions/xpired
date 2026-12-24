@@ -16,23 +16,22 @@ use xpired_engine::bots::{CAREFUL, HUNTER, next_order, play};
 use xpired_engine::choices::{Blast, UnitChoices};
 use xpired_engine::events::{BattleSetup, Event, Order, Outcome, TeamId};
 use xpired_engine::map_data::{MapData, Position};
-use xpired_engine::random_numbers::{Purpose, RandomNumbers, Seed};
 use xpired_engine::recordings::{RecordedEvent, Step, read_setup};
 use xpired_engine::rules::Rules;
 use xpired_engine::scenario::new_battle;
-use xpired_engine::seeded_random::SeededRandom;
+use xpired_engine::seed::Seed;
+use xpired_engine::seeded_random::{Purpose, SeededRandom};
 use xpired_engine::{paths, sight};
 
 #[derive(Deserialize)]
 #[serde(tag = "ask", rename_all = "snake_case", deny_unknown_fields)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "There is never more than one of them"
+)]
 enum Question {
     /// What do these pairs of a lowest and a highest number roll, one after the other?
     Rolls {
-        seed: u32,
-        limits: Vec<(i32, i32)>,
-    },
-    /// The same with `ChaCha20`, for one of its purposes.
-    RandomNumbers {
         seed: Seed,
         purpose: Purpose,
         limits: Vec<(i32, i32)>,
@@ -94,7 +93,7 @@ enum Question {
     Play,
     /// How does the battle for this seed start?
     NewBattle {
-        seed: u32,
+        seed: Seed,
     },
 }
 
@@ -198,17 +197,12 @@ fn answer<'loaded>(
 ) -> Result<Answer<'loaded>, Box<dyn Error>> {
     let question = serde_json::from_str(line)?;
     Ok(match question {
-        Question::Rolls { seed, limits } => {
-            let mut random = SeededRandom::new(seed);
-            let rolls = limits.iter().map(|&(low, high)| random.roll(low, high));
-            Answer::Rolls(rolls.collect())
-        }
-        Question::RandomNumbers {
+        Question::Rolls {
             seed,
             purpose,
             limits,
         } => {
-            let mut random = RandomNumbers::new(seed, purpose);
+            let mut random = SeededRandom::new(seed, purpose);
             let rolls = limits.iter().map(|&(low, high)| random.roll(low, high));
             Answer::Rolls(rolls.collect())
         }

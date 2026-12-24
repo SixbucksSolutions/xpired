@@ -70,7 +70,7 @@ def _setup(
     data: MapData, *units: UnitSetup, max_turns: int = 6, rules: Rules = RULES
 ) -> BattleStarted:
     return BattleStarted(
-        format=FORMAT, seed=SEED, max_turns=max_turns, rules=rules, map=data, units=units
+        format=FORMAT, seed=str(SEED), max_turns=max_turns, rules=rules, map=data, units=units
     )
 
 
@@ -272,7 +272,7 @@ def _cover() -> Iterator[RareFight]:
         poor = _setup(field(replace(obstacle, cover=10)), gunner, rifleman, target, rules=SURE)
         yield f"poor cover behind {name}", poor, [Shoot(1, 9), Shoot(2, 9)]
     # The first roll is exactly the last one that hits the cover.
-    exact = replace(crate(1, 5, 5, LOW, hp=9), cover=Dice(SEED).roll(1, 100))
+    exact = replace(crate(1, 5, 5, LOW, hp=9), cover=Dice(SEED, "battle").roll(1, 100))
     yield (
         "a shot that just hits the cover",
         _setup(field(exact), gunner, target, rules=UNSURE),

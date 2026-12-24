@@ -1,14 +1,14 @@
 """The engine's local network port.
 
 GET  /api/battles              List the battles fought since the engine started
-POST /api/battles {"seed": 7}  Fight a battle and return its summary. Without a seed, send {}
+POST /api/battles {"seed": "7"} Fight a battle and return its summary. Without a seed, send {}
 GET  /api/battles/ID/events    Return a battle's recording, one event per line
 
 Two bots fight those battles. A person plays a game, one order at a time:
 
 GET  /api/games                List the saved games, newest first
 POST /api/games {}             Start a game and return what the soldiers know and can do
-POST /api/games {"seed": 7}    Do the same with a seed that the person chose
+POST /api/games {"seed": "7"}  Do the same with a seed that the person chose
 POST /api/games {"again": 5}   Start the same battle as game 5 again, as a new game
 GET  /api/games/ID             Load a game and return the same for where it left off
 POST /api/games/ID/orders      Give an order and return what the soldiers learned from it
@@ -35,7 +35,7 @@ from typing import Any
 from xpired import codec
 from xpired.battle import Battle, IllegalOrderError
 from xpired.bots import play
-from xpired.dice import MAX_SEED
+from xpired.dice import SEED_BITS, seed_from_text
 from xpired.events import Order, ThrowGrenade
 from xpired.games import GameError, Games, PlayerUpdate
 from xpired.scenario import new_battle
@@ -204,15 +204,16 @@ class Handler(BaseHTTPRequestHandler):
 def _seed_in(body: object, or_else: str = "") -> int:
     """Return the seed that a request asks for, or a random one if it is empty."""
     if body == {}:
-        return secrets.randbelow(MAX_SEED + 1)
+        return secrets.randbits(SEED_BITS)
     match body:
-        # True and False are whole numbers in Python, but not in JSON.
-        case {"seed": int(seed)} if (
-            type(seed) is int and 0 <= seed <= MAX_SEED and body == {"seed": seed}
-        ):
-            return seed
+        case {"seed": str(text)} if body == {"seed": text}:
+            try:
+                return seed_from_text(text)
+            except ValueError as error:
+                # A person typed this seed, and reads the message.
+                raise codec.BadRecordingError(str(error)) from error
         case _:
-            message = f'Send {{}}, or only a whole-number "seed" from 0 to {MAX_SEED}{or_else}.'
+            message = f'Send {{}}, or only a "seed" as text, such as "7"{or_else}.'
             raise codec.BadRecordingError(message)
 
 

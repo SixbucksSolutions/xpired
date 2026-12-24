@@ -11,7 +11,7 @@ from typing import ClassVar, Literal
 from xpired.map_data import MapData, ObstacleData, Position
 from xpired.rules import Rules
 
-FORMAT = 14
+FORMAT = 15
 
 # Stands for a unit in what a side knows, when the side has not seen which one it was.
 UNKNOWN_UNIT = 0
@@ -145,7 +145,8 @@ type Order = Move | Shoot | ThrowGrenade | Overwatch | Reload | UseDoor | EndTur
 class BattleStarted:
     tag: ClassVar[str] = "battle_started"
     format: int
-    seed: int
+    # A whole number from 0 to 2^256 - 1 in digits, because many programs round a JSON number.
+    seed: str
     max_turns: int
     rules: Rules
     map: MapData

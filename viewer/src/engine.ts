@@ -42,7 +42,7 @@ async function askForUpdate(path: string, body?: object): Promise<PlayerUpdate> 
 
 /** The seed that a person typed. Without one, the engine chooses it and does not tell. */
 export interface Seed {
-  readonly seed?: number;
+  readonly seed?: string;
 }
 
 /** Ask the engine to let two bots fight a battle, and return its recording. */

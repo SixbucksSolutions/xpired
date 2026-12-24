@@ -556,7 +556,7 @@ def test_a_bot_stays_out_of_a_building_that_is_about_to_collapse(temper: Temper)
 
 
 @pytest.mark.parametrize("change", [with_hills, with_floors])
-@pytest.mark.parametrize("seed", [0, 1, 3])
+@pytest.mark.parametrize("seed", [3, 8, 19])
 def test_sight_and_paths_are_right_after_a_collapse(
     seed: int, change: Callable[[MapData], MapData]
 ) -> None:

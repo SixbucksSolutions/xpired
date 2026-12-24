@@ -6,7 +6,7 @@ export interface Recording {
   readonly events: readonly Event[];
 }
 
-const FORMAT = 14;
+const FORMAT = 15;
 
 function isEvent(value: unknown): value is Event {
   return typeof value === "object" && value !== null && "type" in value;

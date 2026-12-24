@@ -9,19 +9,19 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from xpired.random_numbers import (
+from xpired.dice import (
     MAX_SEED,
+    Dice,
     Purpose,
-    RandomNumbers,
     block,
     numbers,
     seed_from_text,
     seed_to_text,
 )
 
-# engine/tests/rules/random_numbers.rs has the same facts.
+# engine/tests/rules/dice.rs has the same facts.
 FACTS: dict[str, Any] = json.loads(
-    Path(__file__).with_name("random_numbers.json").read_text(encoding="utf-8")
+    Path(__file__).with_name("dice.json").read_text(encoding="utf-8")
 )
 LAST_BLOCK = 2**32 - 1
 
@@ -45,7 +45,7 @@ def test_seeds_give_the_numbers_of_openssl(stream: dict[str, Any]) -> None:
 
 @pytest.mark.parametrize("purpose", ["map", "battle"])
 def test_a_roll_uses_one_number(purpose: Purpose) -> None:
-    random, plain = RandomNumbers(5, purpose), numbers(5, purpose, first_block=0)
+    random, plain = Dice(5, purpose), numbers(5, purpose, first_block=0)
     for _ in range(40):
         assert random.roll(0, 2**32 - 1) == next(plain)
         assert random.roll(-20, 79) == -20 + next(plain) * 100 // 2**32
@@ -60,7 +60,7 @@ def test_the_numbers_never_start_over() -> None:
 
 @given(st.integers(0, MAX_SEED), st.integers(-50, 50), st.integers(0, 100))
 def test_rolls_stay_in_range(seed: int, low: int, spread: int) -> None:
-    random = RandomNumbers(seed, "battle")
+    random = Dice(seed, "battle")
     assert all(low <= random.roll(low, low + spread) <= low + spread for _ in range(20))
 
 
@@ -69,7 +69,7 @@ def test_rolls_stay_in_range(seed: int, low: int, spread: int) -> None:
 def test_neighboring_seeds_roll_every_number_about_equally_often(
     purpose: Purpose, low: int, high: int
 ) -> None:
-    every = [RandomNumbers(seed, purpose) for seed in range(3_000)]
+    every = [Dice(seed, purpose) for seed in range(3_000)]
     rolls = Counter(each.roll(low, high) for each in every for _ in range(20))
     assert set(rolls) == set(range(low, high + 1))
     average = rolls.total() / len(rolls)
@@ -83,13 +83,13 @@ def test_every_seed_has_one_text(seed: int) -> None:
 
 @pytest.mark.parametrize("text", FACTS["bad_seeds"])
 def test_a_bad_text_is_not_a_seed(text: str) -> None:
-    with pytest.raises(ValueError, match="seed must be"):
+    with pytest.raises(ValueError, match="A seed is"):
         seed_from_text(text)
 
 
 @pytest.mark.parametrize("seed", [-1, MAX_SEED + 1])
 def test_a_seed_out_of_range_is_refused(seed: int) -> None:
-    with pytest.raises(ValueError, match="seed must be"):
-        RandomNumbers(seed, "map")
-    with pytest.raises(ValueError, match="seed must be"):
+    with pytest.raises(ValueError, match="A seed is"):
+        Dice(seed, "map")
+    with pytest.raises(ValueError, match="A seed is"):
         seed_to_text(seed)

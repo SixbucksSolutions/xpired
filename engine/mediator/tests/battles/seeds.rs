@@ -7,7 +7,8 @@ use serde::Serialize;
 use serde_json::Value;
 use uuid::Uuid;
 use xpired_engine::events::{Order, TeamId};
-use xpired_engine::seeded_random::SeededRandom;
+use xpired_engine::seed::Seed;
+use xpired_engine::seeded_random::{Purpose, SeededRandom};
 use xpired_mediator::players::{Players, only_bots, person_against_bot};
 use xpired_mediator::problem::{Problem, ProblemKind};
 
@@ -15,11 +16,19 @@ use crate::Tested;
 use crate::folder::Folder;
 use crate::helpers::{SOLDIERS, events_of, kind_of, mediator, play_on, read_save};
 
-/// Its digits cannot be in an answer by accident.
-const SEED: u32 = 3_141_592_653;
+/// The digits of these cannot be in an answer by accident.
+const SMALL: u32 = 3_141_592_653;
+/// This one has all 256 bits.
+const LARGE: [u8; 32] = *b"Nobody who plays may know this.\xFF";
 
-fn shows_the_seed(text: &str) -> bool {
-    text.contains(&SEED.to_string()) || text.to_lowercase().contains(&format!("{SEED:x}"))
+/// Look for a seed in decimal digits, and in hexadecimal ones from both ends.
+fn shows(seed: Seed, bytes: &[u8], text: &str) -> bool {
+    let text = text.to_lowercase();
+    let hex = |byte: &u8| format!("{byte:02x}");
+    let up: String = bytes.iter().map(hex).collect();
+    let down: String = bytes.iter().rev().map(hex).collect();
+    let written = [seed.to_string(), up, down];
+    written.iter().any(|seed| text.contains(seed))
 }
 
 /// Everything that a player was sent, as text.
@@ -44,18 +53,23 @@ impl Told {
 }
 
 #[test]
-fn nobody_who_plays_is_told_the_seed() -> Result<(), Box<dyn Error>> {
+fn nobody_who_plays_is_told_the_seed() -> Tested {
+    play_and_look_for(Seed::from(SMALL), &[0x4D, 0xE6, 0x40, 0xBB])?;
+    play_and_look_for(Seed::from(LARGE), &LARGE)
+}
+
+fn play_and_look_for(seed: Seed, bytes: &[u8]) -> Result<(), Box<dyn Error>> {
     let folder = Folder::new();
     let mut mediator = mediator(&folder);
     let mut told = Told::default();
-    let opened = mediator.start(SEED, person_against_bot())?;
+    let opened = mediator.start(seed, person_against_bot())?;
     told.add(&opened)?;
     let id = opened.battle_id;
     told.add(&mediator.start_again(id, person_against_bot())?)?;
     // The save has it, so it would be found if an answer had it too.
-    assert!(shows_the_seed(&read_save(&folder, id)));
+    assert!(shows(seed, bytes, &read_save(&folder, id)), "{seed}");
 
-    let mut dice = SeededRandom::new(1);
+    let mut dice = SeededRandom::new(Seed::from(1), Purpose::Map);
     let (mut throws, mut is_over) = (0, false);
     while !is_over {
         for update in play_on(&mut mediator, &mut dice, id, 1)? {
@@ -83,7 +97,7 @@ fn nobody_who_plays_is_told_the_seed() -> Result<(), Box<dyn Error>> {
     told.add_problem(mediator.load(Uuid::new_v4(), person_against_bot(), None))?;
     told.add_problem(mediator.start_again(Uuid::new_v4(), person_against_bot()))?;
     told.add_problem(mediator.start_again(id, Players::new()))?;
-    assert!(!shows_the_seed(&told.0));
+    assert!(!shows(seed, bytes, &told.0), "Somebody was told {seed}.");
     Ok(())
 }
 
@@ -102,7 +116,12 @@ fn a_battle_with_a_random_seed_does_not_tell_it() -> Tested {
         let update = serde_json::to_string(&mediator.update(id, SOLDIERS, 0)?)?;
         assert!(!update.contains("\"seed\""));
         let setup = setup_in(&read_save(&folder, id))?;
-        seeds.push(setup["battle_setup"]["seed"].as_u64().ok_or("No seed")?);
+        seeds.push(
+            setup["battle_setup"]["seed"]
+                .as_str()
+                .ok_or("No seed")?
+                .to_owned(),
+        );
     }
     assert_ne!(seeds[0], seeds[1]);
     Ok(())
@@ -112,8 +131,15 @@ fn a_battle_with_a_random_seed_does_not_tell_it() -> Tested {
 fn a_battle_can_be_started_again_from_its_save() -> Tested {
     let folder = Folder::new();
     let mut first = mediator(&folder);
-    let id = first.start(SEED, person_against_bot())?.battle_id;
-    let played = play_on(&mut first, &mut SeededRandom::new(5), id, 300)?;
+    let id = first
+        .start(Seed::from(LARGE), person_against_bot())?
+        .battle_id;
+    let played = play_on(
+        &mut first,
+        &mut SeededRandom::new(Seed::from(5), Purpose::Map),
+        id,
+        300,
+    )?;
     assert!(played.last().is_some_and(|update| update.is_over));
     let read = |name| fs::read(folder.file(id, name));
     let (save, log) = (read("save.jsonl")?, read("log.jsonl")?);
@@ -125,7 +151,12 @@ fn a_battle_can_be_started_again_from_its_save() -> Tested {
     assert!(!again.is_over);
     let started = setup_in(&read_save(&folder, again.battle_id))?;
     assert_eq!(started, setup_in(&read_save(&folder, id))?);
-    let replayed = play_on(&mut second, &mut SeededRandom::new(5), again.battle_id, 300)?;
+    let replayed = play_on(
+        &mut second,
+        &mut SeededRandom::new(Seed::from(5), Purpose::Map),
+        again.battle_id,
+        300,
+    )?;
     assert_eq!(events_of(&replayed), events_of(&played));
     second.check(again.battle_id)?;
     assert_eq!((read("save.jsonl")?, read("log.jsonl")?), (save, log));
@@ -140,7 +171,9 @@ fn a_battle_can_be_started_again_from_its_save() -> Tested {
 fn a_save_that_cannot_be_loaded_cannot_be_started_again() -> Tested {
     let folder = Folder::new();
     let mut mediator = mediator(&folder);
-    let id = mediator.start(1, person_against_bot())?.battle_id;
+    let id = mediator
+        .start(Seed::from(1), person_against_bot())?
+        .battle_id;
     fs::write(folder.file(id, "save.jsonl"), "Nonsense")?;
     for (id, kind) in [
         (id, ProblemKind::File),

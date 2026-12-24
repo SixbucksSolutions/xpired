@@ -46,7 +46,7 @@ pub struct BadSeedError;
 impl fmt::Display for BadSeedError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(
-            "The seed must be a whole number from 0 to 2^256 - 1, with nothing but its digits.",
+            "A seed is a whole number from 0 to 2^256 - 1, without anything but its digits.",
         )
     }
 }

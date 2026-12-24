@@ -155,7 +155,7 @@ class Duel:
 
     def new_battle(self, seed: int) -> None:
         """Ask how the battle for a seed starts, which has to be how this one did."""
-        self._compare({"ask": "new_battle", "seed": seed}, self.setup)
+        self._compare({"ask": "new_battle", "seed": str(seed)}, self.setup)
 
     def play(self) -> None:
         """Let bots play the battle to its end."""
@@ -177,7 +177,7 @@ class Duel:
             case "play":
                 self.play()
             case "new_battle":
-                self.new_battle(question["seed"])
+                self.new_battle(int(question["seed"]))
             case _:
                 self.state()
 
@@ -443,7 +443,7 @@ type Fight = tuple[str, BattleStarted, Callable[[Duel], None]]
 def generated_fights(seeds: Iterable[int]) -> Iterator[Fight]:
     for seed in seeds:
         for number, (land, setup) in enumerate(generated_setups(seed)):
-            dice = Dice(seed)
+            dice = Dice(seed, "map")
             # Random orders on two of the three lands, and bots with a few of them on the others.
             player = _bots(0 if seed % 2 else 25) if number == seed % 3 else _at_random
             yield (
@@ -455,7 +455,7 @@ def generated_fights(seeds: Iterable[int]) -> Iterator[Fight]:
 
 def rough_fights(numbers: Iterable[int]) -> Iterator[Fight]:
     for number in numbers:
-        dice = Dice(number)
+        dice = Dice(number, "map")
         setup = rough_setup(dice)
         player = _bots(30) if number % 4 == 0 else _at_random
         most = MOST_ORDERS_ON_ROUGH_LAND
@@ -476,7 +476,9 @@ def whole_fights(seeds: Iterable[int]) -> Iterator[Fight]:
 def extreme_fights() -> Iterator[Fight]:
     """Play a few battles with huge numbers, whose sums still have to fit."""
     for number, (name, setup) in enumerate(extreme_setups()):
-        play = partial(_play, dice=Dice(number), player=_at_random, most=ORDERS_WITH_HUGE_NUMBERS)
+        play = partial(
+            _play, dice=Dice(number, "map"), player=_at_random, most=ORDERS_WITH_HUGE_NUMBERS
+        )
         yield f"Extreme {name}", setup, play
 
 
@@ -484,7 +486,7 @@ def scripted_fights() -> Iterator[Fight]:
     for number, (name, setup, orders) in enumerate(rare_fights()):
 
         def play(duel: Duel, seed: int = number, orders: Script = orders) -> None:
-            dice = Dice(seed)
+            dice = Dice(seed, "map")
             _follow(duel, dice, orders)
             _play(duel, dice, _at_random, ORDERS_AFTER_A_SCRIPT)
 

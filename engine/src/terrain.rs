@@ -15,7 +15,8 @@ use crate::drawing::{Drawing, NOTHING, Square, WAYS, Way};
 use crate::land::{Area, CROPS, Land, Site, WATER, cheapest_way, pick, shuffled};
 use crate::map_data::{DIRECTIONS, MapData, Position};
 use crate::paths::{Stop, reach};
-use crate::seeded_random::SeededRandom;
+use crate::seed::Seed;
+use crate::seeded_random::{Purpose, SeededRandom};
 use crate::to_map::{Building, DITCH, LEVEL, Plan, tiles_marked, to_map};
 
 const FORD: char = ':';
@@ -51,9 +52,6 @@ const UNDER_STREET: i32 = 20;
 /// How many footbridges cross a canal that takes the place of a street.
 const BRIDGES: i32 = 3;
 
-/// The battle rolls its own dice from the same seed, so these start somewhere else.
-const OTHER_RANDOM: u32 = 0x4D41_5053;
-
 /// A map, and where everybody starts on it.
 #[derive(Clone, Debug)]
 pub struct Terrain {
@@ -68,8 +66,8 @@ pub struct Terrain {
 ///
 /// Returns an error when there is a mistake in a drawing, or when no layout can be played. It does
 /// not name the seed, because a player may see it. Whoever tries many seeds has to add that.
-pub fn generate(data: &Game, seed: u32) -> Result<Terrain, GeneratorError> {
-    let mut random = SeededRandom::new(seed ^ OTHER_RANDOM);
+pub fn generate(data: &Game, seed: Seed) -> Result<Terrain, GeneratorError> {
+    let mut random = SeededRandom::new(seed, Purpose::Map);
     let theme = pick(&mut random, &data.themes)?;
     let mut last = None;
     for _ in 0..MOST_LAYOUTS {

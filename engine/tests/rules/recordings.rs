@@ -40,9 +40,9 @@ fn a_recording_without_a_setup_or_in_another_format_is_refused() {
     assert!(refusal("").contains("starts with a battle_started event"));
     // The message names the format even when that format has other fields too.
     for rest in ["", r#""luck":1,"#] {
-        let other = format!(r#""format":13,{rest}"#);
-        let found = refusal(&RECORDING.replacen(r#""format":14,"#, &other, 1));
-        assert!(found.contains("reads format 14, not 13"), "{found}");
+        let other = format!(r#""format":14,{rest}"#);
+        let found = refusal(&RECORDING.replacen(r#""format":15,"#, &other, 1));
+        assert!(found.contains("reads format 15, not 14"), "{found}");
     }
 }
 

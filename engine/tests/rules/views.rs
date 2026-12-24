@@ -6,7 +6,8 @@ use xpired_engine::battle::Battle;
 use xpired_engine::battle::battlefield::unit::Unit;
 use xpired_engine::events::{BattleSetup, Order, TeamId};
 use xpired_engine::map_data::{HIGH, LOW, NORTH_EDGE, Position, WEST_EDGE};
-use xpired_engine::seeded_random::SeededRandom;
+use xpired_engine::seed::Seed;
+use xpired_engine::seeded_random::{Purpose, SeededRandom};
 use xpired_engine::sight::visible_from;
 
 use crate::helpers::{alien, at, door, edge, frag, hut, pane, setup, soldier, wall};
@@ -73,7 +74,7 @@ fn pick(battle: &Battle, random: &mut SeededRandom) -> Order {
 fn every_remembered_view_is_what_a_fresh_look_shows() {
     let (mut compared, mut changes) = (0, 0);
     for seed in 0..12 {
-        let mut random = SeededRandom::new(seed);
+        let mut random = SeededRandom::new(Seed::from(seed), Purpose::Map);
         let Ok((mut battle, _)) = Battle::new(crowded()) else {
             unreachable!("The setup is fine.");
         };

@@ -36,7 +36,7 @@ Usage: battles [--folder FOLDER] COMMAND
 The battles are in the folder saves/battles unless you name another one.";
 
 /// Where `play` starts when nobody says which seed.
-const USUAL_SEED: u32 = 3;
+const USUAL_SEED: &str = "3";
 
 type Answer = Result<(), Box<dyn Error>>;
 
@@ -51,7 +51,7 @@ fn main() -> ExitCode {
     let mediator = SimMediator::new(folder, env!("CARGO_PKG_VERSION"));
     let done = match words.as_slice() {
         ["play"] => play(mediator, USUAL_SEED),
-        ["play", seed] => number(seed).and_then(|seed| play(mediator, seed)),
+        ["play", seed] => play(mediator, seed),
         ["list"] => list(&mediator),
         ["check", id] => battle(id).and_then(|id| check(&mediator, id)),
         ["back", id, orders] => battle(id).and_then(|id| back(mediator, id, number(orders)?)),
@@ -85,8 +85,8 @@ fn battle(word: &str) -> Result<Uuid, Box<dyn Error>> {
     id.ok_or_else(|| format!("This is not the ID of a battle: {word}").into())
 }
 
-fn play(mut mediator: SimMediator, seed: u32) -> Answer {
-    let opened = mediator.start(seed, only_bots());
+fn play(mut mediator: SimMediator, seed: &str) -> Answer {
+    let opened = mediator.start(seed.parse()?, only_bots());
     // The problem does not name it, because a player must not learn it.
     let opened = opened.inspect_err(|_| eprintln!("Seed {seed} did not start a battle."))?;
     show_notices(&opened);

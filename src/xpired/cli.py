@@ -9,7 +9,7 @@ from pathlib import Path
 from xpired import codec, game_data, server, typescript
 from xpired.battle import first_difference, replay
 from xpired.bots import play
-from xpired.dice import MAX_SEED
+from xpired.dice import seed_from_text
 from xpired.events import SIDES, BattleEnded
 from xpired.scenario import new_battle
 
@@ -78,10 +78,10 @@ def write(path: Path, text: str) -> int:
 
 
 def seed_argument(text: str) -> int:
-    seed = int(text)
-    if not 0 <= seed <= MAX_SEED:
-        raise argparse.ArgumentTypeError(f"The seed must be from 0 to {MAX_SEED}.")
-    return seed
+    try:
+        return seed_from_text(text)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from error
 
 
 def count_argument(text: str) -> int:

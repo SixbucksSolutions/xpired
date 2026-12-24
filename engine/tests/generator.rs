@@ -14,7 +14,8 @@ use xpired_engine::drawing::{Drawing, Square, WAYS, Way};
 use xpired_engine::land::{Area, cheapest_way, pick, shuffled};
 use xpired_engine::map_data::{Edge, MapData, NORTH_EDGE, Position, WEST_EDGE};
 use xpired_engine::scenario::{battle_from, new_battle, usual_rules};
-use xpired_engine::seeded_random::SeededRandom;
+use xpired_engine::seed::Seed;
+use xpired_engine::seeded_random::{Purpose, SeededRandom};
 use xpired_engine::terrain::{Problem, Terrain, problem_with};
 use xpired_engine::to_map::{Building, LEVEL, Plan, to_map};
 
@@ -482,7 +483,10 @@ fn equally_cheap_ways_are_told_apart_by_their_tiles() {
 
 #[test]
 fn picking_and_shuffling_follow_the_dice() -> Outcome {
-    let (mut random, mut same) = (SeededRandom::new(7), SeededRandom::new(7));
+    let (mut random, mut same) = (
+        SeededRandom::new(Seed::from(7), Purpose::Map),
+        SeededRandom::new(Seed::from(7), Purpose::Map),
+    );
     let letters = ['a', 'b', 'c', 'd', 'e'];
     let number = usize::try_from(same.roll(0, 4))?;
     assert_eq!(pick(&mut random, &letters).ok(), letters.get(number));
@@ -516,7 +520,7 @@ fn nothing_is_parked_on_a_floor_made_like_the_street() -> Outcome {
         }
     }
     for seed in 0..20 {
-        let map = battle_from(&data, seed)?.map;
+        let map = battle_from(&data, Seed::from(seed))?.map;
         let inside: BTreeSet<u32> = map
             .structures
             .iter()
@@ -605,11 +609,14 @@ fn a_map_is_thrown_away_when_it_would_play_badly() -> Outcome {
 
 #[test]
 fn a_new_battle_starts_with_the_usual_rules() -> Outcome {
-    let setup = new_battle(1)?;
+    let setup = new_battle(Seed::from(1))?;
     assert_eq!(setup.rules, usual_rules()?);
     let starts: BTreeSet<Position> = setup.units.iter().map(|unit| unit.position).collect();
-    assert_eq!((setup.seed, setup.units.len(), starts.len()), (1, 9, 9));
-    assert_eq!(new_battle(1)?, setup);
+    assert_eq!(
+        (setup.seed, setup.units.len(), starts.len()),
+        (Seed::from(1), 9, 9)
+    );
+    assert_eq!(new_battle(Seed::from(1))?, setup);
     Ok(())
 }
 
@@ -617,7 +624,7 @@ fn a_new_battle_starts_with_the_usual_rules() -> Outcome {
 fn after(change: impl FnOnce(&mut Game)) -> Result<String, GeneratorError> {
     let mut data = game()?.clone();
     change(&mut data);
-    Ok(message(battle_from(&data, 1)))
+    Ok(message(battle_from(&data, Seed::from(1))))
 }
 
 #[test]

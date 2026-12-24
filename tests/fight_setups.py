@@ -144,7 +144,7 @@ def _with_other_numbers(dice: Dice, setup: UnitSetup) -> UnitSetup:
 
 def generated_setups(seed: int) -> Iterator[tuple[str, BattleStarted]]:
     """Make the battle for a seed, and two more on other kinds of land with other numbers."""
-    dice = Dice(seed)
+    dice = Dice(seed, "map")
     usual = new_battle(seed)
     yield "as it is", usual
     flat = usual.map
@@ -162,7 +162,7 @@ def generated_setups(seed: int) -> Iterator[tuple[str, BattleStarted]]:
             name,
             replace(
                 usual,
-                seed=dice.roll(0, 1 << 30),
+                seed=str(dice.roll(0, 1 << 30)),
                 max_turns=pick(dice, (2, 5, 12)),
                 rules=any_rules(dice),
                 map=data,
@@ -401,7 +401,7 @@ def rough_setup(dice: Dice) -> BattleStarted:
     ]
     return BattleStarted(
         format=FORMAT,
-        seed=dice.roll(0, 1 << 30),
+        seed=str(dice.roll(0, 1 << 30)),
         max_turns=pick(dice, (1, 2, 4, 8)),
         rules=RULES if chance(dice, 40) else any_rules(dice),
         map=data,

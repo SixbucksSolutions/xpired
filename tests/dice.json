@@ -1,5 +1,5 @@
 {
-  "about": "Known facts for the tests of the random numbers in both languages. The published blocks are those of RFC 8439, section 2.3.2 and appendix A.1. The streams come from OpenSSL. Bytes are written as hexadecimal digits.",
+  "about": "Known facts for the tests of the dice in both languages. The published blocks are those of RFC 8439, section 2.3.2 and appendix A.1. The streams come from OpenSSL. Bytes are written as hexadecimal digits.",
   "published": [
     {
       "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",

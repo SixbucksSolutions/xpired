@@ -32,7 +32,7 @@ use crate::choices::{Blast, UnitChoices, blast_of, choices_for};
 use crate::errors::{BadSetupError, IllegalOrderError};
 use crate::events::{BattleSetup, Order, Outcome, TeamId};
 use crate::map_data::Position;
-use crate::seeded_random::SeededRandom;
+use crate::seeded_random::{Purpose, SeededRandom};
 
 use self::battlefield::Battlefield;
 use self::battlefield::unit::{Fallen, Unit};
@@ -78,7 +78,7 @@ impl Battle {
     ///
     /// Returns what is wrong when the setup makes no sense.
     pub fn new(setup: BattleSetup) -> Result<(Self, Outcome), BadSetupError> {
-        let random = SeededRandom::new(setup.seed);
+        let random = SeededRandom::new(setup.seed, Purpose::Battle);
         Self::with_random(setup, random)
     }
 

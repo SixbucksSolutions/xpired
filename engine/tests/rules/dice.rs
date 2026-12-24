@@ -1,12 +1,16 @@
-//! `ChaCha20` and its seeds, with the same facts as `tests/test_random_numbers.py`.
+//! `ChaCha20` and its seeds, with the same facts as `tests/test_dice.py`.
 
 use std::array;
 use std::iter::repeat_with;
 
 use proptest::prelude::*;
 use serde::Deserialize;
+use xpired_engine::battle::Battle;
 use xpired_engine::errors::BadSeedError;
-use xpired_engine::random_numbers::{Purpose, RandomNumbers, Seed, block};
+use xpired_engine::seed::Seed;
+use xpired_engine::seeded_random::{Purpose, SeededRandom, block};
+
+use crate::helpers::{alien, at, field, setup, soldier};
 
 #[derive(Deserialize)]
 struct Facts {
@@ -34,7 +38,7 @@ struct Stream {
 }
 
 fn facts() -> Facts {
-    serde_json::from_str(include_str!("../../../tests/random_numbers.json"))
+    serde_json::from_str(include_str!("../../../tests/dice.json"))
         .unwrap_or_else(|error| unreachable!("{error}"))
 }
 
@@ -57,7 +61,7 @@ fn numbers(digits: &str) -> Vec<u32> {
 }
 
 /// The widest roll shows every bit of a number.
-fn whole_number(random: &mut RandomNumbers) -> u32 {
+fn whole_number(random: &mut SeededRandom) -> u32 {
     random.roll(i32::MIN, i32::MAX).abs_diff(i32::MIN)
 }
 
@@ -80,7 +84,7 @@ fn seeds_give_the_numbers_of_openssl() {
         }
         let expected = numbers(&stream.numbers);
         assert!(expected.len() > 16, "This has to reach the second block");
-        let mut random = RandomNumbers::new(stream.seed, stream.purpose);
+        let mut random = SeededRandom::new(stream.seed, stream.purpose);
         let found: Vec<u32> = repeat_with(|| whole_number(&mut random))
             .take(expected.len())
             .collect();
@@ -90,7 +94,7 @@ fn seeds_give_the_numbers_of_openssl() {
 
 #[test]
 fn a_clone_goes_on_where_the_original_was() {
-    let start = || RandomNumbers::new(Seed::from(7), Purpose::Battle);
+    let start = || SeededRandom::new(Seed::from(7), Purpose::Battle);
     let mut whole = start();
     let expected: Vec<u32> = repeat_with(|| whole_number(&mut whole)).take(80).collect();
     let mut original = start();
@@ -104,7 +108,7 @@ fn a_clone_goes_on_where_the_original_was() {
 
 #[test]
 fn a_roll_without_a_choice_gives_the_lowest_number() {
-    let mut random = RandomNumbers::new(Seed::from(7), Purpose::Map);
+    let mut random = SeededRandom::new(Seed::from(7), Purpose::Map);
     assert_eq!(random.roll(3, 3), 3);
     assert_eq!(random.roll(3, -5), 3);
     assert_eq!(random.roll(i32::MAX, i32::MIN), i32::MAX);
@@ -116,7 +120,7 @@ fn neighboring_seeds_roll_every_number_about_equally_often() {
         for (low, high) in [(1, 100), (2, 4), (7, 7)] {
             let mut counts = vec![0_u32; (low..=high).count()];
             for seed in 0..3_000 {
-                let mut random = RandomNumbers::new(Seed::from(seed), purpose);
+                let mut random = SeededRandom::new(Seed::from(seed), purpose);
                 for _ in 0..20 {
                     let roll = random.roll(low, high);
                     counts[(low..roll).count()] += 1;
@@ -142,6 +146,31 @@ fn a_bad_text_is_not_a_seed() {
     }
     // A number is not a text.
     assert_eq!(serde_json::from_str::<Seed>("1").ok(), None);
+}
+
+/// Everything about a crash can reach a player, and that includes what `Debug` shows.
+#[test]
+fn debug_does_not_show_the_seed() {
+    let bytes = *b"Nobody who plays may know this.\xFF";
+    let seed = Seed::from(bytes);
+    assert_eq!(format!("{seed:?}"), "Seed(hidden)");
+    for purpose in [Purpose::Map, Purpose::Battle] {
+        let random = format!("{:?}", SeededRandom::new(seed, purpose));
+        assert_eq!(random, "SeededRandom(hidden)");
+    }
+    let mut setup = setup(
+        field(12, 12, Vec::new()),
+        vec![soldier(1, at(1, 1)), alien(2, at(9, 9))],
+    );
+    setup.seed = seed;
+    let battle = Battle::new(setup);
+    assert!(battle.is_ok());
+    let text = format!("{battle:?}");
+    assert!(text.contains("Seed(hidden)") && text.contains("SeededRandom(hidden)"));
+    let as_a_list = format!("{bytes:?}");
+    assert!(
+        !text.contains(&seed.to_string()) && !text.contains(as_a_list.trim_matches(['[', ']']))
+    );
 }
 
 proptest! {

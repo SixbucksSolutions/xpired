@@ -3,6 +3,7 @@
 use crate::data::{Game, GeneratorError, game};
 use crate::events::{BattleSetup, TeamId};
 use crate::rules::Rules;
+use crate::seed::Seed;
 use crate::terrain::generate;
 
 /// Return the set of rules that a new battle starts with.
@@ -19,7 +20,7 @@ pub fn usual_rules() -> Result<Rules, GeneratorError> {
 /// # Errors
 ///
 /// Returns an error only when there is a mistake in the data of the game.
-pub fn new_battle(seed: u32) -> Result<BattleSetup, GeneratorError> {
+pub fn new_battle(seed: Seed) -> Result<BattleSetup, GeneratorError> {
     battle_from(game()?, seed)
 }
 
@@ -28,7 +29,7 @@ pub fn new_battle(seed: u32) -> Result<BattleSetup, GeneratorError> {
 /// # Errors
 ///
 /// Returns what is wrong with the data.
-pub fn battle_from(data: &Game, seed: u32) -> Result<BattleSetup, GeneratorError> {
+pub fn battle_from(data: &Game, seed: Seed) -> Result<BattleSetup, GeneratorError> {
     let terrain = generate(data, seed)?;
     let mut soldiers = terrain.soldiers.into_iter();
     let mut aliens = terrain.aliens.into_iter();

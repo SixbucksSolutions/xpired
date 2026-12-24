@@ -4,7 +4,7 @@ use std::fs;
 
 use uuid::Uuid;
 use xpired_engine::choices::UnitChoices;
-use xpired_engine::events::{BattleSetup, Event, Order, TeamId};
+use xpired_engine::events::{BattleSetup, Event, Order, TeamId, UnitSetup};
 use xpired_engine::map_data::Position;
 use xpired_engine::seeded_random::SeededRandom;
 use xpired_mediator::mediator::{SimMediator, TeamUpdate};
@@ -37,7 +37,12 @@ pub(crate) fn doomed_hut() -> BattleSetup {
             ..at(4, 4)
         },
     );
-    let units = vec![soldier(1, at(0, 4)), above, alien(3, at(11, 11))];
+    // Nobody can win before the hut falls, whatever the dice roll.
+    let hardy = UnitSetup {
+        hp: 99,
+        ..soldier(1, at(0, 4))
+    };
+    let units = vec![hardy, above, alien(3, at(11, 11))];
     setup(hut(12), units)
 }
 

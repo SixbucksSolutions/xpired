@@ -625,7 +625,7 @@ def test_a_roll_right_at_a_limit_counts_as_the_better_result(
 ) -> None:
     walls = [wall(1, Edge(9, 5, 0, WEST_EDGE), height)] if height else []
     # The first roll of a battle decides whether its first shot hits.
-    seed = next(seed for seed in range(10_000) if Dice(seed).roll(1, 100) == roll)
+    seed = next(seed for seed in range(10_000) if Dice(seed, "battle").roll(1, 100) == roll)
     fight = battle(field(*walls), soldier(3, 5), alien(9, 5, hp=99), seed=seed)
     (shot,) = shots(fight.submit(Shoot(1, 2)))
     assert shot.roll == roll

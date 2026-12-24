@@ -14,6 +14,7 @@ use xpired_mediator::checksum::Checksum;
 use xpired_mediator::mediator::SimMediator;
 use xpired_mediator::players::person_against_bot;
 use xpired_mediator::problem::ProblemKind;
+use xpired_mediator::save_file::FORMAT;
 
 use crate::Tested;
 use crate::folder::Folder;
@@ -280,12 +281,13 @@ fn the_layout_counts() -> Tested {
     let mut case = Case::new()?;
     // Whatever takes the place of the setup or of an order is judged as one.
     let missing = [
-        ProblemKind::File,
-        ProblemKind::File,
-        ProblemKind::Setup,
-        ProblemKind::Replay,
+        (0, ProblemKind::File),
+        (LABEL, ProblemKind::File),
+        (SETUP, ProblemKind::Setup),
+        // Without the end of the turn, it is not the turn of whoever comes next.
+        (FIRST_ORDER + 1, ProblemKind::Replay),
     ];
-    for (line, kind) in missing.into_iter().enumerate() {
+    for (line, kind) in missing {
         let result = case.change(|lines| {
             lines.remove(line);
         })?;
@@ -360,7 +362,7 @@ fn every_other_algorithm_is_refused() -> Tested {
 #[test]
 fn another_format_is_named_before_anything_else_is_read() -> Tested {
     let mut case = Case::new()?;
-    for (format, word) in [(14, "older"), (16, "newer")] {
+    for (format, word) in [(FORMAT - 1, "older"), (FORMAT + 1, "newer")] {
         let result = case.change(|lines| {
             *lines = vec![
                 json!({ "format": format }).to_string(),

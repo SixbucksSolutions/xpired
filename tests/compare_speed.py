@@ -136,7 +136,7 @@ class Pair:
     def measure(self, start: BattleStarted | int) -> str:
         """Measure everything about one battle, from its setup or its seed, and return it."""
         is_seed = isinstance(start, int)
-        setup = self.ask("map", seed=start) if is_seed else codec.to_lines([start])
+        setup = self.ask("map", seed=str(start)) if is_seed else codec.to_lines([start])
         recording = self.ask("play", recording=setup)
         self.ask("replay", recording=recording)
         self.ask("orders", recording=recording)
@@ -197,7 +197,7 @@ def measure_new_processes(engines: Engines) -> dict[str, Times]:
 
     def play(pair: Pair) -> None:
         nonlocal recording
-        recording = pair.ask("play", recording=pair.ask("map", seed=SEED))
+        recording = pair.ask("play", recording=pair.ask("map", seed=str(SEED)))
 
     def load(pair: Pair) -> None:
         pair.ask("load", recording=until_last_order(recording))

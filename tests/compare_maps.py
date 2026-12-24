@@ -41,12 +41,12 @@ from xpired.themes import THEMES
 
 # Seeds that are always compared.
 SPECIAL = (
-    # A mistake with large numbers would get these wrong. For one of them, the dice start at 0.
-    *(0, 2**16, 2**31 - 1, 2**31, 0x4D415053, MAX_SEED - 1, MAX_SEED),
+    # A mistake with large numbers would get these wrong.
+    *(2**32 - 1, 2**32, 2**64, 2**128, 2**255, MAX_SEED - 1, MAX_SEED),
     # The way to the enemy was too long in its first layout. That happens once in 10,000 seeds.
     5754,
 )
-REFUSED = (-1, MAX_SEED + 1, 2**64)
+REFUSED = (-1, MAX_SEED + 1, 2**512)
 
 COMPASS = ("north", "east", "south", "west")
 
@@ -363,7 +363,7 @@ def compare_seeds(seeds: list[int]) -> Result:
         start = time.perf_counter()
         setup = new_battle(seed)
         middle = time.perf_counter()
-        found = rust.ask({"ask": "new_battle", "seed": seed})
+        found = rust.ask({"ask": "new_battle", "seed": str(seed)})
         took = time.perf_counter() - middle
         python_time += middle - start
         rust_time += took
@@ -384,7 +384,7 @@ def compare_refused() -> list[str]:
         try:
             new_battle(seed)
         except ValueError:
-            answer = json.loads(rust.ask({"ask": "new_battle", "seed": seed}))
+            answer = json.loads(rust.ask({"ask": "new_battle", "seed": str(seed)}))
             if list(answer) != ["error"]:
                 wrong.append(f"Seed {seed}: Only Python refuses it.")
         else:

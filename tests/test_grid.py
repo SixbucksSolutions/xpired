@@ -187,7 +187,7 @@ def test_the_order_of_units_and_links_changes_nothing_about_a_battle() -> None:
 
 
 def test_the_order_of_links_changes_nothing_about_paths_and_sight() -> None:
-    data = with_floors(generate(0).map)
+    data = with_floors(generate(3).map)
     assert len(data.links) > 1
     battle_map, backward = BattleMap(data), BattleMap(with_links_reversed(data))
     for link in data.links:

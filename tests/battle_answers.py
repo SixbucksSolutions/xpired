@@ -16,6 +16,7 @@ from rust_engine import Program, text
 from xpired import codec
 from xpired.battle import Battle, IllegalOrderError
 from xpired.bots import CAREFUL, HUNTER, Bot, view_for
+from xpired.dice import seed_from_text
 from xpired.events import SIDES, BattleStarted, Event, Order, Side, ThrowGrenade
 from xpired.games import Blast, UnitChoices, blast_of, choices_for
 from xpired.scenario import new_battle
@@ -68,7 +69,7 @@ class BattleAnswers:
             case "play":
                 return self.play()
             case "new_battle":
-                return new_battle(question["seed"])
+                return new_battle(seed_from_text(question["seed"]))
             case unknown:
                 raise ValueError(f"There is no question {unknown!r}.")
 

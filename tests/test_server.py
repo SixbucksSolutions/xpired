@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from xpired.codec import from_lines
+from xpired.dice import MAX_SEED
 from xpired.events import BattleEnded
 from xpired.server import make_server
 
@@ -40,7 +41,7 @@ def request(
     return response.status, response.read().decode()
 
 
-def start_game(port: int, body: dict[str, int]) -> dict[str, Any]:
+def start_game(port: int, body: dict[str, Any]) -> dict[str, Any]:
     status, reply = request(port, "POST", "/api/games", json.dumps(body), JSON)
     assert status == 201, reply
     return json.loads(reply)
@@ -73,10 +74,10 @@ def setup_of(saves: Path, game: int) -> dict[str, Any]:
 
 
 def test_fight_a_battle_and_fetch_its_recording(port: int) -> None:
-    status, body = request(port, "POST", "/api/battles", '{"seed": 7}', JSON)
+    status, body = request(port, "POST", "/api/battles", '{"seed": "7"}', JSON)
     summary = json.loads(body)
     assert status == 201
-    assert summary["seed"] == 7
+    assert summary["seed"] == "7"
     assert summary in json.loads(request(port, "GET", "/api/battles")[1])
     status, recording = request(port, "GET", f"/api/battles/{summary['id']}/events")
     assert status == 200
@@ -91,13 +92,14 @@ def test_fight_a_battle_and_fetch_its_recording(port: int) -> None:
         "seed",
         "[]",
         "null",
-        '{"seed": -1}',
-        '{"seed": 4294967296}',
+        '{"seed": "-1"}',
+        '{"seed": 7}',
+        '{"seed": "7.5"}',
         '{"seed": 1.5}',
         '{"seed": true}',
         '{"seed": null}',
         '{"sede": 7}',
-        '{"seed": 7, "map": 1}',
+        '{"seed": "7", "map": 1}',
         '{"again": "1"}',
         '{"again": true}',
         '{"again": 1, "seed": 7}',
@@ -107,6 +109,22 @@ def test_bad_ways_to_start_are_refused(port: int, path: str, body: str) -> None:
     status, reply = request(port, "POST", path, body, JSON)
     assert status == 400
     assert json.loads(reply)["error"]
+
+
+@pytest.mark.parametrize("path", ["/api/battles", "/api/games"])
+@pytest.mark.parametrize("seed", ["", "seven", "-1", "07", "1.5", str(MAX_SEED + 1)])
+def test_a_person_who_typed_a_bad_seed_is_told_what_a_seed_is(
+    port: int, path: str, seed: str
+) -> None:
+    status, reply = request(port, "POST", path, json.dumps({"seed": seed}), JSON)
+    assert status == 400
+    expected = "A seed is a whole number from 0 to 2^256 - 1, without anything but its digits."
+    assert json.loads(reply)["error"] == expected
+
+
+def test_the_last_seed_starts_a_battle(port: int, saves: Path) -> None:
+    game = start_game(port, {"seed": str(MAX_SEED)})["game"]
+    assert setup_of(saves, game)["seed"] == str(MAX_SEED)
 
 
 def test_only_a_game_can_be_started_again(port: int) -> None:
@@ -125,7 +143,7 @@ def test_the_server_chooses_a_seed_when_nobody_gives_one(port: int, saves: Path)
 
 
 def test_a_game_can_be_started_again(port: int, saves: Path) -> None:
-    first = start_game(port, {"seed": 3141592653})
+    first = start_game(port, {"seed": "3141592653"})
     orders: list[dict[str, Any]] = []
     updates = [first]
     while not updates[-1]["over"]:
@@ -146,7 +164,7 @@ def test_a_game_can_be_started_again(port: int, saves: Path) -> None:
 
 
 def test_a_game_that_cannot_be_loaded_cannot_be_started_again(port: int, saves: Path) -> None:
-    game = start_game(port, {"seed": 1})["game"]
+    game = start_game(port, {"seed": "1"})["game"]
     # The server has not opened this one, so it has to read the file.
     bad = game + 100
     save = (saves / f"{game}.jsonl").read_text(encoding="utf-8")
@@ -160,7 +178,7 @@ def test_a_game_that_cannot_be_loaded_cannot_be_started_again(port: int, saves: 
 
 
 def test_the_list_of_games_does_not_tell_the_seed(port: int) -> None:
-    start_game(port, {"seed": 7})
+    start_game(port, {"seed": "7"})
     games = json.loads(request(port, "GET", "/api/games")[1])
     assert games
     assert not any("seed" in game for game in games)
@@ -177,11 +195,11 @@ def test_other_host_names_are_refused(port: int) -> None:
 
 def test_form_posts_from_other_sites_are_refused(port: int) -> None:
     headers = {"Content-Type": "text/plain"}
-    assert request(port, "POST", "/api/battles", '{"seed": 7}', headers)[0] == 400
+    assert request(port, "POST", "/api/battles", '{"seed": "7"}', headers)[0] == 400
 
 
 def test_play_a_whole_game_through_the_port(port: int) -> None:
-    update = start_game(port, {"seed": 3})
+    update = start_game(port, {"seed": "3"})
     assert [unit["side"] for unit in update["events"][0]["units"]] == ["soldiers"] * 4
     game = f"/api/games/{update['game']}"
     assert request(port, "GET", f"{game}/events")[0] == 409
@@ -193,16 +211,17 @@ def test_play_a_whole_game_through_the_port(port: int) -> None:
     assert next(save for save in saved if save["game"] == update["game"])["over"]
 
 
-# Its digits cannot be in an answer by accident.
-SEED = 3141592653
+def shows(seed: int, text: str) -> bool:
+    """Look for a seed in decimal digits, and in hexadecimal ones from both ends."""
+    size = (seed.bit_length() + 7) // 8
+    ends = (seed.to_bytes(size, "big").hex(), seed.to_bytes(size, "little").hex())
+    return any(written in text.lower() for written in (str(seed), *ends))
 
 
-def shows_the_seed(text: str) -> bool:
-    return str(SEED) in text or f"{SEED:x}" in text.lower()
-
-
+# The digits of these cannot be in an answer by accident. The second one has all 256 bits.
+@pytest.mark.parametrize("seed", [3141592653, MAX_SEED // 3 * 2 + 2**200 // 7])
 def test_nobody_who_plays_is_told_the_seed_before_the_battle_is_over(
-    port: int, saves: Path
+    port: int, saves: Path, seed: int
 ) -> None:
     told: list[str] = []
     statuses: set[int] = set()
@@ -214,11 +233,11 @@ def test_nobody_who_plays_is_told_the_seed_before_the_battle_is_over(
         told.append(reply)
         return json.loads(reply)
 
-    update = ask("POST", "/api/games", {"seed": SEED})
+    update = ask("POST", "/api/games", {"seed": str(seed)})
     number = update["game"]
     game = f"/api/games/{number}"
     # The save has it, so it would be found if an answer had it too.
-    assert shows_the_seed((saves / f"{number}.jsonl").read_text(encoding="utf-8"))
+    assert shows(seed, (saves / f"{number}.jsonl").read_text(encoding="utf-8"))
     ask("POST", "/api/games", {"again": number})
     throws = 0
     while not update["over"]:
@@ -241,8 +260,8 @@ def test_nobody_who_plays_is_told_the_seed_before_the_battle_is_over(
     ask("POST", "/api/games", {"again": number, "seed": 1})
     assert throws > 0
     assert statuses == {200, 201, 400, 404, 409}
-    assert not shows_the_seed("\n".join(told))
-    assert shows_the_seed(request(port, "GET", f"{game}/events")[1])
+    assert not shows(seed, "\n".join(told))
+    assert shows(seed, request(port, "GET", f"{game}/events")[1])
 
 
 @pytest.mark.parametrize(
@@ -255,14 +274,14 @@ def test_nobody_who_plays_is_told_the_seed_before_the_battle_is_over(
     ],
 )
 def test_bad_orders_are_refused(port: int, body: str, expected: int) -> None:
-    game = json.loads(request(port, "POST", "/api/games", '{"seed": 1}', JSON)[1])["game"]
+    game = json.loads(request(port, "POST", "/api/games", '{"seed": "1"}', JSON)[1])["game"]
     status, reply = request(port, "POST", f"/api/games/{game}/orders", body, JSON)
     assert status == expected
     assert json.loads(reply)["error"]
 
 
 def test_preview_a_grenade_through_the_port(port: int) -> None:
-    update = json.loads(request(port, "POST", "/api/games", '{"seed": 1}', JSON)[1])
+    update = json.loads(request(port, "POST", "/api/games", '{"seed": "1"}', JSON)[1])
     path = f"/api/games/{update['game']}/preview"
     choices = update["choices"][0]
     throw = {"type": "throw_grenade", "unit": choices["unit"], "at": choices["throws"][0]}

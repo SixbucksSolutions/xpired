@@ -76,7 +76,7 @@ def pick(dice: Dice, update: PlayerUpdate) -> Order:
 
 
 def play_randomly(games: Games, seed: int, limit: int = 1_000) -> tuple[int, list[Event]]:
-    dice = Dice(seed)
+    dice = Dice(seed, "map")
     update = games.start(seed)
     learned = list(update.events)
     while not update.over and limit:
@@ -159,7 +159,7 @@ def test_loaded_game_continues_exactly(tmp_path: Path, orders: int) -> None:
     second = Games(copy.parent)
     left, right = first.load(game), second.load(game)
     assert left == right
-    dice = Dice(99)
+    dice = Dice(99, "map")
     while not left.over:
         order = pick(dice, left)
         left, right = first.give(game, order), second.give(game, order)
@@ -336,7 +336,7 @@ def last_part(battle_map: BattleMap, step: Step) -> str:
 def test_the_cover_shown_for_a_tile_is_the_cover_it_gives() -> None:
     arrived: Counter[str] = Counter()
     for seed in range(4):
-        dice = Dice(seed)
+        dice = Dice(seed, "map")
         fight = Battle(replace(new_battle(seed), max_turns=8))
         while not fight.ended:
             for soldier in fight.living("soldiers") * 2:

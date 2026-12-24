@@ -15,6 +15,7 @@ from battle_answers import PLAYERS, TEMPERS
 from xpired import codec
 from xpired.battle import Battle, replay
 from xpired.bots import Bot
+from xpired.dice import seed_from_text
 from xpired.events import BattleStarted, Event, OrderGiven
 from xpired.games import UnitChoices, choices_for
 from xpired.scenario import new_battle
@@ -38,7 +39,7 @@ def answer(question: dict[str, Any]) -> dict[str, object]:
     clock = Clock()
     match question["ask"]:
         case "map":
-            setup = clock.time("map", lambda: new_battle(question["seed"]))
+            setup = clock.time("map", lambda: new_battle(seed_from_text(question["seed"])))
             recording = codec.to_lines([setup])
         case "play":
             recording = _play(clock, _setup(codec.from_lines(question["recording"])))

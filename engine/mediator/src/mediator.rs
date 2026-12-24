@@ -13,6 +13,7 @@ use xpired_engine::choices::{Blast, UnitChoices};
 use xpired_engine::events::{BattleSetup, Event, Order, TeamId};
 use xpired_engine::map_data::Position;
 use xpired_engine::scenario::new_battle;
+use xpired_engine::seed::Seed;
 
 use crate::crash::{Crash, catch};
 use crate::log::{Belonging, Entry, add_to_existing, do_they_belong};
@@ -120,8 +121,9 @@ impl SimMediator {
     ///
     /// Returns an error when a team has no player, or when there is a mistake in the game.
     pub fn start_random(&mut self, players: Players) -> Result<Opened, Problem> {
-        let seed = getrandom::u32().map_err(start_failed)?;
-        self.start(seed, players)
+        let mut bytes = [0; 32];
+        getrandom::fill(&mut bytes).map_err(start_failed)?;
+        self.start(bytes.into(), players)
     }
 
     /// Start the battle of a save again from its beginning, as a new battle with an ID of its own.
@@ -141,7 +143,7 @@ impl SimMediator {
     /// # Errors
     ///
     /// Returns an error when a team has no player, or when there is a mistake in the game.
-    pub fn start(&mut self, seed: u32, players: Players) -> Result<Opened, Problem> {
+    pub fn start(&mut self, seed: Seed, players: Players) -> Result<Opened, Problem> {
         let setup = catch(move || new_battle(seed)).map_err(start_failed)?;
         self.start_from(setup.map_err(start_failed)?, players)
     }

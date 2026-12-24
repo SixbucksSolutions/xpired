@@ -112,7 +112,7 @@ def test_asking_for_a_preview_changes_nothing(tmp_path: Path) -> None:
 
 
 def test_previews_hold_in_whole_battles() -> None:
-    dice = Dice(1)
+    dice = Dice(1, "map")
     explosions = hurt = 0
     for seed in range(12):
         fight = Battle(new_battle(seed))
