@@ -76,16 +76,16 @@ fn explode_near(map: MapData, victim: Position) -> Explosion {
 
 #[test]
 fn a_blast_hurts_people_as_far_as_its_grenade_says() {
-    // `blast` is the square of a distance, and `farthest` is that distance in tiles.
+    // `blast` is the square of a distance, and `farthest` is that distance in tiles. Alien 2 stands
+    // that far away, and alien 3 one tile farther.
     for (blast, farthest) in [(0, 0), (1, 1), (4, 2), (9, 3)] {
         let mut thrower = soldier(1, at(0, 0));
         thrower.grenades = vec![Grenade { blast, ..frag() }];
-        let mut fight = Fight::new(
-            field(11, 11, vec![]),
-            vec![thrower, alien(2, at(10, 10))],
-            &[],
-        );
-        let tiles = explode(&mut fight, at(4, 4)).tiles;
+        let aliens =
+            [(2, farthest), (3, farthest + 1)].map(|(id, away)| alien(id, at(4, 4 + away)));
+        let units = [thrower].into_iter().chain(aliens).collect();
+        let mut fight = Fight::new(field(11, 11, vec![]), units, &[]);
+        let found = explode(&mut fight, at(4, 4));
         let mut expected = Vec::new();
         for x in 0..11_i32 {
             for y in 0..11_i32 {
@@ -94,7 +94,8 @@ fn a_blast_hurts_people_as_far_as_its_grenade_says() {
                 }
             }
         }
-        assert_eq!(tiles, expected, "With a blast of {blast}");
+        assert_eq!(found.tiles, expected, "With a blast of {blast}");
+        assert_eq!(found.hurt, [2], "With a blast of {blast}");
     }
 }
 
