@@ -29,7 +29,7 @@ fn error(change: impl Fn(&mut BattleSetup)) -> String {
 #[test]
 fn a_bad_setup_is_an_error_that_says_what_is_wrong() {
     type Change = fn(&mut BattleSetup);
-    let changes: [(Change, &str); 13] = [
+    let changes: [(Change, &str); 15] = [
         (|_| (), "It is fine."),
         (|setup| setup.max_turns = 0, "at least one turn"),
         (|setup| setup.units.truncate(1), "At least two teams need"),
@@ -46,6 +46,8 @@ fn a_bad_setup_is_an_error_that_says_what_is_wrong() {
             |setup| setup.units[0].weapon.damage_low = 5,
             "as its damage_low",
         ),
+        (|setup| setup.units[0].sight = 100, "It is fine."),
+        (|setup| setup.units[0].sight = 101, "as its sight"),
         (|setup| setup.rules.fall_height = 0, "fall_height of 0"),
         (
             |setup| setup.rules.lowest_chance = 96,

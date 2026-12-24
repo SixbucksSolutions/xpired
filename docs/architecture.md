@@ -91,6 +91,26 @@ what was refused, and every crash. No battle needs its log to load.
 The browser game has an older kind of save, which is a recording with every event. Its format has a number of its
 own. [ADR0006](adr/0006-old-saves-keep-working.md) says what we promise about old saves.
 
+## How it is tested
+
+For every test, ask which mistake it would find that nothing else finds. One that finds none goes.
+
+| Which mistake | What notices it |
+| --- | --- |
+| A rule is broken | The written tests in [`engine/tests/rules`](../engine/tests/rules), one file for each part of [the rules](rules.md). `cargo test` has to notice it alone. |
+| A rule changes, and saved battles break | Small [saved battles](../engine/tests/recordings) with everything that is rare. Both sim engines and the `SimMediator` have to play them exactly as they did. |
+| The two sim engines differ | `compare_fights.py`, `compare_engines.py` and `compare_maps.py` in [`tests`](../tests) |
+| Both see something that the rules do not allow | [`slow_sight.py`](../tests/slow_sight.py), a third program for sight alone |
+| Another computer gives other battles | [`check_fingerprints.py`](../tests/check_fingerprints.py), and [`clippy.toml`](../engine/clippy.toml), which forbids whatever is not the same everywhere |
+| Somebody learns what their team does not know | `secrets.rs`, `knowledge.rs` and `views.rs` among the written tests, and `test_games.py` and `test_server.py` for the browser |
+| The browser shows something that is not true | `test_viewer.py`, and [`viewer/tests`](../viewer/tests) |
+| A place is drawn wrong | `test_places.py` |
+
+Python has written tests only for what Rust does not have, such as the browser's games and the drawings of places.
+
+Nothing notices when both sim engines lay out land in the same odd way, when a bot chooses worse than it could, or
+when a color or a position in the browser is off. None of these is a rule.
+
 ## More
 
 - [rules.md](rules.md): the rules of a battle. They decide which sim engine is right.
