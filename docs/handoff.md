@@ -11,8 +11,9 @@ Delete what is done or has moved to a better place, and the whole file when noth
 
 - The sim engine in Rust makes every map, plays by every rule and has the bots. The `SimMediator` runs the
   turns, saves, loads and writes logs. The browser game still runs on Python.
-- **Next** are the tests (#77), comments (#78), tech debt (#79) and planning (#80), in the triage order. Nothing
-  starts until Terry says so. Terry's favorite for the planning is moving the browser game to Rust (#74).
+- **Next** are the tests (#77), which have a [handoff of their own](handoff-0077.md). Then come comments
+  (#78), tech debt (#79) and planning (#80), in the triage order. Nothing starts until Terry says so. Terry's
+  favorite for the planning is moving the browser game to Rust (#74).
 - #74 needs an Adapter, and probably a little more: the browser asks for all events once a battle is over, and
   the `SimMediator` has no function that gives them.
 - `battles`, the program to try out the `SimMediator`, calls its build `0.1.0` in the log. A real game has to say
@@ -56,7 +57,8 @@ ask Terry first, and the architect of any other project that is using it.
 
 [The rules](rules.md#where-both-sim-engines-are-wrong) have those about the rules.
 
-- The Python server tells the name of an alien that nobody has seen, if somebody orders a shot at it by hand (#86).
+- The Python server tells the name of an alien that nobody has seen, if somebody orders a shot at it by hand
+  (#86).
 - Load times in Python are close to the limit on the largest maps made for testing. The slowest one that we know
   takes about 0.4 seconds on Terry's laptop.
 - Woods in the outback never get the name "among the gum trees", because that takes two of them and the theme
