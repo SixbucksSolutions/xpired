@@ -60,6 +60,14 @@ A pointer names the file, and the heading as an anchor: `docs/rules.md#movement`
 document or in code, because the next edit moves the line and nobody notices. For code, name the file and the function.
 [`test_links.py`](tests/test_links.py) fails when a pointer in the code leads nowhere.
 
+No test notices when a section is still there, and no longer says what a comment promises. So whoever changes what a
+section says SHOULD search for its anchor, and check that everything pointing there still gets what it came for. Fixing
+a typo does not need that.
+
+```bash
+git grep "rules.md#movement"
+```
+
 ## Examples
 
 **Nothing to explain.** The intern reads this loop faster than a sentence about it:
