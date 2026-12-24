@@ -87,8 +87,9 @@ folder keeps its older name, `XSpired`.
 ## Rules for the sim engines
 
 - A sim engine MUST NOT depend on the viewer or know how a battle is drawn.
-- A battle MUST have exactly one seed. The same setup and orders MUST produce
-  the same events.
+- A battle MUST have exactly one seed, and that is its only source of randomness. The same setup and orders MUST
+  produce the same events, bit for bit, on every platform, with the newest stable Rust and Python. There are no
+  exceptions.
 - Rules MUST use whole numbers. Another language has to be able to reproduce
   every result exactly.
 - The sim engine in Python MUST stay up to date, as a witness for the one in Rust. Both MUST produce the
