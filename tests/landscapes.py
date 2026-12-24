@@ -21,6 +21,13 @@ from xpired.map_data import (
 
 
 def with_hills(data: MapData, seed: int = 1) -> MapData:
+    """Raise the ground, and everything on it, into rolling hills up to 12 high.
+
+    There are eight peaks, 6 to 12 high. Every tile farther away from one is 2 lower, and where
+    hills meet, the highest one counts. A tile beside one that is exactly 2 higher becomes a slope.
+    If there are several of those, it goes up toward the last one in the order north, east, south,
+    west.
+    """
     dice = Dice(seed, "map")
     peaks = [
         (dice.roll(0, data.width - 1), dice.roll(0, data.height - 1), dice.roll(3, 6) * 2)
@@ -48,6 +55,7 @@ def _is_tall(building: Structure) -> bool:
 
 
 def _raised(copy: ObstacleData, tiles: set[Position]) -> ObstacleData:
+    """Let a door on an upper floor swing there too. Without a floor beside it, it is a wall."""
     if copy.swings_into is None or copy.edge is None:
         return copy
     x, y, level, axis = copy.edge
@@ -57,6 +65,10 @@ def _raised(copy: ObstacleData, tiles: set[Position]) -> ObstacleData:
 
 
 def with_floors(data: MapData, extra: int = 2, seed: int = 1) -> MapData:
+    """Build more floors on every roof, with the walls of the ground floor, holes and ladders.
+
+    A building that already has several floors stays as it is.
+    """
     dice = Dice(seed, "map")
     tall = {at for each in data.structures if _is_tall(each) for at in each.tiles}
     roof = [tile for tile in data.tiles if tile.level == 1 and tile.position not in tall]
@@ -78,6 +90,7 @@ def with_floors(data: MapData, extra: int = 2, seed: int = 1) -> MapData:
     ]
     first = max(obstacle.id for obstacle in data.obstacles) + 1
     solid = {tile.position for tile in floors} | set(inside)
+    # Each new wall, with the ID of the one below it on the ground floor.
     copies = [
         (wall.id, _raised(replace(wall, id=number, edge=edge._replace(level=level)), solid))
         for number, (level, (wall, edge)) in enumerate(product(range(1, extra + 1), walls), first)
@@ -85,6 +98,8 @@ def with_floors(data: MapData, extra: int = 2, seed: int = 1) -> MapData:
     ladders = [
         Link(a=at._replace(level=level), b=at._replace(level=level + 1), kind="ladder", cost=4)
         for level in range(1, extra + 1)
+        # Every twelfth tile has a ladder up. The first one is another tile on each level, so no two
+        # ladders are on the same one.
         for at in inside[level::12]
         if (at.x, at.y) not in holes
     ]
