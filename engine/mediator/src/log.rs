@@ -2,7 +2,7 @@
 //!
 //! It is one file with a JSON object on each line, and it is only ever added to. It has what a save
 //! does not: every event, which build of the game it was, why a bot gave an order, what was refused,
-//! and every crash. Loading a battle never needs it.
+//! a call that meant another battle, and every crash. Loading a battle never needs it.
 //!
 //! It gives away everything about a battle, so a game MUST NOT show it to a player who is still
 //! playing.
@@ -75,6 +75,14 @@ pub enum Entry {
         message: String,
         /// Where it panicked. A bot that broke the rules did not panic, so it has none.
         location: Option<CodeLocation>,
+    },
+    /// Somebody asked for another battle while this one was open. Nothing came of it. The program that
+    /// calls the `SimMediator` has mixed up its battles.
+    WrongBattle {
+        /// When that was.
+        at: i64,
+        /// The ID that it asked for.
+        battle_id: Uuid,
     },
     /// Loading or saving did not work.
     Failed {
@@ -268,6 +276,7 @@ pub fn do_they_belong(save: &[u8], log: &[u8]) -> Result<Belonging, Problem> {
             | Entry::Events { .. }
             | Entry::Refused { .. }
             | Entry::Crashed { .. }
+            | Entry::WrongBattle { .. }
             | Entry::Failed { .. } => continue,
         }
         if list.len() == wanted.len() {

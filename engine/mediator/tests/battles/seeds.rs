@@ -64,6 +64,7 @@ fn play_and_look_for(seed: Seed, bytes: &[u8]) -> Result<(), Box<dyn Error>> {
     told.add(&opened)?;
     let id = opened.battle_id;
     told.add(&mediator.start_again(id, person_against_bot())?)?;
+    told.add(&mediator.load(id, person_against_bot(), None)?)?;
     // The save has the seed. So this shows that it would be found if an answer had it too.
     assert!(shows(seed, bytes, &read_save(&folder, id)), "{seed}");
 

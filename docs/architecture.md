@@ -138,6 +138,31 @@ Two things are built so that nobody can cheat, not even by accident:
 **What if the sim engine has a mistake and panics?** Usually a panic ends the program. The `SimMediator` catches it, and
 throws the battle away, because it may be half changed. The player is told, and can load the save from before that order.
 
+### One battle at most
+
+**The `SimMediator` has one battle open, or none.** She could keep several, but then every part of the program would have to ask which
+one is meant, and a wrong answer would show up as an order in the wrong battle. So she has a single slot, and only the battle in there
+can take orders, let bots play, or write a save or a log. (This is about her. The type `Battle` of the sim engine has no limit, because
+programs that compare battles need several.)
+
+To load a save or to start a battle goes like this:
+
+1. **She makes a [candidate](glossary.md#candidate).** For a save, that is where the [five questions](#what-a-save-holds) are asked. A
+   candidate is a type of its own, and has no function for orders, bots or files. If something is wrong with it, it is gone. The open battle, its
+   save and its log are as they were. Only the log of a save that could not be loaded gets a line about it.
+2. **She checks that nobody loses anything.** The open battle is saved after every order. But if the last save did not work, because
+   the disk is full, for example, she refuses, and the player has to agree first. The answer is a problem of the kind `unsaved`, and the call for
+   "it is fine" is `close_without_saving`.
+3. **The candidate takes the slot,** in one step, and the old battle is closed.
+4. **Now the bots play,** until a person has to decide. When a bot crashes the new battle, no battle is open. The old one does not come back by
+   itself, but its save has everything.
+
+The calls about the open battle still want its ID. That is how a mistake of the caller gets noticed: a call with another ID is refused
+and gets a line in the log of the open battle, and nothing else happens.
+
+In the code, begin with `replace` in [`mediator.rs`](../engine/mediator/src/mediator.rs), and `Candidate` in
+[`open_battle.rs`](../engine/mediator/src/open_battle.rs). The browser game still keeps several battles open, in `games.py`.
+
 ## What is inside a battle
 
 <picture>
@@ -207,9 +232,9 @@ Loading asks five questions, in this order. At the first "no", it stops and tell
    was just played.) The file is fine, because of question 1. So if this
    one is wrong, the rules have changed since the battle was saved.
 
-**Beside each save is a log.** No battle needs it to load. It has what playing the orders again cannot tell: which build of
-the game it was, why a bot gave an order, what was refused, and every crash, with the file, the line and the functions that led
-there. Both files are in a folder that has the ID of the battle as its name.
+**Beside each save is a log.** No battle needs it to load. It has what playing the orders again cannot tell: which build of the game it
+was, why a bot gave an order, what was refused, a call that meant another battle, and every crash, with the file, the line and the
+functions that led there. Both files are in a folder that has the ID of the battle as its name.
 
 ### The saves of the browser game
 
