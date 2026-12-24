@@ -101,11 +101,14 @@ fn cover_below(rules: Rules, height: i32) -> i32 {
     cover_around(&grid(rules, &step), at(0, 0))[1]
 }
 
-/// Return the cover of a crate that sticks out by 3 from ground that is 4 lower.
-fn cover_from_a_ditch(rules: Rules) -> i32 {
-    let ditch = raise(field(3, 1, vec![a_crate(1, at(1, 0), 7)]), |tile| {
-        if tile.x == 1 { -4 } else { 0 }
-    });
+/// Return the cover of a crate that sticks out this far from ground that is this much lower.
+fn cover_from_a_ditch(rules: Rules, depth: i32, out: i32) -> i32 {
+    let ditch = raise(
+        field(3, 1, vec![a_crate(1, at(1, 0), depth + out)]),
+        |tile| {
+            if tile.x == 1 { -depth } else { 0 }
+        },
+    );
     cover_around(&grid(rules, &ditch), at(0, 0))[1]
 }
 
@@ -190,7 +193,7 @@ fn rubble(rules: Rules) -> [i32; 4] {
 type Question = fn(Rules) -> i32;
 
 /// What to change, a question about a battle, and its answer before and after the change.
-const EFFECTS: [(&str, i64, Question, i32, i32); 37] = [
+const EFFECTS: [(&str, i64, Question, i32, i32); 38] = [
     ("actions_per_turn", 3, steps_in_a_turn, 2, 3),
     ("close_range", 6, |rules| chance(rules, 5, |_| ()), 70, 76),
     (
@@ -280,7 +283,21 @@ const EFFECTS: [(&str, i64, Question, i32, i32); 37] = [
         3,
     ),
     ("easy_step", 3, |rules| cover_below(rules, 3), 20, 0),
-    ("easy_step", 3, cover_from_a_ditch, 20, 0),
+    (
+        "easy_step",
+        3,
+        |rules| cover_from_a_ditch(rules, 4, 3),
+        20,
+        0,
+    ),
+    // This deep, it counts as level ground then, and what stands on it protects as it does there.
+    (
+        "easy_step",
+        3,
+        |rules| cover_from_a_ditch(rules, 3, 2),
+        0,
+        20,
+    ),
     ("easy_step", 3, |rules| sees_around(rules, HIGH, 3), 0, 1),
     (
         "highest_step",
