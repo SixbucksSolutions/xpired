@@ -69,8 +69,8 @@ pub(crate) const fn edge(x: i32, y: i32, axis: usize) -> Edge {
     }
 }
 
-/// Make flat ground with obstacles. All of it is grass. A test can turn tiles into mud or water with
-/// the letters `m` and `~`.
+/// Make flat ground with obstacles. All of it is grass. A test can turn tiles into mud or water
+/// with the letters `m` and `~`.
 pub(crate) fn field(width: i32, height: i32, obstacles: Vec<ObstacleData>) -> MapData {
     let terrain = |letter, name: &str, passable, cost| TerrainType {
         letter,

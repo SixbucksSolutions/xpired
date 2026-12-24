@@ -329,7 +329,8 @@ fn people_of_all_teams_fall_and_are_buried_in_the_order_of_their_ids() {
         };
         Some((*unit, *to))
     });
-    // Units 6 and 7 find the tile below them taken. Unit 7 would get (4, 5) if unit 3 were not first.
+    // Units 6 and 7 find the tile below them taken. Unit 7 would get (4, 5) if unit 3 were not
+    // first.
     let landed = [(3, at(4, 5)), (6, at(4, 4)), (7, at(5, 6))];
     assert_eq!(moved.collect::<Vec<_>>(), landed);
     for (unit, tile) in landed {
