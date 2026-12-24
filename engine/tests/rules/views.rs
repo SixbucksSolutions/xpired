@@ -5,13 +5,14 @@ use std::collections::BTreeSet;
 use serde_json::Value;
 use xpired_engine::battle::Battle;
 use xpired_engine::battle::battlefield::unit::Unit;
+use xpired_engine::bots::play;
 use xpired_engine::events::{BattleSetup, Event, Order, TeamId, UNKNOWN_UNIT};
 use xpired_engine::map_data::{HIGH, LOW, NORTH_EDGE, Position, WEST_EDGE};
 use xpired_engine::seed::Seed;
 use xpired_engine::seeded_random::{Purpose, SeededRandom};
 use xpired_engine::sight::visible_from;
 
-use crate::helpers::{alien, at, door, edge, frag, hut, pane, setup, soldier, wall};
+use crate::helpers::{alien, at, door, edge, frag, hut, pane, setup, soldier, upstairs, wall};
 
 /// Put doors, glass and walls around the hut, and people who can take a lot.
 fn crowded() -> BattleSetup {
@@ -247,4 +248,37 @@ fn no_news_name_somebody_out_of_view() {
     let expected = expected.map(|kind| format!("\"{kind}\""));
     let missing = expected.iter().find(|&kind| !kinds.contains(kind));
     assert_eq!(missing, None);
+}
+
+#[test]
+fn the_order_in_which_a_setup_lists_things_changes_nothing() {
+    let mut setup = crowded();
+    let mut second = setup.map.links.first().cloned();
+    if let Some(ladder) = &mut second {
+        (ladder.a, ladder.b) = (at(5, 6), upstairs(5, 5, 1));
+    }
+    setup.map.links.extend(second);
+    let mut backward = setup.clone();
+    backward.map.tiles.reverse();
+    backward.map.obstacles.reverse();
+    backward.map.links.reverse();
+    backward.units.reverse();
+    let happened = [setup, backward].map(|setup| {
+        let Ok((mut battle, _)) = Battle::new(setup) else {
+            unreachable!("The setup is fine.");
+        };
+        // Glass, doors and the hut all have a part in this.
+        let throw = Order::ThrowGrenade {
+            unit: 1,
+            at: at(3, 4),
+        };
+        assert_eq!(battle.submit(throw).err(), None);
+        play(&mut battle).map(|steps| {
+            let outcomes = steps.into_iter().map(|(outcome, _)| outcome);
+            outcomes.collect::<Vec<_>>()
+        })
+    });
+    let [forward, backward] = happened;
+    assert!(forward.as_ref().is_ok_and(|steps| steps.len() > 20));
+    assert_eq!(forward, backward);
 }
