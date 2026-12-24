@@ -55,7 +55,10 @@ MUST allow exactly one result:
 | --- | --- |
 | Exactly one result | A sim engine that gives another one is wrong and MUST be fixed. That can be both. |
 | More than one result, or they say nothing | The mistake is in the rules. Somebody MUST decide, and write it down so that only one result is left, before any code changes. |
-| Exactly one result, and it makes a bad game | Terry changes the rule, and then both sim engines follow. |
+| Exactly one result, and it makes the game unbalanced | Terry changes the rule, and then both sim engines follow. |
+
+Balance is measured and not felt: over many seeds, soldiers should win between half and two thirds of the battles that
+`compare_battles.py` plays.
 
 Where the rules are silent, Terry decides whatever a player could notice. The architect decides the rest, such as
 which of two equally good tiles a bot takes. Maps and bots are no exception.
