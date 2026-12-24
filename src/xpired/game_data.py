@@ -20,7 +20,9 @@ from xpired.rules import RULES
 from xpired.scenario import ALIENS, MAX_TURNS, SOLDIERS, squads
 from xpired.themes import THEMES
 
+# A value that fits into this many columns stays on one line.
 LONGEST_LINE = 100
+# Everybody in the file stands here, because only a map can say where they start.
 NOWHERE = Position(0, 0, 0)
 
 
@@ -42,6 +44,10 @@ def generate() -> str:
 
 
 def _places() -> dict[str, Place]:
+    """Return every place by its file and its name, because two files can use the same name.
+
+    It looks at everything that is defined in each file of `places`, so a new place needs no list.
+    """
     names = [module.name for module in pkgutil.iter_modules(places.__path__)]
     return {
         f"{name}/{place.name}": place
@@ -56,11 +62,17 @@ def _kind(kind: Kind) -> dict[str, object]:
 
 
 def _theme(theme: Theme, keys: dict[Place, str]) -> dict[str, object]:
+    """Name the places of a theme by their keys, so that each drawing is in the file only once."""
     main, others = ([keys[place] for place in group] for group in (theme.main, theme.others))
     return {**theme._asdict(), "main": main, "others": others}
 
 
 def _lines(value: object) -> str:
+    """Write JSON with a line for each item of whatever is too long for one line.
+
+    So changing one place changes only a few lines of the file, and a difference in Git is easy to
+    read.
+    """
     text = json.dumps(value, separators=(",", ":"), ensure_ascii=False)
     if len(text) <= LONGEST_LINE:
         return text

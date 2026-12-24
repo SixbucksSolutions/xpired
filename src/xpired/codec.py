@@ -22,6 +22,11 @@ class BadRecordingError(ValueError):
 
 
 def encode(value: Any) -> Any:
+    """Turn a value into what `json` can write.
+
+    A dataclass becomes an object, with its `tag` as the first field, `type`, if it has one. Every
+    tuple becomes a list, and that includes named ones: `Position(3, 4, 0)` is `[3, 4, 0]`.
+    """
     if dataclasses.is_dataclass(value):
         tag = getattr(value, "tag", None)
         result = {"type": tag} if tag else {}
@@ -35,6 +40,7 @@ def encode(value: Any) -> Any:
 
 @cache
 def field_hints(cls: type) -> dict[str, Any]:
+    """Return the type of each stored field, leaving out class-level tags."""
     hints = typing.get_type_hints(cls)
     if dataclasses.is_dataclass(cls):
         return {field.name: hints[field.name] for field in dataclasses.fields(cls)}
@@ -42,15 +48,37 @@ def field_hints(cls: type) -> dict[str, Any]:
 
 
 def is_named_tuple(hint: Any) -> bool:
+    """Say whether a type is a `NamedTuple`. They have no common base class to ask for."""
     return getattr(hint, "_fields", None) is not None
 
 
 def decode(hint: Any, value: Any) -> Any:
+    """Turn what `json` read into a value of a type, or say what does not fit."""
     return _reader(hint)(value)
 
 
 @cache
 def _reader(hint: Any) -> Reader:
+    """Build a function that reads one type from JSON.
+
+    JSON does not know our types: a position is only a list with three numbers in it. But the type
+    hints of our classes say what belongs where, and Python lets a program look at them. So nobody
+    writes a reader by hand, and a new field in an event can be read right away.
+
+    Building goes from the outside in. For `tuple[Position, ...]`, `_list_reader` asks for a reader
+    for `Position`. That is a `_row_reader`, which asks for one for each of its fields, here three
+    times `int`. Each of them returns a function that remembers the smaller ones. Reading a list
+    like `[[3, 4, 0]]` then only calls those functions, and looks at no type hint any more.
+
+    - A name for another type, such as `Side`, is read like what it stands for.
+    - A union, such as `Move | Shoot` or `int | None`, goes to `_union_reader`.
+    - A dataclass is an object in JSON.
+    - `tuple[X, ...]` is a list of any length.
+    - A named tuple is a list with one item for each field.
+    - `int`, `str`, `bool` and `Literal[...]` are the value itself, and `read` below checks it.
+
+    `cache` keeps every reader, because a recording repeats the same few types on every line.
+    """
     if isinstance(hint, typing.TypeAliasType):
         return _reader(hint.__value__)
     origin = typing.get_origin(hint)
@@ -65,6 +93,7 @@ def _reader(hint: Any) -> Reader:
     choices = typing.get_args(hint) if origin is typing.Literal else ()
 
     def read(value: Any) -> Any:
+        # `isinstance` would take True for an int, because in Python a bool is one.
         if type(value) is hint or value in choices:
             return value
         raise _mismatch(hint, value)
@@ -101,6 +130,10 @@ def _row_reader(hint: Any) -> Reader:
 
 
 def _union_reader(choices: tuple[Any, ...]) -> Reader:
+    """Read one of several types.
+
+    The `type` in the JSON says which. Without tags, a union can only be one type or None.
+    """
     tagged = {choice.tag: _reader(choice) for choice in choices if hasattr(choice, "tag")}
     rest = [_reader(choice) for choice in choices if choice is not types.NoneType]
     optional = types.NoneType in choices
@@ -121,6 +154,11 @@ def _union_reader(choices: tuple[Any, ...]) -> Reader:
 
 
 def _dataclass_reader(cls: Any) -> Reader:
+    """Read an object that has exactly the fields of a dataclass.
+
+    It ignores the `type`. `_union_reader` has looked at that, and whoever asks for one dataclass
+    alone, as the preview of a grenade does, gets no check of it.
+    """
     readers = {name: _reader(hint) for name, hint in field_hints(cls).items()}
 
     def read(value: Any) -> Any:
@@ -135,6 +173,10 @@ def _dataclass_reader(cls: Any) -> Reader:
 
 
 def to_lines(events: Iterable[Event]) -> str:
+    """Write one event on each line. Both sim engines write the same bytes.
+
+    So there are no spaces, and letters outside of ASCII stay as they are.
+    """
 
     def line(event: Event) -> str:
         return json.dumps(encode(event), separators=(",", ":"), ensure_ascii=False) + "\n"
@@ -143,6 +185,7 @@ def to_lines(events: Iterable[Event]) -> str:
 
 
 def lines_of(text: str) -> list[str]:
+    # `splitlines` would also split at a few rare marks, such as U+2028, and a name can hold those.
     return text.removesuffix("\n").split("\n") if text else []
 
 
@@ -159,6 +202,10 @@ def from_lines(text: str) -> list[Event]:
 
 
 def _check_format(value: Any) -> None:
+    """Name another format before anything else, because its other fields can differ too.
+
+    Only the first event has a format. All others pass.
+    """
     fields = cast("dict[str, Any]", value) if isinstance(value, dict) else {}
     found = fields.get("format", FORMAT)
     if found != FORMAT:
