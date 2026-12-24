@@ -96,53 +96,70 @@ impl Referee<'_> {
 
     /// Return what the team `me` learns from an event, or `None` if it learns nothing.
     ///
-    /// There are four answers, in this order: nothing, because the event is the business of another
-    /// team; nothing, because it happened to somebody out of view; another event with less in it;
-    /// or the same event, in which 0 can stand for a unit that the team does not see.
     /// The rules for this are in `docs/rules.md#what-a-team-knows`.
     ///
-    /// Whoever adds an event has to decide here who may learn of it. Without a line in here,
-    /// everybody learns all of it.
+    /// This names every kind of event, and MUST NOT get a `_` for the others. So whoever adds a kind
+    /// cannot compile it before they have decided here what each team learns of it.
     fn as_known_to(&self, me: TeamId, event: &Event) -> Option<Event> {
-        if let Event::OrderGiven { team, .. }
-        | Event::SightChanged { team, .. }
-        | Event::UnitSpotted { team, .. }
-        | Event::UnitLost { team, .. }
-        | Event::UnitRevealed { team, .. } = event
-            && *team != me
-        {
-            return None;
-        }
-        if let Event::UnitMoved { unit, .. }
-        | Event::UnitDamaged { unit, .. }
-        | Event::UnitKilled { unit, .. }
-        | Event::OverwatchSet { unit }
-        | Event::Reloaded { unit } = event
-            && !self.knows(me, *unit)
-        {
-            return None;
-        }
-        if let Event::BattleStarted(setup) = event {
-            return Some(briefing(me, setup));
-        }
-        if let Event::UnitSpotted { team, unit } = event {
-            return self
-                .battle
-                .unit(*unit)
-                .map(|enemy| self.sighting(*team, enemy));
-        }
         let mut learned = event.clone();
-        if let Event::UnitRevealed { unit, .. }
-        | Event::ShotFired { unit, .. }
-        | Event::GrenadeExploded { unit, .. }
-        | Event::DoorUsed { unit, .. }
-        | Event::DoorBlocked { unit, .. }
-        | Event::UnitKilled { by: unit, .. } = &mut learned
-            && !self.knows(me, *unit)
-        {
+        let is_told = match &mut learned {
+            // Everybody learns all of it.
+            Event::TurnStarted { .. }
+            | Event::ObstacleDamaged { .. }
+            | Event::BuildingWeakened { .. }
+            | Event::BuildingCollapsed { .. }
+            | Event::BattleEnded { .. } => true,
+
+            // This is the business of one team.
+            Event::OrderGiven { team, .. }
+            | Event::SightChanged { team, .. }
+            | Event::UnitLost { team, .. } => *team == me,
+            Event::UnitRevealed { team, unit, .. } => {
+                *unit = UNKNOWN_UNIT;
+                *team == me
+            }
+
+            // Only whoever sees the unit notices.
+            Event::UnitMoved { unit, .. }
+            | Event::UnitDamaged { unit, .. }
+            | Event::OverwatchSet { unit }
+            | Event::Reloaded { unit } => self.knows(me, *unit),
+            Event::UnitKilled { unit, by } => {
+                self.hide(me, by);
+                self.knows(me, *unit)
+            }
+
+            // Everybody notices, and only whoever sees the unit learns who did it.
+            Event::ShotFired { unit, .. }
+            | Event::GrenadeExploded { unit, .. }
+            | Event::DoorUsed { unit, .. }
+            | Event::DoorBlocked { unit, .. } => {
+                self.hide(me, unit);
+                true
+            }
+
+            // A team learns something else in the place of these two.
+            Event::BattleStarted(setup) => return Some(briefing(me, setup)),
+            Event::UnitSpotted { team, unit } => {
+                let enemy = self.battle.unit(*unit).filter(|_| *team == me)?;
+                return Some(self.sighting(me, enemy));
+            }
+            #[expect(
+                clippy::unreachable,
+                reason = "Only this function makes these two, and nothing records what it returns"
+            )]
+            Event::TeamBriefed(_) | Event::EnemySighted { .. } => {
+                unreachable!("Something was recorded that only a team is told.")
+            }
+        };
+        is_told.then_some(learned)
+    }
+
+    /// Put [`UNKNOWN_UNIT`] in the place of somebody whom a team does not see.
+    fn hide(&self, team: TeamId, unit: &mut u32) {
+        if !self.knows(team, *unit) {
             *unit = UNKNOWN_UNIT;
         }
-        Some(learned)
     }
 
     /// Say whether a team can tell who somebody is: one of its own, alive or dead, or an enemy in
