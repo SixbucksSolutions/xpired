@@ -44,7 +44,7 @@ SPECIAL = (
     # A mistake with large numbers would get these wrong.
     *(2**32 - 1, 2**32, 2**64, 2**128, 2**255, MAX_SEED - 1, MAX_SEED),
     # The way to the enemy was too long in its first layout. That happens once in 10,000 seeds.
-    5754,
+    9583,
 )
 REFUSED = (-1, MAX_SEED + 1, 2**512)
 

@@ -133,7 +133,8 @@ def test_remembered_sight_is_right_after_walls_are_destroyed(
             assert worn.sight.sight_line(corner, tile) == fresh.sight.sight_line(corner, tile)
 
 
-@pytest.mark.parametrize("seed", range(4))
+# These maps have buildings, stairs and slopes.
+@pytest.mark.parametrize("seed", [1, 3, 5, 13])
 def test_everything_in_view_has_a_line_of_sight(seed: int) -> None:
     # What a unit sees and who can shoot whom are worked out in two different ways.
     battle_map = BattleMap(generate(seed).map)
@@ -426,7 +427,8 @@ def test_fast_way_agrees_with_the_witness(data: MapData, choices: st.DataObject)
             battle_map.damage(obstacle, 1)
 
 
-@pytest.mark.parametrize("seed", range(4))
+# These maps have buildings, stairs and slopes.
+@pytest.mark.parametrize("seed", [1, 3, 5, 13])
 def test_whole_maps_agree_with_the_witness(seed: int) -> None:
     flat = generate(seed).map
     for data in (flat, with_hills(flat), with_floors(flat), with_hills(with_floors(flat))):
@@ -443,12 +445,12 @@ def test_whole_maps_agree_with_the_witness(seed: int) -> None:
 
 def test_a_line_between_two_slopes_on_a_whole_map_agrees_with_the_witness() -> None:
     # On these hills, a line from here gets to a corner between two slopes at exactly their height.
-    battle_map = BattleMap(with_hills(generate(49).map, 49))
-    tile = ground(9, 7)
+    battle_map = BattleMap(with_hills(generate(1).map, 1))
+    tile = ground(10, 8)
     near = {at for at in battle_map.tiles if distance_squared(tile, at) <= 121}
     sees = {at for at in near if slow_sight.sees(battle_map, tile, at)}
     assert battle_map.sight.visible_from(tile, 11) == sees
-    assert ground(0, 13) not in sees
+    assert ground(1, 3) not in sees
 
 
 @pytest.mark.parametrize("apart", [0, 1, 2])
