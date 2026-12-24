@@ -1,17 +1,19 @@
 //! Nobody who plays is told the seed of their battle.
 
 use std::error::Error;
+use std::fs;
 
 use serde::Serialize;
+use serde_json::Value;
 use uuid::Uuid;
 use xpired_engine::events::{Order, TeamId};
 use xpired_engine::seeded_random::SeededRandom;
-use xpired_mediator::players::person_against_bot;
-use xpired_mediator::problem::Problem;
+use xpired_mediator::players::{Players, only_bots, person_against_bot};
+use xpired_mediator::problem::{Problem, ProblemKind};
 
 use crate::Tested;
 use crate::folder::Folder;
-use crate::helpers::{SOLDIERS, mediator, play_on, read_save};
+use crate::helpers::{SOLDIERS, events_of, kind_of, mediator, play_on, read_save};
 
 /// Its digits cannot be in an answer by accident.
 const SEED: u32 = 3_141_592_653;
@@ -49,6 +51,7 @@ fn nobody_who_plays_is_told_the_seed() -> Result<(), Box<dyn Error>> {
     let opened = mediator.start(SEED, person_against_bot())?;
     told.add(&opened)?;
     let id = opened.battle_id;
+    told.add(&mediator.start_again(id, person_against_bot())?)?;
     // The save has it, so it would be found if an answer had it too.
     assert!(shows_the_seed(&read_save(&folder, id)));
 
@@ -78,6 +81,74 @@ fn nobody_who_plays_is_told_the_seed() -> Result<(), Box<dyn Error>> {
     told.add_problem(mediator.update(id, TeamId::Aliens, 0))?;
     told.add_problem(mediator.load(id, person_against_bot(), Some(10_000)))?;
     told.add_problem(mediator.load(Uuid::new_v4(), person_against_bot(), None))?;
+    told.add_problem(mediator.start_again(Uuid::new_v4(), person_against_bot()))?;
+    told.add_problem(mediator.start_again(id, Players::new()))?;
     assert!(!shows_the_seed(&told.0));
+    Ok(())
+}
+
+/// Read the line of a save that holds how the battle started.
+fn setup_in(save: &str) -> Result<Value, serde_json::Error> {
+    serde_json::from_str(save.lines().nth(2).unwrap_or_default())
+}
+
+#[test]
+fn a_battle_with_a_random_seed_does_not_tell_it() -> Tested {
+    let folder = Folder::new();
+    let mut mediator = mediator(&folder);
+    let mut seeds = Vec::new();
+    for _ in 0..2 {
+        let id = mediator.start_random(person_against_bot())?.battle_id;
+        let update = serde_json::to_string(&mediator.update(id, SOLDIERS, 0)?)?;
+        assert!(!update.contains("\"seed\""));
+        let setup = setup_in(&read_save(&folder, id))?;
+        seeds.push(setup["battle_setup"]["seed"].as_u64().ok_or("No seed")?);
+    }
+    assert_ne!(seeds[0], seeds[1]);
+    Ok(())
+}
+
+#[test]
+fn a_battle_can_be_started_again_from_its_save() -> Tested {
+    let folder = Folder::new();
+    let mut first = mediator(&folder);
+    let id = first.start(SEED, person_against_bot())?.battle_id;
+    let played = play_on(&mut first, &mut SeededRandom::new(5), id, 300)?;
+    assert!(played.last().is_some_and(|update| update.is_over));
+    let read = |name| fs::read(folder.file(id, name));
+    let (save, log) = (read("save.jsonl")?, read("log.jsonl")?);
+
+    // The save is enough, and nobody has to open it before.
+    let mut second = mediator(&folder);
+    let again = second.start_again(id, person_against_bot())?;
+    assert_ne!(again.battle_id, id);
+    assert!(!again.is_over);
+    let started = setup_in(&read_save(&folder, again.battle_id))?;
+    assert_eq!(started, setup_in(&read_save(&folder, id))?);
+    let replayed = play_on(&mut second, &mut SeededRandom::new(5), again.battle_id, 300)?;
+    assert_eq!(events_of(&replayed), events_of(&played));
+    second.check(again.battle_id)?;
+    assert_eq!((read("save.jsonl")?, read("log.jsonl")?), (save, log));
+
+    // Others can play it this time.
+    assert!(second.start_again(id, only_bots())?.is_over);
+    assert_eq!(second.saves()?.len(), 3);
+    Ok(())
+}
+
+#[test]
+fn a_save_that_cannot_be_loaded_cannot_be_started_again() -> Tested {
+    let folder = Folder::new();
+    let mut mediator = mediator(&folder);
+    let id = mediator.start(1, person_against_bot())?.battle_id;
+    fs::write(folder.file(id, "save.jsonl"), "Nonsense")?;
+    for (id, kind) in [
+        (id, ProblemKind::File),
+        (Uuid::new_v4(), ProblemKind::Missing),
+    ] {
+        let again = mediator.start_again(id, person_against_bot());
+        assert_eq!(kind_of(again), Some(kind));
+    }
+    assert_eq!(mediator.saves()?.len(), 1);
     Ok(())
 }

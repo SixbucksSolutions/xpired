@@ -112,6 +112,30 @@ impl SimMediator {
         }
     }
 
+    /// Start a battle with a random seed, and play until a person has to decide.
+    ///
+    /// Nobody is told the seed, because whoever knows it knows everything that will happen.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when a team has no player, or when there is a mistake in the game.
+    pub fn start_random(&mut self, players: Players) -> Result<Opened, Problem> {
+        let seed = getrandom::u32().map_err(start_failed)?;
+        self.start(seed, players)
+    }
+
+    /// Start the battle of a save again from its beginning, as a new battle with an ID of its own.
+    ///
+    /// The save stays as it is.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the save cannot be loaded, or when a team has no player.
+    pub fn start_again(&mut self, id: Uuid, players: Players) -> Result<Opened, Problem> {
+        let start = self.replay_save(id, Some(0))?;
+        self.begin(start, players)
+    }
+
     /// Start the battle for a seed, and play until a person has to decide.
     ///
     /// # Errors
@@ -176,12 +200,7 @@ impl SimMediator {
         players: Players,
         orders: Option<usize>,
     ) -> Result<Opened, Problem> {
-        let loaded = self.read(id).and_then(|bytes| {
-            let save = check_file(&bytes)?;
-            check_id(id, &save.label)?;
-            replay(&save, orders)
-        });
-        let loaded = loaded.inspect_err(|problem| self.log_failure(id, problem))?;
+        let loaded = self.replay_save(id, orders)?;
         check_players(&loaded.0, &players)?;
         let has_person = players.values().any(|&player| player == Player::Person);
         let mut open = OpenBattle::new(id, self.folder_of(id), players, loaded, &self.build);
@@ -366,6 +385,16 @@ impl SimMediator {
 
     fn read(&self, id: Uuid) -> Result<Vec<u8>, Problem> {
         fs::read(self.folder_of(id).join(SAVE)).map_err(|error| cannot_read(&error))
+    }
+
+    /// Return the battle of a save as it was after some of its orders, or after all of them.
+    fn replay_save(&self, id: Uuid, orders: Option<usize>) -> Result<(Battle, Progress), Problem> {
+        let loaded = self.read(id).and_then(|bytes| {
+            let save = check_file(&bytes)?;
+            check_id(id, &save.label)?;
+            replay(&save, orders)
+        });
+        loaded.inspect_err(|problem| self.log_failure(id, problem))
     }
 
     fn log_failure(&self, id: Uuid, problem: &Problem) {
