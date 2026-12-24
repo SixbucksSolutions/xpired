@@ -17,19 +17,40 @@ It stays, and it checks the one in Rust. Both play the same battles, and every b
   the same numbers.
 - A change to the rules MUST reach both in the same commit.
 - `check.py` MUST compare the two, and MUST fail when they disagree.
-- A difference MUST be fixed or explained before a push. Neither is right by default:
-  [the written rules](../rules.md) decide, and the wrong one is fixed.
+- A difference MUST be fixed before a push. An explanation is not enough.
 - The sim engine in Rust MAY add things that do not change an event, such as other ways to store or search the
   map.
 
-How they are compared:
+### When they disagree
+
+Neither sim engine is right by default. A disagreement is proof that something is wrong, and a default would
+hide what.
+
+1. Save the smallest case that shows it, with the orders and both results. It becomes a test.
+2. Ask [the written rules](../rules.md), and not the code:
+
+| The rules | Then |
+| --- | --- |
+| Are clear | Whichever sim engine is wrong MUST be fixed. That can be both. |
+| Say nothing, or can be read in two ways | The mistake is in the rules. Somebody MUST decide and write it down before any code changes. |
+| Are clear, but make a bad game | Terry changes the rule, and then both sim engines follow. |
+
+Where the rules are silent, Terry decides whatever a player could notice. The architect decides the rest, such as
+which of two equally good tiles a bot takes. Maps and bots are no exception.
+
+From version 1.0 on, a fix is for new battles only. A battle that started before it keeps the rules it started
+with, the mistake included ([ADR0006](0006-old-saves-keep-working.md)). So nobody has to fear deciding.
+
+It MUST NOT matter which of the two is easier to change. Once people play with Rust, that will always be Python,
+because no save depends on it.
+
+### How they are compared
 
 - Battles between bots are not enough, because bots seldom do what is rare. The comparison MUST also use random
   legal orders, orders that are not allowed, and maps made for rare things.
 - It MUST count what came up, and fail when something that matters did not. That once showed that no door had
   ever been closed.
 - A test SHOULD be able to say what the dice roll, and MUST then fail when some of those rolls are left over.
-- When the two disagree, the orders and both results SHOULD be saved as a small file that can become a test.
 
 `compare_engines.py`, `compare_fights.py` and `compare_maps.py` in [`tests`](../../tests) do this.
 
@@ -42,7 +63,11 @@ sight could slip through the ground where two slopes meet.
 This works because a battle has one seed, uses only whole numbers and records everything that happens. Python
 also stays the quickest place to try out a new rule.
 
-The price is that every rule is written twice.
+That both agree is no proof that they are right. [One mistake about sight](../rules.md#where-both-sim-engines-are-wrong)
+is in both, and only a third program, `tests/slow_sight.py`, shows it.
+
+The price is that every rule is written twice, and that a hole in the rules can hold up a push until somebody
+decides.
 
 | Option | Why not |
 | --- | --- |

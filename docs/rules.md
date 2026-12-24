@@ -2,9 +2,9 @@
 
 > The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in [BCP 14](https://www.rfc-editor.org/bcp/bcp14) [[RFC2119](https://www.rfc-editor.org/info/rfc2119/)] [[RFC8174](https://www.rfc-editor.org/info/rfc8174/)] when, and only when, they appear in all capitals, as shown here.
 
-Xpired has two sim engines, one in Python and one in Rust. When they disagree, this document decides
-which one is wrong ([ADR0003](adr/0003-python-engine-as-witness.md)). Both MUST follow every rule here, and
-a change to a rule MUST change this document too.
+Xpired has two sim engines, one in Python and one in Rust. When they disagree, this document decides which one
+is wrong, and [ADR0003](adr/0003-python-engine-as-witness.md) says what to do then. Both MUST follow every
+rule here, and a change to a rule MUST change this document too.
 
 It says what the numbers do not. The numbers of a battle are described in
 [`rules.py`](../src/xpired/rules.py), those of weapons and grenades in
@@ -248,6 +248,20 @@ Both sim engines MUST report the same events in the same order.
   then who was hit from above.
 - Glass breaks in the order in which it is reached, and then by ID. Each pane reports the health of the
   strongest one as its damage.
+
+## Maps
+
+The map generator throws a map away and makes another one from the same dice, unless all of this is true:
+
+- Every soldier starts at least 13 tiles from every alien, so that nobody sees an enemy before the first move.
+- Every tile that people can stand on can be reached.
+- The cheapest way from the middle of one squad to the middle of the other costs at most twice as much as a
+  straight walk over open ground.
+- From every tile of that way, a tile with cover on some side is at most 6 movement points away.
+
+How it lays out land and buildings is no rule, and it can change at any time. Both sim engines still have to
+make the same map, so they roll the dice for the same questions in the same order. The comments in
+[`terrain.rs`](../engine/src/terrain.rs) and [`terrain.py`](../src/xpired/terrain.py) describe it.
 
 ## Bots
 
