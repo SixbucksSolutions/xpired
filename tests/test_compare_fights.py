@@ -36,7 +36,7 @@ def played_by_bots() -> Fight:
         # The question that has to show a mistake, and the file, the right code and the wrong one.
         # Each mistake shows only in the answers to one question, apart from the last one.
         #
-        # - A side is told who fired, although it did not see that.
+        # - A side is told who fired or threw a grenade, although it did not see that.
         # - Somebody without actions is offered to reload.
         # - The preview of a grenade names only whoever is right where it lands.
         # - Every tile that a side saw before counts as seen at the start.

@@ -146,7 +146,7 @@ def _doors() -> Iterator[RareFight]:
         _setup(double, soldier(WEST, hp=9), alien(EAST, hp=9)),
         [Move(1, (EAST,)), EndTurn(), UseDoor(9, 98), UseDoor(9, DOOR)],
     )
-    # Two of these doors swing into the tile of whoever uses them, which never stops anybody.
+    # Door 3 swings into the tile of whoever uses it, which never stops anybody.
     corner = field(
         replace(door(7, Edge(5, 5, 0, WEST_EDGE)), swings_into=ground(4, 5)),
         door(3, Edge(5, 5, 0, NORTH_EDGE)),
@@ -346,7 +346,7 @@ def _glass() -> Iterator[RareFight]:
     # then south, and `third` and `fourth` on the other one.
     first, second = Edge(5, 4, 0, WEST_EDGE), Edge(5, 5, 0, NORTH_EDGE)
     third, fourth = Edge(4, 5, 0, NORTH_EDGE), Edge(5, 5, 0, WEST_EDGE)
-    # A grenade cannot fly in an arc below a ceiling. So it takes the same line as the shot.
+    # No arc gets through a ceiling. So the grenade has to take the same line as the shot.
     ceiling = tuple(Position(x, y, 1) for x in range(12) for y in range(12))
     layouts: dict[str, tuple[ObstacleData, ...]] = {
         "one way": (pane(1, first),),
@@ -544,8 +544,8 @@ def _turns() -> Iterator[RareFight]:
 def _bots_at_doors() -> Iterator[RareFight]:
     """Bring bots to doors that somebody unseen holds. They are asked before every order."""
     near, far = soldier(WEST, hp=9), soldier(ground(1, 5), 3, hp=9)
-    # Trying the door tells both sides who is behind it. After two ends of a turn, it is the same
-    # turn again for the soldiers, with new actions.
+    # Trying the door tells both sides who is behind it. After two ends of a turn, the
+    # soldiers have their turn again, with new actions.
     find_out = [UseDoor(1, DOOR), EndTurn(), EndTurn()]
     yield "bots at a held door", _setup(divided(), near, alien(EAST, hp=9)), find_out
     yield (

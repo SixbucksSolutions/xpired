@@ -457,8 +457,8 @@ class CountingBattle(Battle):
                 kinds = {grid.obstacles[each].kind for each in (barrier.owners if barrier else ())}
                 count("A step went over an obstacle", bool(kinds - {"rubble"}))
                 count("A step went over rubble", "rubble" in kinds)
-                # `steps` says how much higher the tile to the east or south of an edge is. On the way
-                # north or west, `dx + dy` is -1, which turns that around.
+                # `steps` says how much higher the tile to the east or south of an edge is. On the
+                # way north or west, `dx + dy` is -1, which turns that around.
                 step = grid.steps.get(edge, 0) * (dx + dy)
                 count("A step went up a ledge", step > 0)
                 count("A step went down a ledge", step < 0)
