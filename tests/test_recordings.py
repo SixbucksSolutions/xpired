@@ -17,7 +17,7 @@ from xpired.map_data import MapData
 
 
 @pytest.mark.parametrize(
-    "file", [*RECORDINGS.glob("*.jsonl"), FOR_THE_VIEWER], ids=lambda x: x.stem
+    "file", [*sorted(RECORDINGS.glob("*.jsonl")), FOR_THE_VIEWER], ids=lambda x: x.stem
 )
 def test_saved_battles_go_as_they_do_in_rust(file: Path) -> None:
     """Fail when a rule changes and `FORMAT` does not.

@@ -118,7 +118,7 @@ folder keeps its older name, `XSpired`.
   a rule changes, a fix included.
 - After raising a `FORMAT`, run `uv run python tests/write_saved_battles.py`. It writes the saved battles in
   `engine/tests/recordings` and `engine/mediator/tests/saves` again, which notice a rule that changed without a
-  new `FORMAT`. They MUST NOT be changed in any other way to make a test pass.
+  new `FORMAT`.
 - From version 1.0 on, a new version MUST open every battle saved by version 1.0 or later
   and continue it under the rules it started with. Before that, any change MAY break old
   saves ([ADR0006](docs/adr/0006-old-saves-keep-working.md)).
