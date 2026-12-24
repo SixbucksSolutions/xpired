@@ -61,7 +61,6 @@ def test_the_viewer_shows_what_is_true() -> None:
 
 
 def _battles() -> Iterator[tuple[Battle, Iterator[Order]]]:
-    """List the battles written by hand and some random ones, with the orders to give in each."""
     for _, setup, orders in rare_fights():
         battle = Battle(setup)
         yield battle, (order for order in orders if not isinstance(order, Refused))
@@ -80,7 +79,7 @@ def _random_orders(battle: Battle, dice: Dice) -> Iterator[Order]:
 
 
 def _view(battle: Battle, side: Side) -> dict[str, object]:
-    """Return what the viewer should show to a side. Dictionaries with numbers have text as keys."""
+    """Dictionaries with numbers have text as keys."""
     grid, spotted, in_view = battle.map, battle.spotted[side], battle.sight[side]
     unclear = _unclear(battle, side)
     seen = [unit for unit in battle.units.values() if unit.alive]

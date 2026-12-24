@@ -61,8 +61,6 @@ MAPS_IN_STRIP = 10
 
 
 class Judge:
-    """Puts the same questions about one map to both sim engines."""
-
     def __init__(self, rust: RustEngine, name: str, data: MapData, rules: Rules = RULES) -> None:
         self.name = name
         self.map = BattleMap(data, rules)
@@ -112,7 +110,6 @@ class Judge:
         COVERED["A building left rubble"] += bool(rubble)
 
     def ask_everything(self, dice: Dice, every: int = 1, radius: int = SIGHT) -> None:
-        """Ask about each tile somebody can stand on, or only about some of them."""
         paths, sight = self.map.paths, self.map.sight
         self._count_floors()
         everywhere = sorted(self.map.tiles)
@@ -144,7 +141,6 @@ class Judge:
             self._count_leaning(pair, next(iter(found), None))
 
     def judge_sight(self, starts: list[Position], radius: int) -> None:
-        """Compare everything about sight from some tiles with the written rules."""
         sight, witness = self.map.sight, Witness(self.map)
         for start in starts:
             near = [at for at in sorted(self.map.tiles) if _is_near(start, at, radius)]
@@ -311,7 +307,7 @@ def compare_seed(rust: RustEngine, seed: int, every: int) -> None:
 
 
 def compare_dice(rust: RustEngine) -> None:
-    """Compare the dice of many seeds. The widest roll shows every bit of a number."""
+    # The widest roll shows every bit of a number.
     widest = (-(2**31), 2**31 - 1)
     limits = [widest] * 20 + [(low, low + 37 * low * low) for low in range(-20, 20)]
     purposes: tuple[Purpose, ...] = ("map", "battle")
@@ -365,7 +361,6 @@ def with_terraces(data: MapData) -> MapData:
 
 
 def _compare_battle(judge: Judge, dice: Dice, every: int) -> None:
-    """Ask about a map, and again each time after something happened to it."""
     name, grid = judge.name, judge.map
     _ask_and_judge(judge, dice, every)
     doors = [each.id for each in grid.obstacles.values() if each.starts_open is not None]
@@ -395,7 +390,6 @@ def _ask_and_judge(judge: Judge, dice: Dice, every: int) -> None:
 
 
 def compare_rough_maps(rust: RustEngine, count: int) -> None:
-    """Compare small random maps, and make a map that fails as simple as possible."""
 
     @settings(
         max_examples=count,
@@ -473,7 +467,6 @@ def strip(seed: int = 1, count: int = MAPS_IN_STRIP) -> MapData:
 
 
 def _moved(data: MapData, dx: int, dy: int, first_id: int, first_link: int) -> MapData:
-    """Move a map, and count its obstacles and links from other numbers."""
 
     def move[T: (Position, Edge, Tile)](at: T) -> T:
         return at._replace(x=at.x + dx, y=at.y + dy)
@@ -513,7 +506,6 @@ def compare_strip(rust: RustEngine) -> None:
 
 
 def measure_speed() -> None:
-    """Print how long both sim engines take on a map, on a taller one and on one as long as ten."""
     one = generate(1).map
     _measure_map("One map", one)
     _measure_map("Hills and floors", with_hills(with_floors(one)))

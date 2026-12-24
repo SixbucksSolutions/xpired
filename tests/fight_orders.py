@@ -62,7 +62,6 @@ def random_reason(dice: Dice) -> str:
 
 
 def random_order(dice: Dice, battle: Battle, choices: Sequence[UnitChoices]) -> Order:
-    """Choose something that is allowed and likely to lead to a fight."""
     ready = [each for each in choices if each.actions and _kinds(each)]
     if not ready or chance(dice, 4):
         return EndTurn()

@@ -173,7 +173,6 @@ class Witness:
         return max((surface(tile, point) for tile, point in sides if tile), default=None)
 
     def _solids_on(self, edge: Edge) -> Iterator[_Solid]:
-        """List what stands on an edge of one level."""
         higher = self._surface_at(edge)
         for obstacle in self._on.get(edge, ()):
             foot = self._beside_a_hole(edge) if higher is None else higher
@@ -219,14 +218,12 @@ class Witness:
         return ground
 
     def _solids_above(self, edge: Edge) -> list[_Solid]:
-        """List what stands on an edge, on all levels."""
         if edge not in self._solids:
             levels = (edge._replace(level=level) for level in self._levels)
             self._solids[edge] = [solid for each in levels for solid in self._solids_on(each)]
         return self._solids[edge]
 
     def _blocks(self, edge: Edge, height: Fraction) -> bool:
-        """Say whether the ground or an obstacle blocks a line that crosses an edge."""
         if edge not in self._ground:
             self._ground[edge] = self._ground_at(edge)
         ground = self._ground[edge]

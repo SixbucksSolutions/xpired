@@ -104,7 +104,6 @@ def field(
 
 
 def with_tiles(data: MapData, change: Callable[[Tile], Tile]) -> MapData:
-    """Change every tile of a map."""
     return replace(data, tiles=tuple(map(change, data.tiles)))
 
 

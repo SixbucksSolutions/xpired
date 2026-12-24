@@ -74,7 +74,7 @@ def _read(name: str) -> str:
 
 
 def _broken_links(documents: dict[str, str], files: set[str]) -> Iterator[str]:
-    """List the links that lead nowhere, each with its document. Nothing on the web is visited."""
+    """Nothing on the web is visited."""
     folders = {str(folder) for name in files for folder in PurePosixPath(name).parents}
     headings = {name: _headings(text) for name, text in documents.items()}
     for name, text in documents.items():

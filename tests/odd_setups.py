@@ -101,7 +101,6 @@ def _good() -> BattleStarted:
 
 
 def bad_setups() -> Iterator[tuple[str, BattleStarted]]:
-    """List setups that no sim engine may accept, each with what is wrong with it."""
     good = _good()
     soldier, alien = good.units
     yield "an older format", replace(good, format=FORMAT - 1)
@@ -133,7 +132,6 @@ def bad_setups() -> Iterator[tuple[str, BattleStarted]]:
 
 
 def _flooded(data: MapData, only: Position) -> MapData:
-    """Put everything below water, except for one tile."""
 
     def flood(tile: Tile) -> Tile:
         dry = tile.level or tile.position == only

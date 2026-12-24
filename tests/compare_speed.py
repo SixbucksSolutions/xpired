@@ -96,8 +96,6 @@ COLUMNS = {
 
 
 class Pair:
-    """Both sim engines, which get the same questions one after the other."""
-
     def __init__(self, engines: Engines) -> None:
         self.times: Times = defaultdict(lambda: defaultdict(list))
         self._programs = {engine: start() for engine, start in engines.items()}
@@ -135,7 +133,6 @@ class Pair:
         return right
 
     def measure(self, start: BattleStarted | int) -> str:
-        """Measure everything about one battle, from its setup or its seed, and return it."""
         is_seed = isinstance(start, int)
         setup = self.ask("map", seed=str(start)) if is_seed else codec.to_lines([start])
         recording = self.ask("play", recording=setup)
@@ -172,9 +169,6 @@ def join(parts: Iterable[Times]) -> Times:
             for engine, times in engines.items():
                 joined[work][engine] += times
     return joined
-
-
-# What is measured
 
 
 def measure_seeds(engines: Engines, seeds: Iterable[int]) -> Times:
@@ -256,7 +250,6 @@ def more_maps(count: int) -> BattleStarted:
 
 
 def more_units(setup: BattleStarted, times: int) -> BattleStarted:
-    """Put copies of everybody on the nearest free tiles of the ground."""
     grid = BattleMap(setup.map, setup.rules)
     free = {tile for tile in grid.tiles if tile.level == 0 and grid.standable(tile)}
     free -= {each.position for each in setup.units}
@@ -269,11 +262,7 @@ def more_units(setup: BattleStarted, times: int) -> BattleStarted:
     return replace(setup, units=tuple(units))
 
 
-# What is printed
-
-
 def about(seeds: int, processes: int) -> dict[str, str]:
-    """Describe what was measured and where, so that a result explains itself."""
     cargo = tomllib.loads((ENGINE / "Cargo.toml").read_text(encoding="utf-8"))
     return {
         "Python engine": f"{version('xpired')} on Python {platform.python_version()}",
@@ -309,7 +298,6 @@ def number(value: float) -> str:
 
 
 def ratio(engines: Mapping[str, list[float]]) -> str:
-    """Return how many times as much Python needs."""
     python, rust = map(mean, engines.values())
     return f"{python / rust:.1f}"
 
@@ -344,7 +332,6 @@ def print_cases(title: str, cases: Mapping[str, Times]) -> None:
 
 
 def print_comparison(before: Path, after: Path) -> None:
-    """Print the averages of two saved runs next to each other."""
     old, new = (json.loads(path.read_text(encoding="utf-8")) for path in (before, after))
     for name in new["about"]:
         say(f"{name}: {old['about'][name]}")

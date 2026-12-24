@@ -35,7 +35,6 @@ class Clock:
 
 
 def answer(question: dict[str, Any]) -> dict[str, object]:
-    """Do what is asked, and return how long it took and the recording that came out."""
     clock = Clock()
     match question["ask"]:
         case "map":

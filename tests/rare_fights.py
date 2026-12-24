@@ -67,8 +67,6 @@ from xpired.weapons import AUTOCANNON, FRAG, SNIPER_RIFLE
 
 
 class Refused(NamedTuple):
-    """An order in a script that is not allowed."""
-
     order: Order
 
 
@@ -92,7 +90,6 @@ def _setup(
 
 
 def rare_fights() -> Iterator[RareFight]:
-    """List battles, each with a name and the orders it starts with."""
     yield from _doors()
     yield from _collapses()
     yield from _landings()
@@ -268,7 +265,6 @@ def _landings() -> Iterator[RareFight]:
 
 
 def _cover() -> Iterator[RareFight]:
-    """Let shots stop in every kind of cover, by chance and because a weapon tears it down."""
     beside = Edge(6, 5, 0, WEST_EDGE)
     kinds = {
         "a crate": crate(1, 5, 5, LOW, hp=9),

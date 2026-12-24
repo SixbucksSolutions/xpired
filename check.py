@@ -21,7 +21,6 @@ ROOT = Path(__file__).resolve().parent
 ENGINE = ROOT / "engine"
 VIEWER = ROOT / "viewer"
 
-# How many checks run at the same time.
 AT_ONCE = 8
 
 
@@ -85,7 +84,6 @@ def environment() -> dict[str, str]:
 
 
 def run(folder: Path, command: str) -> tuple[bool, str]:
-    """Run a command, and return whether it worked and everything it printed."""
     program, *arguments = shlex.split(command)
     # Windows starts npm, which is a script there, only by its full name.
     found = shutil.which(program)
@@ -106,7 +104,6 @@ def run(folder: Path, command: str) -> tuple[bool, str]:
 
 
 def set_up() -> None:
-    """Install what the checks need."""
     steps = [(ROOT, "uv sync --quiet")]
     if not (VIEWER / "node_modules").exists():
         steps.append((VIEWER, "npm ci"))
@@ -123,7 +120,6 @@ def say(text: str) -> None:
 
 
 def passes(check: Check) -> bool:
-    """Run a check and print its result, with everything it had to say if it failed."""
     passed, output = run(check.folder, check.command)
     # One call, so that two checks that end together do not mix their lines.
     say(f"{check.name}: {'Passed' if passed else f'Failed\n{output}'}")

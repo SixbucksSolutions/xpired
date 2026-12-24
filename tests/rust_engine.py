@@ -23,8 +23,6 @@ STOPPED = '"The program stopped without an answer."'
 
 
 class Program:
-    """A program that answers each line of JSON with another."""
-
     def __init__(
         self,
         command: Sequence[str | Path],
@@ -83,7 +81,6 @@ class Program:
         return next(int(row.split()[1]) for row in status.splitlines() if row.startswith("VmHWM"))
 
     def stop(self) -> None:
-        """Let the program end, wait for it and clean up."""
         self._process.communicate()
         if self._folder:
             shutil.rmtree(self._folder)
@@ -93,7 +90,6 @@ class RustEngine(Program):
     """The Rust program, built from the code as it is now."""
 
     def __init__(self, program: str = "answers") -> None:
-        """Build and start one of the programs in engine/src/bin."""
         build = ["cargo", "build", "--quiet", "--release", "--locked"]
         subprocess.run(build, cwd=ENGINE, check=True)  # noqa: S603  Nothing here comes from outside
         name = f"{program}.exe" if sys.platform == "win32" else program
@@ -131,7 +127,6 @@ def save(name: str, questions: Sequence[object], python: object, rust: object) -
 
 
 def verdict(failed: int) -> str:
-    """Return the last line of a comparison. If the sim engines disagree, it says what to do."""
     if not failed:
         return "The engines agree."
     return (

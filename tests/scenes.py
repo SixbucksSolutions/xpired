@@ -9,8 +9,6 @@ from xpired.events import UnitSetup
 from xpired.map_data import HIGH, WEST_EDGE, Edge, MapData, Position
 from xpired.places.place import Place, draw
 
-# A village of huts
-
 WIDTH = 17
 HEIGHT = 14
 # A grenade at this tile breaks 8 of the 13 supports of a hut in row 4, and it needs 7 of them.
@@ -64,7 +62,6 @@ def alien(
 
 THROWER = soldier(ground(2, 4))
 
-# A high wall with one door in it
 
 DOOR = 99
 # The tiles on both sides of the door.
@@ -73,15 +70,11 @@ FAR_EAST = ground(9, 5)
 
 
 def divided(swings_into: Position = EAST) -> MapData:
-    """Return a field with a high wall from top to bottom and one door in it."""
     walls = [wall(y + 1, Edge(5, y, 0, WEST_EDGE), HIGH) for y in range(12) if y != 5]
     way_through = door(DOOR, Edge(5, 5, 0, WEST_EDGE))
     return field(*walls, replace(way_through, swings_into=swings_into))
 
 
-# A house with stairs
-
-# How much grass there is around the house.
 YARD = 5
 
 GROUND_FLOOR = """
@@ -131,7 +124,6 @@ w         |
 
 
 def around(place: Place) -> MapData:
-    """Put a place in the middle of an open field."""
 
     def spread(rows: tuple[str, ...], letter: str, scale: int = 1) -> list[str]:
         edge = letter * (scale * YARD)
@@ -162,7 +154,6 @@ FOOT, LOWER, UPPER, TOP = at(0, 0), at(1, 0), at(2, 0), at(3, 0, 1)
 
 
 def land_data(relief: Sequence[str], marks: Sequence[str]) -> MapData:
-    """Draw open land with its heights."""
     return to_map("Land", [GRASS * len(relief[0])] * len(relief), marks, relief=relief)
 
 

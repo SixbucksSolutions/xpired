@@ -50,8 +50,6 @@ class Played(NamedTuple):
 
 
 class Written(NamedTuple):
-    """A file, the FORMAT that it has and gets, and its new text."""
-
     path: Path
     format: int
     text: str
@@ -149,7 +147,6 @@ def play_again(path: Path, rust: RustEngine) -> Played:
 
 
 def _events_of(path: Path, answer: str, where: str = "") -> list[dict[str, Any]]:
-    """Return the events in an answer from Rust, or raise an error that says why it refused."""
     found: dict[str, Any] = json.loads(answer)
     if "events" not in found:
         raise CannotWriteError(
@@ -160,7 +157,6 @@ def _events_of(path: Path, answer: str, where: str = "") -> list[dict[str, Any]]
 
 
 def format_of(path: Path) -> int | None:
-    """Return the FORMAT that a file has now, or None if there is no such file."""
     if not path.exists():
         return None
     first: dict[str, Any] = json.loads(path.read_text(encoding="utf-8").split("\n", 1)[0])

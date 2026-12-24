@@ -84,7 +84,6 @@ class Listener:
         self.people: dict[int, tuple[Position, int]] = {}
 
     def hear(self, event: Event) -> None:
-        """Check that an event names nobody else, and learn from it."""
         named = {getattr(event, role, UNKNOWN_UNIT) for role in ("unit", "target", "by")}
         if not isinstance(event, EnemySighted):
             assert named <= self.own | set(self.people) | {UNKNOWN_UNIT}, event

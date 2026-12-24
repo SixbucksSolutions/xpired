@@ -32,15 +32,11 @@ type Refused = dict[str, str]
 
 
 class _Marks(NamedTuple):
-    """How much had happened, and how much each side knew of it, before an order."""
-
     events: int
     known: tuple[int, ...]
 
 
 class BattleAnswers:
-    """One battle in the sim engine in Python, and the answers to every question about it."""
-
     def __init__(self, engine: type[Battle] = Battle, bot: type[Bot] = Bot) -> None:
         self._engine = engine
         self._bot = bot
@@ -106,7 +102,6 @@ class BattleAnswers:
             return {"refused": str(error)}
 
     def bot_order(self, temper: str) -> dict[str, object]:
-        """Return what a bot would order the active side to do now, and why."""
         battle = self.battle
         bot = self._bot(battle.setup, battle.active, TEMPERS[temper])
         order, why = bot.next_order(view_for(battle, battle.active))

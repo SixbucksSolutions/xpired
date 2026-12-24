@@ -40,7 +40,6 @@ from xpired.scenario import new_battle
 from xpired.terrain import NEIGHBORS, TRIES
 from xpired.themes import THEMES
 
-# Seeds that are always compared.
 SPECIAL = (
     *WHERE_BYTES_END,
     # The way to the enemy was too long in its first layout. That happens once in 10,000 seeds.
@@ -55,14 +54,12 @@ type Land = Any
 
 
 class Before(NamedTuple):
-    """What a map looked like before a step of the generator."""
-
     ground: str
     marks: str
 
 
 class Result(NamedTuple):
-    """What a part of the seeds showed. Times are in seconds."""
+    """Times are in seconds."""
 
     differences: list[str]
     came_up: Counter[str]
@@ -72,7 +69,6 @@ class Result(NamedTuple):
 
 
 def difference(python: object, rust: object, where: str = "Setup") -> str | None:
-    """Describe the first thing that differs, or return None."""
     if isinstance(python, dict) and isinstance(rust, dict):
         ours, theirs = cast("dict[str, object]", python), cast("dict[str, object]", rust)
         if list(ours) != list(theirs):
@@ -354,7 +350,7 @@ SELDOM = (
 
 
 def compare_seeds(seeds: list[int]) -> Result:
-    """Compare some seeds. This runs in a process of its own."""
+    # This is a process of its own, so nothing has to undo it.
     watch_the_generator()
     rust = RustEngine()
     differences: list[str] = []

@@ -79,9 +79,7 @@ ORDERS_AFTER_A_SCRIPT = 8
 ORDERS_WITH_HUGE_NUMBERS = 12
 # On generated maps, the state, a grenade and the orders of bots are compared this seldom.
 EVERY = 6
-# Stop after this many disagreements.
 MOST_FAILURES = 20
-# How long to look for a shorter version of a battle in which the sim engines disagree.
 SHORTEN_SECONDS = 20.0
 
 type Question = dict[str, Any]
@@ -90,8 +88,6 @@ type Given = tuple[Order, str]
 
 
 class Difference(NamedTuple):
-    """A question that the sim engines answered differently, and both answers as text."""
-
     question: Question
     python: str
     rust: str
@@ -104,7 +100,7 @@ class DifferenceError(Exception):
 
 
 class Duel:
-    """One battle in both sim engines. Without a program for Rust, only Python plays."""
+    """Without a program for Rust, only Python plays."""
 
     def __init__(
         self, rust: Program | None, setup: BattleStarted, *, counting: bool = True
@@ -154,7 +150,7 @@ class Duel:
             self._compare({"ask": "state"}, self._python.state())
 
     def bot_order(self, temper: str) -> Given:
-        """Ask what a bot would do now. Bots have to follow the rules like everybody else."""
+        """Bots have to follow the rules like everybody else."""
         answer = self._python.bot_order(temper)
         self._compare({"ask": "bot_order", "temper": temper}, answer)
         order, why = cast("Given", tuple(answer.values()))
@@ -169,7 +165,6 @@ class Duel:
         self._compare({"ask": "new_battle", "seed": str(seed)}, self.setup)
 
     def play(self) -> None:
-        """Let bots play the battle to its end."""
         first = len(self.battle.events)
         answer = self._python.play()
         events = self.battle.events[first:]
@@ -196,9 +191,6 @@ class Duel:
                 self.state()
 
 
-# How battles are played
-
-
 type Player = Callable[[Dice, Duel, Sequence[UnitChoices]], Given]
 
 
@@ -218,7 +210,6 @@ def _bots(random_percent: int) -> Player:
 
 
 def _follow(duel: Duel, dice: Dice, orders: Script) -> None:
-    """Give the orders of a script, some of which are not allowed."""
     for order in orders:
         _look_around(duel, dice, everything=True)
         if isinstance(order, Refused):
@@ -290,9 +281,6 @@ def _refuse(duel: Duel, order: Order) -> bool:
             count("Refused to say what a throw would do")
         return True
     return False
-
-
-# Disagreements
 
 
 class _Case(NamedTuple):
@@ -369,7 +357,6 @@ def _is_error(found: Difference) -> bool:
 
 
 def _shorten(rust: Program, case: _Case) -> _Case:
-    """Leave out orders, units and parts of the map as long as the sim engines still disagree."""
     until = time.monotonic() + SHORTEN_SECONDS
     was_refused = _is_error(case.found)
 
@@ -408,7 +395,6 @@ def _shorten(rust: Program, case: _Case) -> _Case:
 
 
 def _first_difference(python: object, rust: object, at: str = "") -> str:
-    """Say where two answers differ first, and what is there in both."""
     left, right = python, rust
     if isinstance(python, dict) and isinstance(rust, dict):
         ours, theirs = cast("dict[str, object]", python), cast("dict[str, object]", rust)
@@ -427,7 +413,6 @@ def _first_difference(python: object, rust: object, at: str = "") -> str:
 
 
 def _report(rust: Program, name: str, first: _Case) -> str:
-    """Save a disagreement as short as it easily gets, and say where it is."""
     # The orders of the bots are given one by one here, to find the first one after which the sim
     # engines differ. If there is none, the disagreement stays as it was found.
     orders = [*first.orders, *first.played]
@@ -450,9 +435,6 @@ def _report(rust: Program, name: str, first: _Case) -> str:
         f"  Question: {text(asked):.600}\n"
         f"  First difference: {_first_difference(python, rust_answer)}\n  Saved in {file}"
     )
-
-
-# Everything there is to compare
 
 
 type Fight = tuple[str, BattleStarted, Callable[[Duel], None]]
@@ -570,16 +552,11 @@ def _is_same_start(rust: Program | None, what: str, setup: Json) -> bool:
     return False
 
 
-# Which battles are played, and by whom
-
-
 type Kind = Literal["rough", "seeds", "whole"]
 type Mistake = tuple[str, str, str]
 
 
 class Part(NamedTuple):
-    """Battles of one kind that one process plays, by their seeds."""
-
     kind: Kind
     seeds: tuple[int, ...]
 
@@ -599,7 +576,6 @@ KEPT: tuple[Part, ...] = (Part("rough", WHERE_BYTES_END), Part("whole", WHERE_BY
 
 
 def parts_of(many: dict[Kind, int], first: int | None = None) -> Iterator[Part]:
-    """Split battles into parts, each for one process."""
     for kind, count_of_kind in many.items():
         for seeds in batched(seeds_for(count_of_kind, first), AT_A_TIME[kind], strict=False):
             yield Part(kind, seeds)
