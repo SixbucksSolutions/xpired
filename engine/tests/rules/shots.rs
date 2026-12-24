@@ -132,7 +132,9 @@ fn somebody_without_low_cover_is_flanked_and_easier_to_hit_badly() {
 fn a_hit_rolls_for_a_critical_one_without_any_chance_and_then_for_its_damage() {
     let mut shooter = soldier(1, at(1, 1));
     shooter.weapon.critical = -50;
-    for damage in [2, 4] {
+    // It rolls for its damage even if there is only one.
+    for (highest, damage) in [(4, 2), (4, 4), (2, 2)] {
+        shooter.weapon.damage_high = highest;
         let units = vec![shooter.clone(), alien(2, at(8, 1))];
         // Without the second roll, the 1 would be the damage, and a rifle never rolls that.
         let mut fight = Fight::new(field(12, 3, vec![]), units, &[1, 1, damage]);
