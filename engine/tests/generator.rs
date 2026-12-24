@@ -212,6 +212,79 @@ fn a_drawing_becomes_a_map() -> Outcome {
 }
 
 #[test]
+fn walls_windows_and_pillars_on_the_ground_floor_carry_a_building() -> Outcome {
+    // From the northwest: a wall, a window, paper, bars, a trellis, mud and a door. Inside are a
+    // pillar, shelves and an altar.
+    let marks = [
+        "         ",
+        "         ",
+        "   - w / ",
+        "  ]I x  :",
+        "   # - - ",
+        "  |a    |",
+        "   - ( - ",
+        "         ",
+        "         ",
+    ];
+    let mut hall = plan(&["...."; 4], &marks)?;
+    hall.buildings.push(Building {
+        name: "Hall".to_owned(),
+        roof: draw(&["    ", " ^^^", " ^^^", "    "])?,
+        upper: Vec::new(),
+    });
+    let map = to_map(game()?, &hall)?;
+    let [built] = map.structures.as_slice() else {
+        return Err("There is one building.".into());
+    };
+    let kinds = |ids: &[u32]| -> Vec<&str> {
+        let parts = map.obstacles.iter().filter(|each| ids.contains(&each.id));
+        let mut kinds: Vec<&str> = parts.map(|part| part.kind.as_str()).collect();
+        kinds.sort_unstable();
+        kinds
+    };
+    let mut expected = vec!["mud wall", "pillar"];
+    expected.extend(["wall"; 7]);
+    expected.push("window");
+    assert_eq!(kinds(&built.supports), expected);
+    assert_eq!(built.needs, 5);
+    let all = kinds(&built.obstacles);
+    for other in [
+        "altar",
+        "iron bars",
+        "paper wall",
+        "parapet",
+        "shelves",
+        "trellis",
+        "wooden door",
+    ] {
+        assert!(all.contains(&other), "{other}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_building_needs_half_of_its_supports_unless_it_has_fewer_than_four() -> Outcome {
+    for (south, expected) in [("   /   ", (3, 0)), ("   -   ", (4, 2))] {
+        let marks = [
+            "       ", "       ", "   -   ", "  | |  ", south, "       ", "       ",
+        ];
+        let mut tent = plan(&["..."; 3], &marks)?;
+        tent.buildings.push(Building {
+            name: "Tent".to_owned(),
+            roof: draw(&["   ", " ^ ", "   "])?,
+            upper: Vec::new(),
+        });
+        let map = to_map(game()?, &tent)?;
+        let needs = map
+            .structures
+            .iter()
+            .map(|each| (each.supports.len(), each.needs));
+        assert_eq!(needs.collect::<Vec<_>>(), [expected]);
+    }
+    Ok(())
+}
+
+#[test]
 fn a_joined_thing_gets_its_number_at_its_first_tile() -> Outcome {
     let marks = [
         "       ", //
