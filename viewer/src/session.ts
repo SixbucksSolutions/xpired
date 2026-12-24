@@ -3,7 +3,7 @@
 import { showEnd, showNote, showOrders } from "./bar.ts";
 import { BlastPreview } from "./blast.ts";
 import type { SimpleOrder } from "./command.ts";
-import { nextUnit, orderAt, sameTile, simpleOrder, throwAt } from "./command.ts";
+import { nextUnit, orderAt, readyUnit, sameTile, simpleOrder, throwAt } from "./command.ts";
 import type { Perspective } from "./draw.ts";
 import { canSee, draw, pointUnder, prepareCanvas } from "./draw.ts";
 import { gameRecording, giveOrder, listGames, previewThrow } from "./engine.ts";
@@ -12,7 +12,7 @@ import { attempt, chosenPerspective, page, say } from "./page.ts";
 import { listFloors, showLog, showSaves, showSquad } from "./panels.ts";
 import { Playback } from "./playback.ts";
 import type { Recording } from "./recording.ts";
-import { parseRecording, recordingOf } from "./recording.ts";
+import { parseRecording, recordingOfGame, titleOf } from "./recording.ts";
 import type { BattleState } from "./state.ts";
 import { stateAfter } from "./state.ts";
 import type { Point } from "./terrain.ts";
@@ -152,16 +152,8 @@ export function select(unit: number): void {
   show();
 }
 
-/** Keep the selected unit while it can act, and move on to the next one when it cannot. */
-function selectReady(update: PlayerUpdate): void {
-  const kept = update.choices.find(({ unit }) => unit === selected);
-  if (kept === undefined || kept.actions === 0) {
-    selected = nextUnit(update.choices, selected) ?? update.choices[0]?.unit ?? null;
-  }
-}
-
 function open(recording: Recording, game: number | null, update: PlayerUpdate | null): void {
-  const { map, seed } = recording.setup;
+  const { map } = recording.setup;
   // What a grenade would do in the battle that was on screen means nothing in this one.
   preview.aim(null);
   shown = {
@@ -172,7 +164,7 @@ function open(recording: Recording, game: number | null, update: PlayerUpdate | 
     update,
   };
   listFloors(page.level, map);
-  page.heading.textContent = `${map.name}, seed ${seed}`;
+  page.heading.textContent = titleOf(recording);
   say("");
 }
 
@@ -188,10 +180,9 @@ export async function refreshSaves(): Promise<void> {
 }
 
 export async function openGame(update: PlayerUpdate): Promise<void> {
-  const recording = recordingOf(update.events);
+  const recording = recordingOfGame(update.events);
   open(recording, update.game, update);
-  selected = null;
-  selectReady(update);
+  selected = readyUnit(update.choices, null);
   const moments = findMoments(recording);
   playback.load(moments, moments.length - 1);
   await refreshSaves();
@@ -221,10 +212,10 @@ export function give(order: Order | null): void {
   void attempt(async () => {
     try {
       const next = await giveOrder(update.game, order);
-      const longer = recordingOf([...recording.events, ...next.events]);
+      const longer = recordingOfGame([...recording.events, ...next.events]);
       const moments = findMoments(longer);
       open(longer, game, next);
-      selectReady(next);
+      selected = readyUnit(next.choices, selected);
       waiting = false;
       // Start with what is new, because everything before it has been shown.
       const first = moments.findIndex(({ count }) => count > recording.events.length);
@@ -294,7 +285,7 @@ export function giveSimple(type: SimpleOrder): void {
   give(picked && simpleOrder(picked, type));
 }
 
-/** Return the seed on screen and whether a person played it, or null before the first battle. */
-export function current(): { readonly seed: number; readonly played: boolean } | null {
-  return shown && { played: shown.game !== null, seed: shown.recording.setup.seed };
+/** Return the number of the game on screen, or null if no person is or was playing. */
+export function currentGame(): number | null {
+  return shown?.game ?? null;
 }

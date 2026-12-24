@@ -152,6 +152,22 @@ class BattleStarted:
     units: tuple[UnitSetup, ...]
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class TeamBriefed:
+    """What a side learns when the battle starts: its own units, and never the seed.
+
+    This takes the place of `battle_started` in what one side knows. A recording never holds it.
+    """
+
+    tag: ClassVar[str] = "team_briefed"
+    format: int
+    side: Side
+    max_turns: int
+    rules: Rules
+    map: MapData
+    units: tuple[UnitSetup, ...]
+
+
 @dataclass(frozen=True, slots=True)
 class TurnStarted:
     tag: ClassVar[str] = "turn_started"
@@ -350,6 +366,7 @@ class BattleEnded:
 
 type Event = (
     BattleStarted
+    | TeamBriefed
     | TurnStarted
     | OrderGiven
     | UnitMoved

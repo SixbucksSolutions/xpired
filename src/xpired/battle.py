@@ -40,6 +40,7 @@ from xpired.events import (
     ShotResult,
     Side,
     SightChanged,
+    TeamBriefed,
     ThrowGrenade,
     TurnStarted,
     UnitDamaged,
@@ -734,7 +735,14 @@ class Battle:
             return None
         match event:
             case BattleStarted():
-                return replace(event, units=tuple(u for u in event.units if u.side == side))
+                return TeamBriefed(
+                    format=event.format,
+                    side=side,
+                    max_turns=event.max_turns,
+                    rules=event.rules,
+                    map=event.map,
+                    units=tuple(u for u in event.units if u.side == side),
+                )
             case UnitSpotted():
                 unit = self.units[event.unit]
                 setup = replace(unit.setup, position=unit.position)

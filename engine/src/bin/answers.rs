@@ -275,10 +275,13 @@ fn answer<'loaded>(
             loaded.steps.extend(steps);
             Answer::Learned(learned(&loaded.steps))
         }
-        Question::NewBattle { seed } => Answer::Setup(RecordedEvent {
-            event: Cow::Owned(new_battle(seed)?.into()),
-            why: "",
-        }),
+        Question::NewBattle { seed } => {
+            let setup = new_battle(seed).map_err(|error| format!("Seed {seed}: {error}"))?;
+            Answer::Setup(RecordedEvent {
+                event: Cow::Owned(setup.into()),
+                why: "",
+            })
+        }
     })
 }
 

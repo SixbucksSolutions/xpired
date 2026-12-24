@@ -15,10 +15,13 @@ from xpired.codec import BadRecordingError, decode, encode, from_lines, to_lines
 from xpired.dice import MAX_SEED, Dice
 from xpired.drawing import GRASS
 from xpired.events import (
+    SIDES,
     BattleEnded,
     BattleStarted,
     Order,
     ShotFired,
+    Side,
+    TeamBriefed,
     UnitDamaged,
     UnitKilled,
     UnitMoved,
@@ -91,6 +94,20 @@ def test_changed_recording_is_caught() -> None:
         *events[index + 1 :],
     ]
     assert first_difference(changed, replay(changed).events) == index
+
+
+@pytest.mark.parametrize("side", SIDES)
+def test_what_a_side_learned_is_no_recording(side: Side) -> None:
+    fight = play(new_battle(3))
+    start, briefing = fight.events[0], fight.known[side][0]
+    assert isinstance(start, BattleStarted)
+    own = tuple(unit for unit in start.units if unit.side == side)
+    expected = encode(replace(start, units=own)) | {"type": "team_briefed", "side": side}
+    del expected["seed"]
+    assert encode(briefing) == expected
+    assert not any(isinstance(event, TeamBriefed) for event in fight.events)
+    with pytest.raises(ValueError, match="starts with a battle_started event"):
+        replay(fight.known[side])
 
 
 @pytest.mark.parametrize(

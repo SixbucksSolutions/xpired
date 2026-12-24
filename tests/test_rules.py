@@ -33,6 +33,7 @@ from xpired.events import (
     Move,
     Overwatch,
     Shoot,
+    TeamBriefed,
     ThrowGrenade,
     UnitDamaged,
 )
@@ -295,7 +296,7 @@ def test_a_battle_with_other_rules_continues_under_them(tmp_path: Path, seed: in
     assert first_difference(loaded, replay(loaded).events) is None
     for side in SIDES:
         start = other.known[side][0]
-        assert isinstance(start, BattleStarted)
+        assert isinstance(start, TeamBriefed)
         assert start.rules == OTHER
     assert Games(tmp_path).load(1).over
 

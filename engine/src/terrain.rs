@@ -66,7 +66,8 @@ pub struct Terrain {
 ///
 /// # Errors
 ///
-/// Returns an error when there is a mistake in a drawing, or when no layout can be played.
+/// Returns an error when there is a mistake in a drawing, or when no layout can be played. It does
+/// not name the seed, because a player may see it. Whoever tries many seeds has to add that.
 pub fn generate(data: &Game, seed: u32) -> Result<Terrain, GeneratorError> {
     let mut random = SeededRandom::new(seed ^ OTHER_RANDOM);
     let theme = pick(&mut random, &data.themes)?;
@@ -80,7 +81,7 @@ pub fn generate(data: &Game, seed: u32) -> Result<Terrain, GeneratorError> {
     }
     let why = last.map_or_else(String::new, |problem| problem.to_string());
     Err(GeneratorError::new(format!(
-        "Seed {seed} has no map that can be played: {why}."
+        "There is no map that can be played: {why}."
     )))
 }
 

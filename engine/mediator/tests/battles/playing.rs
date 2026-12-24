@@ -31,9 +31,11 @@ impl InView {
         let is_mine = json.get("side").is_none_or(|side| side == "soldiers");
         if let Event::EnemySighted { unit, .. } = event {
             self.0.insert(unit.id);
-        } else if let Event::BattleStarted(setup) = event {
-            if setup.units.iter().any(|unit| unit.team == ALIENS) {
-                return Err("The setup has aliens.".to_owned());
+        } else if let Event::BattleStarted(_) = event {
+            return Err("The setup has aliens and the seed.".to_owned());
+        } else if let Event::TeamBriefed(briefing) = event {
+            if briefing.units.iter().any(|unit| unit.team == ALIENS) {
+                return Err("The briefing has aliens.".to_owned());
             }
         } else if let Event::TurnStarted { .. } | Event::BuildingWeakened { .. } = event {
             // These are about whose turn it is, and about a team that has to get out.
@@ -199,7 +201,7 @@ fn answers_can_be_written_as_json() -> Tested {
     let id = opened.battle_id;
     let update = serde_json::to_value(mediator.update(id, SOLDIERS, 0)?)?;
     assert_eq!(update["battle_id"], id.to_string());
-    assert_eq!(update["events"][0]["type"], "battle_started");
+    assert_eq!(update["events"][0]["type"], "team_briefed");
     assert_eq!(serde_json::to_value(&opened)?["is_over"], false);
     assert_eq!(serde_json::to_value(mediator.check(id)?)?["log"], "yes");
     assert!(serde_json::to_value(mediator.saves()?)?[0]["problem"].is_null());

@@ -652,7 +652,8 @@ fn a_theme_without_a_map_that_can_be_played_is_an_error() -> Outcome {
             kind.cover = 0;
         }
     };
-    let expected = "Seed 1 has no map that can be played: there is no cover along the way.";
+    // It does not name the seed, because a player can get to see this.
+    let expected = "There is no map that can be played: there is no cover along the way.";
     assert_eq!(after(nothing_protects)?, expected);
     let flooded = |data: &mut Game| {
         for theme in &mut data.themes {

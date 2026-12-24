@@ -83,7 +83,8 @@ fn answer(line: &str) -> Result<Answer, Box<dyn Error>> {
     let mut clock = Clock::default();
     let recording = match serde_json::from_str(line)? {
         Question::Map { seed } => {
-            let setup = clock.time("map", || new_battle(seed))?;
+            let setup = clock.time("map", || new_battle(seed));
+            let setup = setup.map_err(|error| format!("Seed {seed}: {error}"))?;
             write_event(&setup.into(), "")?
         }
         Question::Play { recording } => {

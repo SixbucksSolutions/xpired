@@ -76,13 +76,13 @@ function savedAt(time: string): string {
 }
 
 function describeSave(summary: GameSummary): string {
-  const { game, turn, seed, over, winner, playable, saved_at: time } = summary;
+  const { game, turn, over, winner, playable, saved_at: time } = summary;
   if (!playable) {
     return `Game ${game}: made with older rules, ${savedAt(time)}`;
   }
   const result = winner === "soldiers" ? "won" : "lost";
   const ending = winner === null ? "nobody won" : result;
-  return `Game ${game}: turn ${turn}, ${over ? ending : "unfinished"}, seed ${seed}, ${savedAt(time)}`;
+  return `Game ${game}: turn ${turn}, ${over ? ending : "unfinished"}, ${savedAt(time)}`;
 }
 
 /** List the saved games, leaving out the one on screen. */
