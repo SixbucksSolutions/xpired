@@ -21,13 +21,13 @@ import {
   toggleThrow,
 } from "./session.ts";
 
-/** Only the server says whether it is one. */
+/** Only the server says whether what somebody typed is a seed. */
 function typedSeed(): Seed {
   const seed = page.seed.value.trim();
   return seed === "" ? {} : { seed };
 }
 
-/** It counts once, and stays when it is refused. */
+/** The seed that somebody typed counts once, and stays when the server refuses it. */
 async function withSeed<Reply>(start: (seed: Seed) => Promise<Reply>): Promise<Reply> {
   const reply = await start(typedSeed());
   page.seed.value = "";

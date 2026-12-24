@@ -33,7 +33,7 @@ A rule, an event or the layout of a recording has changed. Battles that people h
   Does tests/test_recordings.py say something else about this file? Then the two sim engines
   disagree. Stop, and follow \"When they disagree\" in docs/adr/0003-python-engine-as-witness.md.";
 
-/// The viewer has one of its own.
+/// One of them is in the folder of the viewer, which uses it too.
 fn saved_battles() -> Result<Vec<(String, String)>, Box<dyn Error>> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut paths = vec![root.join("../viewer/tests/battle.jsonl")];

@@ -526,7 +526,7 @@ fn a_ceiling_right_below_the_top_of_an_arc_stops_it() {
     }
 }
 
-/// This is the one mistake that `docs/rules.md` admits. Whoever corrects it takes it out there, and
+/// This is a mistake that `docs/rules.md` admits. Whoever corrects it takes it out there, and
 /// turns this into a test of the rule.
 #[test]
 fn ground_that_is_not_there_blocks_once_a_wall_beside_it_is_gone() {
