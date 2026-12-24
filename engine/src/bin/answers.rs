@@ -33,11 +33,13 @@ use xpired_engine::{paths, sight};
     reason = "There is never more than one of them"
 )]
 enum Question {
+    /// What do these pairs of a lowest and a highest number roll, one after the other?
     Rolls {
         seed: Seed,
         purpose: Purpose,
         limits: Vec<(i32, i32)>,
     },
+    /// Use this map from now on. The questions down to `Flights` are about it.
     Load {
         map: Box<MapData>,
         rules: Rules,
@@ -51,6 +53,7 @@ enum Question {
     Collapse {
         building: usize,
     },
+    /// What does a step to each neighbor cost?
     Neighbors {
         tile: Position,
     },
@@ -66,10 +69,13 @@ enum Question {
     SightLines {
         pairs: Vec<(Position, Position)>,
     },
+    /// Which glass breaks on the way from the first tile of each pair to the second one? The answer
+    /// is null when the way is blocked. Nobody leans around a corner here.
     Flights {
         pairs: Vec<(Position, Position)>,
         arc: bool,
     },
+    /// Use this battle from now on. What happened first, and who learned what of it?
     StartBattle {
         #[serde(deserialize_with = "read_setup")]
         setup: BattleSetup,
@@ -86,6 +92,7 @@ enum Question {
     BotOrder {
         temper: TemperName,
     },
+    /// Let two bots play the battle to its end. What happened from the start on?
     Play,
     NewBattle {
         seed: Seed,
@@ -101,6 +108,11 @@ enum TemperName {
 
 #[derive(Serialize)]
 #[serde(untagged)]
+/// `untagged` writes only what is inside and not the name of the variant, so `Done(true)` becomes
+/// `true`. Whoever asked knows what kind of answer to expect.
+///
+/// `'loaded` is there because the events of a battle are not copied. An answer points to those in
+/// [`Loaded`], so it has to be written before the next question can change them.
 enum Answer<'loaded> {
     Done(bool),
     Rolls(Vec<i32>),
@@ -127,6 +139,8 @@ struct Learned<'loaded> {
 }
 
 #[derive(Serialize)]
+/// Everything about a battle that both sim engines have to agree on. Every list is in the order of
+/// its IDs or positions.
 struct State {
     turn: u32,
     active: TeamId,
@@ -139,6 +153,8 @@ struct State {
     aliens: TeamState,
 }
 
+/// The ID, position, health, ammunition, grenades left and actions of a unit, and whether it is on
+/// overwatch.
 type UnitState = (u32, Position, i32, u32, usize, u32, bool);
 
 #[derive(Serialize)]
@@ -176,6 +192,8 @@ fn main() -> io::Result<()> {
         });
         serde_json::to_writer(&mut output, &answer)?;
         writeln!(output)?;
+        // The other program waits for this answer before it asks again. If the answer stayed in a
+        // buffer, both would wait forever.
         output.flush()?;
     }
     Ok(())
@@ -278,6 +296,9 @@ fn answer<'loaded>(
         }
         Question::NewBattle { seed } => {
             let setup = new_battle(seed).map_err(|error| format!("Seed {seed}: {error}"))?;
+            // A `Cow` is either borrowed or owned. The events of a battle are borrowed from
+            // `loaded`, but this one was just made here and nobody else keeps it, so the answer has
+            // to own it.
             Answer::Setup(RecordedEvent {
                 event: Cow::Owned(setup.into()),
                 why: "",
@@ -299,6 +320,9 @@ fn broken_on(
 }
 
 fn learned(steps: &[Step]) -> Learned<'_> {
+    // `'step` names how long the steps live. The closure `with_reason` returns events that are
+    // borrowed from its argument, and for a closure Rust does not work out by itself that they live
+    // equally long. The name says so.
     fn all<'step>(
         steps: &'step [Step],
         pick: impl Fn(&'step Outcome) -> &'step [Event],
@@ -355,6 +379,8 @@ fn state_of(battle: &Battle) -> State {
         }
     };
     State {
+        // When time has run out, the turn here is one more than the last one. The sim engine in
+        // Python leaves the number as it is.
         turn: battle.turn().min(battle.setup().max_turns),
         active: battle.team_moving(),
         units,
