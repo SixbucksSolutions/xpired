@@ -1,6 +1,6 @@
 //! Who sees what, and who learns of what happened.
 
-use crate::events::{Event, TeamId, UNKNOWN_UNIT};
+use crate::events::{BattleSetup, Event, TeamBriefing, TeamId, UNKNOWN_UNIT};
 use crate::map_data::Position;
 
 use super::battlefield::unit::Unit;
@@ -105,6 +105,9 @@ impl Referee<'_> {
         {
             return None;
         }
+        if let Event::BattleStarted(setup) = event {
+            return Some(briefing(me, setup));
+        }
         if let Event::UnitSpotted { team, unit } = event {
             return self
                 .battle
@@ -112,9 +115,6 @@ impl Referee<'_> {
                 .map(|enemy| self.sighting(*team, enemy));
         }
         let mut learned = event.clone();
-        if let Event::BattleStarted(setup) = &mut learned {
-            setup.units.retain(|unit| unit.team == me);
-        }
         // Everybody notices these, but not always who did it.
         if let Event::UnitRevealed { unit, .. }
         | Event::ShotFired { unit, .. }
@@ -158,4 +158,16 @@ impl Referee<'_> {
             overwatch: enemy.is_on_overwatch(),
         }
     }
+}
+
+/// Describe the start of a battle for a team.
+fn briefing(team: TeamId, setup: &BattleSetup) -> Event {
+    let units = setup.units.iter().filter(|unit| unit.team == team);
+    Event::TeamBriefed(Box::new(TeamBriefing {
+        team,
+        max_turns: setup.max_turns,
+        rules: setup.rules,
+        map: setup.map.clone(),
+        units: units.cloned().collect(),
+    }))
 }

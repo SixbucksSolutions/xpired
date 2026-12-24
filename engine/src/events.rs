@@ -95,6 +95,18 @@ pub struct BattleSetup {
     pub units: Vec<UnitSetup>,
 }
 
+/// How a battle starts, as far as one team knows: with its own units, and without the seed.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct TeamBriefing {
+    #[serde(rename = "side")]
+    pub team: TeamId,
+    pub max_turns: u32,
+    pub rules: Rules,
+    pub map: MapData,
+    pub units: Vec<UnitSetup>,
+}
+
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Order {
@@ -149,6 +161,10 @@ pub enum EndReason {
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Event {
     BattleStarted(Box<BattleSetup>),
+    /// What a team learns when the battle starts.
+    ///
+    /// This takes the place of `BattleStarted` in what one team knows. A recording never holds it.
+    TeamBriefed(Box<TeamBriefing>),
     TurnStarted {
         turn: u32,
         #[serde(rename = "side")]

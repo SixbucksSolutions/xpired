@@ -86,7 +86,9 @@ fn battle(word: &str) -> Result<Uuid, Box<dyn Error>> {
 }
 
 fn play(mut mediator: SimMediator, seed: u32) -> Answer {
-    let opened = mediator.start(seed, only_bots())?;
+    let opened = mediator.start(seed, only_bots());
+    // The problem does not name it, because a player must not learn it.
+    let opened = opened.inspect_err(|_| eprintln!("Seed {seed} did not start a battle."))?;
     show_notices(&opened);
     println!("Battle: {}", opened.battle_id);
     check(&mediator, opened.battle_id)

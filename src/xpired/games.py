@@ -23,7 +23,16 @@ from xpired.battle import (
     shot_odds,
 )
 from xpired.bots import HUNTER, Bot
-from xpired.events import FORMAT, Event, Grenade, Order, Side, ThrowGrenade, other_side
+from xpired.events import (
+    FORMAT,
+    BattleStarted,
+    Event,
+    Grenade,
+    Order,
+    Side,
+    ThrowGrenade,
+    other_side,
+)
 from xpired.map_data import DIRECTIONS, Position, distance_squared
 from xpired.scenario import new_battle
 
@@ -97,7 +106,6 @@ class PlayerUpdate:
 class GameSummary:
     game: int
     map: str
-    seed: int
     turn: int
     over: bool
     winner: Side | None
@@ -216,10 +224,18 @@ class Games:
 
     def start(self, seed: int) -> PlayerUpdate:
         with self._lock:
-            number = max(self._saves(), default=0) + 1
-            game = self._open[number] = Game(number, Battle(new_battle(seed)))
-            self._save(number, game)
-            return game.update()
+            return self._start(new_battle(seed))
+
+    def start_again(self, number: int) -> PlayerUpdate:
+        """Start the same battle as another game, as a new one. The other game stays as it is."""
+        with self._lock:
+            return self._start(self._find(number).battle.setup)
+
+    def _start(self, setup: BattleStarted) -> PlayerUpdate:
+        number = max(self._saves(), default=0) + 1
+        game = self._open[number] = Game(number, Battle(setup))
+        self._save(number, game)
+        return game.update()
 
     def load(self, number: int) -> PlayerUpdate:
         with self._lock:
@@ -292,7 +308,6 @@ def _summary(number: int, path: Path) -> GameSummary:
     return GameSummary(
         game=number,
         map=setup["map"]["name"],
-        seed=setup["seed"],
         turn=json.loads(turn)["turn"],
         over=over,
         winner=last["winner"] if over else None,

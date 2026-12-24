@@ -244,8 +244,6 @@ What the cards and decisions already say is not repeated here.
   0.37 seconds for the longest battle on 30 of them. A map made only for testing, seed 150 with
   hills everywhere and two more floors on every roof, takes about 0.7 seconds. The limit covers
   every battle that the rules allow, so the Python engine breaks it there. The tests use seed 1.
-- `viewer/src/session.ts` is two lines short of the most that the linter allows. The next change
-  there has to move something out first.
 - Both engines share a small mistake. When a wall that has no ground on either side is destroyed,
   its edge still blocks sight as if ground were there. `tests/slow_sight.py` has it right. None of
   1,500 generated maps has such a wall, so it matters only once places have holes in the ground.

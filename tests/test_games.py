@@ -35,6 +35,7 @@ from xpired.events import (
     ShotFired,
     Side,
     SightChanged,
+    TeamBriefed,
     ThrowGrenade,
     UnitDamaged,
     UnitKilled,
@@ -97,7 +98,7 @@ def test_every_choice_offered_is_allowed(tmp_path: Path, seed: int) -> None:
 def test_player_learns_nothing_the_soldiers_cannot_see(tmp_path: Path, seed: int) -> None:
     _, learned = play_randomly(Games(tmp_path), seed)
     setup = learned[0]
-    assert isinstance(setup, BattleStarted)
+    assert isinstance(setup, TeamBriefed)
     known = {soldier.id for soldier in setup.units}
     assert known == {1, 2, 3, 4}
     soldiers, visible = set(known), set[int]()
@@ -200,12 +201,13 @@ def test_save_from_different_rules_is_refused(tmp_path: Path) -> None:
 
 
 def test_saves_are_listed_with_new_numbers(tmp_path: Path) -> None:
+    assert new_battle(5).map.name != new_battle(6).map.name
     Games(tmp_path).start(5)
     games = Games(tmp_path)
     assert games.start(6).game == 2
-    assert {(save.game, save.seed, save.over) for save in games.list()} == {
-        (1, 5, False),
-        (2, 6, False),
+    assert {(save.game, save.map, save.over) for save in games.list()} == {
+        (1, new_battle(5).map.name, False),
+        (2, new_battle(6).map.name, False),
     }
 
 
@@ -426,7 +428,7 @@ def test_what_a_side_is_told_is_enough_to_follow_the_battle(seed: int, side: Sid
     while True:
         for event in fight.known[side][read:]:
             match event:
-                case BattleStarted():
+                case TeamBriefed():
                     places = {each.id: each.position for each in event.units}
                     health = {each.id: each.hp for each in event.units}
                 case EnemySighted():

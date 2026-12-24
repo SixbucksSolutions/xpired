@@ -40,17 +40,27 @@ async function askForUpdate(path: string, body?: object): Promise<PlayerUpdate> 
   return reply;
 }
 
+/** The seed that a person typed. Without one, the engine chooses it and does not tell. */
+export interface Seed {
+  readonly seed?: number;
+}
+
 /** Ask the engine to let two bots fight a battle, and return its recording. */
-export async function fightBattle(seed: number): Promise<string> {
-  const reply = parse(await ask("/api/battles", { seed }));
+export async function fightBattle(seed: Seed): Promise<string> {
+  const reply = parse(await ask("/api/battles", seed));
   if (typeof reply !== "object" || reply === null || !("id" in reply)) {
     throw new Error("The engine sent an unexpected reply.");
   }
   return ask(`/api/battles/${String(reply.id)}/events`);
 }
 
-export async function startGame(seed: number): Promise<PlayerUpdate> {
-  return askForUpdate("/api/games", { seed });
+export async function startGame(seed: Seed): Promise<PlayerUpdate> {
+  return askForUpdate("/api/games", seed);
+}
+
+/** Start the same battle as another game, as a new one. */
+export async function startAgain(game: number): Promise<PlayerUpdate> {
+  return askForUpdate("/api/games", { again: game });
 }
 
 export async function loadGame(game: number): Promise<PlayerUpdate> {

@@ -1,16 +1,19 @@
 //! The recordings of the Python sim engine, one event in JSON on each line.
 //!
 //! The first event holds the whole setup, and every order is recorded too, so a recording is enough
-//! to run the battle again. `src/xpired/events.py` has the same types. Two events have something in
-//! them that the ones here do not: the first one starts with the format, and each order comes with
+//! to run the battle again. `src/xpired/events.py` has the same types. Some events have something
+//! in them that the ones here do not: the first one starts with the format, and each order comes with
 //! the reason that a bot had for it.
+//!
+//! What a team learned can be written in the same way, to compare it with the Python sim engine. It
+//! also starts with the format, and it is no recording that could be read again.
 
 use std::borrow::Cow;
 
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::events::{BattleSetup, Event, Order, Outcome, TeamId, UnitSetup};
+use crate::events::{BattleSetup, Event, Order, Outcome, TeamBriefing, TeamId, UnitSetup};
 use crate::map_data::MapData;
 use crate::rules::Rules;
 
@@ -115,6 +118,13 @@ impl Serialize for RecordedEvent<'_> {
             setup: &'event BattleSetup,
         }
         #[derive(Serialize)]
+        #[serde(tag = "type", rename = "team_briefed")]
+        struct Briefing<'event> {
+            format: u32,
+            #[serde(flatten)]
+            briefing: &'event TeamBriefing,
+        }
+        #[derive(Serialize)]
         #[serde(tag = "type", rename = "order_given")]
         struct Given<'event> {
             side: TeamId,
@@ -124,6 +134,9 @@ impl Serialize for RecordedEvent<'_> {
         if let Event::BattleStarted(setup) = self.event.as_ref() {
             let format = FORMAT;
             Setup { format, setup }.serialize(serializer)
+        } else if let Event::TeamBriefed(briefing) = self.event.as_ref() {
+            let format = FORMAT;
+            Briefing { format, briefing }.serialize(serializer)
         } else if let Event::OrderGiven { team, order } = self.event.as_ref() {
             let (side, why) = (*team, self.why);
             Given { side, order, why }.serialize(serializer)

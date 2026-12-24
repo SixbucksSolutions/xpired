@@ -1,11 +1,12 @@
 import "./style.css";
 
-import { fightBattle, listGames, loadGame, startGame } from "./engine.ts";
+import type { Seed } from "./engine.ts";
+import { fightBattle, listGames, loadGame, startAgain, startGame } from "./engine.ts";
 import { attempt, page } from "./page.ts";
 import { changeFloor } from "./panels.ts";
 import {
   clickMap,
-  current,
+  currentGame,
   give,
   giveSimple,
   hoverOver,
@@ -20,13 +21,11 @@ import {
   toggleThrow,
 } from "./session.ts";
 
-const SEED_LIMIT = 2 ** 32;
-
-/** Return the seed the person typed, which counts once, or a random one. */
-function takeSeed(): number {
+/** Return the seed the person typed, which counts once, or nothing. */
+function takeSeed(): Seed {
   const seed = page.seed.valueAsNumber;
   page.seed.value = "";
-  return Number.isNaN(seed) ? Math.floor(Math.random() * SEED_LIMIT) : seed;
+  return Number.isNaN(seed) ? {} : { seed };
 }
 
 async function watchBots(): Promise<void> {
@@ -45,15 +44,15 @@ async function begin(): Promise<void> {
 
 /** Start the battle on screen again. A seed the person typed gives the same kind of battle there. */
 async function restart(): Promise<void> {
-  const battle = current();
+  const game = currentGame();
   const typed = page.seed.value !== "";
-  if (battle?.played === true) {
-    await openGame(await startGame(typed ? takeSeed() : battle.seed));
-  } else if (typed) {
+  if (game === null && typed) {
     await watchBots();
-  } else {
+  } else if (game === null) {
     playback.goTo(0);
     playback.play();
+  } else {
+    await openGame(await (typed ? startGame(takeSeed()) : startAgain(game)));
   }
 }
 
@@ -120,10 +119,10 @@ const KEYS: ReadonlyMap<string, () => void> = new Map([
 ]);
 
 function pressSpace(): void {
-  if (current()?.played === true) {
-    skip();
-  } else {
+  if (currentGame() === null) {
     playback.toggle();
+  } else {
+    skip();
   }
 }
 

@@ -36,6 +36,7 @@ from xpired.events import (
     ShotFired,
     Side,
     SightChanged,
+    TeamBriefed,
     ThrowGrenade,
     TurnStarted,
     UnitDamaged,
@@ -73,6 +74,7 @@ ORDERS: dict[type[Order], str] = {
 # Every kind of event, and those that leave out who did it when a side did not see that.
 _EVENTS: dict[type[Event], str] = {
     BattleStarted: "The battle started",
+    TeamBriefed: "A side learned how the battle starts",
     TurnStarted: "A turn started",
     OrderGiven: "An order was given",
     UnitMoved: "A unit moved",
@@ -362,6 +364,8 @@ class CountingBattle(Battle):
         if known is None:
             if type(event) in _HIDDEN:
                 count(_HIDDEN[type(event)])
+        elif isinstance(known, TeamBriefed):
+            count(_EVENTS[TeamBriefed])
         elif isinstance(known, EnemySighted):
             count(_EVENTS[EnemySighted])
             count("A side spotted an enemy on overwatch", known.overwatch)

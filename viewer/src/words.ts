@@ -190,6 +190,7 @@ export function describe(state: BattleState, event: Event): Line | null {
       return { detail: "", knownTo: BOTH, text: describeEnd(event), tone: "turn" };
     }
     case "battle_started":
+    case "team_briefed":
     case "unit_moved":
     case "sight_changed":
     case "unit_lost":
