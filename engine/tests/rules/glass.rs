@@ -6,7 +6,7 @@ use xpired_engine::map_data::{
 };
 use xpired_engine::sight::{Flight, shattered_by};
 
-use crate::helpers::{Fight, alien, at, edge, field, grid, pane, raise, shots, soldier, wall};
+use crate::helpers::{Fight, alien, at, edge, field, grid, pane, shots, soldier, wall};
 
 /// List the obstacles that were damaged, each with the damage and what is left of it.
 fn damaged(events: &[Event]) -> Vec<(u32, i32, i32)> {
@@ -93,22 +93,4 @@ fn a_shot_through_a_corner_takes_the_way_without_glass() {
     // A closed way does not count.
     let closed = wall(1, edge(1, 2, NORTH_EDGE), HIGH);
     assert_eq!(broken(vec![north_way, closed]), [5]);
-}
-
-#[test]
-fn glass_reaches_up_from_where_it_stands() {
-    // Eyes are 6 above the ground, and glass is 8 high.
-    for (height, broken) in [
-        (-3, vec![]),
-        (-2, vec![]),
-        (-1, vec![1]),
-        (6, vec![1]),
-        (7, vec![]),
-    ] {
-        let map = raise(field(9, 1, vec![pane(1, edge(4, 0, WEST_EDGE))]), |tile| {
-            if (2..6).contains(&tile.x) { height } else { 0 }
-        });
-        let found = shattered_by(&grid(&map), at(0, 0), at(8, 0), Flight::Line);
-        assert_eq!(found, broken, "On ground that is {height} high");
-    }
 }

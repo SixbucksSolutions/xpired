@@ -9,6 +9,9 @@ A seed stands for a generated map, the same map with hills or more floors, and a
 after doors were used, obstacles were destroyed and a building fell. The rough maps are small and
 random. The comparison fails when something that matters never came up.
 
+That both agree is no proof that they are right. So `slow_sight.py`, which only follows the written
+rules, judges what they say about sight: on every rough map, and in a few places of the others.
+
 The written rules in docs/rules.md decide which engine is wrong. Each disagreement is saved in
 engine/target/disagreements. Once "expected" has the right answer in it, the file can move to
 engine/tests/saved, where `cargo test` asks the same questions again.
@@ -29,8 +32,9 @@ from hypothesis import strategies as st
 
 from helpers import wall, with_tiles
 from landscapes import with_floors, with_hills
+from rough_maps import rough_maps
 from rust_engine import ENGINE, DisagreementError, RustEngine, only_in, save, text, verdict
-from test_sight import rough_maps
+from slow_sight import CASES, Witness
 from xpired import codec
 from xpired.battle_map import BattleMap
 from xpired.dice import MAX_SEED, Dice, Purpose, seed_to_text
@@ -45,6 +49,7 @@ from xpired.map_data import (
     Position,
     Structure,
     Tile,
+    distance_squared,
     edge_beside,
 )
 from xpired.rules import RULES, Rules, check_rules
@@ -65,7 +70,13 @@ class Judge:
         self._so_far: list[dict[str, Any]] = []
         self._change("load", answer=True, map=codec.encode(data), rules=codec.encode(rules))
 
-    def compare(self, ask: str, expected: object, **details: Any) -> None:  # noqa: ANN401
+    def compare(
+        self,
+        ask: str,
+        expected: object,
+        by: str = "Python",
+        **details: Any,  # noqa: ANN401
+    ) -> None:
         question = {"ask": ask, **details}
         found = self._rust.ask(question)
         if found == text(expected):
@@ -74,9 +85,9 @@ class Judge:
         file = save(self.name.split(",")[0], [*self._so_far, question], python, rust)
         details.pop("map", None)
         raise DisagreementError(
-            f"{self.name}: the engines disagree.\n  Question: {ask} {text(details):.2000}\n"
-            f"  Only Python: {text(only_in(python, rust)):.2000}\n"
-            f"  Only Rust:   {text(only_in(rust, python)):.2000}\n  Saved in {file}"
+            f"{self.name}: Rust disagrees with {by}.\n  Question: {ask} {text(details):.2000}\n"
+            f"  Only {by}: {text(only_in(python, rust)):.2000}\n"
+            f"  Only Rust: {text(only_in(rust, python)):.2000}\n  Saved in {file}"
         )
 
     def _change(self, ask: str, *, answer: bool, **details: Any) -> None:  # noqa: ANN401
@@ -130,6 +141,41 @@ class Judge:
         for pair, found in zip(pairs, lines, strict=True):
             COVERED["Two people had several clear lines"] += len(found) > 1
             self._count_leaning(pair, next(iter(found), None))
+
+    def judge_sight(self, starts: list[Position], radius: int) -> None:
+        """Compare everything about sight from some tiles with the written rules."""
+        sight, witness = self.map.sight, Witness(self.map)
+        for start in starts:
+            near = [at for at in sorted(self.map.tiles) if _is_near(start, at, radius)]
+            pairs = [(start, at) for at in near]
+            lines = [witness.lines(*pair) for pair in pairs]
+            # Python answers first, so that a mistake in one engine is not taken for one in both.
+            for by, found in (
+                ("Python", [sight.sight_lines(*pair) for pair in pairs]),
+                ("the written rules", lines),
+            ):
+                self.compare("sight_lines", found, by, pairs=pairs)
+            seen = [at for at, found in zip(near, lines, strict=True) if found]
+            for by, view in (
+                ("Python", sorted(sight.visible_from(start, radius))),
+                ("the written rules", seen),
+            ):
+                self.compare("visible_from", view, by, tile=start, radius=radius)
+            for arc in (False, True):
+                python = [
+                    sight.shattered_by(*pair, in_an_arc=arc)
+                    if (sight.clear_arc(*pair) if arc else sight.clear_line(*pair))
+                    else None
+                    for pair in pairs
+                ]
+                rules = [
+                    witness.shattered(*pair, arc=arc) if witness.clear(*pair, arc=arc) else None
+                    for pair in pairs
+                ]
+                self.compare("flights", python, pairs=pairs, arc=arc)
+                self.compare("flights", rules, "the written rules", pairs=pairs, arc=arc)
+        for case, times in witness.cases.items():
+            COVERED[case] += times
 
     def _count_floors(self) -> None:
         grid = self.map
@@ -192,6 +238,10 @@ class Judge:
                 COVERED[_leaning(cover, way)] += 1
 
 
+def _is_near(a: Position, b: Position, radius: int) -> bool:
+    return distance_squared(a, b) <= radius * radius
+
+
 def _sides_of(way: tuple[int, int]) -> list[tuple[int, int]]:
     """List the directions to the left and right of another one, in the usual order."""
     return [side for side in DIRECTIONS if side[0] * way[0] + side[1] * way[1] == 0]
@@ -228,6 +278,8 @@ COVERED = dict.fromkeys(
         "A line was blocked",
         "Two people had several clear lines",
         *(_leaning(cover, way) for cover in DIRECTIONS for way in _sides_of(cover)),
+        "A wall on the ground level without any ground was destroyed",
+        *CASES,
     ),
     0,
 )
@@ -283,7 +335,7 @@ def compare_dice(rust: RustEngine) -> None:
 
 
 def other_rules(dice: Dice) -> Rules:
-    """Change every number that movement and sight read."""
+    """Change every number that movement, sight and throws read."""
     easy_step = dice.roll(0, 3)
     rules = replace(
         RULES,
@@ -294,6 +346,8 @@ def other_rules(dice: Dice) -> Rules:
         highest_step=max(1, easy_step + dice.roll(0, 4)),
         eye_height=dice.roll(3, 9),
         lean_height=dice.roll(3, 9),
+        glass_height=dice.roll(3, 12),
+        throw_height=dice.roll(12, 30),
         rubble_height=dice.roll(1, 9),
     )
     check_rules(rules)
@@ -312,13 +366,13 @@ def with_terraces(data: MapData) -> MapData:
 def _compare_battle(judge: Judge, dice: Dice, every: int) -> None:
     """Ask about a map, and again each time after something happened to it."""
     name, grid = judge.name, judge.map
-    judge.ask_everything(dice, every)
+    _ask_and_judge(judge, dice, every)
     doors = [each.id for each in grid.obstacles.values() if each.starts_open is not None]
     for door in doors:
         if dice.roll(0, 1):
             judge.use_door(door)
     judge.name = f"{name}, after doors were used"
-    judge.ask_everything(dice, every)
+    _ask_and_judge(judge, dice, every)
     for door in sorted(grid.open_doors):
         if dice.roll(0, 1):
             judge.use_door(door)
@@ -326,11 +380,17 @@ def _compare_battle(judge: Judge, dice: Dice, every: int) -> None:
         if obstacle.toughness != UNBREAKABLE and dice.roll(1, 5) == 1:
             judge.destroy(obstacle.id)
     judge.name = f"{name}, after doors were closed and obstacles were destroyed"
-    judge.ask_everything(dice, every)
+    _ask_and_judge(judge, dice, every)
     if grid.structures:
         judge.collapse(list(grid.structures)[dice.roll(0, len(grid.structures) - 1)])
         judge.name = f"{name}, after a building fell"
-        judge.ask_everything(dice, every)
+        _ask_and_judge(judge, dice, every)
+
+
+def _ask_and_judge(judge: Judge, dice: Dice, every: int) -> None:
+    judge.ask_everything(dice, every)
+    people = [tile for tile in sorted(judge.map.tiles) if judge.map.standable(tile)]
+    judge.judge_sight([people[dice.roll(0, len(people) - 1)]], SIGHT)
 
 
 def compare_rough_maps(rust: RustEngine, count: int) -> None:
@@ -347,13 +407,43 @@ def compare_rough_maps(rust: RustEngine, count: int) -> None:
     @given(rough_maps(), st.integers(0, MAX_SEED))
     def compare(data: MapData, seed: int) -> None:
         dice = Dice(seed, "map")
-        judge = Judge(rust, "Rough map", data)
-        judge.ask_everything(dice, radius=5)
-        for obstacle in list(judge.map.obstacles)[::2]:
+        judge = Judge(rust, "Rough map", data, other_rules(dice) if dice.roll(0, 1) else RULES)
+        grid = judge.map
+        _compare_rough_map(judge, dice)
+        for obstacle in list(grid.obstacles.values()):
+            if obstacle.starts_open is not None:
+                judge.use_door(obstacle.id)
+        # Both engines get it wrong when a wall on the ground level without any ground is destroyed.
+        # The rules say so at their end.
+        unlucky = [
+            obstacle.id
+            for obstacle in grid.obstacles.values()
+            if obstacle.edge and obstacle.edge.level == 0 and not _has_ground(judge, obstacle.edge)
+        ]
+        for obstacle in list(grid.obstacles)[::2]:
+            if obstacle not in unlucky:
+                judge.destroy(obstacle)
+        _compare_rough_map(judge, dice)
+        for obstacle in unlucky:
             judge.destroy(obstacle)
-        judge.ask_everything(dice, radius=5)
+            COVERED["A wall on the ground level without any ground was destroyed"] += 1
+        if unlucky:
+            judge.ask_everything(dice, radius=5)
 
     compare()
+
+
+def _compare_rough_map(judge: Judge, dice: Dice) -> None:
+    judge.ask_everything(dice, radius=5)
+    tiles = sorted(judge.map.tiles)
+    ends = [link.a for link in judge.map.links[:1]]
+    judge.judge_sight([*ends, tiles[dice.roll(0, len(tiles) - 1)]], radius=5)
+
+
+def _has_ground(judge: Judge, edge: Edge) -> bool:
+    x, y, level, axis = edge
+    before = Position(x - (axis == WEST_EDGE), y - (axis == NORTH_EDGE), level)
+    return not judge.map.tiles.keys().isdisjoint({Position(x, y, level), before})
 
 
 def strip(seed: int = 1, count: int = MAPS_IN_STRIP) -> MapData:

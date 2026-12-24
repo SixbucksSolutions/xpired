@@ -276,7 +276,9 @@ ties included. The comments in [`bots.rs`](../engine/src/bots.rs) describe it be
 ## Where both sim engines are wrong
 
 - When a wall on the ground level that has no ground on either side is destroyed, its edge still blocks sight as
-  if ground were there. `tests/slow_sight.py` has it right. None of 1,500 generated maps has such a wall.
+  if ground were there. `tests/slow_sight.py` has it right. While such a wall still stands, it blocks below its
+  foot too, for the same reason, and there `slow_sight.py` follows the sim engines. None of 1,500 generated maps
+  has such a wall.
 
 ## Decided, but not built yet
 
