@@ -29,8 +29,8 @@ pub(super) struct Battlefield {
     teams: Vec<Team>,
     /// Where each unit stood when it looked around, and what it saw, by the ID of the unit.
     ///
-    /// This is kept only for speed, and has to be what a fresh look shows. Any change to the ground
-    /// throws all of it away, because a wall can matter to somebody far from it.
+    /// This is kept only for speed, and has to be what a fresh look from there shows. Any change to
+    /// the ground throws all of it away, because a wall can matter to somebody far from it.
     views: BTreeMap<u32, (Position, Tiles)>,
 }
 
@@ -203,7 +203,8 @@ impl Battlefield {
         self.team(team).units.values()
     }
 
-    /// List everybody who died, one team after the other.
+    /// List everybody who died, one team after the other, and those of a team in the order of their
+    /// IDs.
     pub(super) fn fallen(&self) -> impl Iterator<Item = &Fallen> {
         self.teams.iter().flat_map(|team| team.fallen.values())
     }
@@ -237,7 +238,8 @@ impl Battlefield {
         self.team_mut(team).units.values_mut().for_each(change);
     }
 
-    /// Move a unit, and say whether it could. It stays when the tile is missing or taken.
+    /// Move a unit, and say whether it could. It stays when nobody can stand on the tile, or when
+    /// somebody does.
     pub(super) fn move_unit(&mut self, id: u32, to: Position) -> bool {
         if !self.grid.is_standable(to) || self.unit_at(to).is_some() {
             return false;
@@ -305,9 +307,9 @@ impl Battlefield {
 
     /// Bring down a building that is about to collapse, by its number in the map's list.
     ///
-    /// Everybody on its upper floors lands on the surface below, in the order of their IDs. What the
-    /// teams remember of people up there moves down too. They look where somebody would land if
-    /// nobody else were around.
+    /// Everybody on its upper floors and its roof falls, in the order of their IDs. Nobody loses
+    /// health here. What the teams remember of enemies up there moves to where somebody would land
+    /// who is alone.
     pub(super) fn collapse(&mut self, building: usize) -> Option<Collapse> {
         let standing = self.grid.buildings().get(&building)?;
         let caused_by = standing.pending_collapse()?.caused_by();
@@ -364,7 +366,7 @@ impl Battlefield {
 
     #[expect(
         clippy::indexing_slicing,
-        reason = "Every ID comes from the list of teams, and nobody is ever taken off it"
+        reason = "Every team of a battle is in the list, and `Battle::known` panics for others"
     )]
     fn team(&self, id: TeamId) -> &Team {
         &self.teams[self.place_of(id)]
@@ -372,7 +374,7 @@ impl Battlefield {
 
     #[expect(
         clippy::indexing_slicing,
-        reason = "Every ID comes from the list of teams, and nobody is ever taken off it"
+        reason = "Every team of a battle is in the list, and `Battle::known` panics for others"
     )]
     fn team_mut(&mut self, id: TeamId) -> &mut Team {
         let place = self.place_of(id);

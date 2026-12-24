@@ -115,7 +115,7 @@ impl Referee<'_> {
                 .map(|enemy| self.sighting(*team, enemy));
         }
         let mut learned = event.clone();
-        // Everybody notices these, but not always who did it.
+        // Whoever learns of one of these does not always see who did it.
         if let Event::UnitRevealed { unit, .. }
         | Event::ShotFired { unit, .. }
         | Event::GrenadeExploded { unit, .. }

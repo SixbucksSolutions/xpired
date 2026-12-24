@@ -9,18 +9,19 @@ use crate::rules::Rules;
 /// What protects somebody on one side.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Cover {
-    /// What it takes off the chance to hit, and 0 when there is none.
+    /// What it takes off the chance to hit, in percent, and 0 when there is none.
     pub amount: i32,
-    /// The ID of the obstacle that gives it. The ground has no ID, so there is none when somebody
-    /// stands below a step or a cliff.
+    /// The ID of the obstacle that gives it. This is empty when it is the ground, because somebody
+    /// stands below a step or a cliff, and when there is no cover.
     pub owner: Option<u32>,
 }
 
-/// Return the cover to the north, east, south and west of a tile.
+/// Return what the cover on each side of a tile takes off the chance to hit somebody there: north,
+/// east, south and west, in this order. It is 0 where there is none.
 #[must_use]
 #[expect(
     clippy::module_name_repetitions,
-    reason = "The Python engine calls it that too"
+    reason = "The sim engine in Python calls it that too"
 )]
 pub fn cover_around(grid: &TerrainGrid, tile: Position) -> [i32; 4] {
     DIRECTIONS.map(|way| {
@@ -29,10 +30,11 @@ pub fn cover_around(grid: &TerrainGrid, tile: Position) -> [i32; 4] {
     })
 }
 
-/// Return the best cover between a tile and an attacker.
+/// Return the best cover that somebody on a tile has against an attacker on another one.
 ///
-/// Only the sides that face the attacker count. When two of them are equally good, it is the first
-/// one in the order north, east, south, west.
+/// Only the sides that face the attacker count: the north side does if the attacker is farther
+/// north, and so on. When two of them are equally good, it is the first one in the order north,
+/// east, south, west.
 #[must_use]
 #[expect(
     clippy::module_name_repetitions,
@@ -87,7 +89,7 @@ fn cover_beside(grid: &TerrainGrid, spot: &Spot, (dx, dy): (i32, i32)) -> Cover 
         })
 }
 
-/// Return the cover for somebody next to something that is higher by `step`.
+/// Return the cover from something beside somebody that is higher than their own ground by `step`.
 const fn cover_below(rules: &Rules, step: i32) -> i32 {
     if step >= rules.cliff_height {
         rules.high_cover
@@ -98,9 +100,11 @@ const fn cover_below(rules: &Rules, step: i32) -> i32 {
     }
 }
 
-/// Return the cover that an obstacle gives somebody whose neighbor tile is higher by `step`.
+/// Return the cover that an obstacle gives somebody whose neighbor tile is higher by `step`, or
+/// lower if that is negative.
 ///
-/// Down in a ditch, an obstacle protects only with the part that sticks out.
+/// An obstacle that stands down in a ditch protects somebody beside the ditch only with the part
+/// that sticks out.
 fn cover_of(rules: &Rules, obstacle: &ObstacleData, step: i32) -> i32 {
     if step < 0 && !obstacle.tiles.is_empty() {
         obstacle

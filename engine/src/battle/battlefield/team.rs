@@ -7,7 +7,7 @@ use crate::events::TeamId;
 
 use super::unit::{Fallen, Unit};
 
-/// Who is on a team, and what the team knows. The other teams are not told any of it.
+/// Who is on a team, and what the team knows.
 #[derive(Clone, Debug)]
 pub(super) struct Team {
     pub id: TeamId,

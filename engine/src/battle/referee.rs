@@ -6,7 +6,7 @@ use super::Battle;
 use super::battlefield::Battlefield;
 use super::battlefield::unit::Unit;
 
-/// Whoever changes a battle, and writes down everything that comes of one order.
+/// Whoever changes a battle, and writes down everything that comes of one order or of the start.
 pub(super) struct Referee<'battle> {
     pub battle: &'battle mut Battle,
     pub outcome: Outcome,

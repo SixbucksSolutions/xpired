@@ -34,7 +34,7 @@ impl Purpose {
     }
 }
 
-/// Return the 16 numbers of one block.
+/// Return the 16 numbers of one block, for a key, a counter and a nonce as in RFC 8439.
 #[must_use]
 pub fn block(key: &[u8; 32], counter: u32, nonce: &[u8; 12]) -> [u32; 16] {
     let mut start = [0; 16];
@@ -141,7 +141,8 @@ impl SeededRandom {
 
     /// Return a whole number from low to high, including both ends.
     ///
-    /// When high is below low, there is nothing to choose from and the answer is low.
+    /// This takes one number even when both ends are the same. When high is below low, the answer
+    /// is low.
     ///
     /// # Panics
     ///

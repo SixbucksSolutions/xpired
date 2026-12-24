@@ -13,10 +13,12 @@ use crate::sight;
 /// This is farther than any two tiles on a map can be apart.
 const FARTHEST: i32 = 10_000;
 
-/// What a shot needs to know about whoever fires it.
+/// What the odds of a shot need to know about whoever fires it.
 #[derive(Clone, Copy, Debug)]
 pub struct Shooter<'unit> {
+    /// The chance to hit in percent, before anything else changes it.
     pub aim: i32,
+    /// How many tiles away it can see.
     pub sight: u32,
     pub weapon: &'unit Weapon,
 }
@@ -27,14 +29,19 @@ pub struct ShotOdds {
     /// The two ends of the line. One of them is beside its unit when that unit leans out.
     pub start: Position,
     pub end: Position,
+    /// The chance to hit in percent, with everything counted in.
     pub chance: i32,
+    /// The target's best cover against this line.
     pub cover: Cover,
+    /// Whether that is less than low cover.
     pub is_flanked: bool,
 }
 
-/// Say whether a unit on one tile could hit another, if its side sees the target.
+/// Say whether a unit on the tile `start` has a line of fire to somebody on the tile `target`, near
+/// enough for its own sight or for the reach of its weapon.
 ///
-/// It can when it sees the target itself, or when a teammate does and the weapon reaches that far.
+/// This does not ask whether its team sees the target, or whether the unit has a shot and actions
+/// left.
 #[must_use]
 pub fn has_shot(
     grid: &TerrainGrid,
@@ -46,7 +53,10 @@ pub fn has_shot(
     start.distance_squared(target) <= farthest.pow(2) && sight::can_see(grid, start, target)
 }
 
-/// Work out the chance to hit between two tiles, ignoring whether the shooter can see.
+/// Work out the odds of a shot from the tile `start` at somebody on the tile `target`.
+///
+/// This does not ask whether the shooter can fire there. If no line is open, it goes by the
+/// straight line between the two tiles. `is_reaction` says whether it is a shot on overwatch.
 ///
 /// Of all open lines, the shooter takes the first one that leaves the target the least cover. Cover
 /// counts from where that line starts, which can be a tile the shooter leans into. Distance and
@@ -91,7 +101,10 @@ pub fn shot_odds(
     }
 }
 
-/// Return the chance that a hit is critical. Shots on overwatch never are.
+/// Return the chance that a hit is critical, in percent.
+///
+/// It can be below 0 or above 100, which means never or always. Shots on overwatch are never
+/// critical, and this does not look at that.
 #[must_use]
 pub const fn critical_chance(rules: &Rules, weapon: &Weapon, odds: &ShotOdds) -> i32 {
     weapon.critical
