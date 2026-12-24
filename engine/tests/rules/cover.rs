@@ -3,6 +3,8 @@
 use xpired_engine::battle::terrain_grid::TerrainGrid;
 use xpired_engine::cover::{Cover, cover_against, cover_around};
 use xpired_engine::map_data::{HIGH, LOW, LOW_COVER, NORTH_EDGE, POOR_COVER, Position, WEST_EDGE};
+use xpired_engine::paths::reach;
+use xpired_engine::sight::visible_from;
 
 use crate::helpers::{a_crate, at, edge, field, grid, raise, wall};
 
@@ -40,6 +42,29 @@ fn each_side_of_a_tile_has_its_own_cover() {
     ));
     assert_eq!(cover_around(&map, at(1, 1)), [40, 20, 0, 40]);
     assert_eq!(cover_around(&map, at(5, 5)), [0; 4]);
+}
+
+#[test]
+fn the_edge_of_the_map_is_a_place_like_any_other() {
+    let around = (0..3).flat_map(|at| {
+        [
+            edge(at, 0, NORTH_EDGE),
+            edge(at, 3, NORTH_EDGE),
+            edge(0, at, WEST_EDGE),
+            edge(3, at, WEST_EDGE),
+        ]
+    });
+    let fence = (1..).zip(around).map(|(id, place)| wall(id, place, LOW));
+    let map = grid(&field(3, 3, fence.collect()));
+    let everywhere: Vec<Position> = (0..3).flat_map(|x| (0..3).map(move |y| at(x, y))).collect();
+    for &tile in &everywhere {
+        let is_outer = [tile.y == 0, tile.x == 2, tile.y == 2, tile.x == 0];
+        let expected = is_outer.map(|outer| if outer { LOW_COVER } else { 0 });
+        assert_eq!(cover_around(&map, tile), expected, "{tile:?}");
+        assert_eq!(visible_from(&map, tile, 9), everywhere);
+        let stops = reach(&map, tile, None, &[]);
+        assert!(stops.iter().map(|stop| stop.tile).eq(everywhere.clone()));
+    }
 }
 
 #[test]
