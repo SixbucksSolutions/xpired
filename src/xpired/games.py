@@ -45,6 +45,11 @@ class GameError(ValueError):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Step:
+    """A tile a unit can reach with one action. Follow `before` back to the unit to get the path.
+
+    `cover` is what somebody there has to the north, east, south and west.
+    """
+
     to: Position
     before: Position
     cost: int
@@ -62,6 +67,12 @@ class ShotChoice:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class UnitChoices:
+    """Everything a unit can do now.
+
+    `throws` are the tiles it can throw a grenade at, and `doors` the IDs of the doors it can use
+    from where it stands.
+    """
+
     unit: int
     actions: int
     ammo: int
@@ -76,12 +87,23 @@ class UnitChoices:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Blast:
+    """What a grenade would do, as far as the side that throws it knows.
+
+    `tiles` is everywhere people would be hurt, on any level, after the walls have broken. `units`
+    is who stands there, friends and enemies alike.
+    """
+
     tiles: tuple[Position, ...]
     units: tuple[int, ...]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PlayerUpdate:
+    """What the viewer gets when a person starts or loads a game, or gives an order.
+
+    `events` is what the soldiers have just learned, and `choices` is what they can do now.
+    """
+
     game: int
     events: tuple[Event, ...]
     choices: tuple[UnitChoices, ...]
@@ -90,6 +112,11 @@ class PlayerUpdate:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class GameSummary:
+    """One line in the list of saved games.
+
+    `playable` is False for a save in another format. `saved_at` is in UTC.
+    """
+
     game: int
     map: str
     turn: int
@@ -144,6 +171,10 @@ def blast_of(battle: Battle, throw: ThrowGrenade) -> Blast:
 
 
 def _cover_after(battle: Battle, before: Position, tile: Position) -> tuple[int, ...]:
+    """Return the cover around a tile for a unit that comes from the one before it.
+
+    A door it came through stays open, so that one protects nobody.
+    """
     cover = battle.map.cover_around(tile)
     if not battle.map.closed_doors_between(before, tile):
         return cover
@@ -176,6 +207,10 @@ class Game:
         self._bot = Bot(battle.setup, other_side(PLAYER), HUNTER)
 
     def update(self, start: int = 0) -> PlayerUpdate:
+        """Return what the player learned, and what they can do now.
+
+        `start` is how many events the viewer has already, and those are left out.
+        """
         battle = self.battle
         over = battle.ended is not None
         return PlayerUpdate(
@@ -186,6 +221,7 @@ class Game:
         )
 
     def give(self, order: Order) -> PlayerUpdate:
+        """Carry out an order, and let the aliens move if it ended the turn."""
         start = len(self.battle.known[PLAYER])
         self.battle.submit(order)
         while not self.battle.ended and self.battle.active != PLAYER:
@@ -194,6 +230,17 @@ class Game:
 
 
 class Games:
+    """All games in a folder of saves, and the ones that are open in memory.
+
+    The server answers each request in a thread of its own, so two of them can be in here at the
+    same time, for example from two tabs of a browser. Without a lock, both could change the same
+    battle half way through each other. So every public method takes `_lock` first, and whoever
+    comes second waits.
+
+    A method with an underscore expects that its caller has the lock already. It MUST NOT take it
+    again: a `Lock` does not know who holds it, so the thread would wait for itself forever.
+    """
+
     def __init__(self, folder: Path) -> None:
         self._folder = folder
         self._open: dict[int, Game] = {}
@@ -231,6 +278,7 @@ class Games:
     def recording(self, number: int) -> str:
         with self._lock:
             battle = self._find(number).battle
+            # It gives everything away, so the battle has to be over.
             if not battle.ended:
                 raise GameError("The full recording is ready when the battle is over.")
             return codec.to_lines(battle.events)
@@ -238,6 +286,7 @@ class Games:
     def list(self) -> list[GameSummary]:
         with self._lock:
             found = [_summary(number, path) for number, path in self._saves().items()]
+        # The one that was saved last comes first, and then the one with the highest number.
         return sorted(found, key=lambda game: (game.saved_at, game.game), reverse=True)
 
     def _saves(self) -> dict[int, Path]:
@@ -245,6 +294,7 @@ class Games:
         return {int(path.stem): path for path in paths if path.stem.isdecimal()}
 
     def _find(self, number: int) -> Game:
+        """Return a game, and load it from its file if it is not open yet."""
         if number not in self._open:
             path = self._saves().get(number)
             if path is None:
@@ -254,12 +304,18 @@ class Games:
 
     def _save(self, number: int, game: Game) -> None:
         path = self._folder / f"{number}.jsonl"
+        # Write another file and then put it in place of the old one, which happens in one step. So
+        # a crash cannot leave half a save.
         unfinished = path.with_suffix(".tmp")
         codec.save(unfinished, game.battle.events)
         unfinished.replace(path)
 
 
 def _load(path: Path) -> Battle:
+    """Play the orders of a save again.
+
+    It is refused if that gives other events than those in the file. The rules have changed then.
+    """
     refusal = "This save was made with different rules and cannot be continued."
     try:
         events = codec.load(path)
@@ -272,6 +328,12 @@ def _load(path: Path) -> Battle:
 
 
 def _summary(number: int, path: Path) -> GameSummary:
+    """Read what the list shows from a save, without playing it.
+
+    Only three of its lines are parsed: the first, the last and the last one that starts a turn.
+    That one is found by how its text starts. This works because `codec.to_lines` writes the type
+    first and no spaces.
+    """
     lines = codec.lines_of(path.read_text(encoding="utf-8"))
     setup = json.loads(lines[0])
     last = json.loads(lines[-1])

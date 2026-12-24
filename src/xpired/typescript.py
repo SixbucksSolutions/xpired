@@ -28,8 +28,16 @@ def generate() -> str:
 
 
 def _reference(hint: Any, declarations: dict[str, str]) -> str:
+    """Return how TypeScript spells a type, and add the named types that it needs to `declarations`.
+
+    Like `_reader` in `codec.py`, it follows the type hints from the outside in. `int | None`
+    becomes `number | null` and is written out on the spot. `Position` stays a name, and what it is
+    made of goes into `declarations`, once for each name.
+    """
     if isinstance(hint, typing.TypeAliasType):
         if hint.__name__ not in declarations:
+            # A dict keeps the order in which its keys came. The empty text holds the place, so that
+            # a type is written before the types that it is made of.
             declarations[hint.__name__] = ""
             body = _reference(hint.__value__, declarations)
             declarations[hint.__name__] = f"export type {hint.__name__} = {body};\n"
@@ -40,6 +48,7 @@ def _reference(hint: Any, declarations: dict[str, str]) -> str:
         return " | ".join(f'"{value}"' for value in arguments)
     if origin is tuple:
         item = _reference(arguments[0], declarations)
+        # TypeScript wants parentheses around a list inside a list.
         return f"readonly ({item})[]" if item.startswith("readonly") else f"readonly {item}[]"
     if isinstance(hint, types.UnionType) or origin is typing.Union:
         return " | ".join(_reference(choice, declarations) for choice in arguments)

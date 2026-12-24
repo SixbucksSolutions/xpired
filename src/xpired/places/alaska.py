@@ -270,6 +270,7 @@ BEAVER_POND = draw(
 )
 
 THEME = Theme(
+    # The field of masts is there twice, so that most maps have masts.
     main=(
         MAST_FIELD,
         MAST_FIELD,

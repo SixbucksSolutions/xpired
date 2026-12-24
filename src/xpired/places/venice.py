@@ -8,6 +8,12 @@ MOORING_POST = "I"
 
 
 def _jetty(name: str, drawing: str) -> Place:
+    """Draw a wooden jetty.
+
+    `draw` knows only one kind of ground outdoors, and here some of it is planks. A tile with a
+    dot, or with one in the corner above it and to its left, is part of the jetty. A mooring post
+    stands in the water if there is a `~` anywhere in its row.
+    """
     place = draw(name, drawing, roof=False)
 
     def ground(x: int, y: int) -> str:
