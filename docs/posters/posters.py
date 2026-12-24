@@ -329,7 +329,7 @@ labelled(
     "or a test",
     "",
     "Reads a save,",
-    "its format first",
+    "its checksum first",
     size=14,
     sub=12,
     gap=18,
@@ -340,7 +340,7 @@ labelled(
     172,
     124,
     "fixed",
-    "BattleSetup::generate",
+    "new_battle",
     "Makes the map,",
     "places the teams",
     size=14,
@@ -580,7 +580,12 @@ block(
 )
 block(265, 372, 272, 34, "Ladder or stairs", "both ends; *kind; cost")
 block(
-    265, 410, 272, 50, "Building", "*name; tiles; obstacles; supports; how many supports it needs"
+    265,
+    410,
+    272,
+    50,
+    "Building",
+    "*name; tiles; obstacles; links; supports; how many supports it needs",
 )
 box(554, 162, 178, 304)
 text(561, 174, "Unit, on every team", 13, BOLD, "l")
@@ -641,7 +646,7 @@ for i, (what, meaning) in enumerate(
         ),
         (
             "Left out:",
-            "which team gave an order, why a bot gave it, and each building's list of ladders",
+            "which team gave an order, and why a bot gave it",
         ),
         ("Has to go in once players can choose:", "who plays which team, and how hard the bot is"),
     ]
@@ -692,7 +697,7 @@ column(
     (
         "Save",
         (
-            "format:u32 label:Label seed:u32 max_turns:u32 rules:Rules map:MapData "
+            "format:u32 label:Label seed:Seed max_turns:u32 rules:Rules map:MapData "
             "units:Vec<UnitSetup> orders:Vec<Order> replay_checksum:Checksum "
             "file_checksum:Checksum"
         ),
@@ -767,7 +772,10 @@ y = column(
     ),
     (
         "Structure (building)",
-        "*name:String tiles:Vec<Position> obstacles:Vec<u32> supports:Vec<u32> needs:usize",
+        (
+            "*name:String tiles:Vec<Position> obstacles:Vec<u32> links:Vec<usize> "
+            "supports:Vec<u32> needs:usize"
+        ),
     ),
     ("TeamId", "Soldiers:variant Aliens:variant"),
 )
@@ -775,12 +783,14 @@ box(796, y, 184, 552 - y)
 for i, line in enumerate(
     [
         'The JSON calls team "side".',
+        "A Seed is a whole number below",
+        "2^256. In the JSON, it is text.",
         "battle_id is a UUIDv4. saved_at is",
         "in milliseconds since 1970, UTC.",
         "",
         "usize is as wide as the computer.",
-        "Before 1.0, up, axis and needs",
-        "should get a fixed width.",
+        "Before 1.0, up, axis, links and",
+        "needs should get a fixed width.",
         "",
         "Vec<T> is std::vector<T>.",
         "Option<T> is std::optional<T>.",
@@ -930,7 +940,7 @@ c.showPage()
 header("Xpired: a save file, line by line")
 box(28, 58, 952, 306)
 lines = [
-    ("1", '{"format":15}', "Which sim engine opens it"),
+    ("1", '{"format":16}', "Which sim engine opens it"),
     (
         "2",
         '{"label":{"battle_id":"...","turn":4,"is_over":false,"winner":null,"saved_at":...}}',
@@ -938,7 +948,7 @@ lines = [
     ),
     (
         "3",
-        '{"battle_setup":{"seed":3,"max_turns":20,"rules":{...},"map":{...},"units":[...]}}',
+        '{"battle_setup":{"seed":"3","max_turns":20,"rules":{...},"map":{...},"units":[...]}}',
         "How the battle started",
     ),
     (
@@ -1056,8 +1066,8 @@ labelled(
     "Runs the turns",
     "Saves, loads and logs",
     "Makes the battle ID",
-    "Picks the sim engine",
-    "for an old save",
+    "From 1.0 on, picks the",
+    "sim engine for old saves",
     size=17,
     sub=12.5,
     gap=22,
