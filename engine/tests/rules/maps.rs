@@ -1,12 +1,10 @@
-//! Dice, movement and sight, also on maps that no person would make.
+//! Movement and sight, also on maps that no person would make.
 //!
 //! `tests/compare_engines.py` compares whole maps with the Python engine.
 #![expect(
     clippy::indexing_slicing,
     reason = "That is how to change a field in JSON"
 )]
-
-use std::iter::repeat_with;
 
 use proptest::collection::vec;
 use proptest::prelude::*;
@@ -15,7 +13,6 @@ use xpired_engine::battle::terrain_grid::{Spot, TerrainGrid};
 use xpired_engine::errors::BadMapError;
 use xpired_engine::map_data::{Edge, HIGH, LOW, MapData, NORTH_EDGE, Position, WEST_EDGE};
 use xpired_engine::paths::{Stop, neighbors, reach};
-use xpired_engine::seeded_random::SeededRandom;
 use xpired_engine::sight::{Flight, is_open, sight_lines, visible_from};
 
 use crate::helpers::RULES;
@@ -89,19 +86,6 @@ fn cost(grid: &TerrainGrid, start: Position, end: Position) -> Option<u32> {
 
 fn sees(grid: &TerrainGrid, a: Position, b: Position) -> bool {
     !sight_lines(grid, a, b).is_empty()
-}
-
-#[test]
-fn dice_roll_what_the_python_engine_rolls() {
-    let mut random = SeededRandom::new(7);
-    let rolls: Vec<i32> = repeat_with(|| random.roll(1, 100)).take(8).collect();
-    assert_eq!(rolls, [39, 2, 91, 59, 46, 25, 47, 33]);
-    assert_eq!(random.roll(3, 3), 3);
-    let mut whole = SeededRandom::new(u32::MAX);
-    let widest: Vec<i32> = repeat_with(|| whole.roll(i32::MIN, i32::MAX))
-        .take(3)
-        .collect();
-    assert_eq!(widest, [-206_488_670, -517_979_387, 1_850_395_135]);
 }
 
 #[test]

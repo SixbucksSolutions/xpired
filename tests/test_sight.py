@@ -133,7 +133,8 @@ def test_remembered_sight_is_right_after_walls_are_destroyed(
             assert worn.sight.sight_line(corner, tile) == fresh.sight.sight_line(corner, tile)
 
 
-@pytest.mark.parametrize("seed", range(4))
+# These maps have buildings, stairs and slopes.
+@pytest.mark.parametrize("seed", [1, 3, 5, 13])
 def test_everything_in_view_has_a_line_of_sight(seed: int) -> None:
     # What a unit sees and who can shoot whom are worked out in two different ways.
     battle_map = BattleMap(generate(seed).map)
@@ -339,7 +340,8 @@ def test_unit_leans_only_where_it_could_walk(height: int, *, leans: bool) -> Non
 
 
 def test_flat_map_does_not_depend_on_its_height() -> None:
-    data = generate(3).map
+    data = generate(19).map
+    assert {tile.height for tile in data.tiles if not tile.level} == {0}
     raised = with_tiles(data, lambda tile: tile._replace(height=tile.height + 5))
     low, high = BattleMap(data), BattleMap(raised)
     for tile in sorted(low.floors)[::40]:
@@ -426,7 +428,8 @@ def test_fast_way_agrees_with_the_witness(data: MapData, choices: st.DataObject)
             battle_map.damage(obstacle, 1)
 
 
-@pytest.mark.parametrize("seed", range(4))
+# These maps have buildings, stairs and slopes.
+@pytest.mark.parametrize("seed", [1, 3, 5, 13])
 def test_whole_maps_agree_with_the_witness(seed: int) -> None:
     flat = generate(seed).map
     for data in (flat, with_hills(flat), with_floors(flat), with_hills(with_floors(flat))):
@@ -443,7 +446,9 @@ def test_whole_maps_agree_with_the_witness(seed: int) -> None:
 
 def test_a_line_between_two_slopes_on_a_whole_map_agrees_with_the_witness() -> None:
     # On these hills, a line from here gets to a corner between two slopes at exactly their height.
-    battle_map = BattleMap(with_hills(generate(49).map, 49))
+    # Hardly any map has such a line, so this one is saved.
+    file = Path(__file__).with_name("hills_with_slopes.json")
+    battle_map = BattleMap(codec.decode(MapData, json.loads(file.read_text(encoding="utf-8"))))
     tile = ground(9, 7)
     near = {at for at in battle_map.tiles if distance_squared(tile, at) <= 121}
     sees = {at for at in near if slow_sight.sees(battle_map, tile, at)}
@@ -472,7 +477,7 @@ def test_people_on_different_floors_do_not_see_each_other(
 def test_every_step_leads_to_a_tile_in_view_except_through_a_closed_door() -> None:
     steps: Counter[str] = Counter()
     # Together, these maps have every kind of step.
-    for seed in (0, 7):
+    for seed in (3, 5):
         flat = generate(seed).map
         for data in (flat, with_floors(flat)):
             battle_map = BattleMap(data)

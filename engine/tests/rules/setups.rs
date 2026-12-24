@@ -93,10 +93,10 @@ proptest! {
         aim in any::<i32>(),
         reach in any::<u32>(),
         x in any::<i32>(),
-        seed in any::<u32>(),
+        seed in any::<[u8; 32]>(),
     ) {
         let mut changed = plain();
-        changed.seed = seed;
+        changed.seed = seed.into();
         if let Some(rules) = with_number(place, number) {
             changed.rules = rules;
         }

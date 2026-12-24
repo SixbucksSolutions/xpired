@@ -30,7 +30,7 @@ from xpired.events import (
     OrderGiven,
 )
 
-SAVE_FORMAT = 15
+SAVE_FORMAT = 16
 
 
 class Battles:

@@ -12,7 +12,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any, cast
 
-from xpired.events import Event
+from xpired.events import FORMAT, Event
 
 type Reader = Callable[[Any], Any]
 
@@ -156,10 +156,20 @@ def from_lines(text: str) -> list[Event]:
     events: list[Event] = []
     for number, line in enumerate(lines_of(text), start=1):
         try:
-            events.append(decode(Event, json.loads(line)))
+            value = json.loads(line)
+            _check_format(value)
+            events.append(decode(Event, value))
         except ValueError as error:
             raise BadRecordingError(f"Line {number}: {error}") from error
     return events
+
+
+def _check_format(value: Any) -> None:
+    """Name another format before anything else, because its other fields can differ too."""
+    fields = cast("dict[str, Any]", value) if isinstance(value, dict) else {}
+    found = fields.get("format", FORMAT)
+    if found != FORMAT:
+        raise BadRecordingError(f"This sim engine reads format {FORMAT}, not {found!r:.80}.")
 
 
 def save(path: Path, events: Iterable[Event]) -> None:

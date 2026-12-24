@@ -1,4 +1,5 @@
 from dataclasses import replace
+from itertools import islice
 
 import pytest
 from hypothesis import given
@@ -180,14 +181,17 @@ def with_links_reversed(data: MapData) -> MapData:
 
 
 def test_the_order_of_units_and_links_changes_nothing_about_a_battle() -> None:
-    for seed in range(2):
-        setup = new_battle(seed)
+    # Only with several links is there an order to change.
+    several = (setup for setup in map(new_battle, range(50)) if len(setup.map.links) > 1)
+    setups = list(islice(several, 2))
+    assert len(setups) == 2
+    for setup in setups:
         backward = replace(setup, map=with_links_reversed(setup.map), units=setup.units[::-1])
         assert play(backward).events[1:] == play(setup).events[1:]
 
 
 def test_the_order_of_links_changes_nothing_about_paths_and_sight() -> None:
-    data = with_floors(generate(0).map)
+    data = with_floors(generate(3).map)
     assert len(data.links) > 1
     battle_map, backward = BattleMap(data), BattleMap(with_links_reversed(data))
     for link in data.links:

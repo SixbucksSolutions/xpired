@@ -13,6 +13,7 @@ use xpired_engine::map_data::{
     Position, STOREY, Structure, TerrainType, Tile,
 };
 use xpired_engine::rules::Rules;
+use xpired_engine::seed::Seed;
 
 /// The rules of every test that does not change them.
 ///
@@ -255,9 +256,9 @@ fn unit(id: u32, team: TeamId, position: Position) -> UnitSetup {
     }
 }
 
-pub(crate) const fn setup(map: MapData, units: Vec<UnitSetup>) -> BattleSetup {
+pub(crate) fn setup(map: MapData, units: Vec<UnitSetup>) -> BattleSetup {
     BattleSetup {
-        seed: 1,
+        seed: Seed::from(1),
         max_turns: 10,
         rules: RULES,
         map,

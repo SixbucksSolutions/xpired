@@ -642,8 +642,7 @@ def _lay_out(dice: Dice, theme: Theme) -> Terrain:
 
 def generate(seed: int) -> Terrain:
     """Return the map for a seed. The same seed always gives the same map."""
-    # The battle rolls its own dice from the same seed, so start these somewhere else.
-    dice = Dice(seed ^ 0x4D415053)
+    dice = Dice(seed, "map")
     theme = THEMES[dice.roll(0, len(THEMES) - 1)]
     problem = None
     for _ in range(MOST_LAYOUTS):

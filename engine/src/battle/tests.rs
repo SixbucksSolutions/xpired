@@ -13,12 +13,13 @@ use crate::bots::play;
 use crate::events::{Event, TeamId};
 use crate::map_data::Position;
 use crate::scenario::new_battle;
+use crate::seed::Seed;
 
 type Outcome = Result<(), Box<dyn Error>>;
 
 /// Start a battle in which two of the aliens are a team of their own.
 fn three_teams(seed: u32) -> Result<Battle, Box<dyn Error>> {
-    let mut setup = new_battle(seed)?;
+    let mut setup = new_battle(Seed::from(seed))?;
     let mut aliens: Vec<_> = setup.units.iter_mut().collect();
     aliens.retain(|unit| unit.team == TeamId::Aliens);
     for unit in aliens.into_iter().take(2) {
@@ -29,7 +30,7 @@ fn three_teams(seed: u32) -> Result<Battle, Box<dyn Error>> {
 
 #[test]
 fn a_unit_moves_only_to_a_tile_that_is_there_and_free() -> Outcome {
-    let (mut battle, _) = Battle::new(new_battle(1)?)?;
+    let (mut battle, _) = Battle::new(new_battle(Seed::from(1))?)?;
     let [first, second, ..] = battle.units()[..] else {
         return Err("There are more than two units.".into());
     };
@@ -56,7 +57,7 @@ fn a_unit_moves_only_to_a_tile_that_is_there_and_free() -> Outcome {
 
 #[test]
 fn whoever_dies_is_no_unit_any_more_and_can_still_be_found() -> Outcome {
-    let (mut battle, _) = Battle::new(new_battle(1)?)?;
+    let (mut battle, _) = Battle::new(new_battle(Seed::from(1))?)?;
     let first = *battle.units().first().ok_or("Somebody fights.")?;
     let (id, at, hp) = (first.id(), first.position(), first.hp());
     let team = battle.team_of(id);
@@ -78,7 +79,7 @@ fn whoever_dies_is_no_unit_any_more_and_can_still_be_found() -> Outcome {
 
 #[test]
 fn what_a_team_remembers_on_a_roof_comes_down_with_it() -> Outcome {
-    let (mut battle, _) = Battle::new(new_battle(1)?)?;
+    let (mut battle, _) = Battle::new(new_battle(Seed::from(1))?)?;
     let mut buildings = battle.grid().buildings().iter();
     let (number, roof, supports) = buildings
         .find_map(|(&number, building)| {
@@ -111,8 +112,8 @@ fn what_a_team_remembers_on_a_roof_comes_down_with_it() -> Outcome {
 #[test]
 fn a_third_team_has_its_turn_and_its_enemies_like_the_others() -> Outcome {
     let all = [TeamId::Soldiers, TeamId::Aliens, TeamId::Others];
-    let mut kills = 0;
-    for seed in 0..4 {
+    let (mut kills, mut kills_by_others) = (0, 0);
+    for seed in 0..12 {
         let mut battle = three_teams(seed)?;
         let battlefield = &battle.state.battlefield;
         assert_eq!(battlefield.teams(), all);
@@ -144,6 +145,7 @@ fn a_third_team_has_its_turn_and_its_enemies_like_the_others() -> Outcome {
             if let Event::UnitKilled { unit, by } = *event {
                 assert_ne!(battle.team_of(unit), battle.team_of(by));
                 kills += 1;
+                kills_by_others += i32::from(battle.team_of(by) == Some(TeamId::Others));
             }
         }
         let expected = (1..).flat_map(|turn| all.map(|team| (turn, team)));
@@ -160,6 +162,9 @@ fn a_third_team_has_its_turn_and_its_enemies_like_the_others() -> Outcome {
             assert_eq!(learned.filter(|event| is_secret(event)).count(), 0);
         }
     }
-    assert!(kills > 0);
+    assert!(
+        kills_by_others > 0 && kills > kills_by_others,
+        "{kills}, {kills_by_others}"
+    );
     Ok(())
 }

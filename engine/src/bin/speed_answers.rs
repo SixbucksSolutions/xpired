@@ -18,13 +18,14 @@ use xpired_engine::errors::IllegalOrderError;
 use xpired_engine::events::Outcome;
 use xpired_engine::recordings::{Recording, Step, read, write, write_event};
 use xpired_engine::scenario::new_battle;
+use xpired_engine::seed::Seed;
 
 /// A recording has one event on each line. One with only a setup is a battle that has yet to start.
 #[derive(Deserialize)]
 #[serde(tag = "ask", rename_all = "snake_case", deny_unknown_fields)]
 enum Question {
     /// Set up the battle for a seed.
-    Map { seed: u32 },
+    Map { seed: Seed },
     /// Start a battle and let bots play it to its end.
     Play { recording: String },
     /// Read a recording and run it again.

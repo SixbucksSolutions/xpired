@@ -42,7 +42,7 @@ fn one_bad_save_does_not_hide_the_others() -> Tested {
     let text = read_save(&folder, older);
     fs::write(
         save(older),
-        text.replace("{\"format\":15}", "{\"format\":14}"),
+        text.replace("{\"format\":16}", "{\"format\":15}"),
     )?;
     fs::copy(save(good), save(moved))?;
     fs::write(save(long), "x".repeat(1_000_000))?;

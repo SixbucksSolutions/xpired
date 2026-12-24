@@ -1,31 +1,110 @@
 //! The one source of chance in a battle.
 //!
-//! This is `SplitMix64`, a small published generator: <https://prng.di.unimi.it/splitmix64.c>.
+//! This is `ChaCha20` as in RFC 8439: <https://www.rfc-editor.org/rfc/rfc8439>. The bytes of the seed
+//! are the key, the lowest one first, and the nonce says what the numbers are for.
 
+#![expect(
+    clippy::little_endian_bytes,
+    reason = "RFC 8439 has the lowest byte first"
+)]
+
+use std::array;
 #[cfg(feature = "loaded-dice")]
 use std::collections::VecDeque;
+use std::fmt;
 
-/// Rolls that are the same for the same seed.
-#[derive(Clone, Debug)]
-#[cfg_attr(
-    not(feature = "loaded-dice"),
-    expect(
-        missing_copy_implementations,
-        reason = "A copy made by accident would roll the same numbers again"
-    )
-)]
+use serde::Deserialize;
+
+use crate::seed::Seed;
+
+/// What random numbers are for. The same seed gives other numbers for each of these.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum Purpose {
+    Map,
+    Battle,
+}
+
+impl Purpose {
+    const fn nonce(self) -> [u8; 12] {
+        match self {
+            Self::Map => *b"map\0\0\0\0\0\0\0\0\0",
+            Self::Battle => *b"battle\0\0\0\0\0\0",
+        }
+    }
+}
+
+/// Return the 16 numbers of one block.
+#[must_use]
+pub fn block(key: &[u8; 32], counter: u32, nonce: &[u8; 12]) -> [u32; 16] {
+    let mut start = [0; 16];
+    let counter = counter.to_le_bytes();
+    let parts = [b"expand 32-byte k", key.as_slice(), &counter, nonce].concat();
+    for (number, bytes) in start.iter_mut().zip(parts.as_chunks().0) {
+        *number = u32::from_le_bytes(*bytes);
+    }
+    let mut s = start;
+    for _ in 0..10 {
+        // The columns of a table with 4 by 4 numbers.
+        [s[0], s[4], s[8], s[12]] = mix([s[0], s[4], s[8], s[12]]);
+        [s[1], s[5], s[9], s[13]] = mix([s[1], s[5], s[9], s[13]]);
+        [s[2], s[6], s[10], s[14]] = mix([s[2], s[6], s[10], s[14]]);
+        [s[3], s[7], s[11], s[15]] = mix([s[3], s[7], s[11], s[15]]);
+        // Its diagonals.
+        [s[0], s[5], s[10], s[15]] = mix([s[0], s[5], s[10], s[15]]);
+        [s[1], s[6], s[11], s[12]] = mix([s[1], s[6], s[11], s[12]]);
+        [s[2], s[7], s[8], s[13]] = mix([s[2], s[7], s[8], s[13]]);
+        [s[3], s[4], s[9], s[14]] = mix([s[3], s[4], s[9], s[14]]);
+    }
+    for (number, first) in s.iter_mut().zip(start) {
+        *number = number.wrapping_add(first);
+    }
+    s
+}
+
+/// The quarter round of RFC 8439.
+const fn mix([mut a, mut b, mut c, mut d]: [u32; 4]) -> [u32; 4] {
+    a = a.wrapping_add(b);
+    d = (d ^ a).rotate_left(16);
+    c = c.wrapping_add(d);
+    b = (b ^ c).rotate_left(12);
+    a = a.wrapping_add(b);
+    d = (d ^ a).rotate_left(8);
+    c = c.wrapping_add(d);
+    b = (b ^ c).rotate_left(7);
+    [a, b, c, d]
+}
+
+/// Rolls that are the same for the same seed and purpose. A clone goes on where the original was.
+///
+/// `Debug` shows nothing of it, because the text of a crash can reach a player.
+#[derive(Clone)]
 pub struct SeededRandom {
-    state: u64,
+    seed: Seed,
+    purpose: Purpose,
+    /// What is left of the current block.
+    numbers: array::IntoIter<u32, 16>,
+    /// The counter has 32 bits, so there is room here for the end of it.
+    next_block: u64,
     /// What a test wants to come up next.
     #[cfg(feature = "loaded-dice")]
     loaded: Option<VecDeque<i32>>,
 }
 
+impl fmt::Debug for SeededRandom {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("SeededRandom(hidden)")
+    }
+}
+
 impl SeededRandom {
     #[must_use]
-    pub fn new(seed: u32) -> Self {
+    pub fn new(seed: Seed, purpose: Purpose) -> Self {
         Self {
-            state: seed.into(),
+            seed,
+            purpose,
+            numbers: block(&seed.bytes(), 0, &purpose.nonce()).into_iter(),
+            next_block: 1,
             #[cfg(feature = "loaded-dice")]
             loaded: None,
         }
@@ -36,8 +115,8 @@ impl SeededRandom {
     #[must_use]
     pub fn loaded(rolls: Vec<i32>) -> Self {
         Self {
-            state: 0,
             loaded: Some(rolls.into()),
+            ..Self::new(Seed::from(0), Purpose::Battle)
         }
     }
 
@@ -48,12 +127,16 @@ impl SeededRandom {
         self.loaded.as_ref().map_or(0, VecDeque::len)
     }
 
-    const fn next(&mut self) -> u64 {
-        self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut mixed = self.state;
-        mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        mixed ^ (mixed >> 31)
+    #[expect(clippy::expect_used, reason = "The numbers MUST NOT start over")]
+    fn next(&mut self) -> u32 {
+        loop {
+            if let Some(number) = self.numbers.next() {
+                return number;
+            }
+            let counter = u32::try_from(self.next_block).expect("The random numbers are used up.");
+            self.numbers = block(&self.seed.bytes(), counter, &self.purpose.nonce()).into_iter();
+            self.next_block += 1;
+        }
     }
 
     /// Return a whole number from low to high, including both ends.
@@ -62,7 +145,8 @@ impl SeededRandom {
     ///
     /// # Panics
     ///
-    /// Only the loaded dice of a test can panic, when the next roll is not possible or missing.
+    /// After 2^36 rolls there are no numbers left. No battle comes near that. The loaded dice of a
+    /// test also panic when the next roll is not possible or missing.
     pub fn roll(&mut self, low: i32, high: i32) -> i32 {
         #[cfg(feature = "loaded-dice")]
         if let Some(rolls) = &mut self.loaded {
@@ -74,8 +158,26 @@ impl SeededRandom {
             return roll.unwrap_or(low);
         }
         let choices = u64::from(high.max(low).abs_diff(low)) + 1;
-        let chosen = ((self.next() >> 32) * choices) >> 32;
+        let chosen = (u64::from(self.next()) * choices) >> 32;
         // It is less than the number of choices, so it always fits.
         low.saturating_add_unsigned(u32::try_from(chosen).unwrap_or(0))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::iter::repeat_with;
+
+    use super::{Purpose, Seed, SeededRandom};
+
+    #[test]
+    #[should_panic(expected = "The random numbers are used up.")]
+    fn the_numbers_never_start_over() {
+        let mut random = SeededRandom::new(Seed::from(1), Purpose::Battle);
+        random.next_block = u32::MAX.into();
+        // The first 16 numbers come from the first block, and the next 16 from the last one.
+        let numbers: Vec<u32> = repeat_with(|| random.next()).take(32).collect();
+        assert_eq!(numbers.get(16), Some(&0x8EA3_8377));
+        random.next();
     }
 }

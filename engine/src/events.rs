@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::map_data::{MapData, ObstacleData, Position};
 use crate::rules::Rules;
+use crate::seed::Seed;
 
 /// Stands for a unit in what a team knows, when the team has not seen which one it was.
 pub const UNKNOWN_UNIT: u32 = 0;
@@ -88,7 +89,7 @@ pub struct UnitSetup {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct BattleSetup {
-    pub seed: u32,
+    pub seed: Seed,
     pub max_turns: u32,
     pub rules: Rules,
     pub map: MapData,

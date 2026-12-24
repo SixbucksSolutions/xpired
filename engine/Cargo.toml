@@ -62,7 +62,7 @@ separated_literal_suffix = "allow"  # `unseparated_literal_suffix` asks for it
 arithmetic_side_effects = "allow"   # `grid.rs` limits every number, and release builds check sums
 default_numeric_fallback = "allow"  # A plain number is an i32, and the compiler checks the rest
 integer_division = "allow"          # Rules round down on purpose
-integer_division_remainder_used = "allow"  # It is about secrets, and there are none
+integer_division_remainder_used = "allow"  # It is about secrets, and nobody can time a roll
 
 # These are for libraries that others build on. Only this repository uses this one.
 exhaustive_enums = "allow"

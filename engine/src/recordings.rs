@@ -16,9 +16,10 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use crate::events::{BattleSetup, Event, Order, Outcome, TeamBriefing, TeamId, UnitSetup};
 use crate::map_data::MapData;
 use crate::rules::Rules;
+use crate::seed::Seed;
 
 /// The version of the recordings that this sim engine reads and writes.
-pub const FORMAT: u32 = 14;
+pub const FORMAT: u32 = 15;
 
 /// What it takes to run a recorded battle again.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -47,7 +48,7 @@ enum Longer {
     BattleStarted {
         /// Comes before the rest, so that nobody is told about a field that another format has.
         format: Format,
-        seed: u32,
+        seed: Seed,
         max_turns: u32,
         rules: Rules,
         map: Box<MapData>,

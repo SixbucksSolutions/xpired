@@ -22,7 +22,7 @@ from xpired.map_data import (
 
 def with_hills(data: MapData, seed: int = 1) -> MapData:
     """Raise the ground, and everything on it, into rolling hills up to 12 high."""
-    dice = Dice(seed)
+    dice = Dice(seed, "map")
     peaks = [
         (dice.roll(0, data.width - 1), dice.roll(0, data.height - 1), dice.roll(3, 6) * 2)
         for _ in range(8)
@@ -63,7 +63,7 @@ def with_floors(data: MapData, extra: int = 2, seed: int = 1) -> MapData:
 
     A building that already has several floors stays as it is.
     """
-    dice = Dice(seed)
+    dice = Dice(seed, "map")
     tall = {at for each in data.structures if _is_tall(each) for at in each.tiles}
     roof = [tile for tile in data.tiles if tile.level == 1 and tile.position not in tall]
     inside = [tile.position for tile in roof]

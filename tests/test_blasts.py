@@ -140,7 +140,7 @@ def test_a_bot_counts_on_walls_that_would_break(hp: int, *, throws: bool) -> Non
 
 @pytest.mark.parametrize("seed", range(6))
 def test_what_bots_expect_is_what_happens(seed: int) -> None:
-    dice = Dice(seed)
+    dice = Dice(seed, "map")
     setup = new_battle(seed)
     for _ in range(15):
         battle_map = BattleMap(setup.map)

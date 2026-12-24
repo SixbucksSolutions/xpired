@@ -10,6 +10,7 @@ import pytest
 
 from helpers import battle, crate, field, ground, unit, wall
 from landscapes import with_floors, with_hills
+from test_doors import FAR_WEST, WEST, divided
 from xpired import codec
 from xpired.battle import Battle, IllegalOrderError
 from xpired.battle_map import BattleMap
@@ -71,13 +72,23 @@ def every_order(choices: UnitChoices) -> list[Order]:
 
 
 def pick(dice: Dice, update: PlayerUpdate) -> Order:
+    """Pick a kind of order first, because most of them are moves."""
     orders = [order for choices in update.choices for order in every_order(choices)]
-    return orders[dice.roll(0, len(orders) - 1)] if orders else EndTurn()
+    if not orders:
+        return EndTurn()
+    kinds = sorted({order.tag for order in orders})
+    kind = kinds[dice.roll(0, len(kinds) - 1)]
+    orders = [order for order in orders if order.tag == kind]
+    return orders[dice.roll(0, len(orders) - 1)]
 
 
 def play_randomly(games: Games, seed: int, limit: int = 1_000) -> tuple[int, list[Event]]:
-    dice = Dice(seed)
-    update = games.start(seed)
+    return play_on(games, games.start(seed), Dice(seed, "map"), limit)
+
+
+def play_on(
+    games: Games, update: PlayerUpdate, dice: Dice, limit: int = 1_000
+) -> tuple[int, list[Event]]:
     learned = list(update.events)
     while not update.over and limit:
         update = games.give(update.game, pick(dice, update))
@@ -86,12 +97,24 @@ def play_randomly(games: Games, seed: int, limit: int = 1_000) -> tuple[int, lis
     return update.game, learned
 
 
-@pytest.mark.parametrize("seed", range(5))
-def test_every_choice_offered_is_allowed(tmp_path: Path, seed: int) -> None:
+def test_every_choice_offered_is_allowed(tmp_path: Path) -> None:
+    # People hardly ever stop beside a door by chance, so two of them start there.
+    room = battle(
+        divided(),
+        unit(1, "soldiers", WEST, hp=30),
+        unit(2, "soldiers", FAR_WEST, hp=30),
+        unit(3, "aliens", ground(11, 11), hp=30),
+    )
+    codec.save(tmp_path / "1.jsonl", room.events)
     games = Games(tmp_path)
-    game, learned = play_randomly(games, seed)
-    assert games.load(game).over
-    assert list(games.load(game).events) == learned
+    played = [play_on(games, games.load(1), Dice(5, "map"))]
+    played += [play_randomly(games, seed) for seed in range(5)]
+    given: set[type[Order]] = set()
+    for game, learned in played:
+        assert games.load(game).over
+        assert list(games.load(game).events) == learned
+        given |= {type(event.order) for event in learned if isinstance(event, OrderGiven)}
+    assert given == {Move, Shoot, ThrowGrenade, Overwatch, Reload, UseDoor, EndTurn}
 
 
 @pytest.mark.parametrize("seed", range(5))
@@ -148,10 +171,10 @@ def test_enemy_behind_a_wall_is_not_in_the_setup() -> None:
     assert not any(isinstance(event, EnemySighted) for event in fight.known["soldiers"])
 
 
-@pytest.mark.parametrize("orders", [1, 7, 25])
-def test_loaded_game_continues_exactly(tmp_path: Path, orders: int) -> None:
+@pytest.mark.parametrize(("seed", "orders"), [(1, 1), (7, 7), (6, 25)])
+def test_loaded_game_continues_exactly(tmp_path: Path, seed: int, orders: int) -> None:
     first = Games(tmp_path)
-    game, _ = play_randomly(first, seed=orders, limit=orders)
+    game, _ = play_randomly(first, seed, limit=orders)
     save = tmp_path / f"{game}.jsonl"
     copy = tmp_path / "copy" / save.name
     copy.parent.mkdir()
@@ -159,7 +182,8 @@ def test_loaded_game_continues_exactly(tmp_path: Path, orders: int) -> None:
     second = Games(copy.parent)
     left, right = first.load(game), second.load(game)
     assert left == right
-    dice = Dice(99)
+    assert not left.over
+    dice = Dice(99, "map")
     while not left.over:
         order = pick(dice, left)
         left, right = first.give(game, order), second.give(game, order)
@@ -168,7 +192,8 @@ def test_loaded_game_continues_exactly(tmp_path: Path, orders: int) -> None:
 
 
 def test_bots_remember_nothing_between_orders() -> None:
-    fight = Battle(new_battle(4))
+    # They open a door here, climb a building, throw, reload and shoot.
+    fight = Battle(new_battle(37))
     tempers = {"soldiers": CAREFUL, "aliens": HUNTER}
     experienced = {side: Bot(fight.setup, side, tempers[side]) for side in SIDES}
     while not fight.ended:
@@ -246,15 +271,16 @@ def with_three_floors() -> BattleStarted:
     return next(each for each in setups if any(tile.level == 3 for tile in each.map.tiles))
 
 
+# Seed 32 has large buildings, so that more floors on them make a large map.
 @pytest.mark.timing
 @pytest.mark.parametrize(
     ("start", "change"),
     [
-        (partial(new_battle, 1), unchanged),
-        (partial(new_battle, 1), with_hills),
-        (partial(new_battle, 1), with_floors),
-        (partial(new_battle, 1), with_hills_and_floors),
-        (partial(new_battle, 1), with_ruins),
+        (partial(new_battle, 32), unchanged),
+        (partial(new_battle, 32), with_hills),
+        (partial(new_battle, 32), with_floors),
+        (partial(new_battle, 32), with_hills_and_floors),
+        (partial(new_battle, 32), with_ruins),
         (with_three_floors, unchanged),
     ],
 )
@@ -336,7 +362,7 @@ def last_part(battle_map: BattleMap, step: Step) -> str:
 def test_the_cover_shown_for_a_tile_is_the_cover_it_gives() -> None:
     arrived: Counter[str] = Counter()
     for seed in range(4):
-        dice = Dice(seed)
+        dice = Dice(seed, "map")
         fight = Battle(replace(new_battle(seed), max_turns=8))
         while not fight.ended:
             for soldier in fight.living("soldiers") * 2:
@@ -396,7 +422,7 @@ def replay_with_questions(fight: Battle) -> Battle:
 
 
 def test_asking_what_could_be_done_changes_nothing() -> None:
-    fight = play(new_battle(2))
+    fight = play(new_battle(37))
     assert replay_with_questions(fight).events == fight.events
 
 

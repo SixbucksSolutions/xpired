@@ -10,7 +10,7 @@ from math import isqrt
 
 from xpired.battle_map import BattleMap
 from xpired.checks import check_unit
-from xpired.dice import Dice
+from xpired.dice import Dice, seed_from_text
 from xpired.events import (
     FORMAT,
     SIDES,
@@ -277,7 +277,7 @@ class Battle:
         self.last_seen: dict[Side, dict[Position, int]] = {side: {} for side in SIDES}
         # The buildings that are about to collapse, each with the unit that caused it.
         self.collapsing: dict[int, Unit] = {}
-        self._dice = Dice(setup.seed)
+        self._dice = Dice(seed_from_text(setup.seed), "battle")
         self._record(setup)
         self._start_turn()
         self._refresh_sight()

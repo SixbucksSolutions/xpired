@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable
 
+from xpired.dice import seed_to_text
 from xpired.events import FORMAT, BattleStarted, UnitSetup, Weapon
 from xpired.map_data import Position
 from xpired.rules import RULES
@@ -73,7 +74,7 @@ def new_battle(seed: int) -> BattleStarted:
     terrain = generate(seed)
     return BattleStarted(
         format=FORMAT,
-        seed=seed,
+        seed=seed_to_text(seed),
         max_turns=MAX_TURNS,
         rules=RULES,
         map=terrain.map,

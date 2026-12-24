@@ -11,6 +11,7 @@ mod bots;
 mod choices;
 mod collapse;
 mod cover;
+mod dice;
 mod doors;
 mod glass;
 mod grenades;

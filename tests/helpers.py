@@ -141,6 +141,11 @@ def battle(
 ) -> Battle:
     return Battle(
         BattleStarted(
-            format=FORMAT, seed=seed, max_turns=max_turns, rules=rules, map=map_data, units=units
+            format=FORMAT,
+            seed=str(seed),
+            max_turns=max_turns,
+            rules=rules,
+            map=map_data,
+            units=units,
         )
     )

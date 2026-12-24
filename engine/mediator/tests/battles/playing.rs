@@ -4,7 +4,8 @@ use std::collections::BTreeSet;
 
 use serde_json::Value;
 use xpired_engine::events::{Event, Order, TeamId};
-use xpired_engine::seeded_random::SeededRandom;
+use xpired_engine::seed::Seed;
+use xpired_engine::seeded_random::{Purpose, SeededRandom};
 use xpired_mediator::mediator::SimMediator;
 use xpired_mediator::players::{Player, person_against_bot};
 use xpired_mediator::problem::ProblemKind;
@@ -62,7 +63,9 @@ fn a_person_is_told_only_what_their_team_knows() -> Tested {
     let mut mediator = mediator(&folder);
     let mut sighted = 0;
     for seed in 0..15 {
-        let id = mediator.start(seed, person_against_bot())?.battle_id;
+        let id = mediator
+            .start(Seed::from(seed), person_against_bot())?
+            .battle_id;
         let save = read_save(&folder, id);
         let setup: Value = serde_json::from_str(save.lines().nth(2).unwrap_or_default())?;
         let units = setup["battle_setup"]["units"].as_array();
@@ -73,7 +76,12 @@ fn a_person_is_told_only_what_their_team_knows() -> Tested {
         assert_eq!(aliens.len(), 5);
 
         let mut view = InView::default();
-        for update in play_on(&mut mediator, &mut SeededRandom::new(seed), id, 60)? {
+        for update in play_on(
+            &mut mediator,
+            &mut SeededRandom::new(Seed::from(seed), Purpose::Map),
+            id,
+            60,
+        )? {
             for event in &update.events {
                 view.check(event, &aliens)
                     .map_err(|leak| format!("Seed {seed}: {leak}"))?;
@@ -144,7 +152,10 @@ fn every_team_needs_a_player_and_every_setup_has_to_make_sense() -> Tested {
     let mut mediator = mediator(&folder);
     let mistake = Some(ProblemKind::Mistake);
     let alone = [(SOLDIERS, Player::Person)];
-    assert_eq!(kind_of(mediator.start(1, alone.into())), mistake);
+    assert_eq!(
+        kind_of(mediator.start(Seed::from(1), alone.into())),
+        mistake
+    );
     let mut crowded = doomed_hut();
     crowded.units.push(soldier(9, at(0, 4)));
     let crowded = mediator.start_from(crowded, person_against_bot());

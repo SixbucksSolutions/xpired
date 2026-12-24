@@ -19,46 +19,38 @@ the `SimMediator`: she runs the turns, saves, loads and writes the logs. `battle
 there, lets anybody try it.
 
 The browser game still runs on Python. It moves to Rust with #74, which needs only an Adapter now. New
-saves of the `SimMediator` have format 15. The recordings of Python and the browser are in format 14, and
+saves of the `SimMediator` have format 16. The recordings of Python and the browser are in format 15, and
 new battles start with version 3 of the rules. The only other branch is `p2/shards`, described under
 Paused.
 
 ## What comes next
 
-**Pick up here: #84, hiding the seed of a battle and making it impossible to guess. Part 1 is in `main`:
-nobody who plays is told the seed before the battle is over. Part 2, ChaCha20, is being built on branch
-`p3/chacha20`.** After #84 come documents (#76), tests (#77), comments (#78), tech
-debt (#79) and planning (#80), in the triage order. Nothing else starts until Terry says so. Moving the
-browser game to Rust (#74) is Terry's favorite for the planning.
+**#84, hiding the seed of a battle and making it impossible to guess, is built and waits for Terry's review.
+#85, the benchmark on AMD, starts only when Terry has approved it.** After them come documents (#76),
+tests (#77), comments (#78), tech debt (#79) and planning (#80), in the triage order. Nothing else
+starts until Terry says so. Moving the browser game to Rust (#74) is Terry's favorite for the planning.
 
-### What we know about #84
+### What #84 decided
 
-Terry has decided: first tell no team the seed, then replace SplitMix64 with ChaCha20 and a much larger
-seed. The card has the reasons and the numbers. A seed is a whole number from 0 to 2^256 - 1.
+This needs a better place when the documents are cleaned up (#76).
 
-**What part 1 left open.** Whoever starts a copy of a battle and loses it quickly learns the seed and
-every start of the original. That is fine against bots. A game between two people MUST NOT allow it.
-
-**Part 2, as decided:**
-
-- The 32 bytes of the seed, the lowest one first, are the key. Nothing hashes it. The nonce says what the
-  numbers are for, `map` or `battle`. The starts are drawn while the map is made, so they need none of
-  their own.
-- Both languages write ChaCha20 by hand, without vector instructions, and are tested with the published
-  numbers of RFC 8439 and with streams from OpenSSL. The crate `chacha20` was tried: it brings 9 crates
-  along, runs different code on each processor, and is slower for single blocks.
-- In JSON a seed is text with digits only, because JavaScript rounds large numbers.
-- Every battle changes. So `FORMAT` goes up in all places that AGENTS.md names, in the `SimMediator` too.
-  `viewer/tests/battle.jsonl`, the fingerprint below and every test that rests on one seed have to be made
-  again. Look at each of those tests: it was written for something that this seed showed, and the new
-  battle may not show it.
-- Run `tests/compare_battles.py` before and after, because bots play other battles then. The numbers under
-  "How work gets done" still have to come out.
-- Measure the speed of both, and the half second for loading.
-- **Before Ready For Review, six results have to agree:** Python and Rust, each on Linux/arm64, Linux/amd64
-  and Windows/amd64. For Python, it is the fingerprint of the 600 battles, and for Rust `ref.py`, which is
-  attached to the card. Push the branch, and ask the keeper with the commit. The amd64 host starts in
+- **The seed is a secret.** What a team learns starts with `team_briefed`, which has no seed. The server or
+  the `SimMediator` chooses it, and starts a battle again without telling it. Recordings and saves hold it,
+  because a replay needs it. A crash text MUST NOT show it, so `Debug` in Rust hides it.
+- **A gap that is fine against bots:** whoever starts a copy of a battle and loses it quickly learns the seed
+  and every start of the original. A game between two people MUST NOT allow that.
+- **A seed is a whole number from 0 to 2^256 - 1.** In JSON it is text with digits only, because JavaScript
+  rounds large numbers. Terry expects that hardly anybody will ever type one.
+- **ChaCha20 replaced SplitMix64**, because a small program found a seed among 4.3 billion from 6 rolls. The
+  32 bytes of the seed are the key, the lowest one first. The nonce says what the numbers are for, `map` or
+  `battle`.
+- **Both languages have it by hand.** The crate was tried and taken out again, as ADR0007 says.
+- **Six results have to agree whenever random numbers change:** Python and Rust, each on Linux/arm64,
+  Linux/amd64 and Windows/amd64. For Python it is the fingerprint of the 600 battles, and for Rust `ref.py`,
+  which is attached to the card. The keeper runs both on the other two computers. The amd64 host starts in
   under a minute, so it runs only during a test.
+- **Tests that rest on a seed** have to say so when their case does not come up. Seven of them passed or would
+  have passed without showing anything.
 
 ### Open since #83
 
@@ -107,8 +99,8 @@ and the names in the code are done.
 
 1. Run `uv run check.py`.
 2. Run `uv run python tests/compare_battles.py save before.txt`. The fingerprint of these 600
-   battles is `7bfa33d6473ce266` at commit `d536c3d`. Windows with an x64 processor and Linux with
-   an arm64 one gave the same, and every other computer MUST as well. If one does not, stop and find
+   battles is `9a18c7b4d55a1ecf` since ChaCha20 (#84). Linux with an arm64 processor, and Linux and
+   Windows with an x64 one gave the same, and every other computer MUST as well. If one does not, stop and find
    out why, because replays, saves and the second engine all depend on it.
 
 `play.ps1` is for Windows. The README says how to play on other systems. The limit of half a second
@@ -217,9 +209,10 @@ What the cards and decisions already say is not repeated here.
   the viewer shows no marker there. How much a person should learn from a shot is for Terry to say.
 - An explosion protects people behind a wall, but it still damages the obstacles there.
 - Load times are within the limit on every generated map we measured, but not by much: at most about
-  0.37 seconds for the longest battle on 30 of them. A map made only for testing, seed 150 with
-  hills everywhere and two more floors on every roof, takes about 0.7 seconds. The limit covers
-  every battle that the rules allow, so the Python engine breaks it there. The tests use seed 1.
+  0.37 seconds for the longest battle on 30 of them. A map made only for testing, with
+  hills everywhere and two more floors on every roof, took about 0.7 seconds. That was seed 150 before
+  ChaCha20, and nobody has looked for a seed that makes such a map now. The limit covers every battle that
+  the rules allow, so the Python engine breaks it there. The tests use seed 32.
 - Both engines share a small mistake. When a wall that has no ground on either side is destroyed,
   its edge still blocks sight as if ground were there. `tests/slow_sight.py` has it right. None of
   1,500 generated maps has such a wall, so it matters only once places have holes in the ground.

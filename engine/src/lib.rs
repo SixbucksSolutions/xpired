@@ -23,6 +23,7 @@ pub mod paths;
 pub mod recordings;
 pub mod rules;
 pub mod scenario;
+pub mod seed;
 pub mod seeded_random;
 pub mod shots;
 pub mod sight;

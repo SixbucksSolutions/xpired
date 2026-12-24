@@ -5,7 +5,7 @@ export type Event = BattleStarted | TeamBriefed | TurnStarted | OrderGiven | Uni
 export interface BattleStarted {
   readonly type: "battle_started";
   readonly format: number;
-  readonly seed: number;
+  readonly seed: string;
   readonly max_turns: number;
   readonly rules: Rules;
   readonly map: MapData;

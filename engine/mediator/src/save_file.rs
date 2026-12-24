@@ -3,9 +3,9 @@
 //! Each line is one JSON object and ends with a single line feed, on every system:
 //!
 //! ```text
-//! {"format":15}
+//! {"format":16}
 //! {"label":{"battle_id":"...","turn":4,"is_over":false,"winner":null,"saved_at":...}}
-//! {"battle_setup":{"seed":3,"max_turns":20,"rules":{...},"map":{...},"units":[...]}}
+//! {"battle_setup":{"seed":"3","max_turns":20,"rules":{...},"map":{...},"units":[...]}}
 //! {"order":{"type":"overwatch","unit":2}}
 //! {"replay_checksum":{"algo":"sha2-256","value":"..."}}
 //! {"file_checksum":{"algo":"sha2-256","value":"..."}}
@@ -28,7 +28,7 @@ use crate::problem::{Problem, ProblemKind};
 /// The version of the save files that are read and written here.
 ///
 /// It goes up when the layout, the events or the logic of a rule changes.
-pub const FORMAT: u32 = 15;
+pub const FORMAT: u32 = 16;
 
 /// The first two lines are much shorter than this. Whatever is longer is no save.
 const LONGEST_START: u64 = 4096;
