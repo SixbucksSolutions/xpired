@@ -178,7 +178,9 @@ def test_the_list_of_saves_tells_only_what_the_player_knows(tmp_path: Path) -> N
     games = Games(tmp_path)
     assert games.start(6).game == 2
     codec.save(tmp_path / "3.jsonl", play(new_battle(7)).events)
-    saves = {save.game: save for save in games.list()}
+    listed = games.list()
+    assert [(save.game, save.playable) for save in listed] == [(3, True), (2, True), (1, True)]
+    saves = {save.game: save for save in listed}
     expected = {1: (5, 1, False), 2: (6, 1, False), 3: (7, play(new_battle(7)).turn, True)}
     assert {number: (save.map, save.turn, save.over) for number, save in saves.items()} == {
         number: (new_battle(seed).map.name, turn, over)
