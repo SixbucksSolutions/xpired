@@ -9,6 +9,7 @@ import { known, stateAfter } from "../src/state.ts";
 import { describePlace } from "../src/terrain.ts";
 import { currentAttack, findMoments, writeLog } from "../src/timeline.ts";
 import { swingOf } from "../src/walls.ts";
+import type { LogLine } from "../src/words.ts";
 
 const TEXT = readFileSync(new URL("battle.jsonl", import.meta.url), "utf8");
 const recording = parseRecording(TEXT);
@@ -55,20 +56,19 @@ void test("An attack that nothing follows is shown before the last moment", () =
 
 void test("A person playing is not told whether the enemy sees their soldiers", () => {
   const { setup, events } = recording;
-  const soldiers = new Set(
-    setup.units.filter(({ side }) => side === "soldiers").map(({ id }) => id),
-  );
-  const seen = events.filter(
+  const squad = setup.units.filter(({ side }) => side === "soldiers");
+  function shotsFromTheDark(log: readonly LogLine[]): readonly LogLine[] {
+    return log.filter(
+      ({ text }) =>
+        text.includes("from the dark") && squad.some(({ name }) => text.startsWith(name)),
+    );
+  }
+  const told = events.filter(
     (event) => !(event.type === "sight_changed" && event.side === "aliens"),
   );
-  const lines = writeLog({ setup, events: seen });
-  const fired = events.filter((event) => event.type === "shot_fired" && soldiers.has(event.unit));
-  assert.ok(fired.length > 0);
-  for (const { text } of lines.filter(({ text: line }) =>
-    /^(?:Vega|Kowalski|Okafor)/u.test(line),
-  )) {
-    assert.doesNotMatch(text, /from the dark/u);
-  }
+  // The whole recording says that the aliens did not see one of the soldiers who fired.
+  assert.ok(shotsFromTheDark(writeLog(recording)).length > 0);
+  assert.deepEqual(shotsFromTheDark(writeLog({ setup, events: told })), []);
 });
 
 void test("A side does not learn who fired from the dark", () => {

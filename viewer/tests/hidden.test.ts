@@ -4,12 +4,12 @@ import { test } from "node:test";
 
 import type { Perspective } from "../src/draw.ts";
 import { draw } from "../src/draw.ts";
-import type { Position, Side } from "../src/events.ts";
+import type { Event, Position, Side } from "../src/events.ts";
 import { tileNumber } from "../src/paint.ts";
 import { showLog, showSquad } from "../src/panels.ts";
 import { parseRecording } from "../src/recording.ts";
 import type { BattleState, Unit } from "../src/state.ts";
-import { otherSide, stateAfter } from "../src/state.ts";
+import { applyEvent, otherSide, stateAfter } from "../src/state.ts";
 import { writeLog } from "../src/timeline.ts";
 import type { Part } from "./screen.ts";
 import { drawFog } from "../src/terrain.ts";
@@ -61,6 +61,32 @@ void test("Nothing on the screen depends on an enemy that a side does not see", 
     }
   }
   assert.ok(compared > 50);
+});
+
+void test("The squads show what a side knows of everybody", () => {
+  const { units } = recording.setup;
+  const [soldier] = units;
+  const alien = units.find(({ side }) => side === "aliens");
+  assert.ok(soldier && alien);
+  const state = stateAfter(recording, 1);
+  const overwatch: Event = { type: "overwatch_set", unit: soldier.id };
+  const hurt: Event = { type: "unit_damaged", unit: soldier.id, amount: 1, hp: 2 };
+  applyEvent(state, overwatch);
+  applyEvent(state, hurt);
+  function firstOf(side: Side): string | undefined {
+    const { element, part } = emptyPart();
+    showSquad(element, state, side, { choices: [], perspective: "soldiers", selected: null });
+    return part.parts[0]?.text;
+  }
+  const { hp, name, weapon } = soldier;
+  assert.equal(firstOf("soldiers"), `${name} ${weapon.name} On overwatch 2/${hp}`);
+  assert.equal(firstOf("aliens"), `${alien.name} ${alien.weapon.name} Out of sight ?`);
+  applyEvent(state, { ...hurt, hp: 0 });
+  assert.equal(firstOf("soldiers"), `${name} ${weapon.name} Dead 0/${hp}`);
+  for (const { id } of units.filter(({ side }) => side === "aliens")) {
+    state.units.delete(id);
+  }
+  assert.equal(firstOf("aliens"), "None seen yet");
 });
 
 void test("What a side does not see is dimmed, and what it never saw is dark", () => {
