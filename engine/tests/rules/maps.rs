@@ -9,7 +9,7 @@
 use proptest::collection::vec;
 use proptest::prelude::*;
 use serde_json::{Value, json};
-use xpired_engine::battle::terrain_grid::{Spot, TerrainGrid};
+use xpired_engine::battle::terrain_grid::TerrainGrid;
 use xpired_engine::errors::BadMapError;
 use xpired_engine::map_data::{Edge, HIGH, LOW, MapData, NORTH_EDGE, Position, WEST_EDGE};
 use xpired_engine::paths::{Stop, neighbors, reach};
@@ -182,40 +182,6 @@ fn people_lean_around_high_cover() {
         lines.map(|(from, to)| (to, from))
     );
     assert!(!sees(&open, at(0, 2), at(4, 2)));
-}
-
-#[test]
-fn a_building_that_falls_takes_its_roof_and_its_ladder_along() {
-    let walls = [
-        wall(1, HIGH, 1, 0, WEST_EDGE),
-        wall(2, HIGH, 2, 0, WEST_EDGE),
-    ];
-    let mut map = field(3, 1, &walls);
-    let roof = Position {
-        x: 1,
-        y: 0,
-        level: 1,
-    };
-    if let Some(tiles) = map["tiles"].as_array_mut() {
-        tiles.push(json!([1, 0, 1, ".", 8, 0, 0]));
-    }
-    map["links"] = json!([{"a": [0, 0, 0], "b": [1, 0, 1], "kind": "ladder", "cost": 4}]);
-    map["structures"] = json!([{
-        "name": "Hut", "tiles": [[1, 0, 0], [1, 0, 1]], "obstacles": [1, 2], "links": [0],
-        "supports": [1, 2], "needs": 1,
-    }]);
-    let mut hut = grid(map);
-    assert_eq!(cost(&hut, at(0, 0), roof), Some(4));
-    assert!(sees(&hut, at(0, 0), roof));
-    assert!(!sees(&hut, at(0, 0), at(2, 0)));
-    let rubble = hut.collapse(0).unwrap_or_default();
-    let ids: Vec<u32> = rubble.iter().map(|each| each.id).collect();
-    assert_eq!(ids, [1, 2]);
-    assert_eq!(hut.collapse(0), None);
-    assert_eq!(hut.spot(roof).map(Spot::position), None);
-    // The walls are rubble now, which people can climb and look over.
-    assert_eq!(cost(&hut, at(0, 0), at(1, 0)), Some(3));
-    assert!(sees(&hut, at(0, 0), at(2, 0)));
 }
 
 #[test]

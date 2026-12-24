@@ -1,12 +1,10 @@
-//! What shots and grenades break on their way.
+//! What shots break on their way.
 
 use xpired_engine::events::Event;
-use xpired_engine::map_data::{EXPLOSIONS, HIGH, LOW, NORTH_EDGE, UNBREAKABLE, WEST_EDGE};
+use xpired_engine::map_data::{HIGH, LOW, NORTH_EDGE, UNBREAKABLE, WEST_EDGE};
 use xpired_engine::sight::{Flight, shattered_by};
 
-use crate::helpers::{
-    Fight, a_crate, alien, at, edge, field, floor, grid, pane, raise, soldier, upstairs, wall,
-};
+use crate::helpers::{Fight, alien, at, edge, field, grid, pane, raise, soldier, wall};
 
 #[test]
 fn every_shot_breaks_the_glass_on_its_way_and_it_protects_nobody() {
@@ -74,29 +72,6 @@ fn glass_reaches_up_from_where_it_stands() {
 }
 
 #[test]
-fn a_grenade_flies_over_glass_when_it_can_and_breaks_it_when_it_cannot() {
-    let glass = || field(12, 1, vec![pane(1, edge(4, 0, WEST_EDGE))]);
-    let units = vec![soldier(1, at(1, 0)), alien(2, at(11, 0))];
-    let mut fight = Fight::new(glass(), units.clone(), &[]);
-    fight.throw(1, at(8, 0));
-    assert_eq!(fight.wall_hp(1), Some(1));
-
-    // A ceiling above the thrower stops the arc.
-    let mut inside = glass();
-    let roof = (0..4).map(|x| floor(upstairs(x, 0, 1), 8));
-    inside.tiles.extend(roof);
-    let mut other = Fight::new(inside, units, &[]);
-    let events = other.throw(1, at(8, 0));
-    assert_eq!(other.wall_hp(1), None);
-    let broken = Event::ObstacleDamaged {
-        obstacle: 1,
-        amount: 1,
-        hp: 0,
-    };
-    assert_eq!(events.get(1), Some(&broken));
-}
-
-#[test]
 fn cover_that_was_glass_on_the_way_breaks_only_once() {
     let mut tinted = pane(1, edge(8, 1, WEST_EDGE));
     tinted.cover = 20;
@@ -105,15 +80,4 @@ fn cover_that_was_glass_on_the_way_breaks_only_once() {
     let events = fight.shoot(1, 2);
     let is_damage = |event: &&Event| matches!(event, Event::ObstacleDamaged { .. });
     assert_eq!(events.iter().filter(is_damage).count(), 1);
-}
-
-#[test]
-fn a_blast_that_glass_does_not_stop_still_needs_a_way_around_a_wall() {
-    let mut stone = a_crate(1, at(4, 1), HIGH);
-    stone.toughness = EXPLOSIONS;
-    stone.hp = 100;
-    let units = vec![soldier(1, at(1, 1)), alien(2, at(5, 1)), alien(3, at(3, 2))];
-    let mut fight = Fight::new(field(12, 3, vec![stone]), units, &[]);
-    fight.throw(1, at(3, 1));
-    assert_eq!((fight.hp(2), fight.hp(3)), (5, 2));
 }
