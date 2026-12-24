@@ -20,6 +20,7 @@ pub mod explosions;
 pub mod land;
 pub mod map_data;
 pub mod paths;
+pub mod random_numbers;
 pub mod recordings;
 pub mod rules;
 pub mod scenario;

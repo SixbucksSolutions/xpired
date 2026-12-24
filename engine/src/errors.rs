@@ -39,6 +39,20 @@ impl From<BadMapError> for BadSetupError {
     }
 }
 
+/// A text that is not a seed.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct BadSeedError;
+
+impl fmt::Display for BadSeedError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(
+            "The seed must be a whole number from 0 to 2^256 - 1, with nothing but its digits.",
+        )
+    }
+}
+
+impl Error for BadSeedError {}
+
 /// Why the rules do not allow an order right now.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct IllegalOrderError(String);

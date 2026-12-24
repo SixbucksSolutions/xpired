@@ -21,6 +21,7 @@ import sys
 import time
 from collections.abc import Callable
 from dataclasses import replace
+from hashlib import sha256
 from typing import Any
 
 from hypothesis import HealthCheck, Phase, given, settings
@@ -46,6 +47,7 @@ from xpired.map_data import (
     Tile,
     edge_beside,
 )
+from xpired.random_numbers import Purpose, RandomNumbers, seed_to_text
 from xpired.rules import RULES, Rules, check_rules
 from xpired.terrain import generate
 
@@ -259,6 +261,31 @@ def compare_seed(rust: RustEngine, seed: int, every: int) -> None:
     _compare_battle(judge, dice, every)
 
 
+def compare_random_numbers(rust: RustEngine) -> None:
+    """Compare ChaCha20 for many seeds. The widest roll shows every bit of a number."""
+    widest = (-(2**31), 2**31 - 1)
+    limits = [widest] * 20 + [(low, low + 37 * low * low) for low in range(-20, 20)]
+    purposes: tuple[Purpose, ...] = ("map", "battle")
+    for number in range(300):
+        seed = int.from_bytes(sha256(str(number).encode()).digest())
+        for purpose in purposes:
+            random = RandomNumbers(seed, purpose)
+            expected = [random.roll(*each) for each in limits]
+            question = {
+                "ask": "random_numbers",
+                "seed": seed_to_text(seed),
+                "purpose": purpose,
+                "limits": limits,
+            }
+            found = rust.ask(question)
+            if found != text(expected):
+                file = save(f"Random numbers {number}", [question], expected, json.loads(found))
+                raise DisagreementError(
+                    f"The engines disagree about the random numbers of seed {seed} for the "
+                    f"{purpose}.\n  Saved in {file}"
+                )
+
+
 def other_rules(dice: Dice) -> Rules:
     """Change every number that movement and sight read."""
     easy_step = dice.roll(0, 3)
@@ -454,6 +481,7 @@ def main() -> None:
             print(error, flush=True)
             failed += 1
     try:
+        compare_random_numbers(rust)
         if options.rough:
             compare_rough_maps(rust, options.rough)
         if options.strip:

@@ -144,6 +144,7 @@ those of December 2026.
 | Tests with random input | [hegeltest](https://crates.io/crates/hegeltest) 0.54.8 | MIT | Not yet. It is built on Hypothesis, which the Python tests use, but it is a beta that still changes. |
 | Tests with random input | [quickcheck](https://crates.io/crates/quickcheck), [arbtest](https://crates.io/crates/arbtest) | MIT, with a second choice | No. Proptest describes a random map in less code. |
 | Dice | [rand_xoshiro](https://crates.io/crates/rand_xoshiro) 0.8.2 | MIT or Apache-2.0 | No. It has the same generator, SplitMix64, and would give the same rolls. But the generator is five lines that never change, and the crate brings a second one along. Turning a number into a roll would still be ours. |
+| Random numbers | [chacha20](https://crates.io/crates/chacha20) 0.10.2 | MIT or Apache-2.0 | **Yes.** It is ChaCha20 as in RFC 8439, and nobody should write their own for a game that hides its seeds. Python has one written by hand, so that each checks the other. It brings 8 more crates along, 7 on Arm. |
 | SHA2-256 | [sha2](https://crates.io/crates/sha2) 0.11.3 | MIT or Apache-2.0 | **Yes**, for the `SimMediator` only. The standard library has no hash that is the same in every language, and nobody should write their own. |
 | The ID of a battle | [uuid](https://crates.io/crates/uuid) 1.30.0 | Apache-2.0 or MIT | **Yes**, for the `SimMediator` only. It takes random numbers from the system, which the sim engine must not do. |
 | Finding paths | [pathfinding](https://crates.io/crates/pathfinding) 4.17.0 | Apache-2.0 or MIT | No. The costs would be right, but it compares only costs, so which of two equal paths wins is left open. Putting that right takes about as much code as the search itself. |
@@ -157,8 +158,8 @@ those of December 2026.
 | Calling Rust from Python | [pyo3](https://crates.io/crates/pyo3) 0.30.1 | MIT or Apache-2.0 | Not yet. It supports Python 3.15. For the comparison, one line of JSON for each question is simpler, and most of the time goes to the Python engine anyway. |
 | Calling Rust from C++ | [cbindgen](https://crates.io/crates/cbindgen) 0.29.4, [cxx](https://crates.io/crates/cxx) 1.0.206 | MPL-2.0; MIT or Apache-2.0 | Decide in the graphics test. cbindgen writes a header while building and does not become part of the game, so its license is fine. |
 
-The engine and its programs use 2 crates directly and 11 with everything those need. 5 of the 11
-only run while it is being compiled.
+The engine and its programs use 3 crates directly and 20 with everything those need, or 19 on Arm. 5 of
+them only run while it is being compiled.
 
 ## Why
 

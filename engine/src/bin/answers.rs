@@ -16,6 +16,7 @@ use xpired_engine::bots::{CAREFUL, HUNTER, next_order, play};
 use xpired_engine::choices::{Blast, UnitChoices};
 use xpired_engine::events::{BattleSetup, Event, Order, Outcome, TeamId};
 use xpired_engine::map_data::{MapData, Position};
+use xpired_engine::random_numbers::{Purpose, RandomNumbers, Seed};
 use xpired_engine::recordings::{RecordedEvent, Step, read_setup};
 use xpired_engine::rules::Rules;
 use xpired_engine::scenario::new_battle;
@@ -28,6 +29,12 @@ enum Question {
     /// What do these pairs of a lowest and a highest number roll, one after the other?
     Rolls {
         seed: u32,
+        limits: Vec<(i32, i32)>,
+    },
+    /// The same with `ChaCha20`, for one of its purposes.
+    RandomNumbers {
+        seed: Seed,
+        purpose: Purpose,
         limits: Vec<(i32, i32)>,
     },
     /// Use this map from now on.
@@ -193,6 +200,15 @@ fn answer<'loaded>(
     Ok(match question {
         Question::Rolls { seed, limits } => {
             let mut random = SeededRandom::new(seed);
+            let rolls = limits.iter().map(|&(low, high)| random.roll(low, high));
+            Answer::Rolls(rolls.collect())
+        }
+        Question::RandomNumbers {
+            seed,
+            purpose,
+            limits,
+        } => {
+            let mut random = RandomNumbers::new(seed, purpose);
             let rolls = limits.iter().map(|&(low, high)| random.roll(low, high));
             Answer::Rolls(rolls.collect())
         }

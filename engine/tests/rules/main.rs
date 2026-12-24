@@ -18,6 +18,7 @@ mod helpers;
 mod knowledge;
 mod maps;
 mod overwatch;
+mod random_numbers;
 mod recordings;
 mod setups;
 mod shots;
