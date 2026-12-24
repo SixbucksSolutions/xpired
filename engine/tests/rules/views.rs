@@ -1,10 +1,11 @@
-//! What is remembered of a view is what a fresh look shows.
+//! What every random battle has to show: views that are right, and news that give nothing away.
 
 use std::collections::BTreeSet;
 
+use serde_json::Value;
 use xpired_engine::battle::Battle;
 use xpired_engine::battle::battlefield::unit::Unit;
-use xpired_engine::events::{BattleSetup, Order, TeamId};
+use xpired_engine::events::{BattleSetup, Event, Order, TeamId, UNKNOWN_UNIT};
 use xpired_engine::map_data::{HIGH, LOW, NORTH_EDGE, Position, WEST_EDGE};
 use xpired_engine::seed::Seed;
 use xpired_engine::seeded_random::{Purpose, SeededRandom};
@@ -38,36 +39,33 @@ fn crowded() -> BattleSetup {
     setup(map, units)
 }
 
-/// Pick any order that the choices of the active team allow.
+/// Pick a kind of order that the choices of the active team allow, and then one of that kind.
 fn pick(battle: &Battle, random: &mut SeededRandom) -> Order {
-    let mut orders = vec![Order::EndTurn {}];
+    let [mut moves, mut shots, mut throws, mut doors] = [const { Vec::new() }; 4];
     for choices in battle.choices() {
         let unit = choices.unit;
         let from = battle.unit(unit).map(Unit::position);
-        let near = choices
-            .steps
-            .iter()
-            .filter(|step| Some(step.before) == from);
-        orders.extend(near.map(|step| Order::Move {
+        let steps = choices.steps.iter();
+        let near = steps.filter(|step| Some(step.before) == from);
+        moves.extend(near.map(|step| Order::Move {
             unit,
             path: vec![step.to],
         }));
-        orders.extend(choices.shots.iter().map(|shot| Order::Shoot {
-            unit,
-            target: shot.target,
-        }));
-        let throws = choices.throws.iter().step_by(9);
-        orders.extend(throws.map(|&at| Order::ThrowGrenade { unit, at }));
-        orders.extend(
-            choices
-                .doors
-                .iter()
-                .map(|&door| Order::UseDoor { unit, door }),
-        );
+        let targets = choices.shots.iter().map(|shot| shot.target);
+        shots.extend(targets.map(|target| Order::Shoot { unit, target }));
+        let tiles = choices.throws.iter().step_by(9);
+        throws.extend(tiles.map(|&at| Order::ThrowGrenade { unit, at }));
+        let beside = choices.doors.iter();
+        doors.extend(beside.map(|&door| Order::UseDoor { unit, door }));
     }
-    let last = i32::try_from(orders.len()).unwrap_or(1) - 1;
-    let chosen = usize::try_from(random.roll(0, last)).unwrap_or(0);
-    orders.swap_remove(chosen)
+    let mut kinds = vec![moves, shots, throws, doors, vec![Order::EndTurn {}]];
+    kinds.retain(|orders| !orders.is_empty());
+    let mut one_of = |count: usize| {
+        let last = i32::try_from(count).unwrap_or(1) - 1;
+        usize::try_from(random.roll(0, last)).unwrap_or(0)
+    };
+    let mut orders = kinds.swap_remove(one_of(kinds.len()));
+    orders.swap_remove(one_of(orders.len()))
 }
 
 #[test]
@@ -110,4 +108,142 @@ fn every_remembered_view_is_what_a_fresh_look_shows() {
         compared > 1_000 && changes > 20,
         "{compared} views and {changes} changes"
     );
+}
+
+/// Who a team is told about, worked out from nothing but what it was told.
+struct Reader {
+    team: TeamId,
+    squad: BTreeSet<u32>,
+    in_view: BTreeSet<u32>,
+    tiles: BTreeSet<u32>,
+}
+
+/// List the numbers of all units that an event names, whatever kind of event it is.
+fn named_in(event: &Value) -> Vec<u32> {
+    match event {
+        Value::Object(fields) => {
+            let named = fields.iter().flat_map(|(name, value)| {
+                let is_unit = ["unit", "by", "target"].contains(&name.as_str());
+                let number = value.as_u64().filter(|_| is_unit);
+                let number = number.and_then(|number| u32::try_from(number).ok());
+                number.map_or_else(|| named_in(value), |number| vec![number])
+            });
+            named.collect()
+        }
+        Value::Array(items) => items.iter().flat_map(named_in).collect(),
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => Vec::new(),
+    }
+}
+
+impl Reader {
+    fn new(team: TeamId, setup: &BattleSetup) -> Self {
+        let squad = setup.units.iter().filter(|unit| unit.team == team);
+        Self {
+            team,
+            squad: squad.map(|unit| unit.id).collect(),
+            in_view: BTreeSet::new(),
+            tiles: BTreeSet::new(),
+        }
+    }
+
+    /// Read what the team was told, and stop at anything that it cannot know.
+    fn read(&mut self, news: &[Event], size: (i32, i32)) {
+        for (event, next) in news.iter().zip(news.iter().skip(1).map(Some).chain([None])) {
+            if let Event::TeamBriefed(briefing) = event {
+                assert!(briefing.units.iter().all(|unit| unit.team == self.team));
+                continue;
+            }
+            if let Event::EnemySighted { unit, .. } = event {
+                self.in_view.insert(unit.id);
+            }
+            if let Event::SightChanged { gained, lost, .. } = event {
+                self.tiles.extend(gained);
+                self.tiles.retain(|tile| !lost.contains(tile));
+            }
+            assert!(!matches!(event, Event::BattleStarted(_)));
+            if let Event::EnemySighted { team, .. }
+            | Event::SightChanged { team, .. }
+            | Event::OrderGiven { team, .. }
+            | Event::UnitSpotted { team, .. }
+            | Event::UnitLost { team, .. }
+            | Event::UnitRevealed { team, .. } = event
+            {
+                assert_eq!(*team, self.team, "{event:?}");
+            }
+            let value = serde_json::to_value(event).unwrap_or_default();
+            for unit in named_in(&value) {
+                let is_known = self.squad.contains(&unit) || self.in_view.contains(&unit);
+                assert!(is_known || unit == UNKNOWN_UNIT, "{event:?}");
+            }
+            if let &Event::UnitMoved { unit, to } = event
+                && self.in_view.contains(&unit)
+            {
+                // They also watch the step that takes somebody out of view, and none after it.
+                let number = to.x + size.0 * (to.y + size.1 * to.level);
+                let is_seen = u32::try_from(number).is_ok_and(|tile| self.tiles.contains(&tile));
+                let team = self.team;
+                assert!(is_seen || next == Some(&Event::UnitLost { team, unit }));
+            }
+            if let Event::UnitLost { unit, .. } | Event::UnitKilled { unit, .. } = event {
+                self.in_view.remove(unit);
+            }
+        }
+    }
+}
+
+#[test]
+fn no_news_name_somebody_out_of_view() {
+    let mut kinds = BTreeSet::new();
+    for seed in 0..40 {
+        let mut random = SeededRandom::new(Seed::from(seed), Purpose::Map);
+        let mut setup = crowded();
+        for unit in &mut setup.units {
+            // Aliens see farther, and most soldiers see too little to know what is going on.
+            if unit.team == TeamId::Soldiers {
+                unit.sight = 4;
+            }
+            unit.hp = 12;
+        }
+        let mut readers = [TeamId::Soldiers, TeamId::Aliens].map(|team| Reader::new(team, &setup));
+        let Ok((mut battle, start)) = Battle::new(setup) else {
+            unreachable!("The setup is fine.");
+        };
+        let mut outcome = start;
+        for _ in 0..80 {
+            for reader in &mut readers {
+                let news = outcome.learned_by(reader.team);
+                reader.read(news, battle.grid().size());
+                let unseen = news.iter().filter_map(|event| {
+                    let value = serde_json::to_value(event).ok()?;
+                    let is_unseen = named_in(&value).contains(&UNKNOWN_UNIT);
+                    is_unseen.then(|| value.get("type").cloned())?
+                });
+                kinds.extend(unseen.map(|kind| kind.to_string()));
+                assert!(
+                    reader
+                        .in_view
+                        .iter()
+                        .eq(battle.known(reader.team).spotted())
+                );
+            }
+            if battle.is_over() {
+                break;
+            }
+            let order = pick(&battle, &mut random);
+            let Ok(next) = battle.submit(order) else {
+                unreachable!("Every choice is a legal order.");
+            };
+            outcome = next;
+        }
+    }
+    // All of these came up with somebody unseen in them. `doors.rs` has a blocked door.
+    let expected = [
+        "door_used",
+        "grenade_exploded",
+        "shot_fired",
+        "unit_killed",
+        "unit_revealed",
+    ];
+    let missing = expected.map(|kind| format!("\"{kind}\"")).into_iter();
+    assert_eq!(missing.filter(|kind| !kinds.contains(kind)).count(), 0);
 }

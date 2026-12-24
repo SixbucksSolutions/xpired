@@ -2,6 +2,7 @@
 
 use xpired_engine::events::{Event, Order, ShotResult};
 use xpired_engine::map_data::{HIGH, LOW, ObstacleData, WEST_EDGE};
+use xpired_engine::paths::neighbors;
 
 use crate::helpers::{Fight, alien, at, door, edge, field, shots, soldier, wall};
 
@@ -69,38 +70,46 @@ fn the_chance_that_is_offered_is_the_one_a_shot_has() {
 }
 
 #[test]
-fn every_choice_is_a_legal_order() {
+fn every_choice_is_a_legal_order_and_every_path_is_offered() {
     let units = vec![
         soldier(1, at(3, 1)),
         soldier(4, at(2, 2)),
         alien(2, at(7, 1)),
+        alien(3, at(0, 0)),
     ];
-    let mut fight = Fight::new(field(8, 3, closed_front()), units, &[]);
+    let fight = Fight::new(field(12, 3, closed_front()), units, &[]);
     for unit in fight.0.choices() {
         let id = unit.unit;
         for tile in unit.throws {
-            assert_eq!(
-                fight.0.check(&Order::ThrowGrenade { unit: id, at: tile }),
-                Ok(())
-            );
+            let order = Order::ThrowGrenade { unit: id, at: tile };
+            assert_eq!(fight.0.check(&order), Ok(()));
         }
         for door in unit.doors {
             assert_eq!(fight.0.check(&Order::UseDoor { unit: id, door }), Ok(()));
         }
-        let first = unit
-            .steps
-            .iter()
-            .filter(|step| Some(step.before) == fight.position(id));
-        for step in first {
-            let order = Order::Move {
-                unit: id,
-                path: vec![step.to],
-            };
-            assert_eq!(fight.0.check(&order), Ok(()));
+        for step in &unit.steps {
+            // Follow the steps back to the unit.
+            let mut path = vec![step.to];
+            let mut last = step;
+            while let Some(before) = unit.steps.iter().find(|each| each.to == last.before) {
+                path.insert(0, before.to);
+                last = before;
+            }
+            assert_eq!(Some(last.before), fight.position(id));
+            assert_eq!(fight.0.check(&Order::Move { unit: id, path }), Ok(()));
+            assert!(step.cost <= 12);
         }
+        // A step farther than what is offered would cost too much, or somebody known is there.
+        let is_offered = |tile| unit.steps.iter().any(|step| step.to == tile);
+        let known = [at(3, 1), at(2, 2), at(0, 0)];
+        for step in &unit.steps {
+            for (tile, cost) in neighbors(fight.0.grid(), step.to) {
+                assert!(is_offered(tile) || known.contains(&tile) || step.cost + cost > 12);
+            }
+        }
+        assert!(!known.into_iter().any(is_offered));
         assert!(unit.overwatch && !unit.reload);
     }
-    fight.end_turn();
 }
 
 #[test]
