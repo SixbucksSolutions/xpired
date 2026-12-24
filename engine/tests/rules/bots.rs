@@ -152,7 +152,7 @@ fn a_bot_finds_and_defeats_whoever_only_waits() {
     ];
     hunt("On a roof", &setup(hut(12), squad), &[]);
 
-    // Nobody can see into this room from any place where a bot looks first.
+    // Nobody can see into this room before its door is open.
     let room = vec![
         wall(2, edge(9, 4, WEST_EDGE), HIGH),
         wall(3, edge(10, 4, WEST_EDGE), HIGH),
@@ -381,7 +381,8 @@ fn a_bot_gets_out_of_a_building_that_is_about_to_fall() {
 
 #[test]
 fn a_bot_without_the_time_to_get_out_does_something_else() {
-    // The ladder takes both actions of the first one, and the second one is too far away from it.
+    // The ladder costs 4, and with a speed of 2 no move may cost more than 2. So there is no way
+    // down.
     for inside in [upstairs(4, 5, 1), upstairs(5, 5, 1)] {
         let mut unit = alien(9, inside);
         unit.speed = 2;

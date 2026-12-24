@@ -1,4 +1,4 @@
-//! What each weapon of the squad is good for, with the numbers that the game has.
+//! What each weapon of the squad is good for, with the numbers that it has in the game.
 
 use xpired_engine::data::game;
 use xpired_engine::events::{ShotResult, UnitSetup, Weapon};
@@ -56,7 +56,7 @@ fn each_weapon_is_the_best_choice_somewhere() {
     assert_eq!(best(8, 1), Some("Rifle"));
     assert_eq!(best(8, 2), Some("Sniper rifle"));
     assert_eq!(best(15, 2), Some("Sniper rifle"));
-    // The autocannon is best against cover, which the test below shows.
+    // The autocannon is missing here. It destroys cover, which the test below shows.
 }
 
 #[test]

@@ -199,7 +199,7 @@ fn no_news_name_somebody_out_of_view() {
         let mut random = SeededRandom::new(Seed::from(seed), Purpose::Map);
         let mut setup = crowded();
         for unit in &mut setup.units {
-            // Aliens see farther, and most soldiers see too little to know what is going on.
+            // Aliens see 10 tiles far, and soldiers only 4, so that much happens out of their view.
             if unit.team == TeamId::Soldiers {
                 unit.sight = 4;
             }
@@ -267,7 +267,7 @@ fn the_order_in_which_a_setup_lists_things_changes_nothing() {
         let Ok((mut battle, _)) = Battle::new(setup) else {
             unreachable!("The setup is fine.");
         };
-        // Glass, doors and the hut all have a part in this.
+        // This makes the hut fall. After it, the bots break glass and destroy a door.
         let throw = Order::ThrowGrenade {
             unit: 1,
             at: at(3, 4),
