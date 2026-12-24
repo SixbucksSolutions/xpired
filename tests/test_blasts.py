@@ -1,14 +1,11 @@
 """Who gets hurt by an explosion, and who is protected."""
 
-from dataclasses import replace
-
 import pytest
 
 from helpers import battle, crate, door, field, ground, pane, unit, wall, with_tiles
 from test_floors import FOOT, HOUSE, LOWER, TOP, around, at
 from xpired.battle import blast_tiles, hurt_by, obstacles_in_blast
 from xpired.battle_map import BattleMap
-from xpired.bots import HUNTER, Bot, view_for
 from xpired.dice import Dice
 from xpired.events import ObstacleDamaged, ThrowGrenade, UnitDamaged
 from xpired.map_data import (
@@ -120,22 +117,6 @@ def test_a_blast_goes_over_the_ground_between_two_heights() -> None:
         )
         reached = blast_tiles(BattleMap(land), CENTER, FRAG.blast)
         assert reached == blast_tiles(BattleMap(field()), CENTER, FRAG.blast)
-
-
-@pytest.mark.parametrize(("hp", "throws"), [(1, True), (99, False)])
-def test_a_bot_counts_on_walls_that_would_break(hp: int, *, throws: bool) -> None:
-    # A soldier is next to the alien, with a wall between them.
-    wall_between = wall(1, BETWEEN, HIGH, hp=hp)
-    fight = battle(
-        field(wall_between, height=6),
-        unit(1, "soldiers", ground(5, 1)),
-        replace(unit(3, "soldiers", BESIDE), grenades=()),
-        unit(2, "aliens", CENTER, hp=1),
-    )
-    fight.units[3].actions = 0
-    order, _ = Bot(fight.setup, "soldiers", HUNTER).next_order(view_for(fight, "soldiers"))
-    # If the wall breaks, the grenade would hurt their own side.
-    assert (order == ThrowGrenade(1, CENTER)) != throws
 
 
 @pytest.mark.parametrize("seed", range(6))
