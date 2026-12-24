@@ -2,9 +2,9 @@ import type { MapData, Position, Tile } from "./events.ts";
 import { tileNumber } from "./paint.ts";
 
 /**
- * A tile is a short list and not an object: `[x, y, level, terrain, height, up, rise]`. These are the
- * places in it. `height` is that of the low side. `up` counts the directions north, east, south and
- * west from 0, and `rise` says how much higher the tile is on that side. The reasons are in
+ * A tile is a short list and not an object: `[x, y, level, terrain, height, up, rise]`. These are
+ * the places in it. `height` is that of the low side. `up` counts the directions north, east, south
+ * and west from 0, and `rise` says how much higher the tile is on that side. The reasons are in
  * docs/adr/0004-map-format.md.
  */
 export const TERRAIN = 3;
