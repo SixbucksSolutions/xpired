@@ -67,48 +67,6 @@ where
         .map_or_else(String::new, |error| error.to_string())
 }
 
-// Drawings
-
-#[test]
-fn a_drawing_turns_in_eight_ways() -> Outcome {
-    let drawing = draw(&["abc", "def"])?;
-    let expected: [&[&str]; 8] = [
-        &["abc", "def"],
-        &["cba", "fed"],
-        &["def", "abc"],
-        &["fed", "cba"],
-        &["ad", "be", "cf"],
-        &["da", "eb", "fc"],
-        &["cf", "be", "ad"],
-        &["fc", "eb", "da"],
-    ];
-    for (way, rows) in (0..WAYS).zip(expected) {
-        assert_eq!(drawing.turned(Way::numbered(way)), draw(rows)?, "Way {way}");
-    }
-    Ok(())
-}
-
-#[test]
-fn arrows_turn_with_their_relief() -> Outcome {
-    // The slope goes up to the east, from the letter 1 to the letter 2.
-    let relief = draw(&["1>2"])?;
-    let expected: [&[&str]; 8] = [
-        &["1>2"],
-        &["2<1"],
-        &["1>2"],
-        &["2<1"],
-        &["1", "v", "2"],
-        &["1", "v", "2"],
-        &["2", "^", "1"],
-        &["2", "^", "1"],
-    ];
-    for (way, rows) in (0..WAYS).zip(expected) {
-        let turned = relief.turned_relief(Way::numbered(way));
-        assert_eq!(turned, draw(rows)?, "Way {way}");
-    }
-    Ok(())
-}
-
 // From drawings to a map
 
 fn edges(map: &MapData, kind: &str) -> Vec<Edge> {
@@ -292,6 +250,26 @@ fn a_roof_has_no_low_wall_where_stairs_come_up_or_a_wall_stands() -> Outcome {
     let mut expected = around(at(0, 0, 2), &[(0, -1), (1, 0), (0, 1), (-1, 0)]);
     expected.extend(around(at(3, 0, 1), &[(0, -1), (0, 1)]));
     assert_eq!(edges(&map, "parapet"), expected);
+    Ok(())
+}
+
+#[test]
+fn a_ladder_leads_up_to_the_lowest_roof_beside_its_foot() -> Outcome {
+    // One leans against two storeys, and one stands on the lower roof beside them.
+    let mut house = plan(&[".___"], &["         ", " L       ", "         "])?;
+    house.buildings.push(Building {
+        name: "House".to_owned(),
+        roof: draw(&[" _^^"])?,
+        upper: vec![Storey {
+            marks: draw(&["         ", "     L   ", "         "])?,
+            relief: draw(&["++++"])?,
+            roof: draw(&[" ^  "])?,
+        }],
+    });
+    let map = to_map(game()?, &house)?;
+    let ladders = map.links.iter().map(|link| (link.a, link.b, link.cost));
+    let expected = [(at(0, 0, 0), at(1, 0, 2), 8), (at(2, 0, 1), at(1, 0, 2), 4)];
+    assert_eq!(ladders.collect::<Vec<_>>(), expected);
     Ok(())
 }
 

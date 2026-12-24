@@ -11,7 +11,7 @@ use proptest::prelude::*;
 use serde_json::{Value, json};
 use xpired_engine::battle::terrain_grid::{Spot, TerrainGrid};
 use xpired_engine::errors::BadMapError;
-use xpired_engine::map_data::{Edge, HIGH, LOW, MapData, NORTH_EDGE, Position, WEST_EDGE};
+use xpired_engine::map_data::{Edge, HIGH, LOW, MapData, Position, WEST_EDGE};
 use xpired_engine::paths::{Stop, neighbors, reach};
 use xpired_engine::sight::{Flight, is_open, sight_lines, visible_from};
 
