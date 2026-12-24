@@ -46,6 +46,13 @@ of alien. 3D graphics come later.
 **Your first turn:** click a highlighted tile to move, and click an alien to shoot. Each soldier has two actions,
 and a shot ends the soldier's turn, so move first. [How to play](docs/playing.md) has the rest.
 
+## Tell us
+
+Found a bug? Have an idea, a question or a good story from a battle?
+**[Open an issue](https://github.com/SixbucksSolutions/xpired/issues/new), we would love to hear it.** For a bug, zip
+the newest file from the folder `saves` and drop it in. It holds the whole battle, so we can play it again exactly as
+it went.
+
 ## Make it your own
 
 You may change Xpired, build on it and even sell what you make. [This page](docs/forking.md) helps you to start.

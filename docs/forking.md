@@ -175,5 +175,8 @@ the people and AI agents of this project. Nothing in the game needs them. If you
 - [Speed](speed.md): what we measured, and what did not help
 - [How to write for Xpired](../WRITING.md): why there are comments where there are
 
-Something here does not work, or is missing? Please
-[open an issue](https://github.com/SixbucksSolutions/xpired/issues), also for a question.
+## Talk to us
+
+**Please [open an issue](https://github.com/SixbucksSolutions/xpired/issues/new). We mean it.** Questions are as welcome as
+bugs and ideas, and so is a link to what you have built. If you got stuck on this page, that is a bug in this page, and
+we want to know about it.
