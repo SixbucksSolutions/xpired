@@ -10,6 +10,7 @@ use crate::map_data::Position;
 use crate::rules::Rules;
 use crate::sight;
 
+/// This is farther than any two tiles on a map can be apart.
 const FARTHEST: i32 = 10_000;
 
 /// What the odds of a shot need to know about whoever fires it.
@@ -74,6 +75,7 @@ pub fn shot_odds(
         .min_by_key(|(_, cover)| cover.amount)
         .unwrap_or_else(|| ((start, target), cover_against(grid, target, start)));
     let (weapon, rules) = (shooter.weapon, grid.rules());
+    // `isqrt` is the square root, rounded down to a whole number.
     let distance = i32::try_from(start.distance_squared(target).isqrt()).unwrap_or(FARTHEST);
     let beyond = distance.min(FARTHEST) - rules.close_range;
     let height = |tile| grid.spot(tile).map_or(0, Spot::middle);
@@ -88,6 +90,8 @@ pub fn shot_odds(
         chance += rules.height_bonus;
     }
     if is_reaction {
+        // The chance can be below 0 here. `div_euclid` still rounds down then, as `//` does in the
+        // sim engine in Python. `/` would round toward 0.
         chance = (chance * rules.reaction_percent).div_euclid(100);
     }
     ShotOdds {
@@ -95,6 +99,7 @@ pub fn shot_odds(
         end: to,
         chance: chance.clamp(rules.lowest_chance, rules.highest_chance),
         cover,
+        // Poor cover, such as a wire fence, does not keep anybody from being flanked.
         is_flanked: cover.amount < rules.low_cover,
     }
 }

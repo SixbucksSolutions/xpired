@@ -29,6 +29,8 @@ pub fn glass_in_the_way(grid: &TerrainGrid, start: Position, at: Position) -> Ve
         .map(|(from, to)| (from, to, Flight::Line))
         .chain(arc)
         .map(|(from, to, flight)| sight::shattered_by(grid, from, to, flight))
+        // `false` comes before `true`, so this takes the first way without glass. If all have some,
+        // it is the first one, because `min_by_key` returns the first of several equal ones.
         .min_by_key(|panes| !panes.is_empty())
         .unwrap_or_default()
 }
