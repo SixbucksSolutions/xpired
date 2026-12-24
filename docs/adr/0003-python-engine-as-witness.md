@@ -13,6 +13,10 @@ Python, does. What happens to the one in Python?
 
 It stays, and it checks the one in Rust. Both play the same battles, and every battle has to come out the same.
 
+Terry, December 24, 2026: "Rust is authoritative and what we will ship to customers. Python is an excellent
+witness." So written tests of the rules MUST be in Rust, where `cargo test` has to notice a broken rule without
+help from Python. The comparison keeps Python right, so Python needs no written tests of the same rules.
+
 - Given the same setup and orders, both sim engines MUST produce the same events, in the same order and with
   the same numbers.
 - A change to the rules MUST reach both in the same commit.
@@ -23,11 +27,23 @@ It stays, and it checks the one in Rust. Both play the same battles, and every b
 
 ### When they disagree
 
-Neither sim engine is right by default. A disagreement is proof that something is wrong, and a default would
-hide what.
+**Everything else stops.** Nobody wins by default, not even Rust, although it is the one that we ship. A
+disagreement is proof that something is wrong, and both sim engines are suspects until somebody knows what. A default
+would hide it.
 
-1. Save the smallest case that shows it, with the orders and both results. It becomes a test.
-2. Ask [the written rules](../rules.md), and not the code:
+This is about every disagreement that nobody expected. While somebody writes a new rule on a branch, and only one
+sim engine has it so far, the two differ on purpose.
+
+1. Stop. No other change to the sim engines goes into `main` until this is over. Whoever finds it MUST tell the
+   architect at once, and the architect tells Terry.
+2. Save the smallest case that shows it, with the orders and both results. It becomes a test.
+3. Find the root cause: what is wrong, since when, which battles and saves it touches, and why no test noticed it
+   earlier. A fix MUST NOT go into `main` before that is known.
+4. Write down the plan that leads back to good, on a card with priority P0: what changes in which sim engine, which
+   test in Rust would have noticed it, and what happens to saves.
+5. Go on with other work only when both agree again and `check.py` passes.
+
+To say what is wrong, ask [the written rules](../rules.md), and not the code:
 
 | The rules | Then |
 | --- | --- |

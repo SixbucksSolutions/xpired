@@ -95,6 +95,10 @@ folder keeps its older name, `XSpired`.
   same events from the same setup and orders. A change to the rules MUST reach both in the same commit,
   and `check.py` MUST fail when they disagree
   ([ADR0003](docs/adr/0003-python-engine-as-witness.md)).
+- The sim engine in Rust is authoritative, and the one that customers get. Written tests of the rules MUST be in Rust.
+- When the two sim engines disagree and nobody expected it, neither is right by default. All other work on them MUST
+  stop until the root cause is known and both agree again, as
+  [ADR0003](docs/adr/0003-python-engine-as-witness.md#when-they-disagree) says.
 - A computer-controlled squad MUST use only what its own side knows.
 - What a person is sent MUST hold only what their side has learned. In Python the events come from
   `Battle.known`, and in Rust from `Outcome::learned`.
