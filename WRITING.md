@@ -88,8 +88,8 @@ git grep "rules.md#movement"
 
 ## A comment is not a description
 
-How an algorithm or a clever data structure works MUST be described in a document, and exactly once. The code has its name
-and a link to that heading, with the anchor. So nobody has to read 80 lines of text before the code begins, and a correction
+How a standard algorithm or a clever data structure works MUST be described in a document, and exactly once:
+`docs/algorithms.md`, unless an ADR has it already. The code has its name and a link to that heading, with the anchor. So nobody has to read 80 lines of text before the code begins, and a correction
 is made in one place.
 
 - **In the document,** start from zero. Whoever wrote the clever part understands it, and forgets what it takes to get there.
@@ -97,8 +97,10 @@ is made in one place.
   and link to a good page elsewhere. Wikipedia is fine.
 - **Beside the code** stays what is only about this place: why it is used here, what the pieces stand for, and which of several equal
   choices counts. That is a few lines.
-- **Some old comments are still descriptions,** such as the top of [sight.py](src/xpired/sight.py). They move with a card of their own. Do
-  not take them as an example.
+- **What is our own stays in comments,** such as how a bot chooses or in which order land is laid out. That is no standard
+  algorithm, and the comments in `bots.rs` and `terrain.rs` are the place for it.
+- **Some old comments are still descriptions,** such as the top of [sight.py](src/xpired/sight.py). They move with a card of
+  their own. You SHOULD NOT take them as an example.
 
 ## Engineering documents
 
@@ -124,11 +126,12 @@ for unit in units {
 }
 ```
 
-**An algorithm.** Its name, the link, and the one thing that nobody can guess at this place:
+**A clever data structure.** Its name, the link, and what nobody can guess at this place:
 
 ```python
-# Each slice is one large number: docs/adr/0005-sight-with-real-heights.md#the-idea
-# One row more than the map has, because the south side of the last row is the north edge of the next.
+# The number of rows in a slice (docs/adr/0005-sight-with-real-heights.md#the-idea). It is more than
+# the map has, because the south side of the last row is the north edge of the next one. It is a power
+# of two, so that maps of a similar height share what `@cache` keeps.
 self._rows = 1 << grid.height.bit_length()
 ```
 
@@ -156,7 +159,8 @@ fn pass_floors(
 - **Something that can be checked.** A limit, an order, a number that somebody measured. Not "fast", "clean" or
   "makes sense".
 - **About now.** It MUST NOT name a card, a commit or a day. The history has those.
-- **No excuse for a bad name.** Change the name instead, or put it on the board.
+- **No excuse for a bad name.** Change the name instead, or put it on the board. The three old names in
+  [AGENTS.md](AGENTS.md#names) have cards already.
 
 These MUST be written down, because nobody can see them in the code:
 

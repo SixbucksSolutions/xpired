@@ -18,7 +18,7 @@ One soldier or one alien.
 
 Everybody who fights together. Today there are two, the soldiers and the aliens. Later there can be more, such as animals.
 
-Say team, and not side. The Python code, saves and recordings still say `side`, which is older. A tile or a wall has sides, and that is fine.
+Say team, and not side. Python, the viewer, saves and recordings still say `side`, which is older. A tile or a wall has sides, and that is fine.
 
 ### Order
 
@@ -36,7 +36,7 @@ How a battle starts: the map, the units, the rules and the seed.
 ### Seed
 
 One whole number that all randomness in a battle comes from. The map and every roll of the dice follow from it. So the same seed and
-the same orders always give the same battle. It is in the sim engine and in the save, and nowhere else.
+the same orders always give the same battle. The game keeps it in the sim engine and in the save, and tells it to nobody.
 [ADR0008](adr/0008-secret-seeds-and-chacha20.md) says what somebody could do with it.
 
 ### Sim engine
@@ -67,7 +67,7 @@ function.
 
 ### Overwatch
 
-A unit waits, and fires once at the next enemy who moves in its view. The name comes from the military and is common in games of this
+A unit waits, and fires once at the next enemy who moves and whom it could shoot at. The name comes from the military and is common in games of this
 kind. Say "a shot on overwatch", and not "a reaction".
 
 ### Cover
@@ -91,15 +91,16 @@ Five words that are close, and not the same:
 - A team **senses** something when one of its units notices it, in whatever way.
 - To **see** is one way to sense: one of its units has the tile or the enemy in view right now.
 - What a team senses, it **learns**. It gets an event about it, which can say less than what really happened.
-- What a team has learned, it **knows**.
+- What a team has learned, it **knows**, until it learns something else. Everybody knows the map from the start.
 - What it knows and does not sense any more, it **remembers**, such as the tile where an enemy was last.
 
-*Example: a grenade explodes behind a house. No soldier sees it, but every team notices an explosion. So the soldiers sense it and learn where
-it was. They know that now, although they have seen nothing.*
+*Example: an alien fires out of the dark. No soldier sees it, but everybody notices a shot. So the soldiers sense it, and learn from which tile
+it came. They know that now, although they have seen nobody. They remember it until they see that tile without the alien.*
 
 ### Fog of War
 
-Everything that a team has not sensed. As far as that team is concerned, it did not happen.
+Everything that a team does not sense. What happens in there did not happen, as far as that team is concerned. In the code, `FogOfWar` holds what
+a team sees, and when a tile went out of view.
 
 ### Look
 
@@ -224,6 +225,10 @@ given up.
 
 A piece of work on our board. A number such as #74 is a card. The board is called Xpired, in the program localswim. If you work with us and
 cannot open it, ask Terry.
+
+### Sprint
+
+A stretch of work that we plan together, and finish before we plan the next one.
 
 ### Terry
 
