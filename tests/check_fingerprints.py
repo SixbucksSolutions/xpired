@@ -2,8 +2,8 @@
 
     uv run python tests/check_fingerprints.py
 
-The Rust engine plays 600 battles, and the SimMediator saves 200. Each number below stands for all
-of them. `--python` lets the Python engine play the 600 as well, which takes much longer.
+The Rust engine plays 600 battles, and the SimMediator saves 200, with seeds from 0 to 2^256 - 1.
+Each number below stands for all of them. `--python` lets the Python engine play the 600 as well, which takes much longer.
 """
 
 import argparse
@@ -17,11 +17,12 @@ from tempfile import TemporaryDirectory
 
 from compare_battles import digest_of, fingerprint_of, listed, result
 from rust_engine import ENGINE, RustEngine, text
+from seeds import spread
 
 # These two numbers stand nowhere else. The first covers 600 battles, all events after the setup.
 # The second covers 200 saves, from the line of the setup to the replay_checksum.
-BATTLES = "9a18c7b4d55a1ecf"
-SAVES = "e964de4cd25fd09ffd8ae91262104f5801f55eb6a6e6f002f508a726eec9cd29"
+BATTLES = "6a8b64a9680c18fc"
+SAVES = "f9761196df67aba3ff41d918606011aef041c15da254cfc0083e265097a0af59"
 
 WHAT_TO_DO = """\
 Rules, maps, bots, random numbers or saves have changed, or this computer gives other results.
@@ -43,12 +44,12 @@ def battles_in_rust() -> str:
         return digest_of("".join(f"{text(event)}\n" for event in events))
 
     with RustEngine() as rust:
-        return fingerprint_of(listed((seed, digest(seed)) for seed in range(600)))
+        return fingerprint_of(listed((seed, digest(seed)) for seed in spread(600)))
 
 
 def battles_in_python() -> str:
     with ProcessPoolExecutor() as pool:
-        results = pool.map(result, range(600), chunksize=8)
+        results = pool.map(result, spread(600), chunksize=8)
         return fingerprint_of(listed((each.seed, each.digest) for each in results))
 
 
@@ -58,7 +59,7 @@ def saves_in_rust() -> str:
     name = "battles.exe" if sys.platform == "win32" else "battles"
     whole = sha256()
     with TemporaryDirectory() as root:
-        for seed in range(200):
+        for seed in spread(200):
             folder = Path(root, str(seed))
             command = [ENGINE / "target" / "release" / name, "--folder", folder, "play", str(seed)]
             subprocess.run(command, stdout=subprocess.DEVNULL, check=True)  # noqa: S603  Same here

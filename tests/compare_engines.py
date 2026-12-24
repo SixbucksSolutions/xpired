@@ -34,6 +34,7 @@ from helpers import wall, with_tiles
 from landscapes import with_floors, with_hills
 from rough_maps import rough_maps
 from rust_engine import ENGINE, DisagreementError, RustEngine, only_in, save, text, verdict
+from seeds import seeds_for
 from slow_sight import CASES, Witness
 from xpired import codec
 from xpired.battle_map import BattleMap
@@ -546,7 +547,7 @@ def _measure[T](name: str, work: Callable[[], T]) -> T:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--first", type=int, default=0, help="the first seed")
+    parser.add_argument("--first", type=int, help="the first seed, or the whole range if left out")
     parser.add_argument("--seeds", type=int, default=0, help="how many seeds to compare")
     parser.add_argument("--every", type=int, default=1, help="ask about every so many tiles")
     parser.add_argument(
@@ -560,7 +561,7 @@ def main() -> None:
         return
     rust = RustEngine()
     failed = 0
-    for seed in range(options.first, options.first + options.seeds):
+    for seed in seeds_for(options.seeds, options.first):
         try:
             compare_seed(rust, seed, options.every)
         except DisagreementError as error:

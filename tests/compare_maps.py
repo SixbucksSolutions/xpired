@@ -1,9 +1,9 @@
 """Make the same battles in the Python engine and the Rust engine, and print what differs.
 
-    uv run python tests/compare_maps.py --first 0 --seeds 5000 --processes 3
+    uv run python tests/compare_maps.py --seeds 5000 --processes 3
 
-A seed takes 0.02 to 0.1 seconds, and nearly all of that is Python. A few seeds from all over the
-range are always part of it, and so are some that both engines have to refuse.
+A seed takes 0.02 to 0.1 seconds, and nearly all of that is Python. Seeds of every length in bytes
+are always part of it, and so are some that both engines have to refuse.
 
 The comparison counts what came up, and fails when something that matters never did. Everything
 takes about 3,000 seeds. `--partly` asks for less, for a short run.
@@ -19,6 +19,7 @@ from concurrent.futures import ProcessPoolExecutor
 from typing import Any, NamedTuple, cast
 
 from rust_engine import RustEngine, verdict
+from seeds import WHERE_BYTES_END, seeds_for
 from xpired import codec, terrain
 from xpired.dice import MAX_SEED
 from xpired.drawing import (
@@ -41,8 +42,7 @@ from xpired.themes import THEMES
 
 # Seeds that are always compared.
 SPECIAL = (
-    # A mistake with large numbers would get these wrong.
-    *(2**32 - 1, 2**32, 2**64, 2**128, 2**255, MAX_SEED - 1, MAX_SEED),
+    *WHERE_BYTES_END,
     # The way to the enemy was too long in its first layout. That happens once in 10,000 seeds.
     9583,
 )
@@ -395,12 +395,12 @@ def compare_refused() -> list[str]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--first", type=int, default=0, help="the first seed")
+    parser.add_argument("--first", type=int, help="the first seed, or the whole range if left out")
     parser.add_argument("--seeds", type=int, default=100, help="how many seeds to compare")
     parser.add_argument("--processes", type=int, default=1, help="how many to split them over")
     parser.add_argument("--partly", action="store_true", help="need only what comes up often")
     options = parser.parse_args()
-    seeds = [*SPECIAL, *range(options.first, options.first + options.seeds)]
+    seeds = [*SPECIAL, *seeds_for(options.seeds, options.first)]
     differences = compare_refused()
     parts = [seeds[number :: options.processes] for number in range(options.processes)]
     with ProcessPoolExecutor(options.processes) as pool:

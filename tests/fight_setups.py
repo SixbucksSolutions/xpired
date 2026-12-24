@@ -8,6 +8,7 @@ from compare_engines import with_terraces
 from fight_orders import chance, pick, shuffled
 from helpers import ground, unit
 from landscapes import with_floors, with_hills
+from seeds import any_seed
 from xpired.battle_map import BattleMap
 from xpired.dice import Dice
 from xpired.drawing import (
@@ -162,7 +163,7 @@ def generated_setups(seed: int) -> Iterator[tuple[str, BattleStarted]]:
             name,
             replace(
                 usual,
-                seed=str(dice.roll(0, 1 << 30)),
+                seed=any_seed(dice),
                 max_turns=pick(dice, (2, 5, 12)),
                 rules=any_rules(dice),
                 map=data,
@@ -401,7 +402,7 @@ def rough_setup(dice: Dice) -> BattleStarted:
     ]
     return BattleStarted(
         format=FORMAT,
-        seed=str(dice.roll(0, 1 << 30)),
+        seed=any_seed(dice),
         max_turns=pick(dice, (1, 2, 4, 8)),
         rules=RULES if chance(dice, 40) else any_rules(dice),
         map=data,

@@ -19,6 +19,7 @@ from hashlib import sha256
 from pathlib import Path
 from typing import NamedTuple
 
+from seeds import spread
 from xpired import codec
 from xpired.bots import play
 from xpired.scenario import new_battle
@@ -69,7 +70,7 @@ def main() -> int:
     parser.add_argument("--processes", type=int, help="One for each processor if left out")
     arguments = parser.parse_args()
     with ProcessPoolExecutor(arguments.processes) as pool:
-        results = list(pool.map(result, range(arguments.count), chunksize=8))
+        results = list(pool.map(result, spread(arguments.count), chunksize=8))
 
     winners = Counter(each.winner for each in results)
     happened = sum((each.happened for each in results), Counter[str]())

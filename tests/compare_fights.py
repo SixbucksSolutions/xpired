@@ -5,8 +5,8 @@ r"""Play the same battles in the Python engine and the Rust engine, and print wh
 
 `check.py` runs the short list, which takes about a minute on 8 processors. The long list has ten
 times as many battles. It MUST pass before a change to a sim engine is merged (ADR0003). Both have
-the same battles every time, and the long list has all of the short one. For other battles, such as
-a first look for a new rule, say which:
+the same battles every time, with seeds from 0 to 2^256 - 1, and the long list has all of the short
+one. For other battles, such as a first look at a new rule, say which:
 
     uv run python tests/compare_fights.py --first 50000 --seeds 100 --rough 1000 --whole 50
 
@@ -42,7 +42,7 @@ from collections.abc import Callable, Iterable, Iterator, Sequence
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import replace
 from functools import partial
-from itertools import chain
+from itertools import batched, chain
 from typing import Any, Literal, NamedTuple, cast
 
 from battle_answers import PLAYERS, TEMPERS, BattleAnswers, answer_line, python_program
@@ -60,6 +60,7 @@ from fight_setups import generated_setups, rough_setup
 from odd_setups import Json, bad_setups, extreme_setups, setups_with_odd_numbers
 from rare_fights import Refused, rare_fights
 from rust_engine import Program, RustEngine, save, text, verdict
+from seeds import WHERE_BYTES_END, seeds_for
 from xpired import codec
 from xpired.battle import Battle, IllegalOrderError
 from xpired.bots import Bot
@@ -567,29 +568,30 @@ type Mistake = tuple[str, str, str]
 
 
 class Part(NamedTuple):
-    """Battles of one kind that one process plays, by their numbers."""
+    """Battles of one kind that one process plays, by their seeds."""
 
     kind: Kind
-    numbers: range
+    seeds: tuple[int, ...]
 
 
-# How many battles of each kind are in the short list. The long one has ten times as many.
-SHORT: dict[Kind, int] = {"rough": 4000, "seeds": 16, "whole": 800}
-LONG: dict[Kind, int] = {kind: 10 * many for kind, many in SHORT.items()}
+# How many battles of each kind are in the short list. The long one has ten times as many steps from
+# one seed to the next, so that it has all of these. What is left of a seed divided by 2, 3 or 4
+# chooses the land and who plays. With some numbers of seeds that is nearly always the same: 16 of
+# 17 are odd.
+SHORT: dict[Kind, int] = {"rough": 4001, "seeds": 22, "whole": 801}
+LONG: dict[Kind, int] = {kind: 10 * (many - 1) + 1 for kind, many in SHORT.items()}
 # How many of them one process plays before it gets others, which takes some seconds.
 AT_A_TIME: dict[Kind, int] = {"rough": 100, "seeds": 1, "whole": 20}
 # Every generated battle in which the engines ever disagreed goes here, so that the short list has
-# it from then on. For rough battle 123, that is Part("rough", range(123, 124)).
-KEPT: tuple[Part, ...] = ()
+# it from then on. For rough battle 123, that is Part("rough", (123,)).
+KEPT: tuple[Part, ...] = (Part("rough", WHERE_BYTES_END), Part("whole", WHERE_BYTES_END))
 
 
-def parts_of(many: dict[Kind, int], first: int = 0) -> Iterator[Part]:
+def parts_of(many: dict[Kind, int], first: int | None = None) -> Iterator[Part]:
     """Split battles into parts that take about as long as each other."""
     for kind, count_of_kind in many.items():
-        numbers = range(first, first + count_of_kind)
-        size = AT_A_TIME[kind]
-        for start in range(0, len(numbers), size):
-            yield Part(kind, numbers[start : start + size])
+        for seeds in batched(seeds_for(count_of_kind, first), AT_A_TIME[kind], strict=False):
+            yield Part(kind, seeds)
 
 
 def _program(mistake: Mistake | None, *, python_only: bool) -> Program | None:
@@ -615,7 +617,7 @@ def play_part(
             failed = compare_odd_setups(rust) + compare(rust, fights)
         else:
             play = {"rough": rough_fights, "seeds": generated_fights, "whole": whole_fights}
-            failed = compare(rust, play[part.kind](part.numbers))
+            failed = compare(rust, play[part.kind](part.seeds))
     finally:
         if rust:
             rust.stop()
@@ -629,7 +631,7 @@ def main() -> None:
     lists = parser.add_mutually_exclusive_group()
     lists.add_argument("--short", action="store_true", help="play the list that check.py plays")
     lists.add_argument("--long", action="store_true", help="play ten times as many")
-    parser.add_argument("--first", type=int, default=0, help="the first seed, and rough battle")
+    parser.add_argument("--first", type=int, help="the first seed, or the whole range if left out")
     parser.add_argument("--seeds", type=int, default=0, help="how many seeds to compare")
     parser.add_argument("--rough", type=int, default=0, help="how many small random battles")
     parser.add_argument("--whole", type=int, default=0, help="how many seeds bots play to the end")
