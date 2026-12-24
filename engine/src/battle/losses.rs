@@ -15,7 +15,7 @@ pub(super) struct Damage {
 }
 
 impl Referee<'_> {
-    /// Damage every obstacle that is still there and no tougher than what `breaks` can break.
+    /// Damage every obstacle that is still there and no tougher than `breaks`.
     ///
     /// Nobody is told of it before `report`.
     pub(super) fn damage(&mut self, obstacles: &[u32], amount: i32, breaks: i32) -> Vec<Damage> {
@@ -68,7 +68,7 @@ impl Referee<'_> {
         let Some(cause) = battlefield.team_of(by) else {
             return;
         };
-        // Everybody else has a turn to get out before the team that did it has its next.
+        // This is the last team to move before the team that did it moves again.
         let team = battlefield.team_before(cause);
         for building in battlefield.weaken(PendingCollapse::new(team, by)) {
             self.record(Event::BuildingWeakened { building, team });
@@ -132,8 +132,8 @@ impl Referee<'_> {
         }
     }
 
-    /// End the battle if fewer than two teams have somebody left. Otherwise, see what the dead no
-    /// longer see.
+    /// End the battle if fewer than two teams have somebody left. Otherwise, work out what each
+    /// team sees without its dead.
     pub(super) fn after_losses(&mut self) {
         let left = self.battle.teams_left();
         if left.len() < 2 {

@@ -1,7 +1,10 @@
 //! Which orders the rules allow.
 //!
-//! A refusal never tells a team anything that it does not know. Somebody unseen who is in the way
-//! stops a move or a door only when it is tried.
+//! A refusal tells a team nothing that it does not know, unless it is about a shot. Then it says
+//! whether an enemy is alive, and can name them, even when nobody on the team sees them. The
+//! `SimMediator` refuses such a shot before it gets here.
+//!
+//! Somebody unseen who is in the way stops a move or a door only when it is tried.
 
 use crate::errors::IllegalOrderError;
 use crate::events::Order;
@@ -28,11 +31,12 @@ where
 }
 
 impl Battle {
-    /// Say why an order is not allowed, if it is not. This changes nothing.
+    /// Say whether the team that moves may give an order now. This changes nothing.
     ///
     /// # Errors
     ///
-    /// Returns the first reason that the rules have against the order.
+    /// Returns why the rules do not allow it. If there are several reasons, it is only the first
+    /// one.
     pub fn check(&self, order: &Order) -> Answer {
         demand(!self.is_over(), || "The battle is over.".to_owned())?;
         if let Order::Move { unit, path } = order {
@@ -163,7 +167,7 @@ fn check_reload(unit: &Unit) -> Answer {
     })
 }
 
-/// Write a position the way the Python engine does.
+/// Write a position as the sim engine in Python does, because both give the same reasons.
 fn show(tile: Position) -> String {
     let Position { x, y, level } = tile;
     format!("({x}, {y}, {level})")

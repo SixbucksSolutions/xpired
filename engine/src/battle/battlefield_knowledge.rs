@@ -4,7 +4,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::map_data::Position;
 
-/// What a team has learned so far.
+/// What a team sees now, and what it remembers of tiles and enemies.
+///
+/// The team looks around after every change that can matter. When a battle ends because somebody
+/// died, nobody looks around any more, so this can still hold what only the dead saw.
 #[derive(Clone, Debug, Default)]
 pub struct BattlefieldKnowledge {
     fog_of_war: FogOfWar,
@@ -14,11 +17,10 @@ pub struct BattlefieldKnowledge {
 /// What a team sees, and when it saw the rest.
 #[derive(Clone, Debug, Default)]
 struct FogOfWar {
-    /// The tiles in view now, in the order of their positions.
-    ///
-    /// This is kept only for speed, and has to be what a fresh look shows. So are the enemies.
+    /// The tiles in view when the team last looked around, in the order of their positions. What it
+    /// gains and loses is counted from here.
     sight: Vec<Position>,
-    /// The living enemies in view now, by ID.
+    /// The living enemies in view when the team last looked around, by ID.
     spotted: BTreeSet<u32>,
     /// How many events the battle had when a tile went out of view.
     last_seen: BTreeMap<Position, usize>,
@@ -50,8 +52,10 @@ impl BattlefieldKnowledge {
 
     /// Return where the team knows or believes each living enemy to be, by the ID of the enemy.
     ///
-    /// Somebody out of view is where they were seen, heard or met last, until the team sees that
-    /// nobody is there any more.
+    /// Somebody out of view is where they were seen last, or where a shot or a blocked door gave
+    /// them away, until the team sees that tile without them. If a building falls with that tile,
+    /// it is where somebody would land who is alone there. An enemy that the team knows no place
+    /// for is left out.
     #[must_use]
     pub const fn last_known(&self) -> &BTreeMap<u32, Position> {
         &self.last_known.tiles
@@ -109,7 +113,7 @@ impl BattlefieldKnowledge {
         self.last_known.tiles.remove(&enemy);
     }
 
-    /// Correct where enemies are remembered to be, if there is another place for that.
+    /// Move what is remembered of enemies to other tiles. It stays where `place` returns None.
     pub(super) fn relocate<Place>(&mut self, place: Place)
     where
         Place: Fn(Position) -> Option<Position>,
@@ -120,7 +124,7 @@ impl BattlefieldKnowledge {
     }
 }
 
-/// List what is in one sorted list and not in another one.
+/// List what is in `tiles` and not in `other`. Both have to be sorted.
 fn missing_from(other: &[Position], tiles: &[Position]) -> Vec<Position> {
     let mut others = other.iter().peekable();
     let is_missing = |tile: &&Position| {

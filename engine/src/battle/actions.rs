@@ -78,7 +78,8 @@ impl Referee<'_> {
         }
     }
 
-    /// Let every enemy on overwatch that sees a moving unit fire, and say whether it lives.
+    /// Let every enemy on overwatch who could shoot at a unit fire, in the order of their IDs, and
+    /// say whether the unit lives. Nobody fires at it any more once it is dead.
     fn survives_overwatch(&mut self, unit: u32) -> bool {
         let team = self.battle.team_of(unit);
         let enemies = team.map(|team| self.battle.state.battlefield.enemy_units(team));
