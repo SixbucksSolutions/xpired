@@ -67,8 +67,8 @@ TRIES = 5
 # How many maps choose the first building after the main place only from those with several floors,
 # in percent. Others get one by chance.
 TALL = 35
-# About 2 layouts in 100 are thrown away, and 8 in 100 in the worst theme, the spruce forest. So this
-# many in a row means that a drawing is broken.
+# About 2 layouts in 100 are thrown away, and 8 in 100 in the worst theme, the spruce forest. So
+# this many in a row means that a drawing is broken.
 MOST_LAYOUTS = 50
 # How likely it is that something wants to park on an empty tile of a street, in percent.
 PARKED = 14
