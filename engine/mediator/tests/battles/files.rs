@@ -3,7 +3,9 @@ use std::fs;
 use std::process::{Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use serde_json::Value;
 use uuid::Uuid;
+use xpired_engine::battle::Battle;
 use xpired_engine::events::Order;
 use xpired_mediator::log::{Belonging, Entry};
 use xpired_mediator::players::{only_bots, person_against_bot};
@@ -12,15 +14,50 @@ use xpired_mediator::save_file::FORMAT;
 
 use crate::Tested;
 use crate::folder::Folder;
-use crate::helpers::{BREAK_THE_HUT, SOLDIERS, doomed_hut, kind_of, mediator, read_save};
+use crate::helpers::{ALIENS, BREAK_THE_HUT, SOLDIERS, doomed_hut, kind_of, mediator, read_save};
 
 const WATCH: Order = Order::Overwatch { unit: 1 };
+
+fn now() -> i64 {
+    let since = SystemTime::now().duration_since(UNIX_EPOCH);
+    since.map_or(0, |since| i64::try_from(since.as_millis()).unwrap_or(0))
+}
 
 fn log_of(folder: &Folder, id: Uuid) -> Result<Vec<Entry>, Box<dyn Error>> {
     let log = fs::read_to_string(folder.file(id, "log.jsonl"))?;
     assert!(log.ends_with('\n'), "The last line has no end.");
     let entries = log.lines().map(serde_json::from_str);
     Ok(entries.collect::<Result<_, _>>()?)
+}
+
+/// Play the orders of a log again, from the setup of its save, and compare what comes of them with
+/// the log. It has to have each order with its number, and everything that happened, whoever learned
+/// of it. Return how many orders there are.
+fn play_again(save: &str, played: &[Entry]) -> Result<usize, Box<dyn Error>> {
+    let mut setup: Value = serde_json::from_str(save.lines().nth(2).unwrap_or_default())?;
+    let setup = serde_json::from_value(setup["battle_setup"].take())?;
+    let (mut battle, _) = Battle::new(setup)?;
+    for pair in played.chunks(2) {
+        let [
+            Entry::Order {
+                number: given,
+                order,
+                ..
+            },
+            rest @ ..,
+        ] = pair
+        else {
+            return Err(format!("{pair:?}").into());
+        };
+        let events = battle.submit(order.clone())?.events;
+        let number = battle.orders().len();
+        assert_eq!(*given, number, "The log lacks an order.");
+        assert!(
+            rest.is_empty() || rest == [Entry::Events { number, events }],
+            "Something else happened: {rest:?}"
+        );
+    }
+    Ok(battle.orders().len())
 }
 
 #[test]
@@ -56,6 +93,9 @@ fn one_bad_save_does_not_hide_the_others() -> Tested {
     // These are not battles.
     fs::write(folder.path().join("notes.txt"), "Nothing")?;
     fs::create_dir_all(folder.path().join("backup"))?;
+    // Nobody can load this one, because she looks only for the usual way to write an ID.
+    let without_hyphens = Uuid::new_v4().simple().to_string();
+    fs::create_dir_all(folder.path().join(without_hyphens))?;
 
     let saves = mediator.saves()?;
     assert_eq!(saves.len(), 7);
@@ -82,16 +122,12 @@ fn the_newest_save_is_the_first() -> Tested {
     let folder = Folder::new();
     let mut mediator = mediator(&folder);
     let mut ids = Vec::new();
-    let now = || {
-        let since = SystemTime::now().duration_since(UNIX_EPOCH);
-        since.map_or(0, |since| since.as_millis())
-    };
     for time in [20, 30, 10] {
         let before = now();
         let id = mediator
             .start_from(doomed_hut(), person_against_bot())?
             .battle_id;
-        let saved_at = u128::try_from(mediator.check(id)?.label.saved_at)?;
+        let saved_at = mediator.check(id)?.label.saved_at;
         assert!((before..=now()).contains(&saved_at));
         // The list does not check the file, so the time in it can be changed for this.
         let text = read_save(&folder, id);
@@ -101,14 +137,23 @@ fn the_newest_save_is_the_first() -> Tested {
         fs::write(folder.file(id, "save.jsonl"), text)?;
         ids.push(id);
     }
+    // Nobody can tell how old this one is, so it comes after all of them.
+    let unknown = mediator
+        .start_from(doomed_hut(), person_against_bot())?
+        .battle_id;
+    fs::write(folder.file(unknown, "save.jsonl"), "Nonsense")?;
     let listed = mediator.saves()?.into_iter().map(|save| save.battle_id);
-    assert_eq!(listed.collect::<Vec<_>>(), [ids[1], ids[0], ids[2]]);
+    assert_eq!(
+        listed.collect::<Vec<_>>(),
+        [ids[1], ids[0], ids[2], unknown]
+    );
     Ok(())
 }
 
 #[test]
 fn the_log_has_everything_that_a_replay_cannot_tell() -> Tested {
     let folder = Folder::new();
+    let start = now();
     let mut mediator = mediator(&folder);
     let id = mediator
         .start_from(doomed_hut(), person_against_bot())?
@@ -122,18 +167,22 @@ fn the_log_has_everything_that_a_replay_cannot_tell() -> Tested {
     let load = mediator.load(id, person_against_bot(), None);
     assert_eq!(kind_of(load), Some(ProblemKind::File));
     fs::write(folder.file(id, "save.jsonl"), &good)?;
+    let failed = now();
     mediator.load(id, person_against_bot(), Some(1))?;
 
     let log = log_of(&folder, id)?;
     let [
         Entry::Battle { battle_id, .. },
         Entry::Opened {
-            orders: 0, build, ..
+            orders: 0,
+            build,
+            at: started_at,
         },
         Entry::Order {
             number: 1,
+            team: SOLDIERS,
+            order: Order::Reload { unit: 1 },
             why: None,
-            ..
         },
         Entry::Refused { number: 1, why },
         Entry::Order {
@@ -145,8 +194,15 @@ fn the_log_has_everything_that_a_replay_cannot_tell() -> Tested {
         Entry::Order { number: 2, .. },
         Entry::Events { number: 2, .. },
         bots @ ..,
-        Entry::Failed { message, .. },
-        Entry::Opened { orders: 1, .. },
+        Entry::Failed {
+            message,
+            at: failed_at,
+        },
+        Entry::Opened {
+            orders: 1,
+            at: loaded_at,
+            ..
+        },
     ] = &*log
     else {
         return Err(format!("{log:#?}").into());
@@ -155,10 +211,20 @@ fn the_log_has_everything_that_a_replay_cannot_tell() -> Tested {
     assert_eq!(why, "Unit 1 is already loaded.");
     assert!(events.len() > 1);
     assert!(message.contains("damaged"), "{message}");
+    let times = [start, *started_at, *failed_at, failed, *loaded_at, now()];
+    assert!(times.is_sorted(), "{times:?}");
+    // After the refused order, nothing is left out before the save that failed to load.
+    let played = log.get(4..log.len() - 2).unwrap_or_default();
+    assert_eq!(play_again(&good, played)?, 2 + bots.len() / 2);
     assert!(bots.len() >= 2);
     for pair in bots.chunks(2) {
         let [
-            Entry::Order { number, why, .. },
+            Entry::Order {
+                number,
+                team: ALIENS,
+                why,
+                ..
+            },
             Entry::Events { number: same, .. },
         ] = pair
         else {
@@ -267,25 +333,25 @@ fn the_log_is_complete_when_the_program_dies() -> Tested {
         program.wait()?;
         let Some(id) = found else { continue };
         let log = log_of(&folder, id)?;
-        // Every order is in the log before it is carried out, and its events after that. So at most
-        // the last order is without its events.
-        let orders = log
-            .iter()
-            .filter(|entry| matches!(entry, Entry::Order { .. }));
-        let done = log
-            .iter()
-            .filter(|entry| matches!(entry, Entry::Events { .. }));
-        let (orders, done) = (orders.count(), done.count());
-        assert!(orders == done || orders == done + 1, "{orders} and {done}");
-
-        // Until the bots have played to the end, the only save is the one from the start.
         let mut mediator = mediator(&folder);
-        if mediator.check(id)?.orders == 0 {
-            assert!(orders > 1);
-            assert!(mediator.load(id, only_bots(), None)?.is_over);
-            assert_eq!(mediator.check(id)?.log, Belonging::Yes);
-            return Ok(());
+        // Until the bots have played to the end, the only save is the one from the start.
+        if mediator.check(id)?.orders > 0 {
+            continue;
         }
+        // The log gets an order before it is carried out, and its events after that. So only the last
+        // order can be without its events.
+        let [
+            Entry::Battle { .. },
+            Entry::Opened { orders: 0, .. },
+            played @ ..,
+        ] = &*log
+        else {
+            return Err(format!("{log:?}").into());
+        };
+        assert!(play_again(&read_save(&folder, id), played)? > 1);
+        assert!(mediator.load(id, only_bots(), None)?.is_over);
+        assert_eq!(mediator.check(id)?.log, Belonging::Yes);
+        return Ok(());
     }
     Err("The program was always faster than this test.".into())
 }
