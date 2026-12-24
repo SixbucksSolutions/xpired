@@ -146,7 +146,9 @@ Only one of the two ends of a line leans, never both.
 - A shot damages only what can be broken by anything, such as a crate, a hedge or a paper wall. What takes an
   explosion to break, such as a plain wall or the wall below a window, does not notice it. Vehicles can be
   destroyed, and that is part of the fun.
-- Firing tells the other team where the shooter is. Throwing a grenade does not.
+- Firing tells the other team where the shooter is, and bots remember it. A person sees the line of the shot
+  while it plays, and no marker stays on the map. That is on purpose: aliens see farther than soldiers, and a shot
+  from the dark should stay frightening (Terry, December 24, 2026). Throwing a grenade tells nothing.
 
 ### Glass walls
 
@@ -277,8 +279,3 @@ ties included. The comments in [`bots.rs`](../engine/src/bots.rs) describe it be
 
 - Whatever still stands after an explosion will protect the obstacles behind it too, and not only people
   (#87). Until then, the rule above holds in both sim engines.
-
-## Open questions
-
-- When an enemy fires from out of sight, a person is told the tile, but the viewer leaves no marker there. How
-  much should a person learn from a shot?
