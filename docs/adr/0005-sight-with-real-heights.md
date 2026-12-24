@@ -7,7 +7,7 @@
 ## Question
 
 [The rules](../rules.md#sight) say who sees whom, with hills, ditches and any number of floors. How can a sim
-engine work that out, while even a long battle loads in less than half a second?
+engine work that out, while the longest battle that the rules allow loads in less than half a second?
 
 ## Decision
 
@@ -43,5 +43,5 @@ decided anything. `visible_from` and `sight_lines` work in different ways, and M
 
 ## When to reopen
 
-Look at this again if units need to see much farther, if maps get much higher than four floors on top of hills,
-or if something other than a door, a destroyed obstacle or a collapsed building can change a map.
+Look at this again if farther sight or higher maps make the longest battle take half a second to load, which
+`check.py` notices, or if something other than a door, a destroyed obstacle or a collapsed building can change a map.

@@ -44,7 +44,7 @@ sim engine has it so far, the two differ on purpose.
 2. Save the smallest case that shows it, with the orders and both results. It becomes a test.
 3. Find the root cause: what is wrong, since when, which battles and saves it touches, and why no test noticed it
    earlier. A fix MUST NOT go into `main` before that is known.
-4. Write down the plan that leads back to good, on a card with priority P0: what changes in which sim engine, which
+4. Write down the plan that makes both agree again, on a card with priority P0: what changes in which sim engine, which
    test in Rust would have noticed it, and what happens to saves.
 5. Go on with other work only when both agree again and `check.py` passes.
 
@@ -61,7 +61,7 @@ Balance is measured and not felt: over many seeds, soldiers should win between h
 `compare_battles.py` plays.
 
 Where the rules are silent, Terry decides whatever a player could notice. The architect decides the rest, such as
-which of two equally good tiles a bot takes. Maps and bots are no exception.
+which of two tiles with the same score a bot takes. Maps and bots are no exception.
 
 For now, the architect MAY decide what a player could notice too. Terry is fine with any reasonable decision, as
 long as it is written down and consistent (December 24, 2026).
@@ -82,8 +82,8 @@ because no save depends on it.
 - A generated battle in which the two ever disagreed MUST stay in the short list for good.
 - Battles between bots are not enough, because bots seldom do what is rare. The comparison MUST also use random
   legal orders, orders that are not allowed, and maps made for rare things.
-- It MUST count what came up, and fail when something that matters did not. That once showed that no door had
-  ever been closed.
+- It MUST count how often each thing on its list came up, and fail when one never did. That once showed that no
+  door had ever been closed.
 - A test SHOULD be able to say what the dice roll, and MUST then fail when some of those rolls are left over.
 
 `compare_engines.py`, `compare_fights.py` and `compare_maps.py` in [`tests`](../../tests) do this. There are two
