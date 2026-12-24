@@ -62,10 +62,18 @@ impl FromStr for Seed {
             if !digit.is_ascii_digit() {
                 return Err(BadSeedError);
             }
+            // No number in Rust has 256 bits, so this multiplies by ten and adds the digit as
+            // people do on paper, from the lowest place up. Only that each place is a byte, and
+            // counts to 256 and not to 10. What does not fit into a byte is carried to the next
+            // one.
+            //
+            // For "300", the lowest byte is 30 before the last digit. 30 * 10 + 0 is 300, which is
+            // 44 and one times 256. `to_le_bytes` splits it like that: 44 stays, and 1 is carried.
             let mut carry = digit - b'0';
             for byte in &mut bytes {
                 [*byte, carry] = (u16::from(*byte) * 10 + u16::from(carry)).to_le_bytes();
             }
+            // Something is left after the highest byte, so the number is 2^256 or more.
             if carry > 0 {
                 return Err(BadSeedError);
             }
@@ -79,6 +87,10 @@ impl fmt::Display for Seed {
         let mut rest = self.0;
         let mut digits = Vec::new();
         while digits.is_empty() || rest != [0; 32] {
+            // This divides by ten as people do on paper, from the highest byte down. What is left
+            // over at each byte goes on to the next one, where it counts 256 times as much. What is
+            // left at the end is the last digit, so the digits come out in the wrong order, and are
+            // turned around below.
             let mut left = 0;
             for byte in rest.iter_mut().rev() {
                 let part = u16::from_le_bytes([*byte, left]);

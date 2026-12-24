@@ -41,10 +41,15 @@ pub struct RecordedEvent<'event> {
     pub why: &'event str,
 }
 
+/// The two events that hold more in a recording than in [`Event`]: the format, and why an order was
+/// given. Everything else about them is the same.
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 enum Longer {
     BattleStarted {
+        /// This comes first in a recording, and fields are read in the order in which they stand
+        /// there. So a recording in another format is refused for that, and not for some field that
+        /// only the other format has.
         format: Format,
         seed: Seed,
         max_turns: u32,
@@ -59,6 +64,8 @@ enum Longer {
     },
 }
 
+/// Holds nothing, and can only be read from the right number. So whoever has read an event with a
+/// format in it knows that it is ours.
 struct Format;
 
 impl<'de> Deserialize<'de> for Format {
@@ -108,6 +115,8 @@ impl Serialize for RecordedEvent<'_> {
     where
         S: Serializer,
     {
+        // `flatten` puts the fields of the inner struct right beside the format, and not into an
+        // object of their own.
         #[derive(Serialize)]
         #[serde(tag = "type", rename = "battle_started")]
         struct Setup<'event> {
@@ -167,6 +176,8 @@ where
 ///
 /// Returns an error when the line is no event of this format.
 pub fn read_event(line: &str) -> serde_json::Result<(Event, String)> {
+    // This reads only the type of the event, and skips the rest. That says which of the two enums
+    // has to read the whole line.
     #[derive(Deserialize)]
     struct Kind<'line> {
         #[serde(rename = "type", borrow)]
