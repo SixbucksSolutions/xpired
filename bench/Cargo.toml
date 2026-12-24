@@ -1,0 +1,13 @@
+# What #85 measures in Rust alone. It is on this branch only and is never merged.
+[package]
+name = "bench"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+xpired-engine = { path = "../engine" }
+
+# The same as in engine/Cargo.toml, because only the profile of the package that is built counts.
+[profile.release]
+overflow-checks = true
