@@ -17,7 +17,6 @@ use xpired_engine::map_data::{MapData, Position};
 use xpired_engine::rules::Rules;
 use xpired_engine::{paths, sight};
 
-/// How often each measurement runs. The fastest one counts, because other work only adds time.
 const TIMES: usize = 5;
 const RADIUS: u32 = 11;
 

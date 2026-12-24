@@ -1,7 +1,11 @@
-//! Line of sight: what a unit on one tile can see. The rules are in `docs/rules.md`.
+//! Line of sight: what a unit on one tile can see. The rules are in `docs/rules.md#sight`.
 //!
 //! Every line is followed from tile to tile, and nothing is remembered. A grenade can fly in an arc,
 //! which passes through the same tiles as a straight line and differs only in its heights.
+//!
+//! This is the simple way, and in Rust it is fast enough. Python needs a cleverer one, which the top
+//! of `src/xpired/sight.py` explains. `docs/adr/0005-sight-with-real-heights.md#why` says why we do not
+//! use shadowcasting, which many games have.
 
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
@@ -10,18 +14,50 @@ use std::iter::once_with;
 use crate::battle::terrain_grid::{Side, Spot, TerrainGrid};
 use crate::map_data::{DIRECTIONS, Edge, Position};
 
+// How a line is followed
+//
+// A line goes from the middle of one tile to the middle of another. `Route` lists the tiles on the
+// way and where the line leaves each of them. `is_clear` asks at every tile whether something is in
+// the way at the height that the line has there.
+//
+// That calls for fractions, and rules use whole numbers only, so that every computer gets the same
+// result. So we pick units in which everything that matters comes out whole. Think of somebody who
+// walks along the line at a steady speed. The whole walk takes `length`, which is twice the number
+// of columns times the number of rows, each counted as at least 1. To a tile 3 to the east and 2 to
+// the south, it is 12:
+//
+// - It gets to the next column every 4 units of time, and the first time after half of that,
+//   because it starts in the middle of a tile: at 2, 6 and 10.
+// - It gets to the next row every 6 units, and the first time after 3: at 3 and 9.
+// - So it goes east at 2, south at 3, east at 6, south at 9 and east at 10, and arrives at 12.
+//
+// When both come at the same time, the line goes exactly through a corner. With 3 to the east and 1
+// to the south, that happens at 3, which is half of 6.
+//
+// Heights work in the same way. If the eyes are at 6 and at 14, then after 3 of 12 units the line
+// is at 6 + 8 * 3 / 12 = 8. `Heights` keeps everything multiplied by `length`, and divides only at
+// the end. After 2 units that gives 7 and a third. All surfaces are at whole heights, so `Height`
+// keeps only what we need to compare it with them: 7, and a little more.
+
 /// Return the ends of every clear line between units on two tiles, in a fixed order.
 ///
-/// One of the ends is a tile beside its unit when that unit has to lean. The line without leaning
-/// comes first, then those where the unit whose position comes first leans, then the others. A unit
-/// looks for high cover to its north, east, south and west, and leans to its right before its left
-/// when it faces the cover to the east or west, and to its left first otherwise.
+/// Each pair has the end at `a` and then the one at `b`. An end is a tile beside its unit when that
+/// unit leans out, and only one of the two ever does. The list is empty when there is no clear
+/// line, or no tile at one of the two positions. How far they are apart does not matter.
+///
+/// The line without leaning comes first. The two ends of a ladder or stairs always have it,
+/// whatever is in the way. Then come those where the unit whose position comes first leans, then
+/// the others. A unit looks for high cover to its north, east, south and west, and leans to its
+/// right before its left when it faces the cover to the east or west, and to its left first
+/// otherwise.
 #[must_use]
 #[expect(
     clippy::module_name_repetitions,
-    reason = "The Python engine calls it that too"
+    reason = "The sim engine in Python calls it that too"
 )]
 pub fn sight_lines(grid: &TerrainGrid, a: Position, b: Position) -> Vec<(Position, Position)> {
+    // Whoever asks, the lines between two tiles come in the same order. So they are always worked
+    // out from the first tile by position.
     if b < a {
         let lines = sight_lines(grid, b, a);
         return lines.into_iter().map(|(from, to)| (to, from)).collect();
@@ -32,7 +68,10 @@ pub fn sight_lines(grid: &TerrainGrid, a: Position, b: Position) -> Vec<(Positio
     find_lines(grid, start, &leans(grid, start), end).collect()
 }
 
-/// Say whether units on two tiles could see each other in good light.
+/// Say whether units on two tiles could see each other, however far they are apart.
+///
+/// One of them may have to lean out for that. The answer is no when there is no tile at one of the
+/// two positions.
 #[must_use]
 pub fn can_see(grid: &TerrainGrid, a: Position, b: Position) -> bool {
     if let (Some(start), Some(end)) = (grid.spot(a), grid.spot(b)) {
@@ -49,11 +88,14 @@ pub enum Flight {
     /// Straight there.
     Line,
     /// Straight to a point above the middle of the way, and straight down from there. That point
-    /// is `throw_height` above the higher of the two tiles.
+    /// is `throw_height` from the rules above the higher of the two tiles.
     Arc,
 }
 
-/// Say whether nothing is in the way between the eyes above two tiles. Nobody leans here.
+/// Say whether nothing is in the way between the eyes above two tiles.
+///
+/// Nobody leans here, and a ladder between the two does not help. The answer is no when there is no
+/// tile at one of the two positions.
 #[must_use]
 pub fn is_open(grid: &TerrainGrid, a: Position, b: Position, flight: Flight) -> bool {
     match (grid.spot(a), grid.spot(b)) {
@@ -62,7 +104,8 @@ pub fn is_open(grid: &TerrainGrid, a: Position, b: Position, flight: Flight) -> 
     }
 }
 
-/// List the glass walls that a shot or a grenade breaks on a clear way, in the order it gets there.
+/// List the IDs of the glass walls that a shot or a grenade breaks on a clear way, in the order it
+/// gets there. Whether the way is clear is not checked here.
 ///
 /// At a corner, it takes a way around that is open and has no glass wall on it. If there is none,
 /// every glass wall on the open ways breaks. Those it gets to at the same time are in the order of
@@ -80,7 +123,7 @@ pub fn shattered_by(
     let route = Route::between(start, end);
     let heights = Heights::new(grid, from, to, flight, route.length);
     let mut found = Vec::new();
-    // The last step ends in the middle of a tile, so it crosses nothing.
+    // The last step ends in the middle of a tile, so it crosses no edge.
     for step in route.filter(|step| step.out != (0, 0)) {
         let height = heights.at(step.time);
         let open_ways: Vec<BTreeSet<u32>> = ways_out(step.x, step.y, step.out)
@@ -94,18 +137,19 @@ pub fn shattered_by(
                 panes.collect()
             })
             .collect();
+        // Each set has the glass on one open way. An empty one is a way around the glass.
         if open_ways.iter().all(|panes| !panes.is_empty()) {
             let broken: BTreeSet<u32> = open_ways.into_iter().flatten().collect();
             found.extend(broken);
         }
     }
-    // A long pane can be in the way twice, and breaks the first time.
+    // Glass that stands on tiles has edges on several sides, so the way can cross the same one
+    // twice. It breaks the first time. `insert` says whether the ID is new.
     let mut known = BTreeSet::new();
     found.retain(|&pane| known.insert(pane));
     found
 }
 
-/// List the glass walls on all levels of an edge that something at this height goes through.
 fn panes_on(grid: &TerrainGrid, edge: Edge, height: Height) -> Vec<u32> {
     let glass_height = grid.rules().glass_height;
     let is_hit = |side: &&Side| {
@@ -126,7 +170,10 @@ fn panes_on(grid: &TerrainGrid, edge: Edge, height: Height) -> Vec<u32> {
         .collect()
 }
 
-/// List every tile a unit can see within a distance, in the order of their positions.
+/// List every tile a unit can see within a distance in tiles, in the order of their positions.
+///
+/// A tile counts when somebody on it could be seen, even by leaning out from there. The unit's own
+/// tile is in the list, and so are tiles that nobody can stand on.
 #[must_use]
 pub fn visible_from(grid: &TerrainGrid, tile: Position, radius: u32) -> Vec<Position> {
     let Some(here) = grid.spot(tile) else {
@@ -139,7 +186,13 @@ pub fn visible_from(grid: &TerrainGrid, tile: Position, radius: u32) -> Vec<Posi
         .collect()
 }
 
-/// Find the clear lines between two units one by one, when it is known where the first can lean.
+/// Find the clear lines between two units, in the order that the rules give them.
+///
+/// `leaning` has the tiles that the first unit can lean into, which [`leans`] returns. The caller
+/// passes it in because [`visible_from`] needs the same list for every tile around a unit.
+///
+/// Every line is followed only when the caller asks for it, and `once_with` does that for a single
+/// one. Whoever wants to know only whether there is any can stop at the first.
 fn find_lines(
     grid: &TerrainGrid,
     start: &Spot,
@@ -164,7 +217,10 @@ fn find_lines(
     direct.chain(from_beside).chain(to_beside)
 }
 
-/// List the tiles that a unit can lean into around high cover.
+/// List the tiles that a unit can lean into to look around something high beside it. The rules are
+/// in `docs/rules.md#leaning`.
+///
+/// The order decides which of several equally good lines a shot takes, so it is part of the rules.
 fn leans<'grid>(grid: &'grid TerrainGrid, spot: &Spot) -> Vec<&'grid Spot> {
     let (at, rules) = (spot.position(), grid.rules());
     let mut points: Vec<&Spot> = Vec::new();
@@ -175,6 +231,8 @@ fn leans<'grid>(grid: &'grid TerrainGrid, spot: &Spot) -> Vec<&'grid Spot> {
         if barrier.is_none_or(|barrier| barrier.height < rules.lean_height) {
             continue;
         }
+        // These are the two ways along the obstacle. If it is in the north, which is (0, -1), they
+        // are (-1, 0) and (1, 0): west, then east.
         for (aside_x, aside_y) in [(dy, dx), (-dy, -dx)] {
             let side = grid.side(Edge::beside(at, aside_x, aside_y));
             let is_open =
@@ -192,7 +250,10 @@ fn leans<'grid>(grid: &'grid TerrainGrid, spot: &Spot) -> Vec<&'grid Spot> {
     points
 }
 
-/// Say whether nothing is between the eyes of units in the middle of two tiles.
+/// Follow a line or an arc from tile to tile, and say whether it gets to the end.
+///
+/// Two things can stop it: a floor inside a tile (`pass_floors`), and the ground or an obstacle on
+/// an edge between two tiles (`gets_out`). `here` is the point where it entered the current tile.
 fn is_clear(grid: &TerrainGrid, start: &Spot, end: &Spot, flight: Flight) -> bool {
     let route = Route::between(start.position(), end.position());
     let heights = Heights::new(grid, start, end, flight, route.length);
@@ -203,8 +264,8 @@ fn is_clear(grid: &TerrainGrid, start: &Spot, end: &Spot, flight: Flight) -> boo
     };
     let mut before = 0;
     for step in route {
-        // An arc may turn above the middle of a tile. That is the end of one line and the start of
-        // another, without an edge between them.
+        // An arc can turn from going up to going down above the middle of a tile. Then it passes
+        // through this tile in two parts: up to the turn, and from there to the edge.
         if let Some(turn) = heights
             .turn
             .filter(|&turn| before < turn && turn < step.time)
@@ -236,8 +297,11 @@ fn is_clear(grid: &TerrainGrid, start: &Spot, end: &Spot, flight: Flight) -> boo
     true
 }
 
-/// How a line passes through one tile. It leaves at some time through a side or a corner, which is
-/// named by the way to it from the middle. The last line ends in the middle instead.
+/// How a line passes through one tile.
+///
+/// `out` is where it leaves, as the way there from the middle of the tile: (1, 0) is the east side,
+/// and (1, -1) the northeast corner. It is (0, 0) for the last tile, where the line ends in the
+/// middle. `time` is when that happens.
 struct Step {
     x: i32,
     y: i32,
@@ -245,19 +309,18 @@ struct Step {
     time: i64,
 }
 
-/// The tiles between two others, in the order in which a straight line gets to them.
+/// The tiles on a straight line, from its first to its last one. The top of this file explains the
+/// units of time, with an example.
 ///
-/// The line takes `length` to get there, which makes the time at every edge a whole number, and
-/// also half of the whole time.
+/// `per_column` and `per_row` are how long it takes from one column or row to the next, and
+/// `next_column` and `next_row` when it gets to the next one.
 struct Route {
     x: i32,
     y: i32,
     way: (i32, i32),
     length: i64,
-    /// How long the line takes from one column of tiles to the next, and from one row to the next.
     per_column: i64,
     per_row: i64,
-    /// When it gets to the next column and to the next row.
     next_column: i64,
     next_row: i64,
     is_done: bool,
@@ -275,6 +338,8 @@ impl Route {
             length,
             per_column: 2 * down,
             per_row: 2 * across,
+            // A line straight north or south never gets to another column. `length` is when the
+            // line ends, so `next` never takes this for a new column. The same goes for rows.
             next_column: if dx == 0 { length } else { down },
             next_row: if dy == 0 { length } else { across },
             is_done: false,
@@ -287,7 +352,7 @@ impl Iterator for Route {
 
     #[expect(
         clippy::inline_always,
-        reason = "Most of the time goes here, and overflow checks make it look too long to the compiler"
+        reason = "The compiler does it by itself on Arm, and nobody has checked amd64"
     )]
     #[inline(always)]
     fn next(&mut self) -> Option<Step> {
@@ -320,9 +385,10 @@ impl Iterator for Route {
     }
 }
 
-/// How high something is: a whole number, and whether it is a little more than that.
+/// How high a line is at some point: `whole`, rounded down, and whether it is more than that.
 ///
-/// All surfaces are at whole numbers, so nothing has to know how much more it is.
+/// One division gives this for a point. Then it can be compared with every surface there without
+/// multiplying each of them by `length`.
 #[derive(Clone, Copy)]
 struct Height {
     whole: i64,
@@ -330,7 +396,6 @@ struct Height {
 }
 
 impl Height {
-    /// Say whether this is at a surface or above it.
     fn is_from(self, surface: i32) -> bool {
         self.whole >= i64::from(surface)
     }
@@ -341,15 +406,16 @@ impl Height {
     }
 }
 
-/// How high something is on its way. Inside, all heights are multiplied by `length`, so that they
-/// are whole numbers.
+/// How high a line or an arc is at any time. The top of this file has an example.
+///
+/// `start`, `climb` and `descent` are multiplied by `length`. `climb` is what the line gains in
+/// each unit of time. An arc has that only until `turn`, which is half of the way, and `descent`
+/// from there on. `length` is always even, so half of it is a whole number too.
 struct Heights {
     length: i64,
     start: i64,
-    /// How much it climbs in each unit of time, before and after its turn.
     climb: i64,
     descent: i64,
-    /// When an arc turns, which is after half of its time.
     turn: Option<i64>,
 }
 
@@ -360,6 +426,8 @@ impl Heights {
         let top = i64::from(start.middle().max(end.middle()) + rules.throw_height);
         let (climb, descent, turn) = match flight {
             Flight::Line => (to - from, 0, None),
+            // Each part has only half of the time, so its height changes twice as much in each
+            // unit.
             Flight::Arc => (2 * (top - from), 2 * (to - top), Some(length / 2)),
         };
         Self {
@@ -379,32 +447,57 @@ impl Heights {
             _ => self.start + self.climb * time,
         };
         Height {
+            // Heights in a ditch can be below 0. `/` rounds toward 0, so -1 / 12 is 0, and the line
+            // would count as being at 0. `div_euclid` rounds down, to -1.
             whole: height.div_euclid(self.length),
             is_more: height.rem_euclid(self.length) > 0,
         }
     }
 }
 
-/// Where a line enters a tile: a side or a corner, named by the way to it from the middle.
+/// Where a line enters a tile: `side` is the way there from the middle of the tile, as in [`Step`].
+/// It is (0, 0) in the middle itself, where a line starts and where an arc can turn.
 struct Point {
     side: (i32, i32),
     height: Height,
     slips: Slips,
 }
 
-/// Whether a line left the last tile exactly at the end of a surface, after it was above or below.
+/// Whether a line left the last tile exactly at the height of a floor there, and from which side it
+/// came.
+///
+/// Take a floor at height 8 that covers two tiles. A line comes down from 10, is at exactly 8 where
+/// the two tiles meet, and goes on down to 6. In the first tile it is never below the floor, and in
+/// the second one never above it. Each tile by itself would let it pass, and it would slip through
+/// between them. So the first tile notes `from_above`, and the second one stops the line. The
+/// ground counts here too.
 #[derive(Clone, Copy, Default)]
 struct Slips {
     from_above: bool,
     from_below: bool,
 }
 
-/// Follow a line through the surfaces of one tile, or return None if one of them blocks it.
+/// Follow a line through one tile, past the floors of all levels, or return None if one blocks it.
 ///
-/// It goes from one point to another, which is given by the way to it and its height.
+/// It goes from the point `from` to the side or corner `out`, where it is at `height`. For every
+/// floor, this compares the line with it at both ends. The answer is what the next tile has to
+/// know, as [`Slips`] explains.
+//
+// What `inline(always)` does: while the compiler makes machine code, it copies the body of this
+// function into the places that call it. Then nothing is spent on the call, and the compiler can
+// simplify both together. Usually it decides by itself where that is worth it.
+//
+// Why here: `is_clear` runs for every line of sight, and this once or twice for every tile on the
+// line. Most of the time of a replay goes into following lines. Measured on Arm, the compiler does
+// not copy this function by itself, and we do not know why. Without the attribute, a replay takes
+// about a tenth longer.
+//
+// Why only here: on the other small functions of this loop it brought nothing more, and every copy
+// makes the program larger. Read `docs/speed.md#dry-holes`, and measure, before you put it
+// anywhere else.
 #[expect(
     clippy::inline_always,
-    reason = "Most of the time goes here, and overflow checks make it look too long to the compiler"
+    reason = "A replay takes about a tenth longer without it, as the comment above explains"
 )]
 #[inline(always)]
 fn pass_floors(
@@ -419,13 +512,14 @@ fn pass_floors(
         let before = from.height.cmp(spot.toward(from.side));
         let after = height.cmp(spot.toward(out));
         match (before, after) {
-            // The ground has no underside, so its edges are what blocks a line.
+            // It goes in on one side of the floor and out on the other. The ground does not count
+            // here, because it blocks only at the edges of a tile, which `blocks` looks at.
             (Ordering::Less, Ordering::Greater) | (Ordering::Greater, Ordering::Less)
                 if spot.position().level > 0 =>
             {
                 return None;
             }
-            // Two surfaces meet exactly here, and the line goes through between them.
+            // It would slip through between two tiles, as `Slips` explains.
             (Ordering::Equal, Ordering::Less) if slips.from_above => return None,
             (Ordering::Equal, Ordering::Greater) if slips.from_below => return None,
             (Ordering::Greater, Ordering::Equal) => leaving.from_above = true,
@@ -436,11 +530,8 @@ fn pass_floors(
     Some(leaving)
 }
 
-/// Say whether a line gets out of a tile. At a corner, one of the two ways around is enough.
-#[expect(
-    clippy::inline_always,
-    reason = "Most of the time goes here, and overflow checks make it look too long to the compiler"
-)]
+/// Say whether a line gets out of a tile, over the edge or around the corner where it leaves.
+#[expect(clippy::inline_always, reason = "The same as for `Route::next`")]
 #[inline(always)]
 fn gets_out(grid: &TerrainGrid, step: &Step, height: Height) -> bool {
     let is_open = |edge| !blocks(grid, edge, height);
@@ -453,9 +544,12 @@ fn gets_out(grid: &TerrainGrid, step: &Step, height: Height) -> bool {
         .any(|way| way.into_iter().all(is_open))
 }
 
-/// Return the two ways out of a tile, each with the two edges it crosses.
+/// List the two ways around the corner that a line goes through, each with the two edges it
+/// crosses.
 ///
-/// Only a corner has two different ones. Otherwise all four edges are the same.
+/// To the southeast, one way is east and then south, and the other one south and then east. The
+/// line gets past if one of them is open. A line through a side crosses a single edge, and then all
+/// four are that one.
 const fn ways_out(x: i32, y: i32, (dx, dy): (i32, i32)) -> [[Edge; 2]; 2] {
     let tile = ground_at(x, y);
     if dx == 0 || dy == 0 {
@@ -473,11 +567,16 @@ const fn ways_out(x: i32, y: i32, (dx, dy): (i32, i32)) -> [[Edge; 2]; 2] {
     ]
 }
 
+/// Name a place on the map. The level means nothing here, because `TerrainGrid::sides` returns what
+/// is on an edge on every level.
 const fn ground_at(x: i32, y: i32) -> Position {
     Position { x, y, level: 0 }
 }
 
-/// Say whether the ground or an obstacle on any level of an edge blocks a line at a height.
+/// Say whether the ground or an obstacle on an edge is in the way at a height.
+///
+/// Everything below the surface of the ground is solid. A floor on a higher level is thin, so a
+/// line below it gets past.
 fn blocks(grid: &TerrainGrid, edge: Edge, height: Height) -> bool {
     grid.sides(edge).iter().any(|side| {
         let top = side.surface + side.barrier.map_or(0, |barrier| barrier.height);

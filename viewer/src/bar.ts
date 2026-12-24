@@ -6,12 +6,11 @@ import { known } from "./state.ts";
 import { describeWeapon } from "./weapons.ts";
 import { describeCover, describeEnd } from "./words.ts";
 
-/** What the bar needs to know about the person's turn. */
 export interface Turn {
   readonly state: BattleState;
   readonly choices: UnitChoices;
   readonly throwing: boolean;
-  /** Whether any unit can still act. */
+  /** Whether any soldier has actions left. If not, the button that ends the turn stands out. */
   readonly unfinished: boolean;
 }
 
@@ -40,19 +39,21 @@ function count(amount: number, one: string): string {
   return `${amount} ${one}${amount === 1 ? "" : "s"}`;
 }
 
-/** Show a line of text in place of the orders, with an optional button. */
 export function showNote(bar: HTMLElement, text: string, action?: [string, () => void]): void {
   const note = document.createElement("p");
   note.textContent = text;
   bar.replaceChildren(note, ...(action === undefined ? [] : [button(action[0], "", action[1])]));
 }
 
-/** Say how a battle that a person played ended. */
 export function showEnd(bar: HTMLElement, ending: BattleEnded): void {
   showNote(bar, `${describeEnd(ending)}. Turn off Fog of war to see what you missed.`);
 }
 
-/** Return what a button for an order without a target does, or null if it is not allowed. */
+/**
+ * Returns what a click on the button does, or null when the order is not allowed now, which makes
+ * the button gray. `order && f` is `f` when there is an order, and otherwise `order` itself, which
+ * is null.
+ */
 function simple(type: SimpleOrder, choices: UnitChoices, controls: Controls): (() => void) | null {
   const order = simpleOrder(choices, type);
   return (
@@ -63,7 +64,10 @@ function simple(type: SimpleOrder, choices: UnitChoices, controls: Controls): ((
   );
 }
 
-/** Show everything the selected unit can do. */
+/**
+ * Fills the bar below the map with a button for each order. Moves have none, because they need a
+ * click on the map.
+ */
 export function showOrders(bar: HTMLElement, turn: Turn, controls: Controls): void {
   const { state, choices, throwing, unfinished } = turn;
   const { unit, actions, ammo, grenades } = choices;
@@ -108,12 +112,14 @@ export function showOrders(bar: HTMLElement, turn: Turn, controls: Controls): vo
     );
   }
   const doors = choices.doors.map((door, index) =>
-    // The key uses the first door.
     doorButton(known(state.obstacles, door), index === 0 ? " (D)" : "", "", () => {
       controls.give({ type: "use_door", unit, door });
     }),
   );
-  // Without actions no door can be used, so there is nothing to explain.
+  /*
+   * Doors that something blocks get a gray button that says so. Without actions, no door can be
+   * used anyway, and that would be the wrong reason.
+   */
   const held = choices.actions > 0 ? heldDoors(state, position, choices.doors) : [];
   const heldButtons = held.map((door) => doorButton(door, "", ", something is in its way", null));
   const end = button("End turn (E)", "", () => {

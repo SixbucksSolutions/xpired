@@ -1,5 +1,9 @@
 import type { Perspective } from "./draw.ts";
 
+/**
+ * `kind` is a class itself, such as `HTMLButtonElement`, and not an object of it. So this can check
+ * what the element is, and the compiler knows it from then on.
+ */
 function find<Kind extends Element>(id: string, kind: new () => Kind): Kind {
   const element = document.querySelector(`#${id}`);
   if (!(element instanceof kind)) {
@@ -40,7 +44,10 @@ export function say(message: string): void {
   page.message.hidden = message === "";
 }
 
-/** Run something that may fail and show the reason on the page. */
+/**
+ * Shows the person what went wrong. Whoever listens for a click cannot wait for an answer of the
+ * server, so without this, nobody on the page would notice an error in `action`.
+ */
 export async function attempt(action: () => Promise<void>): Promise<void> {
   try {
     await action();
@@ -49,7 +56,7 @@ export async function attempt(action: () => Promise<void>): Promise<void> {
   }
 }
 
-/** Return whose eyes to look through. A person who is playing always sees what the soldiers do. */
+/** During a game, the page was never told what the aliens see, so there is nothing to choose. */
 export function chosenPerspective(playing: boolean): Perspective {
   if (playing) {
     return "soldiers";

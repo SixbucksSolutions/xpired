@@ -1,7 +1,7 @@
 [project]
 name = "xpired"
 version = "0.1.0"
-description = "A turn-based squad tactics engine that records and replays every battle"
+description = "Xpired, a turn-based squad tactics game: the sim engine in Python, the server and the tools"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -20,7 +20,8 @@ line-length = 100
 target-version = "py315"
 src = ["src", "tests"]
 
-# ADR0001: every rule is on. Each exemption says why it costs more than it gives.
+# ADR0001: every rule is on. One is off only when it reports things in our code and none of them is a
+# mistake. Each exemption says why.
 [tool.ruff.lint]
 select = ["ALL"]
 ignore = [

@@ -82,6 +82,7 @@ def test_a_tile_is_saved_as_a_short_row() -> None:
     saved = encode(data)
     assert saved["tiles"] == [[0, 0, 0, GRASS, 0, 0, 0]]
     assert decode(MapData, saved) == data
+    # One number too few, a number for the letter of the ground, and a letter for the height.
     for row in ([0, 0, 0, GRASS, 0, 0], [0, 0, 0, 1, 0, 0, 0], [0, 0, 0, GRASS, GRASS, 0, 0]):
         with pytest.raises(BadRecordingError):
             decode(MapData, saved | {"tiles": [row]})

@@ -1,8 +1,9 @@
-//! Builds a different map for every seed.
+//! Builds the map for a seed.
 //!
 //! The outdoors comes from the dice and the buildings are drawn by hand. `src/xpired/terrain.py`
-//! has the same rules. Both engines have to roll the dice for the same questions in the same
-//! order, so a roll MUST NOT move, even where the map would look just as good.
+//! has the same rules. Both sim engines have to roll the dice for the same questions in the same
+//! order, so a roll MUST move in both of them or not at all, even where the map would look just as
+//! good.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -19,40 +20,50 @@ use crate::seed::Seed;
 use crate::seeded_random::{Purpose, SeededRandom};
 use crate::to_map::{Building, DITCH, LEVEL, Plan, tiles_marked, to_map};
 
+// Letters of the ground. All of them are explained in `src/xpired/drawing.py`.
 const FORD: char = ':';
 const CREEK: char = ';';
 
-/// How many rows at the top and at the bottom are kept free of buildings and water.
+/// How many rows at the top and at the bottom are for the squads. No building, stream or creek goes
+/// there, but a road, a street or a canal can.
 const START_DEPTH: i32 = 4;
 const SOLDIERS: usize = 4;
 const ALIENS: usize = 5;
+// What stands on a tile or an edge. S and A mark where a squad starts, and `to_map` skips them.
 const SOLDIER: char = 'S';
 const ALIEN: char = 'A';
 const LOW_WALL: char = 's';
 
-/// Nobody should see an enemy before the first move, and aliens see 11 tiles.
+// When a map can be played, for `problem_with`. The rules are in `docs/rules.md#maps`.
+
+/// In tiles. Aliens see 11 tiles, so nobody sees an enemy before the first move.
 const SAFE_DISTANCE: i32 = 13;
-/// The way to the enemy may cost this many times as much as a straight walk.
+/// How many times as much as a straight walk the way to the enemy may cost.
 const LONGEST_DETOUR: u32 = 2;
-/// How far a unit on its way to the enemy may be from cover, in movement points.
+/// In movement points. A step straight ahead costs 2.
 const NEAR_COVER: u32 = 6;
 
-/// Buildings this many tiles apart look as if they belong together.
+// How the land is laid out.
+
+/// How many tiles can be between two buildings that count as close, on a map without streets.
 const NEIGHBORS: i32 = 4;
-/// How many places to try when there may be no room for one.
+/// How many places to try before giving up, when there may be no room for one.
 const TRIES: usize = 5;
-/// How many maps make sure of a building with several floors, in percent.
+/// How often the first building after the main place has to have upper floors, if the theme has
+/// such a place, in percent.
 const TALL: i32 = 35;
-/// At most one layout in ten is thrown away, so this many in a row means a drawing is broken.
+/// Few layouts are thrown away: about 2 of 100, and 8 of 100 in the worst theme, the spruce forest.
+/// So 50 in a row mean that something is broken, such as a drawing, and an error is better than a
+/// loop that never ends.
 const MOST_LAYOUTS: u32 = 50;
-/// How often something is parked on a tile of a street, in percent.
+/// How often something is parked on an empty tile of a street, in percent.
 const PARKED: i32 = 14;
-/// How much water avoids going under a street, compared to 1 to 9 for other ground.
+/// What water pays for each tile under a street, on top of the 1 to 9 that every tile costs.
 const UNDER_STREET: i32 = 20;
-/// How many footbridges cross a canal that takes the place of a street.
+/// How many footbridges cross a canal, if there is room.
 const BRIDGES: i32 = 3;
 
-/// A map, and where everybody starts on it.
+/// A map, and the tiles where each squad starts. They are listed row by row.
 #[derive(Clone, Debug)]
 pub struct Terrain {
     pub map: MapData,
@@ -64,12 +75,15 @@ pub struct Terrain {
 ///
 /// # Errors
 ///
-/// Returns an error when there is a mistake in a drawing, or when no layout can be played. It does
-/// not name the seed, because a player may see it. Whoever tries many seeds has to add that.
+/// Returns an error when there is a mistake in a drawing, or when 50 layouts in a row cannot be
+/// played. The error does not name the seed, because a player may see the error. Whoever tries many
+/// seeds has to add the seed.
 pub fn generate(data: &Game, seed: Seed) -> Result<Terrain, GeneratorError> {
     let mut random = SeededRandom::new(seed, Purpose::Map);
     let theme = pick(&mut random, &data.themes)?;
     let mut last = None;
+    // `random` is not started again, so the next layout gets the next numbers and comes out
+    // different. The kind of map stays, because it was rolled only once.
     for _ in 0..MOST_LAYOUTS {
         let terrain = lay_out(data, theme, &mut random)?;
         last = problem_with(data, &terrain)?;
@@ -83,6 +97,25 @@ pub fn generate(data: &Game, seed: Seed) -> Result<Terrain, GeneratorError> {
     )))
 }
 
+/// Lay out one map, good or bad. `problem_with` judges it afterwards.
+///
+/// The land is a set of drawings, which are grids of letters, and every step below writes more
+/// letters into them. The steps go from large to small, and each keeps away from what is there:
+///
+/// 1. Roll how the map is turned at the end, and its size.
+/// 2. Build the main place, which gives the map its name, near the middle.
+/// 3. In a town, lay one or two straight streets beside it.
+/// 4. Mark where the squads start: soldiers at the bottom, aliens at the top.
+/// 5. Build a few more places where there is room.
+/// 6. Run a stream or a creek from left to right.
+/// 7. Without streets, lead a road across the map. Then lead a path from every building to it.
+/// 8. Dig ditches, plant fields, grow woods, park cars, scatter cover and fill holes.
+/// 9. Turn all drawings and make a map of them.
+///
+/// All rolls come from one row of random numbers. One roll more or less, or two that change places,
+/// gives every later question another number, and so another map. The sim engine in Python has to
+/// make the same map (ADR0003). So the comments below say in which order things are rolled, and
+/// where something is rolled that nobody needs.
 fn lay_out(
     data: &Game,
     theme: &Theme,
@@ -90,7 +123,8 @@ fn lay_out(
 ) -> Result<Terrain, GeneratorError> {
     let way = Way::numbered(random.roll(0, WAYS - 1));
     let (long, short) = (random.roll(24, 27), random.roll(20, 22));
-    // A finished map is always wider than it is tall, because screens are.
+    // A finished map is always wider than it is tall, because screens are. A sideways turn swaps
+    // both, so such a map is laid out tall.
     let size = if way.sideways {
         (short, long)
     } else {
@@ -103,6 +137,8 @@ fn lay_out(
     }
     place_squads(&mut land)?;
     add_buildings(&mut land)?;
+    // Water comes before the roads, which then look for a cheap place to cross it. A road that
+    // crosses a creek replaces its letter, so no ditch is dug there.
     let water = add_water(&mut land);
     add_roads(&mut land);
     dig_ditches(&mut land);
@@ -147,9 +183,10 @@ fn lay_out(
     })
 }
 
-// Places
-
-/// A place that faces one way, and every area where it fits.
+/// A place that is already turned, and every area where it could stand.
+///
+/// Listing all areas first takes one roll to choose one, and finds room whenever there is any.
+/// Trying random spots until one is free would do neither.
 struct Fit<'data> {
     key: &'data str,
     place: Place,
@@ -158,10 +195,14 @@ struct Fit<'data> {
 
 impl<'data> Fit<'data> {
     /// Turn a place in a random way, and list where it fits then, row by row.
+    ///
+    /// The way is rolled even when it fits nowhere.
     fn find(land: &mut Land<'data>, key: &'data str) -> Result<Self, GeneratorError> {
         let way = Way::numbered(land.random.roll(0, WAYS - 1));
         let place = land.data.place(key)?.turned(way);
         let (wide, tall) = (place.ground.width(), place.ground.height());
+        // Two tiles stay free between two places, so that people can walk through. A place can
+        // touch the pavement of a street.
         let fits = |area: &Area| {
             land.sites.iter().all(|other| area.gap(other.area) > 1)
                 && land.streets.iter().all(|&street| area.gap(street) >= 0)
@@ -179,7 +220,6 @@ impl<'data> Fit<'data> {
         Ok(Self { key, place, areas })
     }
 
-    /// Build the place in one of these areas.
     fn build(self, land: &mut Land<'data>, areas: &[Area]) -> Result<(), GeneratorError> {
         let area = *pick(land.random, areas)?;
         land.build(Site {
@@ -191,7 +231,12 @@ impl<'data> Fit<'data> {
     }
 }
 
-/// Build the place that the map is named after, in the third of all areas nearest to the middle.
+/// Build the place that the map is named after, in one of the third of all areas nearest to the
+/// middle.
+///
+/// The order of the rolls is: which place, how it is turned, and where it stands. The sorting keeps
+/// areas that are equally near in the order row by row. That decides which of them are still in the
+/// nearest third, and which one a roll means.
 fn add_main_place(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let key = pick(land.random, &land.theme.main)?;
     let fit = Fit::find(land, key)?;
@@ -208,6 +253,10 @@ fn add_main_place(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     fit.build(land, &areas)
 }
 
+/// Build more places around the main one, each of them at most once on a map.
+///
+/// The rolls are: whether the first one has to be tall, and how many places there are. Then for
+/// each place: the ones of [`first_that_fits`], whether it has to stand near something, and where.
 fn add_buildings(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let theme = land.theme;
     let is_tall = land.chance(TALL);
@@ -222,14 +271,16 @@ fn add_buildings(land: &mut Land<'_>) -> Result<(), GeneratorError> {
                 }
             }
         }
-        // A tall one comes first, while there is still room for it.
+        // A tall one comes first, while there is still room for it. If none of those that are tried
+        // fits, the map gets no more places at all, not even low ones.
         if is_tall && number == 0 && !unused_tall.is_empty() {
             unused = unused_tall;
         }
         let Some(fit) = first_that_fits(land, unused)? else {
             return Ok(());
         };
-        // Most buildings stand along a street or close to another one, like the parts of a farm.
+        // Most buildings stand along a street or close to another one, like the parts of a farm. If
+        // there is no such area, any other one will do.
         let areas_near = if land.chance(65) {
             let (others, near): (Vec<Area>, i32) = if land.streets.is_empty() {
                 (land.sites.iter().map(|site| site.area).collect(), NEIGHBORS)
@@ -252,6 +303,8 @@ fn add_buildings(land: &mut Land<'_>) -> Result<(), GeneratorError> {
 }
 
 /// Try a few places in a random order, because big ones often have no room left.
+///
+/// The whole list is shuffled first. Then each place that is tried rolls how it is turned.
 fn first_that_fits<'data>(
     land: &mut Land<'data>,
     keys: Vec<&'data str>,
@@ -266,6 +319,9 @@ fn first_that_fits<'data>(
 }
 
 /// Return every building, turned like the finished map. A place without a roof is not one.
+///
+/// Each drawing is first copied into an empty one as large as the map. Turning that also moves the
+/// building to its new place, so nobody has to work out where it goes.
 fn buildings(land: &Land<'_>, way: Way) -> Vec<Building> {
     let (width, height) = (land.width(), land.height());
     land.sites
@@ -273,7 +329,6 @@ fn buildings(land: &Land<'_>, way: Way) -> Vec<Building> {
         .filter(|site| !site.covered().is_empty())
         .map(|site| {
             let (left, top) = (site.area.left, site.area.top);
-            // Put a drawing of one building on an empty one of the whole map.
             let spread = |drawing: &Drawing| {
                 let mut whole = Drawing::blank(width, height, NOTHING);
                 whole.stamp(left, top, drawing);
@@ -281,6 +336,7 @@ fn buildings(land: &Land<'_>, way: Way) -> Vec<Building> {
             };
             let spread_edges = |drawing: &Drawing| {
                 let mut whole = Drawing::blank(2 * width + 1, 2 * height + 1, NOTHING);
+                // A tile takes two columns and two rows in a drawing with edges.
                 whole.stamp(2 * left, 2 * top, drawing);
                 whole
             };
@@ -301,11 +357,14 @@ fn buildings(land: &Land<'_>, way: Way) -> Vec<Building> {
         .collect()
 }
 
-// Streets and squads
-
 /// Lay a straight street past the main place, and sometimes another one across it.
 ///
-/// Each street is two tiles wide and has pavement on both sides.
+/// A street is an [`Area`] four tiles wide: two for cars, with pavement on both sides. In some
+/// towns the road is water, and then the two in the middle are a canal.
+///
+/// `across` has the streets from left to right that fit: right above the main place and right below
+/// it. `down` has those from top to bottom, on its left and on its right. When both have some, a
+/// roll says whether to use only one of them, and another one which. Then each roll picks a street.
 fn add_streets(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let theme = land.theme;
     let (width, height) = (land.width(), land.height());
@@ -314,6 +373,7 @@ fn add_streets(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     };
     let across: Vec<Area> = [main.top - 4, main.bottom + 1]
         .into_iter()
+        // Its first row. This keeps the outermost two rows on both sides free.
         .filter(|first| (START_DEPTH - 2..=height - START_DEPTH - 2).contains(first))
         .map(|first| Area {
             left: 0,
@@ -348,6 +408,7 @@ fn add_streets(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let lanes: Vec<Area> = streets.into_iter().map(lane_of).collect();
     for tile in lanes.iter().flat_map(|lane| lane.tiles()) {
         land.pave(tile, theme.road);
+        // Nothing is scattered or planted here. `park` puts things on it all the same.
         land.kept.insert(tile);
     }
     if theme.road == WATER {
@@ -381,7 +442,12 @@ const fn lane_of(street: Area) -> Area {
     }
 }
 
-/// Lay footbridges with a low wall on both sides over a canal, away from other canals.
+/// Lay footbridges over a canal, one tile wide, with a low wall on both sides.
+///
+/// The canal is cut into three equal parts, and each gets one bridge. That spreads them out, and
+/// takes one roll for each. A bridge never stands on the first or the last tile of a part, so two
+/// of them are never side by side. There is none where another canal crosses this one, or right
+/// beside it.
 fn add_bridges(land: &mut Land<'_>, canal: Area, others: &[Area]) -> Result<(), GeneratorError> {
     let (length, sides) = if is_flat(canal) {
         (canal.right + 1, [(-1, 0), (1, 0)])
@@ -422,7 +488,11 @@ fn add_bridges(land: &mut Land<'_>, canal: Area, others: &[Area]) -> Result<(), 
     Ok(())
 }
 
-/// Give both squads starting tiles, on opposite sides of the map.
+/// Give both squads starting tiles: first the 4 soldiers in a row at the bottom, 2 columns apart,
+/// and then the 5 aliens at the top, 3 columns apart.
+///
+/// For each squad, the first roll says where its row starts. Then one roll for each unit says
+/// whether it stands 1 or 2 tiles from the edge of the map.
 fn place_squads(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     for (mark, count, spread) in [(SOLDIER, 4, 2), (ALIEN, 5, 3)] {
         let room = land.width() - 2 - spread * (count - 1);
@@ -435,7 +505,8 @@ fn place_squads(land: &mut Land<'_>) -> Result<(), GeneratorError> {
                 land.height() - 1 - depth
             };
             let wanted = left + number * spread;
-            // Of two that are equally near, the left one counts.
+            // A canal may be where the unit should stand. It then gets the nearest free tile in the
+            // same row, and the left one of two that are equally near.
             let x = (0..land.width())
                 .filter(|&x| land.ground_at((x, y)) != WATER && land.mark_at((x, y)) == NOTHING)
                 .min_by_key(|x| (x - wanted).abs())
@@ -449,9 +520,10 @@ fn place_squads(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     Ok(())
 }
 
-// Water and roads
-
-/// Add a stream or a creek to some maps, and return what the map is called after that.
+/// Add a stream or a creek to some maps, and return what the name of the map says about it. That is
+/// empty when there is no water.
+///
+/// Nobody can walk through a stream. A creek is a ditch that people can walk through.
 fn add_water<'data>(land: &mut Land<'data>) -> &'data str {
     let theme = land.theme;
     if !land.chance(theme.water) {
@@ -460,7 +532,7 @@ fn add_water<'data>(land: &mut Land<'data>) -> &'data str {
     let is_stream = match (theme.by_stream.is_empty(), theme.by_creek.is_empty()) {
         (false, true) => true,
         (true, false) => false,
-        // Nobody rolls for this when there is only one kind.
+        // This is rolled only when the theme has both or none.
         _ => land.chance(50),
     };
     let (name, is_there) = if is_stream {
@@ -471,10 +543,15 @@ fn add_water<'data>(land: &mut Land<'data>) -> &'data str {
     if is_there { name } else { "" }
 }
 
-/// Find a way for water from one side of the map to the other, around the buildings.
+/// Find a way for water from the left side of the map to the right one, around the buildings.
 ///
-/// It may go under a street. The street then stays as it is, like a bridge.
+/// Every tile gets a random price, and [`cheapest_way`] goes around the expensive ones. That makes
+/// the water wind. The way may go under a street, which then stays as it is, like a bridge. This
+/// costs extra, so that the water does not follow the street.
+///
+/// The rolls are: the row where it starts, and then the prices of all tiles.
 fn winding_way(land: &mut Land<'_>) -> Vec<Square> {
+    // One row less at the bottom, because a stream also fills the tile below each tile of its way.
     let rows = START_DEPTH..land.height() - START_DEPTH - 1;
     let start = (0, land.random.roll(rows.start, rows.end - 1));
     let right = land.width() - 1;
@@ -488,7 +565,8 @@ fn winding_way(land: &mut Land<'_>) -> Vec<Square> {
         }
     });
     let hidden = way.iter().filter(|&&tile| land.is_on_street(tile)).count();
-    // Water that is mostly out of sight is not worth having.
+    // With more than a third of it under streets, there is no water at all. Multiplying by 3 avoids
+    // a division, which would round.
     if 3 * hidden <= way.len() {
         way
     } else {
@@ -496,7 +574,7 @@ fn winding_way(land: &mut Land<'_>) -> Vec<Square> {
     }
 }
 
-/// Run a trickle over the land, and say whether there was room for it.
+/// Run a creek over the land, and say whether there was room for it.
 fn add_creek(land: &mut Land<'_>) -> bool {
     let way = winding_way(land);
     for &tile in &way {
@@ -507,7 +585,11 @@ fn add_creek(land: &mut Land<'_>) -> bool {
     !way.is_empty()
 }
 
-/// Run a stream that nobody can wade through, with places to cross it.
+/// Run a stream that is two tiles wide, with 2 or 3 fords where people can cross it. Say whether
+/// there was room for it.
+///
+/// The map is cut into that many parts from left to right, and each gets a ford two columns wide. A
+/// roll says in which column of the part it starts.
 fn add_stream(land: &mut Land<'_>) -> bool {
     let way = winding_way(land);
     let mut wet = BTreeSet::new();
@@ -527,13 +609,14 @@ fn add_stream(land: &mut Land<'_>) -> bool {
         let left = number * part + land.random.roll(1, part - 3);
         for &(x, y) in wet.iter().filter(|(x, _)| (left..=left + 1).contains(x)) {
             land.pave((x, y), FORD);
+            // A ford is no use when something stands in front of it.
             land.kept.extend([(x, y - 1), (x, y), (x, y + 1)]);
         }
     }
     true
 }
 
-/// Lower the bed of a creek, except where a road or a path crosses it on a culvert.
+/// Lower the ground of a creek, except where a road or a path has replaced it.
 fn dig_ditches(land: &mut Land<'_>) {
     for (x, y) in land.tiles() {
         if land.ground_at((x, y)) == CREEK {
@@ -542,7 +625,12 @@ fn dig_ditches(land: &mut Land<'_>) {
     }
 }
 
-/// Make sure a road crosses the map, and lead a path to it from every house.
+/// Lead a road across a map without streets. Then lead a path from every building to the tile of a
+/// road that is cheapest to get to.
+///
+/// For the road, the rolls are: whether it goes from left to right, where it starts, where it ends,
+/// and the prices of [`lead_way`]. After that, each place rolls only for prices, in the order in
+/// which the places were built.
 fn add_roads(land: &mut Land<'_>) {
     let (road, path) = (land.theme.road, land.theme.path);
     let (width, height) = (land.width(), land.height());
@@ -570,7 +658,12 @@ fn add_roads(land: &mut Land<'_>) {
     }
 }
 
-/// Lay a road or a path around the buildings. It winds unless the map has streets.
+/// Lay a road or a path around the buildings, on the cheapest way from any start to any end.
+///
+/// Without streets, every tile gets a random price, which makes the way wind. In a town, all cost
+/// the same, so it is short and nothing is rolled.
+///
+/// The prices are rolled even when there is nowhere to start, such as for a place without a roof.
 fn lead_way(land: &mut Land<'_>, starts: &[Square], ends: &BTreeSet<Square>, surface: char) {
     let prices = if land.streets.is_empty() {
         land.roughness()
@@ -579,6 +672,8 @@ fn lead_way(land: &mut Land<'_>, starts: &[Square], ends: &BTreeSet<Square>, sur
     };
     let way = cheapest_way(&prices, starts, ends, |tile| {
         let is_built = land.sites.iter().any(|site| site.area.contains(tile));
+        // What crossing water costs on top of the price of a tile. So a way takes a ford when one
+        // is near, and lays a bridge over a stream only when the way around costs much more.
         (!is_built).then(|| match land.ground_at(tile) {
             FORD => 5,
             CREEK => 15,
@@ -594,7 +689,9 @@ fn lead_way(land: &mut Land<'_>, starts: &[Square], ends: &BTreeSet<Square>, sur
     land.kept.extend(way);
 }
 
-/// Return the tiles right outside the doors and gaps of a building.
+/// Return the tiles outside a building that are right in front of a door or an open side.
+///
+/// They come tile by tile, by X and then Y, and the sides of each in the order of [`DIRECTIONS`].
 fn doorsteps(land: &Land<'_>, site: &Site<'_>) -> Vec<Square> {
     let covered = site.covered();
     let mut steps = Vec::new();
@@ -614,9 +711,12 @@ fn doorsteps(land: &Land<'_>, site: &Site<'_>) -> Vec<Square> {
     steps
 }
 
-// What grows and stands around
-
-/// Plant a field, with a hedge, a fence or a stone wall around most of it.
+/// Plant a field, with something such as a hedge or a stone wall around most of it.
+///
+/// The rolls are: width, height, left side, top, and what is around it. Then each side of a planted
+/// tile on the border of the field gets it with a chance of 80 percent, if the tile beyond is free.
+/// When less than 70 percent of the tiles are free, there is no field, and only the first four are
+/// rolled.
 fn add_field(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let (wide, tall) = (land.random.roll(5, 9), land.random.roll(4, 7));
     let left = land.random.roll(0, land.width() - wide);
@@ -627,7 +727,8 @@ fn add_field(land: &mut Land<'_>) -> Result<(), GeneratorError> {
         right: left + wide - 1,
         bottom: top + tall - 1,
     };
-    // Which side gets a hedge is rolled column by column.
+    // The set is in order of X and then Y, so the border below is rolled column by column. Almost
+    // everything else goes row by row.
     let planted: BTreeSet<Square> = field
         .tiles()
         .filter(|&tile| land.is_free(tile) && land.ground_at(tile) == land.theme.ground)
@@ -650,12 +751,17 @@ fn add_field(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     Ok(())
 }
 
-/// Grow trees that stand closer together near the middle of the woods.
+/// Grow trees around a middle, and fewer of them farther out.
+///
+/// The rolls are: X and Y of the middle, and the radius. Then every free tile in reach, row by row,
+/// rolls whether something grows there, and if so, what. The chance is 48 percent in the middle and
+/// 8 less for each tile away from it, so 8 percent at the largest radius of 5.
 fn add_woods(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let x = land.random.roll(1, land.width() - 2);
     let y = land.random.roll(3, land.height() - 4);
     let size = land.random.roll(3, 5);
     for tile in land.tiles() {
+        // The distance as the crow flies, rounded down.
         let distance = distance_squared((x, y), tile).isqrt();
         if distance <= size && land.is_free(tile) && land.chance(48 - 8 * distance) {
             let tree = land.pick(&land.theme.trees.0)?;
@@ -665,14 +771,19 @@ fn add_woods(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     Ok(())
 }
 
-/// Leave cars and other things on the streets, never two side by side.
+/// Leave cars and other things on the streets, never next to something else that stands on a tile,
+/// not even diagonally.
+///
+/// The rolls are: the order of all tiles, then for each tile with room whether something is parked
+/// there, and if nothing is in the way, what.
 fn park(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let theme = land.theme;
     if theme.parked.0.is_empty() {
         return Ok(());
     }
-    // A floor can be made of the same thing as the street.
+    // The floor of a building can have the same letter as the street.
     let indoors: BTreeSet<Square> = land.sites.iter().flat_map(Site::covered).collect();
+    // Without streets nothing is parked, but the order of the tiles is rolled all the same.
     let is_street = !land.streets.is_empty();
     for (x, y) in shuffled(land.random, land.tiles().collect()) {
         let has_room = is_street
@@ -699,6 +810,13 @@ fn park(land: &mut Land<'_>) -> Result<(), GeneratorError> {
 }
 
 /// Put something to hide behind wherever there is nothing nearby.
+///
+/// The tiles come in a random order, and each free one gets a thing unless something solid is
+/// within `spacing` tiles. At the end, no free tile is farther than that from something solid or
+/// from a change in height. Row by row it would work too, but on open ground the things would stand
+/// in straight lines.
+///
+/// The rolls are: the spacing for the whole map, the order of all tiles, and what each thing is.
 fn scatter(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let theme = land.theme;
     let spacing = land.random.roll(theme.spacing.0, theme.spacing.1);
@@ -717,9 +835,8 @@ fn scatter(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     Ok(())
 }
 
-/// Say whether there is something to hide behind up to a distance from a tile.
-///
-/// Where the ground changes height, somebody can get below it.
+/// Say whether a square around a tile has anything solid in it or on its border, or ground of
+/// another height. Somebody can hide behind a change in height by getting below it.
 fn has_cover_nearby(land: &Land<'_>, (x, y): Square, distance: i32) -> bool {
     let around = Area {
         left: x,
@@ -733,6 +850,8 @@ fn has_cover_nearby(land: &Land<'_>, (x, y): Square, distance: i32) -> bool {
         .tiles()
         .filter(|&tile| land.is_inside(tile))
         .all(|(column, row)| land.relief.get(column, row) == height);
+    // The same square in a drawing with edges, where tile X is in column 2X + 1. It goes from the
+    // left edge of its first tile, 2X, to the right edge of its last one, 2X + 2.
     let marks = Area {
         left: 2 * (x - distance),
         top: 2 * (y - distance),
@@ -746,7 +865,16 @@ fn has_cover_nearby(land: &Land<'_>, (x, y): Square, distance: i32) -> bool {
     !is_even || marks.tiles().any(is_solid)
 }
 
-/// Fill tiles nobody can reach, such as a gap in the middle of a thicket.
+/// Fill tiles that nobody can get to, such as a gap in the middle of a thicket.
+///
+/// This is a [flood fill]: start on one tile, go to all its open neighbors, then to theirs, until
+/// there is nothing new. `reached` has every tile seen so far, and `queue` those whose neighbors
+/// are still to be looked at. Whatever is not in `reached` at the end is cut off.
+///
+/// [flood fill]: https://en.wikipedia.org/wiki/Flood_fill
+///
+/// It starts from a soldier, and ignores heights and diagonal steps. `problem_with` checks later
+/// with the real rules of movement. Each tile that is filled rolls for what goes there, row by row.
 fn fill_pockets(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let is_open = |tile| {
         land.is_inside(tile)
@@ -774,15 +902,18 @@ fn fill_pockets(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     Ok(())
 }
 
-// Whether a map can be played
-
-/// Why a map would play badly.
+/// Why the generator throws a map away. The limits are in `docs/rules.md#maps`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Problem {
+    /// A squad has more or fewer starting tiles than it needs.
     NoPlaceToStart,
+    /// A soldier starts too close to an alien.
     TooClose,
+    /// People can stand on a tile that the soldiers cannot get to.
     OutOfReach,
+    /// The way from squad to squad costs too much, compared to a straight walk.
     TooLong,
+    /// Somewhere on that way, no tile with cover is near.
     NoCover,
 }
 
@@ -798,7 +929,8 @@ impl fmt::Display for Problem {
     }
 }
 
-/// Say why a map would play badly, or return None when it is fine.
+/// Say why a map cannot be used, or return None when it can. Of several problems, the one listed
+/// first in [`Problem`] is returned.
 ///
 /// # Errors
 ///
@@ -810,7 +942,9 @@ pub fn problem_with(data: &Game, terrain: &Terrain) -> Result<Option<Problem>, G
         aliens,
     } = terrain;
     let grid = TerrainGrid::new(map, data.rules)?;
-    // The way between the middle of both squads stands for all of them.
+    // One unit stands for each squad: the third soldier and the third alien, row by row. After a
+    // sideways turn, a squad stands in a column, and that is the one in its middle. Otherwise a
+    // squad stands in two rows, and it can be any of them.
     let (Some(&start), Some(&end), SOLDIERS, ALIENS) = (
         soldiers.get(SOLDIERS / 2),
         aliens.get(ALIENS / 2),
@@ -828,6 +962,7 @@ pub fn problem_with(data: &Game, terrain: &Terrain) -> Result<Option<Problem>, G
     if soldiers.iter().any(is_close) {
         return Ok(Some(Problem::TooClose));
     }
+    // Every tile that somebody can walk to from `start`, with the cost and the tile before it.
     let stops: BTreeMap<Position, Stop> = reach(&grid, start, None, &[])
         .into_iter()
         .map(|stop| (stop.tile, stop))
@@ -839,12 +974,14 @@ pub fn problem_with(data: &Game, terrain: &Terrain) -> Result<Option<Problem>, G
     if grid.spots().iter().any(is_missed) {
         return Ok(Some(Problem::OutOfReach));
     }
+    // A step costs 2 movement points.
     let straight = 2 * distance_squared(square(start), square(end))
         .unsigned_abs()
         .isqrt();
     if last.cost > straight * LONGEST_DETOUR {
         return Ok(Some(Problem::TooLong));
     }
+    // Each stop knows only the one before it, so this walks from the alien back to the soldier.
     let mut way = successors(Some(last), |stop| stops.get(&stop.previous?));
     let is_exposed = |stop: &Stop| {
         let near = reach(&grid, stop.tile, Some(NEAR_COVER), &[]);

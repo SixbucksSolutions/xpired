@@ -124,6 +124,7 @@ later. Every test run plays the same battles on both, and the smallest differenc
 - [The rules](docs/rules.md), exactly as both sim engines follow them
 - [Decisions](docs/adr), with the reasons and what we did not choose
 - [Speed](docs/speed.md): what we measured, and what did not help
+- [How to write for Xpired](WRITING.md): who reads our comments and documents, and what helps them
 - [AGENTS.md](AGENTS.md): how people and AI agents work on this project
 
 These work without the browser:

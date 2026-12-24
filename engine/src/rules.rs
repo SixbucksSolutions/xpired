@@ -1,82 +1,108 @@
 //! The set of rules that a battle starts with, and keeps until its end.
+//!
+//! They could be constants, which would be simpler. But then an update of the game would change the
+//! battles that somebody has begun. `docs/adr/0006-old-saves-keep-working.md` has the whole reason.
 
 use serde::{Deserialize, Serialize};
 
 use crate::errors::{BadMapError, check};
 use crate::map_data::UNBREAKABLE;
 
-// These limits are far beyond any battle we want. They keep every sum in the engine inside its
-// type.
+// These limits are far beyond any battle we want. A sum that does not fit into its type stops the
+// sim engine with a panic. With these limits, all later sums fit.
 pub(crate) const HIGHEST_COST: u32 = 1_000;
 pub(crate) const GREATEST_HEIGHT: i32 = 10_000;
 pub(crate) const HIGHEST_CHANCE: i32 = 1_000;
 pub(crate) const HIGHEST_HP: i32 = 1_000_000;
 
-/// A set of rules. Everything in it is the same for the whole battle.
+/// A versioned set of rules. Everything in it is the same for the whole battle.
 ///
-/// `src/xpired/rules.py` explains every number. `version` is a name for people, and nothing here
-/// decides anything by it. `scenario::usual_rules` returns the set that a new battle starts with.
+/// This says what each number means, and `docs/rules.md` has the rules that use them.
+/// [`usual_rules`](crate::scenario::usual_rules) returns the set that a new battle starts with.
+///
+/// Chances are in percent, and distances in tiles. Heights are on the scale of
+/// [`STOREY`](crate::map_data::STOREY), and a tile that slopes is as high as its middle.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rules {
+    /// A name for people. It goes up when anything about the balance changes, weapons and obstacles
+    /// included. No rule and no bot reads it.
     pub version: u32,
 
     /// How many actions each unit gets in a turn.
     pub actions_per_turn: u32,
 
-    /// The distance at which a weapon's `near` and `far` add nothing.
+    /// The distance at which a weapon's `near` and `far` change nothing. The distance between two
+    /// tiles is rounded down before it is compared with this.
     pub close_range: i32,
-    /// Is added to the chance to hit from at least `bonus_height` above the target.
+    /// Is added to the chance to hit from a tile that is at least `bonus_height` above the
+    /// target's.
     pub height_bonus: i32,
     pub bonus_height: i32,
-    /// How much of the chance is left for a shot on overwatch.
+    /// How much of the chance to hit is left for a shot on overwatch, in percent. The result is
+    /// rounded down.
     pub reaction_percent: i32,
+    /// No chance to hit is lower than this, or higher than `highest_chance`.
     pub lowest_chance: i32,
     pub highest_chance: i32,
 
     /// Is added to the chance of a critical hit on somebody who is flanked.
     pub flank_critical_bonus: i32,
-    /// What a critical hit adds to the damage.
+    /// What a critical hit takes from the target's health on top of the usual damage.
     pub critical_damage: i32,
 
+    /// What low cover from the ground or from rubble takes off the chance to hit. Somebody with
+    /// less cover than this is flanked.
     pub low_cover: i32,
+    /// What high cover from the ground takes off the chance to hit.
     pub high_cover: i32,
-    /// How much higher the ground beside somebody has to be to give high cover.
+    /// How much higher the ground beside somebody has to be to give high cover. If it is lower than
+    /// that, but more than `easy_step` higher, it gives low cover.
     pub cliff_height: i32,
 
-    /// What a step to the next tile costs.
+    /// What a step to the north, east, south or west costs. The ground can add to this and to the
+    /// next two. All steps of one move together cost at most the unit's `speed`.
     pub step_cost: u32,
+    /// What a step to one of the other four tiles around costs.
     pub diagonal_cost: u32,
-    /// Takes the place of `step_cost` over something people can cross, or up or down a high step.
+    /// Takes the place of `step_cost` over something that people can cross, such as a low wall or a
+    /// closed door, and also up or down more than `easy_step`.
     pub vault_cost: u32,
-    /// Surfaces that meet within this height count as level.
+    /// Two tiles count as level where their surfaces are at most this far apart.
     pub easy_step: i32,
-    /// The most that two surfaces can be apart. Nobody gets across a higher step.
+    /// The most that two surfaces can be apart for somebody to get from one to the other without a
+    /// ladder or stairs. With an obstacle between them, it is `easy_step`.
     pub highest_step: i32,
 
     /// How far everybody's eyes are above the middle of their tile.
     pub eye_height: i32,
-    /// How far up something has to block sight for people to lean around it.
+    /// How far up something beside somebody has to block sight before they can lean out and look
+    /// around it.
     pub lean_height: i32,
-    /// How far up a wall that is all glass reaches.
+    /// How far up a wall that is all glass reaches. A shot or a grenade that goes through it there
+    /// breaks it.
     pub glass_height: i32,
 
-    /// How high a grenade flies in an arc, counted from the higher one of its two tiles.
+    /// How high a grenade gets when it flies in an arc, counted from the higher one of the two
+    /// tiles where it starts and lands.
     pub throw_height: i32,
-    /// An explosion reaches only tiles that are less than this much higher or lower.
+    /// An explosion reaches only tiles that are less than this much higher or lower than its own.
     pub blast_height: i32,
-    /// What somebody loses for each `fall_height` of a fall.
+    /// What a fall of `fall_height` takes from somebody's health. For any other fall, it is
+    /// `fall_damage` times the height of the fall, divided by `fall_height` and rounded down.
     pub fall_damage: i32,
     pub fall_height: i32,
-    /// What somebody loses when a floor or a roof comes down on them.
+    /// What it takes from somebody's health when a floor or a roof comes down on them.
     pub collapse_damage: i32,
     /// How far up the rubble of a building blocks sight.
     pub rubble_height: i32,
+    /// How much damage the rubble can take before it is gone.
     pub rubble_hp: i32,
+    /// What it takes to damage the rubble: [`ANYTHING`](crate::map_data::ANYTHING),
+    /// [`EXPLOSIONS`](crate::map_data::EXPLOSIONS), or [`UNBREAKABLE`] when nothing can.
     pub rubble_toughness: i32,
 }
 
-/// Say what is wrong with a set of rules that makes no sense or has huge numbers.
 pub(crate) fn check_rules(rules: &Rules) -> Result<(), BadMapError> {
     for (name, value, highest) in [
         ("version", rules.version, u32::MAX),

@@ -23,6 +23,8 @@ SHOT = "unit.ammo -= 1"
 
 
 def with_mistake(wrong: str) -> Engines:
+    """Put a sim engine in Python with a mistake in the place of the one in Rust."""
+
     def start() -> Program:
         return python_program("battle.py", SHOT, wrong, compare_speed.PYTHON_PROGRAM)
 

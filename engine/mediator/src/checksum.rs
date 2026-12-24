@@ -1,4 +1,6 @@
 //! Checksums, all of them SHA2-256.
+//!
+//! A checksum is a short text that comes out differently when even one byte is different.
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
@@ -11,14 +13,14 @@ pub struct Checksum {
     value: Value,
 }
 
-/// There is only one, so that every other one is refused.
+/// There is only one, so reading a checksum with the name of any other algorithm is an error.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 enum Algo {
     #[serde(rename = "sha2-256")]
     Sha2With256Bits,
 }
 
-/// It is written as 64 hexadecimal digits, in lower case.
+/// The 32 bytes of a checksum. In JSON they are 64 hexadecimal digits, two for each byte.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(try_from = "String", into = "String")]
 struct Value([u8; 32]);
@@ -28,12 +30,15 @@ impl TryFrom<String> for Value {
 
     fn try_from(text: String) -> Result<Self, Self::Error> {
         let mut bytes = [0; 32];
+        // This reads whatever it gets, and takes a 0 for everything that makes no sense. Then it
+        // writes the bytes out again and compares. Only a text in the one right form comes out as
+        // it went in, so one comparison finds a wrong length, capitals, and "+3", which
+        // `from_str_radix` accepts as a 3.
         for (byte, digits) in bytes.iter_mut().zip(text.as_bytes().chunks(2)) {
             let digits = str::from_utf8(digits).unwrap_or_default();
             *byte = u8::from_str_radix(digits, 16).unwrap_or_default();
         }
         let value = Self(bytes);
-        // Whatever was not read as it should be comes out differently here.
         if String::from(value) == text {
             Ok(value)
         } else {
@@ -49,6 +54,8 @@ impl From<Value> for String {
         ];
         let digit = |half: u8| DIGITS.get(usize::from(half)).copied().unwrap_or_default();
         let bytes = value.0.iter();
+        // One hexadecimal digit stands for 4 bits. `byte >> 4` is the upper half of the byte, and
+        // `byte & 15` the lower one: 0xe3 gives 14 and 3, which are written "e3".
         bytes
             .flat_map(|byte| [digit(byte >> 4), digit(byte & 15)])
             .collect()
@@ -56,6 +63,7 @@ impl From<Value> for String {
 }
 
 impl Checksum {
+    /// Work out the checksum of some bytes. `sha256sum` gives the same digits.
     #[must_use]
     pub fn of(bytes: &[u8]) -> Self {
         let mut hasher = Hasher::default();
@@ -63,14 +71,14 @@ impl Checksum {
         hasher.checksum()
     }
 
-    /// Return the 64 hexadecimal digits.
+    /// Return the checksum as 64 hexadecimal digits in lower case, as it is in the files.
     #[must_use]
     pub fn digits(self) -> String {
         self.value.into()
     }
 }
 
-/// Works out the checksum of something that is still growing.
+/// Works out a checksum piece by piece, so that nobody has to keep all of the text until the end.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Hasher(Sha256);
 
@@ -79,10 +87,11 @@ impl Hasher {
         self.0.update(bytes);
     }
 
-    /// Return the checksum of everything so far.
+    /// Return the checksum of everything added so far. More can be added after that.
     pub(crate) fn checksum(&self) -> Checksum {
         Checksum {
             algo: Algo::Sha2With256Bits,
+            // `finalize` uses the hasher up, so this finishes a copy.
             value: Value(self.0.clone().finalize().into()),
         }
     }
@@ -92,7 +101,6 @@ impl Hasher {
 mod tests {
     use super::Checksum;
 
-    /// These come from `sha256sum`, which is SHA2-256 in spite of its name.
     #[test]
     fn checksums_are_those_of_other_programs() {
         let known = [

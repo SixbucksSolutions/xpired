@@ -1,4 +1,4 @@
-"""Generated maps with hills or more floors, until the map generator can make them itself."""
+"""Generated maps with more hills and more floors than the map generator makes."""
 
 from dataclasses import replace
 from itertools import product
@@ -21,7 +21,13 @@ from xpired.map_data import (
 
 
 def with_hills(data: MapData, seed: int = 1) -> MapData:
-    """Raise the ground, and everything on it, into rolling hills up to 12 high."""
+    """Raise the ground, and everything on it, into rolling hills up to 12 high.
+
+    There are eight peaks, 6 to 12 high. Every tile farther away from one is 2 lower, and where
+    hills meet, the highest one counts. A tile beside one that is exactly 2 higher becomes a slope.
+    If there are several of those, it goes up toward the last one in the order north, east, south,
+    west.
+    """
     dice = Dice(seed, "map")
     peaks = [
         (dice.roll(0, data.width - 1), dice.roll(0, data.height - 1), dice.roll(3, 6) * 2)
@@ -83,8 +89,8 @@ def with_floors(data: MapData, extra: int = 2, seed: int = 1) -> MapData:
         and Position(obstacle.edge.x, obstacle.edge.y, 1) in inside
     ]
     first = max(obstacle.id for obstacle in data.obstacles) + 1
-    # Each new wall, with the ID of the one below it on the ground floor.
     solid = {tile.position for tile in floors} | set(inside)
+    # Each new wall, with the ID of the one below it on the ground floor.
     copies = [
         (wall.id, _raised(replace(wall, id=number, edge=edge._replace(level=level)), solid))
         for number, (level, (wall, edge)) in enumerate(product(range(1, extra + 1), walls), first)
@@ -92,6 +98,8 @@ def with_floors(data: MapData, extra: int = 2, seed: int = 1) -> MapData:
     ladders = [
         Link(a=at._replace(level=level), b=at._replace(level=level + 1), kind="ladder", cost=4)
         for level in range(1, extra + 1)
+        # Every twelfth tile has a ladder up. The first one is another tile on each level, so no two
+        # ladders are on the same one.
         for at in inside[level::12]
         if (at.x, at.y) not in holes
     ]

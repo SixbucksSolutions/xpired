@@ -1,5 +1,3 @@
-//! Setups that make no sense are refused, and nothing in one makes the engine panic.
-
 use proptest::prelude::*;
 use xpired_engine::battle::Battle;
 use xpired_engine::bots::play;
@@ -19,6 +17,7 @@ fn plain() -> BattleSetup {
     plain
 }
 
+/// Return what is wrong with a setup after a change to it.
 fn error(change: impl Fn(&mut BattleSetup)) -> String {
     let mut changed = plain();
     change(&mut changed);
@@ -63,7 +62,6 @@ fn a_bad_setup_is_an_error_that_says_what_is_wrong() {
 
 type MapChange = fn(&mut MapData);
 
-/// Check what is said to be wrong with a map after each of these changes.
 fn check_changes(changes: &[(MapChange, &str)]) {
     for (change, message) in changes {
         let found = map_error(change);
@@ -71,7 +69,8 @@ fn check_changes(changes: &[(MapChange, &str)]) {
     }
 }
 
-/// Return what is wrong with a map that has one of everything, after a change to it.
+/// Return what is wrong with a map after a change to it. In its list of obstacles, 0 to 3 are the
+/// walls of the hut, 4 is a crate and 5 is a door.
 fn map_error(change: impl Fn(&mut MapData)) -> String {
     error(|setup| {
         let map = &mut setup.map;
@@ -191,7 +190,6 @@ fn generated(seed: u32) -> BattleSetup {
     new_battle(Seed::from(seed)).unwrap_or_else(|error| unreachable!("{error}"))
 }
 
-/// Let bots play one of the maps of the game to its end, after a change to that map.
 fn played(seed: u32, change: impl Fn(&mut MapData)) -> Vec<Event> {
     let mut setup = generated(seed);
     change(&mut setup.map);
@@ -206,7 +204,8 @@ fn a_battle_reads_no_names_and_does_not_depend_on_the_order_of_the_tiles() {
     for seed in 0..3 {
         let changed = played(seed, |map| {
             map.tiles.reverse();
-            // Every letter becomes another one, and so does every name.
+            // Every letter of a terrain becomes the character after it, in the list and in the
+            // tiles.
             let next = |letter| char::from_u32(u32::from(letter) + 1).unwrap_or(letter);
             for kind in &mut map.terrain {
                 (kind.letter, kind.name) = (next(kind.letter), "Ground".to_owned());
@@ -248,6 +247,8 @@ fn a_battle_does_not_read_buildings_until_one_is_about_to_collapse() {
 
 #[test]
 fn a_building_can_only_fall_where_there_is_room_to_land() {
+    // The whole map is two tiles, with a roof above both. A third person would have no place to
+    // land.
     let mut full = plain();
     full.map = field(2, 1, vec![]);
     full.map.structures = hut(8).structures;
@@ -270,7 +271,7 @@ fn a_building_can_only_fall_where_there_is_room_to_land() {
     assert_eq!(error, Err(expected.to_owned()));
 }
 
-/// Read a set of rules in which one number, counted from the first, is another one.
+/// Change one number of the rules by its place in the set.
 fn with_number(place: usize, number: i64) -> Option<Rules> {
     let mut rules = serde_json::to_value(plain().rules).ok()?;
     let value = rules.as_object_mut()?.values_mut().nth(place)?;
@@ -278,6 +279,9 @@ fn with_number(place: usize, number: i64) -> Option<Rules> {
     serde_json::from_value(rules).ok()
 }
 
+// Proptest makes random input, as `maps.rs` explains. The rules have 29 numbers, and most ranges
+// here are around their limits. Whatever is refused is fine. Whatever is not has to play without a
+// panic.
 proptest! {
     #[test]
     fn no_number_in_a_setup_makes_the_engine_panic(
@@ -321,8 +325,11 @@ proptest! {
             ];
             for order in orders {
                 let before = battle.orders().len();
+                // An order that is allowed has events and is added to the list, and one that is
+                // refused does neither.
                 let is_legal = battle.submit(order).is_ok_and(|outcome| !outcome.events.is_empty());
                 prop_assert_eq!(is_legal, battle.orders().len() > before);
+                // There is one unit on each team, so at most one has choices.
                 prop_assert!(battle.choices().len() < 2);
             }
         }

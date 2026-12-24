@@ -36,7 +36,6 @@ Usage: battles [--folder FOLDER] COMMAND
 
 The battles are in the folder saves/battles unless you name another one.";
 
-/// Where `play` starts when nobody says which seed.
 const USUAL_SEED: &str = "3";
 
 type Answer = Result<(), Box<dyn Error>>;
@@ -89,7 +88,8 @@ fn battle(word: &str) -> Result<Uuid, Box<dyn Error>> {
 
 fn play(mut mediator: SimMediator, seed: &str) -> Answer {
     let opened = mediator.start(seed.parse()?, only_bots());
-    // The problem does not name it, because a player must not learn it.
+    // The problem does not name the seed, because a player must not learn it. Here, somebody is
+    // looking for mistakes and needs it.
     let opened = opened.inspect_err(|_| eprintln!("Seed {seed} did not start a battle."))?;
     show_notices(&opened);
     println!("Battle: {}", opened.battle_id);
@@ -104,7 +104,7 @@ fn back(mut mediator: SimMediator, id: Uuid, orders: usize) -> Answer {
     check(&mediator, id)
 }
 
-/// Measure what a player waits for. The battle that starts again is a new one, with its own save.
+/// Starting again makes a new battle, which stays in the folder with a save of its own.
 fn time(mut mediator: SimMediator, id: Uuid) -> Answer {
     let start = Instant::now();
     mediator.load(id, person_against_bot(), None)?;
@@ -159,7 +159,7 @@ fn list(mediator: &SimMediator) -> Answer {
     Ok(())
 }
 
-/// Turn over the lowest bit of a byte, so that doing it twice changes nothing.
+/// Change one byte of a save, to see that somebody notices.
 fn flip(mediator: &SimMediator, id: Uuid, number: usize) -> Answer {
     let path = mediator.folder_of(id).join("save.jsonl");
     let mut bytes = fs::read(&path)?;
@@ -169,6 +169,8 @@ fn flip(mediator: &SimMediator, id: Uuid, number: usize) -> Answer {
         .and_then(|place| bytes.get_mut(place))
         .ok_or_else(|| format!("The save has the bytes 1 to {length}."))?;
     let old = char::from(*byte).escape_default();
+    // `^` is "exclusive or". With 1, it turns over the lowest bit and leaves the other seven: a "3"
+    // becomes a "2", and the second time a "3" again.
     *byte ^= 1;
     let new = char::from(*byte).escape_default();
     fs::write(path, bytes)?;
@@ -187,7 +189,8 @@ fn describe(label: &Label) -> String {
     format!("Turn {turn}, {result}, saved {}", ago(label.saved_at))
 }
 
-/// Say how long ago something was, because the standard library does not know the local time.
+/// Say how long ago something was. The standard library does not know the local time, so this
+/// cannot print the time of day.
 fn ago(time: i64) -> String {
     let time = Duration::from_millis(u64::try_from(time).unwrap_or_default());
     let now = SystemTime::now().duration_since(UNIX_EPOCH);

@@ -1,4 +1,10 @@
-/** Draws walls, fences and doors, which stand on the edge between two tiles. */
+/**
+ * Draws what stands on the edge between two tiles, such as walls, windows and doors.
+ *
+ * An edge is `[x, y, level, axis]`. Axis 0 is the west side of the tile at X and Y, and axis 1 its
+ * north side. The other two sides need no axis: the east side of a tile is the west side of the
+ * next one. So every edge has exactly one name.
+ */
 
 import type { Edge, ObstacleData, Rules } from "./events.ts";
 import { WALLS } from "./looks.ts";
@@ -7,7 +13,10 @@ import type { Obstacle } from "./state.ts";
 
 export const WEST_EDGE = 0;
 
-/** Return the direction a door swings to when it opens, or null for everything else. */
+/**
+ * Says to which side a door opens. It moves through one of the two tiles at its edge: the one that
+ * the edge is named after, which is to the east or south, or the other one.
+ */
 export function swingOf({
   edge,
   swings_into: space,
@@ -15,6 +24,7 @@ export function swingOf({
   if (edge === null || space === null) {
     return null;
   }
+  // The empty place between the commas skips the level.
   const [x, y, , axis] = edge;
   if (axis === WEST_EDGE) {
     return space[0] === x ? "east" : "west";
@@ -22,7 +32,10 @@ export function swingOf({
   return space[1] === y ? "south" : "north";
 }
 
-/** Draw an open door as a leaf that has swung into a tile, at an angle to all walls. */
+/**
+ * Draws a door that stands open: from one end of its edge into the tile that it opens to. The angle
+ * tells it apart from a wall.
+ */
 function drawOpenDoor(
   context: CanvasRenderingContext2D,
   [x, y, , axis]: Edge,
@@ -47,7 +60,10 @@ export function drawWall(
   context.strokeStyle = color;
   context.lineWidth = width;
   context.lineCap = high ? "square" : "butt";
-  // Dots show that everybody can see through it. Glass is a thin solid line instead.
+  /*
+   * Something with a height of 0 can be seen through. It is dotted, such as a wire fence, but glass
+   * is a thin line without gaps.
+   */
   context.setLineDash(data.height === 0 && !data.glass ? [3, 3] : []);
   context.beginPath();
   if (isOpen) {

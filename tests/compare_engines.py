@@ -1,18 +1,18 @@
-"""Ask the Python engine and the Rust engine the same questions, and print where they disagree.
+"""Ask both sim engines the same questions about maps and dice, and print where they disagree.
 
     uv run python tests/compare_engines.py --first 0 --seeds 1000 --rough 1000 --strip
 
 A seed takes about 10 seconds, so run a few parts with different first seeds at the same time.
-`--every 9` asks about every ninth tile only, and `--speed` measures both engines instead.
+`--every 9` asks about every ninth tile only, and `--speed` measures both sim engines instead.
 
 A seed stands for a generated map, the same map with hills or more floors, and all of them again
 after doors were used, obstacles were destroyed and a building fell. The rough maps are small and
 random. The comparison fails when something that matters never came up.
 
 That both agree is no proof that they are right. So `slow_sight.py`, which only follows the written
-rules, judges what they say about sight: on every rough map, and in a few places of the others.
+rules, judges what they say about sight from one or two tiles of each map, apart from the strip.
 
-The written rules in docs/rules.md decide which engine is wrong. Each disagreement is saved in
+The written rules in docs/rules.md decide which sim engine is wrong. Each disagreement is saved in
 engine/target/disagreements. Once "expected" has the right answer in it, the file can move to
 engine/tests/saved, where `cargo test` asks the same questions again.
 """
@@ -61,13 +61,18 @@ MAPS_IN_STRIP = 10
 
 
 class Judge:
-    """Puts the same questions about one map to both engines."""
+    """One map in both sim engines, and the comparison of what they say about it.
+
+    `self.map` is the one in Python. The program in Rust has its own, and whoever changes one here
+    changes the other too.
+    """
 
     def __init__(self, rust: RustEngine, name: str, data: MapData, rules: Rules = RULES) -> None:
         self.name = name
         self.map = BattleMap(data, rules)
         self._rust = rust
-        # What it takes to get both engines to where they are now.
+        # The questions that changed the map. They go into a saved disagreement, because its last
+        # question makes sense only on the map as it was then.
         self._so_far: list[dict[str, Any]] = []
         self._change("load", answer=True, map=codec.encode(data), rules=codec.encode(rules))
 
@@ -76,7 +81,7 @@ class Judge:
         ask: str,
         expected: object,
         by: str = "Python",
-        **details: Any,  # noqa: ANN401
+        **details: Any,  # noqa: ANN401  Each question has other details
     ) -> None:
         question = {"ask": ask, **details}
         found = self._rust.ask(question)
@@ -91,7 +96,7 @@ class Judge:
             f"  Only Rust: {text(only_in(rust, python)):.2000}\n  Saved in {file}"
         )
 
-    def _change(self, ask: str, *, answer: bool, **details: Any) -> None:  # noqa: ANN401
+    def _change(self, ask: str, *, answer: bool, **details: Any) -> None:  # noqa: ANN401  Same here
         self.compare(ask, answer, **details)
         self._so_far.append({"ask": ask, **details})
 
@@ -112,7 +117,6 @@ class Judge:
         COVERED["A building left rubble"] += bool(rubble)
 
     def ask_everything(self, dice: Dice, every: int = 1, radius: int = SIGHT) -> None:
-        """Ask about each tile somebody can stand on, or only about some of them."""
         paths, sight = self.map.paths, self.map.sight
         self._count_floors()
         everywhere = sorted(self.map.tiles)
@@ -144,13 +148,16 @@ class Judge:
             self._count_leaning(pair, next(iter(found), None))
 
     def judge_sight(self, starts: list[Position], radius: int) -> None:
-        """Compare everything about sight from some tiles with the written rules."""
+        """Compare Rust with Python, and then with the third program for sight, `slow_sight.py`.
+
+        Python comes first. If Rust agrees with it and not with the third one, both sim engines are
+        wrong, or the third one is.
+        """
         sight, witness = self.map.sight, Witness(self.map)
         for start in starts:
             near = [at for at in sorted(self.map.tiles) if _is_near(start, at, radius)]
             pairs = [(start, at) for at in near]
             lines = [witness.lines(*pair) for pair in pairs]
-            # Python answers first, so that a mistake in one engine is not taken for one in both.
             for by, found in (
                 ("Python", [sight.sight_lines(*pair) for pair in pairs]),
                 ("the written rules", lines),
@@ -244,7 +251,10 @@ def _is_near(a: Position, b: Position, radius: int) -> bool:
 
 
 def _sides_of(way: tuple[int, int]) -> list[tuple[int, int]]:
-    """List the directions to the left and right of another one, in the usual order."""
+    """List the directions to the left and right of another one, in the usual order.
+
+    Two directions are at a right angle when x times x plus y times y is 0.
+    """
     return [side for side in DIRECTIONS if side[0] * way[0] + side[1] * way[1] == 0]
 
 
@@ -253,7 +263,8 @@ def _leaning(cover: tuple[int, int], way: tuple[int, int]) -> str:
     return f"Somebody leaned {names[way]} around cover to the {names[cover]}"
 
 
-# How often each of these came up. A comparison proves nothing about what never did.
+# How often each of these came up. A comparison proves nothing about what never did, so this program
+# fails when one of them stays at 0.
 COVERED = dict.fromkeys(
     (
         "A door was opened",
@@ -304,14 +315,15 @@ def compare_seed(rust: RustEngine, seed: int, every: int) -> None:
         ("both", with_hills(more, seed)),
     )
     # Each of these takes as long as the map itself, so every seed gets one of them. It also gets
-    # rules of its own, because an engine that ignores the saved ones would pass without them.
+    # rules of its own, because a sim engine that ignores the saved ones would pass otherwise.
     name, data = changed[seed % len(changed)]
     judge = Judge(rust, f"Seed {seed} with {name}", data, other_rules(dice))
     _compare_battle(judge, dice, every)
 
 
 def compare_dice(rust: RustEngine) -> None:
-    """Compare the dice of many seeds. The widest roll shows every bit of a number."""
+    # The widest roll has room for every number of 32 bits, so it shows all bits of what the dice
+    # gave. The others have 1 to 14,801 possible results, and start below, at and above 0.
     widest = (-(2**31), 2**31 - 1)
     limits = [widest] * 20 + [(low, low + 37 * low * low) for low in range(-20, 20)]
     purposes: tuple[Purpose, ...] = ("map", "battle")
@@ -356,7 +368,10 @@ def other_rules(dice: Dice) -> Rules:
 
 
 def with_terraces(data: MapData) -> MapData:
-    """Make ledges that people can climb, with a low wall on some of them, which is too high."""
+    """Make ledges that people can climb, with a low wall on some of them, which is too high.
+
+    The ground is 4 higher in every other strip of 6 columns. Every third ledge gets a wall.
+    """
     raised = with_tiles(data, lambda tile: tile._replace(height=tile.height + tile.x // 6 % 2 * 4))
     first = max(obstacle.id for obstacle in data.obstacles) + 1
     ledges = sorted(BattleMap(raised).steps)[::3]
@@ -365,7 +380,6 @@ def with_terraces(data: MapData) -> MapData:
 
 
 def _compare_battle(judge: Judge, dice: Dice, every: int) -> None:
-    """Ask about a map, and again each time after something happened to it."""
     name, grid = judge.name, judge.map
     _ask_and_judge(judge, dice, every)
     doors = [each.id for each in grid.obstacles.values() if each.starts_open is not None]
@@ -395,8 +409,12 @@ def _ask_and_judge(judge: Judge, dice: Dice, every: int) -> None:
 
 
 def compare_rough_maps(rust: RustEngine, count: int) -> None:
-    """Compare small random maps, and make a map that fails as simple as possible."""
 
+    # How Hypothesis makes up maps (see rough_maps.py). `derandomize` gives the same ones in every
+    # run, so that anybody can repeat a failure. Without a `database`, it does not start with what
+    # failed on this computer before. The phases are to make up maps, and to make one smaller after
+    # it failed. Every smaller one that fails too is saved in the same file, and the smallest one
+    # comes last.
     @settings(
         max_examples=count,
         deadline=None,
@@ -414,8 +432,9 @@ def compare_rough_maps(rust: RustEngine, count: int) -> None:
         for obstacle in list(grid.obstacles.values()):
             if obstacle.starts_open is not None:
                 judge.use_door(obstacle.id)
-        # Both engines get it wrong when a wall on the ground level without any ground is destroyed.
-        # The rules say so at their end.
+        # Both sim engines get it wrong when a wall on the ground level without any ground is
+        # destroyed, see docs/rules.md#where-both-sim-engines-are-wrong. So these walls come last,
+        # and `slow_sight.py` is not asked after that.
         unlucky = [
             obstacle.id
             for obstacle in grid.obstacles.values()
@@ -450,7 +469,7 @@ def _has_ground(judge: Judge, edge: Edge) -> bool:
 def strip(seed: int = 1, count: int = MAPS_IN_STRIP) -> MapData:
     """Join maps from west to east along a bending river, so that the whole is no rectangle."""
     parts = [generate(seed + number).map for number in range(count)]
-    # How far south each map is moved: down, up again and down once more.
+    # How many tiles south each map is moved. The river runs north, south and north again.
     bends = [abs((number * 7) % 48 - 24) for number in range(count)]
     joined: list[MapData] = []
     x = first_id = first_link = 0
@@ -473,7 +492,10 @@ def strip(seed: int = 1, count: int = MAPS_IN_STRIP) -> MapData:
 
 
 def _moved(data: MapData, dx: int, dy: int, first_id: int, first_link: int) -> MapData:
-    """Move a map, and count its obstacles and links from other numbers."""
+    """Move a map, and give its obstacles and links the next free numbers.
+
+    Every map starts to count them from the beginning, so two of them would have the same ones.
+    """
 
     def move[T: (Position, Edge, Tile)](at: T) -> T:
         return at._replace(x=at.x + dx, y=at.y + dy)
@@ -513,7 +535,6 @@ def compare_strip(rust: RustEngine) -> None:
 
 
 def measure_speed() -> None:
-    """Print how long both engines take on one map, and on one that is ten times as large."""
     one = generate(1).map
     _measure_map("One map", one)
     _measure_map("Hills and floors", with_hills(with_floors(one)))
@@ -538,7 +559,7 @@ def _measure_map(name: str, data: MapData) -> None:
 
 
 def _measure[T](name: str, work: Callable[[], T]) -> T:
-    """Print how long the first time takes. After that, the Python engine remembers a lot."""
+    """Print how long the first time takes. After that, Python remembers a lot."""
     start = time.perf_counter()
     result = work()
     print(f"    {name}: {(time.perf_counter() - start) * 1_000_000:.0f} microseconds")

@@ -5,7 +5,7 @@
 
     uv run check.py
 
-It works on every system. It needs no packages, because it sets up the project itself.
+It works on Linux and on Windows. It needs no packages, because it sets up the project itself.
 """
 
 import os
@@ -21,7 +21,6 @@ ROOT = Path(__file__).resolve().parent
 ENGINE = ROOT / "engine"
 VIEWER = ROOT / "viewer"
 
-# How many checks run at the same time.
 AT_ONCE = 8
 
 
@@ -37,7 +36,6 @@ CHECKS = (
     Check("Python types", ROOT, "uv run pyright --warnings"),
     Check("Python tests", ROOT, "uv run pytest -q -n 6 -m 'not timing'"),
     Check("Rust format", ENGINE, "cargo fmt --all --check"),
-    # The workspace has two packages: the sim engine, and the SimMediator around it.
     Check(
         "Rust lint",
         ENGINE,
@@ -54,14 +52,13 @@ CHECKS = (
         ROOT,
         "uv run python tests/compare_fights.py --short",
     ),
-    # Some places and some reasons to throw a layout away take thousands of seeds to come up. This
-    # short run asks only for what is common.
     Check(
         "Same maps in Python and Rust",
         ROOT,
+        # Some places, and some reasons to throw a layout away, take thousands of seeds to come up.
+        # With `--partly`, this short run asks only for what is common.
         "uv run python tests/compare_maps.py --seeds 300 --partly",
     ),
-    # The numbers that ADR0008 wants to be the same everywhere.
     Check(
         "Same battles on every computer",
         ROOT,
@@ -72,12 +69,17 @@ CHECKS = (
     Check("Viewer types", VIEWER, "npm run --silent typecheck"),
     Check("Viewer tests", VIEWER, "npm run --silent test"),
 )
-# How long loading takes can only be measured when nothing else is running.
+# How long loading takes can only be measured when nothing else keeps the processors busy. So this
+# one runs alone, after all the others.
 TIMING = Check("Python timing", ROOT, "uv run pytest -q -m timing")
 
 
 def environment() -> dict[str, str]:
-    """Return the environment for every command, without what was meant for this script only."""
+    """Return the environment for every command, without what was meant for this script only.
+
+    `uv run check.py` gives this script a small environment of its own, and names that in
+    VIRTUAL_ENV. The commands start `uv` again, which has to use the environment of the project.
+    """
     values = {name: value for name, value in os.environ.items() if name != "VIRTUAL_ENV"}
     # A UV_PYTHON setting elsewhere would override this project's .python-version.
     values["UV_PYTHON"] = (ROOT / ".python-version").read_text(encoding="utf-8").strip()
@@ -85,7 +87,6 @@ def environment() -> dict[str, str]:
 
 
 def run(folder: Path, command: str) -> tuple[bool, str]:
-    """Run a command, and return whether it worked and everything it printed."""
     program, *arguments = shlex.split(command)
     # Windows starts npm, which is a script there, only by its full name.
     found = shutil.which(program)
@@ -106,7 +107,6 @@ def run(folder: Path, command: str) -> tuple[bool, str]:
 
 
 def set_up() -> None:
-    """Install what the checks need."""
     steps = [(ROOT, "uv sync --quiet")]
     if not (VIEWER / "node_modules").exists():
         steps.append((VIEWER, "npm ci"))
@@ -123,7 +123,6 @@ def say(text: str) -> None:
 
 
 def passes(check: Check) -> bool:
-    """Run a check and print its result, with everything it had to say if it failed."""
     passed, output = run(check.folder, check.command)
     # One call, so that two checks that end together do not mix their lines.
     say(f"{check.name}: {'Passed' if passed else f'Failed\n{output}'}")
@@ -132,6 +131,8 @@ def passes(check: Check) -> bool:
 
 def main() -> None:
     set_up()
+    # A thread is enough for each check, because all it does is to start a program and wait for it.
+    # The work is done in that program.
     with ThreadPoolExecutor(AT_ONCE) as pool:
         running = [pool.submit(passes, check) for check in CHECKS]
         results = [each.result() for each in as_completed(running)]

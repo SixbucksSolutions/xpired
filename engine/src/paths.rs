@@ -1,4 +1,10 @@
 //! Movement: where a unit can go from a tile, and what it costs.
+//!
+//! The map does not know the units, so nobody is in the way here unless the caller says so.
+//!
+//! The rules are in `docs/rules.md#movement`. There are libraries that find paths, and we do not use
+//! one. The best of them leaves open which of two equally cheap ways it gives, and both sim engines
+//! have to give the same. `docs/adr/0007-rust-for-the-wave-2-engine.md#crates` lists them.
 
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
@@ -10,6 +16,7 @@ use crate::map_data::{DIAGONALS, DIRECTIONS, Edge, Position};
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Stop {
     pub tile: Position,
+    /// What the whole path to it costs.
     pub cost: u32,
     /// The tile before this one on a cheapest path, and nothing where the path starts.
     pub previous: Option<Position>,
@@ -31,7 +38,10 @@ pub fn neighbors(grid: &TerrainGrid, tile: Position) -> Vec<(Position, u32)> {
 
 /// List every tile somebody can get to, in the order of their positions.
 ///
-/// - `budget` is the most that a path may cost.
+/// The start is one of them, with a cost of 0. The list is empty only when there is no tile at the
+/// start.
+///
+/// - `budget` is the most that a path may cost. Without it, there is no limit.
 /// - `avoid` lists tiles that no path may enter.
 ///
 /// When several paths to a tile cost the same, the previous tile is the one that is cheapest to
@@ -55,12 +65,26 @@ pub fn reach(
     for tile in avoid.iter().filter_map(|&tile| grid.index_of(tile)) {
         barred[tile] = true;
     }
+    // This is Dijkstra's algorithm for the cheapest ways from one tile to all others. It always
+    // goes on from the cheapest tile in the queue, and looks at every step from there. A plain
+    // breadth-first search would find the fewest steps, but not all steps cost the same.
+    //
+    // https://en.wikipedia.org/wiki/Dijkstra%27s_algorithm
+    //
+    // `found` has the best cost so far for each tile, by its number, and the tile before it.
+    // `BinaryHeap` gives the largest first, and `Reverse` turns that around.
+    //
+    // Tiles with equal costs leave the queue in the order of their numbers, which is the order of
+    // their positions. Of two ways that cost the same, the first one found stays, because of the
+    // `<` below. So the tile before is the cheapest to get to, and then the first by position, and
+    // the sim engine in Python has to pick the same one. This needs steps that cost something, and
+    // all steps on our maps do.
     let mut found = vec![None; count];
     found[start] = Some((0, None));
-    // Spots are in the order of their positions, so the lower of two numbers comes first by
-    // position too.
     let mut queue = BinaryHeap::from([Reverse((0, start))]);
     while let Some(Reverse((cost, tile))) = queue.pop() {
+        // The heap cannot change an entry. When a cheaper way to a tile turns up, that gets an
+        // entry of its own, and the old one is skipped here.
         if found[tile].is_some_and(|(best, _)| best < cost) {
             continue;
         }
@@ -89,7 +113,8 @@ pub fn reach(
         .collect()
 }
 
-/// List the numbers of the spots one step away from a spot, each with its cost.
+/// List the steps from a tile, as the number of the next tile and the cost, in the order that
+/// [`neighbors`] promises.
 fn steps_from(grid: &TerrainGrid, start: usize) -> impl Iterator<Item = (usize, u32)> {
     let here = grid.numbered(start);
     let at = here.position();
@@ -112,7 +137,7 @@ fn steps_from(grid: &TerrainGrid, start: usize) -> impl Iterator<Item = (usize, 
         .map(|(target, cost)| (target, cost + extra(here, grid.numbered(target))))
 }
 
-/// Return what the ground adds to a step, which is the same in both directions.
+/// Return what the ground adds to a step: only the higher cost of the two tiles, and not both.
 fn extra(a: &Spot, b: &Spot) -> u32 {
     a.cost().max(b.cost())
 }
@@ -122,9 +147,10 @@ fn standable(grid: &TerrainGrid, tile: Position) -> Option<usize> {
         .filter(|&index| grid.numbered(index).is_standable())
 }
 
-/// Return the cost of a step across an edge between two tiles, or None if nobody gets across.
+/// Return what it costs to step across an edge, without the ground, or None when nobody can.
 ///
-/// A low wall and a step in the ground on the same edge are too high together.
+/// Climbing over a low wall and climbing a step in the ground cost the same, but both on one edge
+/// are too high together.
 fn cost_over(grid: &TerrainGrid, edge: Edge) -> Option<u32> {
     let (rules, side) = (grid.rules(), grid.side(edge)?);
     let is_easy = side.step <= rules.easy_step;
@@ -135,6 +161,10 @@ fn cost_over(grid: &TerrainGrid, edge: Edge) -> Option<u32> {
     }
 }
 
+/// Say whether somebody can step diagonally, past the corner where four tiles meet.
+///
+/// People have to be able to stand on both tiles beside the way, and all four edges that meet in
+/// the corner have to be open.
 fn is_open_corner(grid: &TerrainGrid, tile: Position, dx: i32, dy: i32) -> bool {
     let (beside, ahead) = (tile.beside(dx, 0), tile.beside(0, dy));
     standable(grid, beside).is_some()

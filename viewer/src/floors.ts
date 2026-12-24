@@ -1,17 +1,16 @@
-/** Names the floors of a map, and draws its stairs. */
-
 import type { MapData } from "./events.ts";
 import { COLORS, TILE, center } from "./paint.ts";
 import { slopeAt } from "./relief.ts";
 import { TERRAIN, tileAt, tilesOn } from "./tiles.ts";
 
-/** The letter of what stairs are made of. */
 const STAIRS = "/";
 
-/** Where the steps of a stair are, counted from the middle of its tile toward the top. */
+/**
+ * Where the lines across some stairs are, in tiles from the middle toward the top. `NARROW` is how
+ * wide stairs are at the bottom, in tiles, and `WIDER` is what they gain up to the top.
+ */
 const TREADS = [-0.4, -0.2, 0, 0.2, 0.4] as const;
 
-/** How wide a stair is drawn at its low end and how much wider at its high end, in tiles. */
 const NARROW = 0.4;
 const WIDER = 0.4;
 
@@ -20,7 +19,7 @@ function ordinal(number: number): string {
   return `${number}${endings[number] ?? "th"}`;
 }
 
-/** Name every level of a map from the ground up. The highest one has nothing but roofs. */
+/** The highest level of a map has nothing but roofs. */
 export function floorNames(map: MapData): readonly string[] {
   const top = Math.max(0, ...map.tiles.map((tile) => tile[2]));
   return Array.from({ length: top + 1 }, (_value, level) => {
@@ -31,7 +30,6 @@ export function floorNames(map: MapData): readonly string[] {
   });
 }
 
-/** Draw steps that get wider toward the top, and an arrow that points up. */
 export function drawStairs(context: CanvasRenderingContext2D, map: MapData, level: number): void {
   context.strokeStyle = COLORS.stairs;
   context.lineCap = "butt";
@@ -39,6 +37,10 @@ export function drawStairs(context: CanvasRenderingContext2D, map: MapData, leve
     const up = slopeAt(map, tile)?.up;
     if (up !== undefined && tileAt(map, tile)?.[TERRAIN] === STAIRS) {
       const [x, y] = center(tile);
+      /*
+       * [dx, dy] points up the stairs, and [dy, dx] across them. So the same lines of code draw
+       * stairs in all four directions.
+       */
       const { dx, dy } = up;
       context.lineWidth = 2;
       context.beginPath();

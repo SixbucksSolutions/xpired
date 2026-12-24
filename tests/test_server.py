@@ -24,6 +24,10 @@ def saves(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 @pytest.fixture(scope="module")
 def port(saves: Path) -> Iterator[int]:
+    """Start one server for all tests in this file, and return its port.
+
+    Port 0 means that the system chooses a free one, so tests can run at the same time.
+    """
     with make_server(0, saves) as running:
         Thread(target=running.serve_forever, daemon=True).start()
         yield running.server_port
@@ -75,7 +79,6 @@ def simple_order(update: dict[str, Any]) -> dict[str, Any]:
 
 
 def setup_of(saves: Path, game: int) -> dict[str, Any]:
-    """Read how a game started from its save on the disk."""
     lines = (saves / f"{game}.jsonl").read_text(encoding="utf-8").split("\n")
     return json.loads(lines[0])
 
@@ -161,14 +164,21 @@ def test_what_makes_no_sense_is_refused_and_says_why(port: int) -> None:
 
 
 def test_a_web_page_on_another_site_cannot_play(port: int) -> None:
+    # A page on example.com can make that name lead to this computer, and then its scripts may talk
+    # to the server. But the browser still sends the name, and that gives it away.
     assert request(port, "GET", "/api/battles", headers={"Host": "example.com"})[0] == 403
-    # A form can send this type without asking first.
+    # A form on any page can send this type without asking first. For JSON, the browser asks the
+    # server whether it wants that, and ours never says yes.
     headers = {"Content-Type": "text/plain"}
     assert request(port, "POST", "/api/battles", '{"seed": "7"}', headers)[0] == 400
 
 
 def shows(seed: int, text: str) -> bool:
-    """Look for a seed in decimal digits, and in hexadecimal ones from both ends."""
+    """Look for a seed in decimal digits, and in hexadecimal ones from both ends.
+
+    The dice take the bytes of a seed with the lowest one first, so it could also get out in that
+    order.
+    """
     size = (seed.bit_length() + 7) // 8
     ends = (seed.to_bytes(size, "big").hex(), seed.to_bytes(size, "little").hex())
     return any(written in text.lower() for written in (str(seed), *ends))

@@ -1,12 +1,12 @@
-"""The engine's local network port.
+"""What the browser game asks for, over HTTP and in JSON.
 
-GET  /api/battles              List the battles fought since the engine started
+GET  /api/battles              List the battles fought since the server started
 POST /api/battles {"seed": "7"} Fight a battle and return its summary. Without a seed, send {}
 GET  /api/battles/ID/events    Return a battle's recording, one event per line
 
 Two bots fight those battles. A person plays a game, one order at a time:
 
-GET  /api/games                List the saved games, newest first
+GET  /api/games                List the saved games. The one saved last comes first
 POST /api/games {}             Start a game and return what the soldiers know and can do
 POST /api/games {"seed": "7"}  Do the same with a seed that the person chose
 POST /api/games {"again": 5}   Start the same battle as game 5 again, as a new game
@@ -15,10 +15,10 @@ POST /api/games/ID/orders      Give an order and return what the soldiers learne
 POST /api/games/ID/preview     Return what a grenade would do. Send the order that would throw it
 GET  /api/games/ID/events      Return the full recording, once the battle is over
 
-Without a seed, the engine chooses one at random. It tells the seed only of a battle that is over,
+Without a seed, the server chooses one at random. It tells the seed only of a battle that is over,
 because whoever knows it knows where the aliens start and what every die will roll.
 
-The engine listens on this computer only.
+The server listens on this computer only.
 """
 
 import json
@@ -43,13 +43,18 @@ from xpired.scenario import new_battle
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8770
 LOCAL_NAMES = {"127.0.0.1", "localhost"}
+# The longest request that makes sense, in bytes.
 MAX_BODY = 1_000
-# How much of a request to read before refusing it for being too long.
+# How much of a request to read before refusing it for being too long, in bytes.
 MOST_TO_READ = 100_000
 
 
 class Engine:
-    """The battles this process has fought, and the games people play."""
+    """The battles this process has fought, and the games people play.
+
+    `_lock` protects the list of battles, because every request runs in a thread of its own.
+    `Games` has a lock for itself.
+    """
 
     def __init__(self, saves: Path) -> None:
         self.games = Games(saves)
@@ -57,6 +62,7 @@ class Engine:
         self._lock = Lock()
 
     def fight(self, seed: int) -> dict[str, Any]:
+        # This is the slow part, so it happens before taking the lock. Others do not have to wait.
         battle = play(new_battle(seed))
         with self._lock:
             battle_id = len(self._battles) + 1
@@ -85,6 +91,21 @@ class Engine:
 
 
 class Handler(BaseHTTPRequestHandler):
+    """Answers one request. The server makes a new one of these each time.
+
+    Only this computer can connect, but that is not enough. Any web page that is open in a browser
+    here can make the browser send requests to this address too. So a page on another site is kept
+    out in two ways:
+
+    - **By name.** A site can point its own name at 127.0.0.1, and then the browser takes our
+      answers for that site's own and lets the page read them (DNS rebinding). But the browser
+      still says which name it asked for, in the header `Host`. `_from_this_computer` refuses every
+      name that is not ours.
+    - **By type.** A page may send a form or plain text to any site without asking. For JSON, the
+      browser first asks the other server for permission, with a request called OPTIONS. This one
+      never gives it. So `_read_json` insists on that type.
+    """
+
     server_version = "Xpired"
 
     def __init__(
@@ -94,7 +115,8 @@ class Handler(BaseHTTPRequestHandler):
         client_address: tuple[str, int],
         server: ThreadingHTTPServer,
     ) -> None:
-        # The base class answers the request before its own __init__ returns.
+        # These come first, because the base class answers the request before its own `__init__`
+        # returns.
         self._engine = engine
         self._body = b""
         super().__init__(request, client_address, server)
@@ -110,7 +132,10 @@ class Handler(BaseHTTPRequestHandler):
         self._answer(self._post)
 
     def _answer(self, respond: Callable[[list[str]], None]) -> None:
-        """Answer a request, turning anything the caller got wrong into a clear reply."""
+        """Answer a request, and turn everything that can go wrong into a status and a text.
+
+        `respond` gets the address in parts, such as `["api", "games", "5"]` for `/api/games/5`.
+        """
         if not self._from_this_computer():
             return
         try:
@@ -155,7 +180,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_error(HTTPStatus.NOT_FOUND, "There is nothing at this address.")
 
     def _from_this_computer(self) -> bool:
-        """Refuse requests a web page sends under another site's name."""
+        """Say whether the request was meant for this server by name, and refuse it if not."""
         host = self.headers.get("Host", "").rsplit(":", 1)[0]
         if host in LOCAL_NAMES:
             return True
@@ -163,7 +188,6 @@ class Handler(BaseHTTPRequestHandler):
         return False
 
     def _read_json(self) -> object:
-        """Read the request's JSON. A web page on another site cannot send this type unasked."""
         if self.headers.get_content_type() != "application/json" or len(self._body) > MAX_BODY:
             raise codec.BadRecordingError(f"Send JSON of at most {MAX_BODY} characters.")
         try:
@@ -175,6 +199,9 @@ class Handler(BaseHTTPRequestHandler):
         games = self._engine.games
         body = self._read_json()
         match body:
+            # A pattern for a dict also matches one with more in it, so the comparison makes sure
+            # that there is nothing else. And `int(number)` also matches True, hence the check of
+            # the type.
             case {"again": int(number)} if type(number) is int and body == {"again": number}:
                 return games.start_again(number)
             case _:
@@ -202,15 +229,18 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def _seed_in(body: object, or_else: str = "") -> int:
-    """Return the seed that a request asks for, or a random one if it is empty."""
+    """Return the seed in a request, or one at random if the request is empty.
+
+    `or_else` is what else could have been sent, for the text of the error.
+    """
     if body == {}:
         return secrets.randbits(SEED_BITS)
     match body:
+        # The comparison refuses anything beside the seed, as in `_start_game`.
         case {"seed": str(text)} if body == {"seed": text}:
             try:
                 return seed_from_text(text)
             except ValueError as error:
-                # A person typed this seed, and reads the message.
                 raise codec.BadRecordingError(str(error)) from error
         case _:
             message = f'Send {{}}, or only a "seed" as text, such as "7"{or_else}.'
@@ -218,6 +248,11 @@ def _seed_in(body: object, or_else: str = "") -> int:
 
 
 def make_server(port: int, saves: Path) -> ThreadingHTTPServer:
+    """Make the server without starting it.
+
+    It wants something to call with a request, an address and itself. `partial` makes that out of
+    `Handler`, with the `Engine` filled in as the first argument.
+    """
     return ThreadingHTTPServer((HOST, port), partial(Handler, Engine(saves)))
 
 

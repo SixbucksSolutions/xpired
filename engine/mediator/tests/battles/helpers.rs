@@ -1,5 +1,3 @@
-//! Plays battles for a person who picks orders by chance.
-
 use std::fs;
 
 use uuid::Uuid;
@@ -28,7 +26,8 @@ pub(crate) fn kind_of<Answer>(answer: Result<Answer, Problem>) -> Option<Problem
     answer.err().map(|problem| problem.kind)
 }
 
-/// A soldier can throw a grenade that makes a hut fall two turns later, with an alien on its roof.
+/// A soldier can throw a grenade that makes a hut fall at the end of the aliens' next turn, with an
+/// alien on its roof.
 pub(crate) fn doomed_hut() -> BattleSetup {
     let above = alien(
         2,
@@ -55,12 +54,13 @@ pub(crate) const BREAK_THE_HUT: Order = Order::ThrowGrenade {
     },
 };
 
-/// Pick an order that is allowed.
+/// Pick a random one of the orders that the choices allow. These dice are not those of the battle.
 pub(crate) fn any_order(dice: &mut SeededRandom, choices: &[UnitChoices]) -> Order {
     let mut orders = vec![Order::EndTurn {}];
     for choice in choices {
         let unit = choice.unit;
         if let Some(step) = pick(dice, &choice.steps) {
+            // Each step names the tile before it, so the path is put together from its end.
             let mut path = vec![step.to];
             let mut before = step.before;
             while let Some(step) = choice.steps.iter().find(|step| step.to == before) {
@@ -94,7 +94,8 @@ fn pick<'list, Item>(dice: &mut SeededRandom, items: &'list [Item]) -> Option<&'
     items.get(usize::try_from(dice.roll(0, last)).ok()?)
 }
 
-/// Give this many orders, or fewer when the battle ends first, and return everything learned.
+/// Give some orders for the soldiers, and return every answer. The first one is from before the
+/// first order, and has everything since the start.
 pub(crate) fn play_on(
     mediator: &mut SimMediator,
     dice: &mut SeededRandom,

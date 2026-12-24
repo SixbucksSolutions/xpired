@@ -1,9 +1,9 @@
-"""Make the same battles in the Python engine and the Rust engine, and print what differs.
+"""Make the setups of the same battles in both sim engines, and print what differs.
 
     uv run python tests/compare_maps.py --seeds 5000 --processes 3
 
 A seed takes 0.02 to 0.1 seconds, and nearly all of that is Python. Seeds of every length in bytes
-are always part of it, and so are some that both engines have to refuse.
+are always part of it, and so are some that both have to refuse.
 
 The comparison counts what came up, and fails when something that matters never did. Everything
 takes about 3,000 seeds. `--partly` asks for less, for a short run.
@@ -40,7 +40,6 @@ from xpired.scenario import new_battle
 from xpired.terrain import NEIGHBORS, TRIES
 from xpired.themes import THEMES
 
-# Seeds that are always compared.
 SPECIAL = (
     *WHERE_BYTES_END,
     # The way to the enemy was too long in its first layout. That happens once in 10,000 seeds.
@@ -55,14 +54,12 @@ type Land = Any
 
 
 class Before(NamedTuple):
-    """What a map looked like before a step of the generator."""
-
     ground: str
     marks: str
 
 
 class Result(NamedTuple):
-    """What a part of the seeds showed. Times are in seconds."""
+    """Times are in seconds."""
 
     differences: list[str]
     came_up: Counter[str]
@@ -72,7 +69,7 @@ class Result(NamedTuple):
 
 
 def difference(python: object, rust: object, where: str = "Setup") -> str | None:
-    """Describe the first thing that differs, or return None."""
+    """Say where two setups differ first, or return None if they are the same."""
     if isinstance(python, dict) and isinstance(rust, dict):
         ours, theirs = cast("dict[str, object]", python), cast("dict[str, object]", rust)
         if list(ours) != list(theirs):
@@ -96,11 +93,19 @@ CAME_UP: Counter[str] = Counter()
 
 
 def count(what: str, *, when: bool = True) -> None:
+    """Count something if `when` is true. `True` counts as 1, and `False` as 0."""
     CAME_UP[what] += when
 
 
 def watch(name: str, after: Callable[[Land, Before, Any], None]) -> None:
-    """Call `after` with the map, how it was before and the answer each time a step ends."""
+    """Call `after` with the map, how it was before and the answer each time a step ends.
+
+    A finished map does not tell how it came to be, such as which places did not fit. The steps of
+    the generator know, but they should not have to count anything only for a test. So this puts
+    another function in the place of a step while the program runs, which is called monkey patching.
+    When the generator calls `_add_creek`, Python looks that name up in the module `terrain`, and
+    finds `watched`.
+    """
     step = cast("Callable[..., Any]", vars(terrain)[name])
 
     def watched(land: Land, *rest: object) -> object:
@@ -113,6 +118,10 @@ def watch(name: str, after: Callable[[Land, Before, Any], None]) -> None:
 
 
 def _snapshot(land: Land) -> Before:
+    """Put all rows of a map behind one another into one text.
+
+    The generator goes on to change its lists, and a text stays as it is.
+    """
     return Before(*("".join(map("".join, part)) for part in (land.ground, land.marks)))
 
 
@@ -178,6 +187,8 @@ def after_parking(land: Land, before: Before, _: object) -> None:
 def after_scatter(land: Land, before: Before, _: object) -> None:
     columns = 2 * land.width + 1
     new = zip(before.marks, _snapshot(land).marks, strict=True)
+    # A snapshot is one long text. Divided by the length of a row, a place in it gives the row and
+    # the column. Two of each make a tile.
     for place in (place for place, (old, mark) in enumerate(new) if old != mark):
         planted = land.ground[place // columns // 2][place % columns // 2] == CROPS
         count("Something stood in a field" if planted else "Something stood on open ground")
@@ -202,6 +213,7 @@ class Places:
         self.missed = 0
         site = land.sites[-1]
         count(_built(site.place))
+        # The generator does not tell which way it turned a drawing, so this tries all of them.
         way = next(way for way in range(WAYS) if turn(site.place.rows, way) == site.rows)
         count(_faced(way, upstairs=bool(site.place.upper)))
         others = land.streets or [other.box for other in land.sites[:-1]]
@@ -255,7 +267,6 @@ def watch_the_generator() -> None:
 
 
 def count_map(data: MapData) -> None:
-    """Count what a finished map has."""
     for kind in data.terrain:
         count(f"Ground: {kind.name}")
     for name in {obstacle.kind for obstacle in data.obstacles}:
@@ -355,7 +366,7 @@ SELDOM = (
 
 
 def compare_seeds(seeds: list[int]) -> Result:
-    """Compare some seeds. This runs in a process of its own."""
+    # This is a process of its own, so nothing has to undo it.
     watch_the_generator()
     rust = RustEngine()
     differences: list[str] = []
@@ -378,7 +389,7 @@ def compare_seeds(seeds: list[int]) -> Result:
 
 
 def compare_refused() -> list[str]:
-    """Return the seeds that are out of range and yet make a battle in one of the engines."""
+    """List the seeds that are out of range and yet not refused by both sim engines."""
     rust = RustEngine()
     wrong: list[str] = []
     for seed in REFUSED:

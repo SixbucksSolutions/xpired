@@ -71,7 +71,7 @@ ORDERS: dict[type[Order], str] = {
     UseDoor: "a door",
 }
 
-# Every kind of event, and those that leave out who did it when a side did not see that.
+# Every kind of event.
 _EVENTS: dict[type[Event], str] = {
     BattleStarted: "The battle started",
     TeamBriefed: "A side learned how the battle starts",
@@ -96,6 +96,7 @@ _EVENTS: dict[type[Event], str] = {
     Reloaded: "A unit reloaded",
     BattleEnded: "A battle ended",
 }
+# Events that leave out who did it when a side did not see that.
 _NAMELESS: dict[type[Event], str] = {
     UnitRevealed: "Somebody unknown was revealed",
     ShotFired: "Somebody unknown fired",
@@ -104,6 +105,7 @@ _NAMELESS: dict[type[Event], str] = {
     DoorBlocked: "Somebody unknown was held up by a door",
     UnitKilled: "Somebody unknown killed a unit",
 }
+# Events that a side does not learn of at all when it did not see them.
 _HIDDEN: dict[type[Event], str] = {
     UnitMoved: "An enemy moved unseen",
     UnitDamaged: "An enemy was hurt unseen",
@@ -112,7 +114,6 @@ _HIDDEN: dict[type[Event], str] = {
     Reloaded: "An enemy reloaded unseen",
 }
 
-# How somebody can get hurt and die.
 _CAUSES = (
     "a shot",
     "a critical shot",
@@ -122,8 +123,8 @@ _CAUSES = (
     "a falling roof",
 )
 
-# Part of what the engine says when it refuses an order, and what that means. The first three share
-# a message, and so they are told apart by looking at the unit.
+# Part of what the sim engine says when it refuses an order, and what that means. Three more reasons
+# share one message, and `count_refusal` tells them apart by looking at the unit.
 _REFUSALS = {
     "has no actions left": "the unit had no actions left",
     "actions to fire": "the unit had too few actions to fire",
@@ -150,21 +151,18 @@ _NAMES = (
     *(f"A unit was hurt by {cause}" for cause in _CAUSES),
     *(f"A unit died from {cause}" for cause in _CAUSES),
     "A unit was killed by its own side",
-    # Setups
     "A setup was refused",
     "A setup with an odd number was refused",
     "A setup with an odd number was accepted",
     *(f"The rules had another {field.name}" for field in fields(Rules)),
     "Obstacles were not listed in the order of their IDs",
     "Units were not listed in the order of their IDs",
-    # Turns and ends
     "The soldiers won",
     "The aliens won",
     "Both sides died at once",
     "A battle reached the turn limit",
     "A battle ended in the first turn",
     "A unit used more than two actions in a turn",
-    # Orders that are refused
     *(f"Refused because {reason}" for reason in _REFUSALS.values()),
     "Refused because there was no such unit",
     "Refused because the unit was dead",
@@ -179,7 +177,6 @@ _NAMES = (
     "Refused to use an obstacle that is no door",
     "Refused to move a door toward somebody known",
     "Refused to move a door toward an obstacle or a missing floor",
-    # Movement
     "A step went straight",
     "A step went diagonally",
     "A step went over an obstacle",
@@ -199,7 +196,6 @@ _NAMES = (
     "Somebody died on the way",
     "Somebody died while opening a door",
     "A side saw where a step out of view led",
-    # Doors
     "A door was opened on the way",
     "A door was opened from beside it",
     "A door was closed from beside it",
@@ -208,7 +204,6 @@ _NAMES = (
     "One of two doors on an edge was used",
     "A door was held by somebody unseen",
     "Two people found each other at a door",
-    # Shots
     *(
         f"A {kind} {result}"
         for kind in ("shot", "reaction shot")
@@ -240,7 +235,6 @@ _NAMES = (
     "A weapon that tears hit the ground",
     "Cover was too tough for a shot",
     "Cover broke",
-    # Glass
     "A shot broke glass",
     "A grenade on a line broke glass",
     "A grenade in an arc broke glass",
@@ -249,7 +243,6 @@ _NAMES = (
     "Glass broke where a line goes through a corner",
     "Glass broke that nothing else breaks",
     "A grenade took another way around glass",
-    # Grenades
     "A grenade flew on a line",
     "A grenade flew in an arc over something",
     "A second grenade was thrown",
@@ -264,7 +257,6 @@ _NAMES = (
     "An explosion broke what protected somebody",
     "An explosion damaged something without breaking it",
     "Something was too tough for an explosion",
-    # Buildings
     "A building was weakened by the soldiers",
     "A building was weakened by the aliens",
     "A building was weakened by a shot",
@@ -282,12 +274,10 @@ _NAMES = (
     "Somebody fell where the tile below was taken",
     "Somebody fell without getting hurt",
     "A side looked on the ground for somebody it last saw upstairs",
-    # Memory
     "A side knew of an enemy it did not see",
     "A side forgot a tile because nobody was there",
     "A side spotted an enemy on overwatch",
     "A side spotted an enemy that was hurt",
-    # Choices
     "Somebody was offered a shot",
     "Somebody was offered several shots",
     "Somebody was offered a throw",
@@ -305,22 +295,39 @@ _NAMES = (
     "Refused to say what a throw would do",
 )
 
+# How often each of these came up. `compare_fights.py` fails when one stays at 0. That once showed
+# that no door had ever been closed.
 COVERED = dict.fromkeys(_NAMES, 0)
 
 
 def count(name: str, times: int = 1) -> None:
-    """Count something that is in the list. Anything else is a spelling mistake."""
+    """Count something that is in the list. Anything else is a spelling mistake, and a `KeyError`.
+
+    `times` is often a comparison. `True` counts as 1, and `False` as 0.
+    """
     COVERED[name] += times
 
 
 class CountingBattle(Battle):
-    """A battle that goes exactly like any other, and counts what happens in it."""
+    """A battle that goes exactly like any other, and counts what happens in it.
+
+    Two sim engines that agree prove nothing about a rule that never came up, so we have to know
+    what did. The sim engine itself should not have to count anything only for a test. So this class
+    takes its place: whoever calls `_throw` gets the one here. It looks at the battle, lets
+    `super()` do the real work, and looks again. Some things can only be seen before, such as a wall
+    that is about to break.
+
+    Nothing here may change the battle or roll the dice. The names with an underscore belong to
+    `Battle`. When one changes there, `@override` makes the type checker complain here.
+    """
 
     @override
     def __init__(self, setup: BattleStarted) -> None:
         self._order: Order | None = None
         self._cause = ""
         self._used: dict[int, int] = {}
+        # This already records events, and so it calls `_record` below, which needs the three lines
+        # above.
         super().__init__(setup)
         for field in fields(Rules):
             other = getattr(setup.rules, field.name) != getattr(RULES, field.name)
@@ -329,8 +336,6 @@ class CountingBattle(Battle):
         count("Obstacles were not listed in the order of their IDs", ids != sorted(ids))
         ids = [unit.id for unit in setup.units]
         count("Units were not listed in the order of their IDs", ids != sorted(ids))
-
-    # Events, and what each side learns from them
 
     @override
     def _record(self, event: Event) -> None:
@@ -397,8 +402,6 @@ class CountingBattle(Battle):
             count("Both sides died at once")
         count("A battle ended in the first turn", event.turn == 1)
 
-    # Movement and doors
-
     @override
     def _move(self, unit: Unit, path: tuple[Position, ...]) -> None:
         start, taken, hp = unit.position, len(self.events), unit.hp
@@ -426,7 +429,8 @@ class CountingBattle(Battle):
 
     @override
     def _refresh_sight(self) -> None:
-        # Every step ends here, while the map is still as it was during the step.
+        # Every step ends here, while the map is still as it was during the step. `self.sight` is
+        # even older: `super()` is about to work out what the teams see now.
         event = self.events[-1]
         if isinstance(event, UnitMoved) and isinstance(self._order, Move):
             unit = self.units[event.unit]
@@ -453,6 +457,8 @@ class CountingBattle(Battle):
                 kinds = {grid.obstacles[each].kind for each in (barrier.owners if barrier else ())}
                 count("A step went over an obstacle", bool(kinds - {"rubble"}))
                 count("A step went over rubble", "rubble" in kinds)
+                # `steps` says how much higher the tile to the east or south of an edge is. On the
+                # way north or west, `dx + dy` is -1, which turns that around.
                 step = grid.steps.get(edge, 0) * (dx + dy)
                 count("A step went up a ledge", step > 0)
                 count("A step went down a ledge", step < 0)
@@ -488,8 +494,6 @@ class CountingBattle(Battle):
             count("A door that meets another at a corner was used", corner)
         return moved
 
-    # Shots and glass
-
     @override
     def _fire(self, unit: Unit, target: Unit, *, reaction: bool = False) -> None:
         grid, rules, start = self.map, self.setup.rules, len(self.events)
@@ -509,6 +513,7 @@ class CountingBattle(Battle):
         count("The shooter leaned out", odds.start != unit.position)
         count("The target leaned out", odds.end != target.position)
         lines = grid.sight.sight_lines(unit.position, target.position)
+        # `sight_lines` has the line without leaning first, if that one is open.
         count("The first line was not the best one", (odds.start, odds.end) != lines[0])
         view = grid.sight.visible_from(unit.position, unit.setup.sight)
         count("Only a teammate saw the target", target.position not in view)
@@ -576,8 +581,6 @@ class CountingBattle(Battle):
         tough = any(pane.toughness > EXPLOSIONS for pane in broken)
         count("Glass broke that nothing else breaks", tough)
 
-    # Grenades
-
     @override
     def _throw(self, unit: Unit, at: Position) -> None:
         grid, sight, start = self.map, self.map.sight, unit.position
@@ -587,6 +590,7 @@ class CountingBattle(Battle):
         count("A grenade flew on a line" if lines else "A grenade flew in an arc over something")
         panes = [sight.shattered_by(*line) for line in lines]
         used = glass_in_the_way(grid, start, at)
+        # There is glass on the first line, but the way that the grenade takes has none.
         around = bool(panes and panes[0] and not used)
         count("A grenade took another way around glass", around)
         if used:
@@ -644,8 +648,6 @@ class CountingBattle(Battle):
         again = any(event.obstacle in parts for event in damaged) and not weakened
         count("A weakened building was damaged again", again)
 
-    # Buildings
-
     @override
     def _collapse_buildings(self) -> None:
         first = len(self.events)
@@ -676,6 +678,7 @@ class CountingBattle(Battle):
     @override
     def _fall(self, falling: list[tuple[Unit, int]], by: Unit) -> None:
         before = {unit.id: (unit.position, unit.hp) for unit, _ in falling}
+        # The falling roof goes on to hurt people after the falls, so its cause has to come back.
         cause, self._cause = self._cause, "a fall"
         super()._fall(falling, by)
         self._cause = cause
@@ -688,8 +691,6 @@ class CountingBattle(Battle):
             place = "onto the tile below" if below else "where the tile below was taken"
             count(f"Somebody fell {place}")
             count("Somebody fell without getting hurt", unit.hp == hp)
-
-    # Memory
 
     @override
     def _update_spotted(self, side: Side) -> None:
@@ -715,7 +716,6 @@ def _meet(edge: Edge, other: Edge) -> bool:
 
 
 def count_refusal(battle: Battle, order: Order, message: str) -> None:
-    """Count why an order was refused."""
     if battle.ended:
         count("Refused because the battle was over")
         return
@@ -727,6 +727,8 @@ def count_refusal(battle: Battle, order: Order, message: str) -> None:
     elif unit.side != battle.active:
         count("Refused because it was the other side's turn")
     else:
+        # A message without any of these parts stops the comparison, so that a new reason gets a
+        # name.
         part, reason = next(each for each in _REFUSALS.items() if each[0] in message)
         count(f"Refused because {reason}")
         details = {

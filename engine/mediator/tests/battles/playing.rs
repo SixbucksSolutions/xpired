@@ -39,11 +39,9 @@ impl InView {
                 return Err("The briefing has aliens.".to_owned());
             }
         } else if let Event::TurnStarted { .. } | Event::BuildingWeakened { .. } = event {
-            // These are about whose turn it is, and about a team that has to get out.
         } else if !is_mine {
             return Err(format!("This is for the aliens: {json}"));
         } else if let Event::UnitRevealed { .. } = event {
-            // Somebody who fired is known from then on, without being in view.
         } else {
             let mut named = ["unit", "target", "by"].into_iter().filter_map(number);
             if named.any(|id| aliens.contains(&id) && !self.0.contains(&id)) {
@@ -67,6 +65,7 @@ fn a_person_is_told_only_what_their_team_knows() -> Tested {
             .start(Seed::from(seed), person_against_bot())?
             .battle_id;
         let save = read_save(&folder, id);
+        // The save has the setup in its third line. A person never gets to see it.
         let setup: Value = serde_json::from_str(save.lines().nth(2).unwrap_or_default())?;
         let units = setup["battle_setup"]["units"].as_array();
         let aliens = units.into_iter().flatten();
@@ -193,7 +192,7 @@ fn a_refusal_does_not_say_who_is_out_there() -> Tested {
         unit.sight = 1;
     }
     let id = mediator.start_from(hidden, person_against_bot())?.battle_id;
-    // Units 2 and 3 are alive, and there is no unit 7.
+    // Units 2 and 3 are alive, and there is no unit 7. All get the same answer.
     for target in [2, 3, 7] {
         let shot = mediator.order(id, SOLDIERS, Order::Shoot { unit: 1, target });
         let message = shot.err().map(|problem| problem.message);

@@ -1,13 +1,25 @@
 import type { BattleStarted, Event, TeamBriefed } from "./events.ts";
 
-/** A whole battle, or what one side has learned of it so far. */
+/**
+ * A battle as a list of events, the first of which holds the map and the units. It is either
+ * everything that happened, which starts with `battle_started`, or what the soldiers learned, which
+ * starts with `team_briefed` and has neither the seed nor the aliens.
+ */
 export interface Recording {
   readonly setup: BattleStarted | TeamBriefed;
   readonly events: readonly Event[];
 }
 
+/**
+ * The same number as `FORMAT` in `src/xpired/events.py`. It goes up when old recordings no longer
+ * work. `docs/adr/0006-old-saves-keep-working.md` says what we promise about old battles.
+ */
 const FORMAT = 15;
 
+/**
+ * Checks no more than that there is a `type`. The sim engine wrote the rest, and `format` says
+ * whether we can read it.
+ */
 function isEvent(value: unknown): value is Event {
   return typeof value === "object" && value !== null && "type" in value;
 }
@@ -32,7 +44,6 @@ function checked(setup: Recording["setup"], events: readonly Event[]): Recording
   return { events, setup };
 }
 
-/** Read a recording, which holds one event per line. */
 export function parseRecording(text: string): Recording {
   const events = text
     .trim()
@@ -45,7 +56,6 @@ export function parseRecording(text: string): Recording {
   return checked(setup, events);
 }
 
-/** Take what the soldiers have learned since the start of a game that a person plays. */
 export function recordingOfGame(events: readonly Event[]): Recording {
   const [briefing] = events;
   if (briefing?.type !== "team_briefed") {
@@ -54,7 +64,6 @@ export function recordingOfGame(events: readonly Event[]): Recording {
   return checked(briefing, events);
 }
 
-/** Name the map, and the seed too if the recording has it. */
 export function titleOf({ setup }: Recording): string {
   const { name } = setup.map;
   return setup.type === "battle_started" ? `${name}, seed ${setup.seed}` : name;

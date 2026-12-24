@@ -1,7 +1,8 @@
 """The rules in docs/rules.md followed step by step, to judge what both sim engines say about sight.
 
-This takes nothing from the grid but what the map is made of right now: its tiles, its obstacles and
-which doors are open. It uses fractions, so that nothing has to be rounded.
+This takes nothing from the grid but the rules and what the map is made of right now: its tiles, its
+obstacles, its ladders and stairs, and which doors are open. It uses fractions, so that nothing has
+to be rounded.
 """
 
 from collections import Counter
@@ -71,6 +72,12 @@ CASES = (
 
 
 def surface(tile: Tile, point: _Point) -> int:
+    """Return how high a tile is at a point.
+
+    A tile rises toward one side only. The sum below is 1 for a point on that side, corners
+    included, and -1 on the opposite side. It is 0 in the middle and on the two sides in between,
+    where only half of the rise counts.
+    """
     up_x, up_y = DIRECTIONS[tile.up]
     match point[0] * up_x + point[1] * up_y:
         case 1:
@@ -94,7 +101,12 @@ def _sides_of(edge: Edge) -> Iterator[tuple[Position, _Point]]:
 
 @cache
 def _crossings(dx: int, dy: int) -> list[Fraction]:
-    """List when a line gets from one tile to the next. It starts at 0 and ends at 1."""
+    """List when a line gets from one tile to the next. It starts at 0 and ends at 1.
+
+    A line goes from the middle of a tile to the middle of another. So it leaves the first tile
+    after half a tile, and gets to the next edge after another whole one. Going 2 to the east
+    crosses edges at 1/4 and 3/4, and going 1 to the south crosses one at 1/2.
+    """
     across_x = {Fraction(2 * i + 1, 2 * abs(dx)) for i in range(abs(dx))}
     across_y = {Fraction(2 * i + 1, 2 * abs(dy)) for i in range(abs(dy))}
     return sorted(across_x | across_y)
@@ -112,11 +124,12 @@ def _ways(x: int, y: int, out: _Point) -> list[list[Edge]]:
 
 
 def _half(aside: Fraction) -> int:
-    """Say if a point is half a tile from the middle, which is a side, and on which one."""
+    """Return 1 or -1 for a point half a tile from the middle, which is on a side, and else 0."""
     return int(2 * aside) if abs(2 * aside) == 1 else 0
 
 
 def _side(height: Fraction, other: int) -> int:
+    """Return 1 if a line is above a surface, -1 if it is below, and 0 if it touches it."""
     return (height > other) - (height < other)
 
 
@@ -130,7 +143,21 @@ class _Solid(NamedTuple):
 
 
 class Witness:
-    """Answers questions about sight on a map as it is now. After a change, make a new one."""
+    """A third answer to who sees whom, to judge the other two.
+
+    The sim engines in Python and Rust check each other. That finds nothing when both are wrong in
+    the same way, which has happened with sight (docs/rules.md#where-both-sim-engines-are-wrong).
+    Sight has the most complicated rules, so they are written down here once more, and this time
+    only to be read beside docs/rules.md#sight. This is much too slow for a battle.
+    `compare_engines.py` asks it about one or two tiles of each map.
+
+    It counts in fractions, because a line crosses edges at times such as 1/6. A `float` rounds
+    that, and then nobody knows whether a line touches the top of a wall exactly or passes just
+    below it. The rules treat these two differently. The sim engines have to use whole numbers, and
+    are harder to read for that.
+
+    This is for a map as it is now. After a change, make a new one.
+    """
 
     def __init__(self, grid: Grid) -> None:
         self.tiles = grid.tiles
@@ -161,20 +188,22 @@ class Witness:
             for at, tile in self.tiles.items()
             if tile.terrain in passable and at not in self._taken
         }
-        # What was worked out already, for the edges by their name on the ground level.
+        # What was worked out already. The edges are those on the ground level, and `_solids` has
+        # what stands there on every level.
         self._ground: dict[Edge, int | None] = {}
         self._solids: dict[Edge, list[_Solid]] = {}
         self._leans: dict[Position, list[Position]] = {}
 
     def _surface_at(self, edge: Edge) -> int | None:
-        """Return the higher of the two surfaces at an edge."""
+        """Return the higher of the two surfaces at an edge, or None where there is no tile."""
         sides = [(self.tiles.get(tile), point) for tile, point in _sides_of(edge)]
         return max((surface(tile, point) for tile, point in sides if tile), default=None)
 
     def _solids_on(self, edge: Edge) -> Iterator[_Solid]:
-        """List what stands on an edge of one level."""
         higher = self._surface_at(edge)
         for obstacle in self._on.get(edge, ()):
+            # It blocks only from the higher surface on, but its top counts from the tile that it
+            # stands on. That can be lower, as for a log in a ditch.
             foot = self._beside_a_hole(edge) if higher is None else higher
             if foot is None:
                 self.cases["A wall stood on a level without a level tile"] += 1
@@ -218,14 +247,12 @@ class Witness:
         return ground
 
     def _solids_above(self, edge: Edge) -> list[_Solid]:
-        """List what stands on an edge, on all levels."""
         if edge not in self._solids:
             levels = (edge._replace(level=level) for level in self._levels)
             self._solids[edge] = [solid for each in levels for solid in self._solids_on(each)]
         return self._solids[edge]
 
     def _blocks(self, edge: Edge, height: Fraction) -> bool:
-        """Say whether the ground or an obstacle blocks a line that crosses an edge."""
         if edge not in self._ground:
             self._ground[edge] = self._ground_at(edge)
         ground = self._ground[edge]
@@ -244,7 +271,12 @@ class Witness:
         return False
 
     def _height_at(self, a: Position, b: Position, time: Fraction, *, arc: bool) -> Fraction:
-        """Say how high a line is between two units. An arc is highest after half the time."""
+        """Say how high a line is between two units at a time from 0 to 1.
+
+        A straight line rises evenly from one pair of eyes to the other. An arc goes straight up to
+        its top, gets there after half of the time, and goes straight down. `left` is how far away
+        from the top it is: 1 at both ends, and 0 at the top.
+        """
         start, end = (surface(self.tiles[at], MIDDLE) + self.rules.eye_height for at in (a, b))
         if not arc:
             return start + (end - start) * time
@@ -253,13 +285,34 @@ class Witness:
         return top + ((start if time < Fraction(1, 2) else end) - top) * left
 
     def clear(self, a: Position, b: Position, *, arc: bool = False) -> bool:
-        """Follow a line or an arc between the eyes of two units, from tile to tile."""
+        """Follow a line or an arc between the eyes of two units, from tile to tile.
+
+        Nothing blocks it but surfaces, and what stands on edges. A surface is flat or rises evenly,
+        and so does the line. So it is enough to look where the line gets from one tile into the
+        next. From the tile 0, 0 to 2, 1, these are the turns of the loop:
+
+            Time    Where the line is    It goes on in
+            1/4     0.5, 0.25            Tile 1, 0
+            1/2     1, 0.5               Tile 1, 1
+            3/4     1.5, 0.75            Tile 2, 1
+            1       2, 1                 It has arrived
+
+        At each of these times, there are two questions. Has the line gone through a floor since it
+        came into this tile? It has if it was above the surface at one end and below it at the
+        other. And does anything block it on the edge that it crosses now? At a corner, one of the
+        two ways around it has to be open.
+
+        The hard case is a line that touches a surface exactly where two of them meet. It is on
+        neither side of them there, so each tile by itself says that it got past. That is why
+        `came_from` keeps on which side of the surfaces the line was before.
+        """
         dx, dy = b.x - a.x, b.y - a.y
         x, y, point = a.x, a.y, MIDDLE
         entered = self._height_at(a, b, Fraction(0), arc=arc)
         # The line was above (1) or below (-1) these surfaces before it touched the end of them.
         came_from: set[int] = set()
-        # An arc also has to be followed to its top and down from there.
+        # An arc also has to be followed to its top and down from there, because it is straight only
+        # on both sides of it. Its top can be above the middle of a tile.
         stops = {Fraction(1, 2), Fraction(1)} if arc else {Fraction(1)}
         for time in sorted(stops.union(_crossings(dx, dy))):
             height = self._height_at(a, b, time, arc=arc)
@@ -273,10 +326,14 @@ class Witness:
                     continue
                 before = _side(entered, surface(tile, point))
                 after = _side(height, surface(tile, out))
+                # Above one end and below the other. The ground is no floor, and blocks only at
+                # edges.
                 if level and before * after == -1:
                     self.cases["A line went through a floor"] += 1
                     return False
                 is_inside |= before * after == -1
+                # It came from above and goes on below, or the other way around, exactly between two
+                # surfaces.
                 if before == 0 and after and -after in came_from:
                     self.cases["A line went exactly between two surfaces"] += 1
                     return False
@@ -308,6 +365,8 @@ class Witness:
                 for way in _ways(x, y, out)
                 if not any(self._blocks(edge, height) for edge in way)
             ]
+            # The shot takes a way that is open and has no glass. If every open way has some, all of
+            # it breaks.
             if all(broken):
                 self.cases["A shot broke glass"] += 1
                 self.cases["Glass on both ways around a corner broke"] += len(broken) > 1

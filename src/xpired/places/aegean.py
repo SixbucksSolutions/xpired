@@ -1,4 +1,4 @@
-"""A village on a small Greek island: thick white houses, stepped lanes and low stone walls."""
+"""A village on a small Greek island: houses with flat roofs, low stone walls and a harbor."""
 
 from xpired.drawing import COBBLES, SAND
 from xpired.places.place import draw

@@ -19,7 +19,8 @@ W, H = 14 * 72, 8.5 * 72
 REGULAR, BOLD, ITALIC, MONO = "Helvetica", "Helvetica-Bold", "Helvetica-Oblique", "Courier"
 NOW = datetime.now(UTC)
 DAY = NOW.astimezone(ZoneInfo("America/New_York")).strftime("%Y-%m-%d")
-# How thick the border of each kind of box is, and how light it is inside.
+# How thick the border of each kind of box is, and how light it is inside. 0 is black, and 1 is
+# white.
 KINDS = {
     "holds": (0.9, 1),
     "fixed": (2.6, 1),
@@ -38,7 +39,6 @@ def width_of(words: str, font: str, size: float) -> float:
 
 
 def demand(is_fine: bool, words: object) -> None:  # noqa: FBT001 - It reads like an assert
-    """Stop when something does not fit where it should go."""
     if not is_fine:
         message = f"There is no room for this: {words}"
         raise ValueError(message)
@@ -47,7 +47,12 @@ def demand(is_fine: bool, words: object) -> None:  # noqa: FBT001 - It reads lik
 def text(
     x: float, y: float, words: str, size: float = 11, font: str = REGULAR, anchor: str = "m"
 ) -> None:
-    """Write a line whose middle is at y. The anchor is its middle, its left or its right."""
+    """Write a line whose middle is at y. The anchor is its middle, its left or its right.
+
+    ReportLab counts y from the bottom of a page, and we count from the top. That is why everything
+    here says `H - y`. A letter stands on its y, so it has to go down by about a third of its size
+    to have its middle there.
+    """
     c.setFillGray(0)
     c.setFont(font, size)
     write = {"m": c.drawCentredString, "l": c.drawString, "r": c.drawRightString}[anchor]
@@ -71,6 +76,8 @@ def box(x: float, y: float, w: float, h: float, kind: str = "holds") -> None:
         c.setDash(4, 3)
     c.roundRect(x, H - y - h, w, h, 4, stroke=1, fill=1)
     c.setDash()
+    # Slanted lines along the left side, to look different without any color. They start and end
+    # outside of the box, and the clip path cuts off whatever is not in a strip 12 wide.
     if kind == "grows":
         c.saveState()
         edge = c.beginPath()
@@ -94,7 +101,7 @@ def labelled(
     sub: float = 11,
     gap: float = 15,
 ) -> None:
-    """Draw a box with a title and some lines in the middle of it."""
+    """Draw a box with a title and lines in its middle, each `gap` below the one before."""
     box(x, y, w, h, kind)
     hatch = 12 if kind == "grows" else 0
     middle = x + (w + hatch) / 2
@@ -108,6 +115,8 @@ def labelled(
 
 def arrow(x1: float, y1: float, x2: float, y2: float, *, back: bool = False) -> None:
     """Draw an arrow. A dashed one shows what comes back."""
+    # The angle at which the arrow points. The two corners behind its tip are 0.4 radians to the
+    # left and right of the way back.
     way = atan2(y2 - y1, x2 - x1)
     c.setStrokeGray(0)
     c.setFillGray(0)
@@ -443,7 +452,6 @@ text(980, 568, "The boxes have the same styles as on page 1", 11, REGULAR, "r")
 c.showPage()
 
 
-# Page 3
 def fields_in(x: float, y: float, w: float, fields: str) -> float:
     """List fields from left to right in lines of a width, and return where the last line is.
 
@@ -469,6 +477,7 @@ def block(x: float, y: float, w: float, h: float, title: str, fields: str) -> No
     demand(fields_in(x + 7, y + 25, w - 14, fields) + 6 <= y + h, title)
 
 
+# Page 3
 header("Xpired: everything a save game holds")
 labelled(
     28,

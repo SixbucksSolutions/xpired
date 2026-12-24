@@ -1,5 +1,3 @@
-//! What each team learns, remembers and forgets.
-
 use xpired_engine::events::{Event, Order, ShotResult, TeamId, UNKNOWN_UNIT, UnitSetup};
 use xpired_engine::map_data::{HIGH, NORTH_EDGE, ObstacleData, Position, UNBREAKABLE, WEST_EDGE};
 
@@ -7,7 +5,7 @@ use crate::helpers::{
     Fight, alien, at, door, edge, field, floor, hut, soldier, upstairs, wall, without_tiles,
 };
 
-/// Put a high wall across the first three rows of a map.
+/// Close off the rows 0 to 2 of a map between the columns 3 and 4.
 fn screen() -> Vec<ObstacleData> {
     let ids = (1..).zip(0..3);
     ids.map(|(id, y)| wall(id, edge(4, y, WEST_EDGE), HIGH))
@@ -24,7 +22,6 @@ fn with_hp(hp: i32, mut unit: UnitSetup) -> UnitSetup {
     unit
 }
 
-/// Return where a team believes an enemy to be.
 fn remembered(fight: &Fight, team: TeamId, enemy: u32) -> Option<Position> {
     let known = fight.0.known(team).last_known();
     known.get(&enemy).copied()
@@ -53,7 +50,8 @@ fn a_team_is_told_how_the_battle_starts_without_the_seed_and_the_enemies() {
         };
         let found: Vec<u32> = briefing.units.iter().map(|unit| unit.id).collect();
         assert_eq!((briefing.team, found), (team, ids));
-        // Whatever a new field of the setup is, somebody has to decide whether a team may know it.
+        // Everything else has to be the same as in the setup. So a new field of the setup fails
+        // here, until somebody decides whether a team may know it.
         let told = serde_json::to_value(briefing).unwrap_or_default();
         let mut told = told.as_object().cloned().unwrap_or_default();
         let setup = serde_json::to_value(fight.0.setup()).unwrap_or_default();
@@ -68,6 +66,8 @@ fn a_team_is_told_how_the_battle_starts_without_the_seed_and_the_enemies() {
 
 #[test]
 fn a_team_sees_new_tiles_first_and_then_enemies_by_id_and_soldiers_come_first() {
+    // When unit 1 takes its step, alien 3 in the west goes out of view, and the aliens 2 and 4 come
+    // into view. Unit 2 sees the soldier too. The others see nothing but their own tile.
     let units = vec![
         sees_only(0, alien(4, at(9, 5))),
         sees_only(0, alien(3, at(2, 5))),
@@ -102,6 +102,8 @@ fn a_team_sees_new_tiles_first_and_then_enemies_by_id_and_soldiers_come_first() 
 #[test]
 fn tiles_that_come_into_view_have_numbers_that_count_rows_and_then_levels() {
     let mut map = field(4, 3, vec![]);
+    // The number of a tile is x + width × (y + height × level). For this one, it is 3 + 4 × (1 + 3
+    // × 1) = 19.
     map.tiles.push(floor(upstairs(3, 1, 1), 8));
     let units = vec![
         sees_only(1, soldier(1, at(1, 1))),
@@ -122,9 +124,9 @@ fn tiles_that_come_into_view_have_numbers_that_count_rows_and_then_levels() {
     assert_eq!(fight.walk(1, &[at(2, 1)]).get(2), Some(&change));
 }
 
-/// Return what the soldiers are told of an order for unit 2, with this much sight.
-///
-/// Before it, the unit gets the other orders. The aliens have to learn all of it.
+/// Return what the soldiers are told of an order for alien 2, when they see this far. The orders in
+/// `before` come first. This also checks that the aliens learn everything about their own order,
+/// apart from what is meant for the soldiers alone.
 fn told_about(sight: u32, before: &[Order], order: &Order, rolls: &[i32]) -> Vec<Event> {
     let units = vec![
         sees_only(sight, with_hp(99, soldier(1, at(2, 5)))),
@@ -151,12 +153,14 @@ fn told_about(sight: u32, before: &[Order], order: &Order, rolls: &[i32]) -> Vec
     news(&fight)
 }
 
+/// Far enough for the soldiers to see both aliens. With 0, they see neither.
 const FAR: u32 = 12;
 
 #[test]
 fn what_an_enemy_out_of_view_does_quietly_goes_unnoticed() {
     let (path, to) = (vec![at(7, 5)], at(7, 5));
     let shoot = Order::Shoot { unit: 2, target: 1 };
+    // A shot, so that there is something to reload, and then two turns end.
     let empty = [shoot, Order::EndTurn {}, Order::EndTurn {}];
     let cases: [(&[Order], Order, &[i32], Event); 3] = [
         (
@@ -255,6 +259,7 @@ fn spotting_an_enemy_tells_where_and_how_it_is_now() {
     let mut fight = Fight::new(field(12, 1, vec![]), units, &[]);
     fight.end_turn();
     fight.walk(2, &[at(8, 0)]);
+    // It throws at its own feet, and has 2 of its 5 hp left when it is spotted.
     fight.throw(2, at(8, 0));
     fight.end_turn();
     fight.end_turn();
@@ -340,6 +345,8 @@ fn a_team_forgets_an_enemy_who_dies_and_is_not_told_of_it() {
 
 #[test]
 fn a_soldier_who_dies_in_the_blast_that_opens_a_wall_still_tells_what_is_behind_it() {
+    // The soldier throws the grenade at their own feet, right in front of the wall. It breaks the
+    // wall and kills them. The other soldier sees only their own tile.
     let units = vec![
         with_hp(3, soldier(1, at(3, 1))),
         sees_only(0, soldier(3, at(0, 0))),
@@ -370,7 +377,8 @@ fn a_soldier_who_dies_in_the_blast_that_opens_a_wall_still_tells_what_is_behind_
 #[test]
 fn a_memory_falls_with_its_building_to_where_somebody_alone_would_land() {
     for is_crowded in [false, true] {
-        // An alien breaks the hut under the other one. So it falls after the turn of the soldiers.
+        // An alien breaks the hut under the other one. So it falls at the end of the turn of the
+        // soldiers. A crowded hut has somebody on the tile below, and unit 3 lands beside them.
         let mut units = vec![
             sees_only(6, soldier(1, at(0, 4))),
             alien(2, at(0, 3)),
@@ -389,6 +397,8 @@ fn a_memory_falls_with_its_building_to_where_somebody_alone_would_land() {
         fight.walk(1, &[5, 6, 7, 8, 9, 10].map(|y| at(0, y)));
         assert!(!fight.0.known(TeamId::Soldiers).sees(at(4, 4)));
         fight.end_turn();
+        // Where the alien really is differs, and what the soldiers believe does not. Otherwise,
+        // they would find out that somebody else is down there.
         assert_eq!(fight.position(3) == Some(at(4, 4)), !is_crowded);
         assert_eq!(known(&fight), Some(at(4, 4)));
         let told = news(&fight);
@@ -407,7 +417,8 @@ fn a_tile_out_of_view_keeps_the_time_when_it_was_seen_last() {
     let events_before = fight.events().len();
     fight.walk(1, &[at(1, 0), at(2, 0), at(3, 0)]);
     let seen: Vec<_> = fight.0.known(TeamId::Soldiers).last_seen().iter().collect();
-    // The order and the last step are recorded before the tile is lost.
+    // The time is a number of events. Everything up to the last step has happened before the tile
+    // is lost, so it is the place of that step in the list, plus 1.
     let last_step = fight
         .events()
         .iter()

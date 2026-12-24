@@ -48,7 +48,10 @@ def door(
 
 
 def pane(obstacle_id: int, edge: Edge, hp: int = 1) -> ObstacleData:
-    """Put a glass wall on an edge."""
+    """Put a glass wall on an edge.
+
+    Its height of 0 does not mean that it is flat. It means that people can see through it.
+    """
     solid = wall(obstacle_id, edge, 0, hp)
     return replace(solid, kind="glass wall", crossable=False, cover=0, glass=True)
 
@@ -87,6 +90,11 @@ def field(
     roof: tuple[Position, ...] = (),
     links: tuple[Link, ...] = (),
 ) -> MapData:
+    """Make a flat field of grass. The tiles in `roof` hang in the air above it, on level 1.
+
+    Nothing carries them, and no rule asks for that. So a test can put people upstairs without a
+    house.
+    """
     places = [(x, y) for y in range(height) for x in range(width)]
     return MapData(
         name="Test field",
@@ -104,7 +112,6 @@ def field(
 
 
 def with_tiles(data: MapData, change: Callable[[Tile], Tile]) -> MapData:
-    """Change every tile of a map."""
     return replace(data, tiles=tuple(map(change, data.tiles)))
 
 

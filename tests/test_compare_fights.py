@@ -1,4 +1,4 @@
-"""The comparison of whole battles has to find mistakes, so it gets an engine that makes some."""
+"""The comparison of whole battles has to find mistakes, so it gets a sim engine that makes some."""
 
 import json
 import sys
@@ -12,6 +12,8 @@ from compare_fights import Fight, compare, rough_fights
 from helpers import battle, field, ground, unit
 from rust_engine import STOPPED, Program
 
+# The code in battle.py that takes a round out of a weapon. `python_program` in battle_answers.py
+# starts a sim engine in which this is wrong, and says why.
 SHOT = "unit.ammo -= 1"
 
 
@@ -31,7 +33,15 @@ def played_by_bots() -> Fight:
 @pytest.mark.parametrize(
     ("asked", "mistake"),
     [
+        # The question that has to show a mistake, and the file, the right code and the wrong one.
         # Each mistake shows only in the answers to one question, apart from the last one.
+        #
+        # - A side is told who fired or threw a grenade, although it did not see that.
+        # - Somebody without actions is offered to reload.
+        # - The preview of a grenade names only whoever is right where it lands.
+        # - Every tile that a side saw before counts as seen at the start.
+        # - Bots think that weapons do more damage.
+        # - A shot takes two rounds.
         ("submit", ("battle.py", "replace(event, unit=UNKNOWN_UNIT)", "event")),
         ("choices", ("games.py", "reload=ready and", "reload=")),
         ("blast", ("games.py", "if each.position in tiles)", "if each.position == throw.at)")),
@@ -49,10 +59,12 @@ def test_a_wrong_rule_is_found_and_saved(
         assert compare(program, fights, most=1) == 1
         (file,) = tmp_path.iterdir()
         saved = json.loads(file.read_text(encoding="utf-8"))
-        # An engine that only stops has not played by a wrong rule.
+        # A program that only stops has not played by a wrong rule.
         assert saved["rust"] != json.loads(STOPPED)
         *before, last = saved["questions"]
         assert last["ask"] == asked or asked == "play"
+        # The saved file has to be enough to see the mistake again. So its questions go to both once
+        # more, first those that lead to the difference, and then the one that shows it.
         right_engine = BattleAnswers()
         for question in before:
             answer_line(right_engine, question)

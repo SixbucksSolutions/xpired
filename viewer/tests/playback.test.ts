@@ -31,7 +31,6 @@ void test("A battle plays at the speed that was chosen, and stops at its end", (
   context.mock.timers.tick(1);
   assert.deepEqual([playback.count, playback.atEnd, playback.playing], [6, true, false]);
   assert.equal(shown.at(-1), 6);
-  // Playing again starts from the beginning.
   playback.toggle();
   assert.deepEqual([playback.count, playback.playing], [1, true]);
   playback.toggle();

@@ -1,4 +1,4 @@
-//! What each weapon of the squad is good for, with the numbers that the game has.
+//! What each weapon of the squad is good for, with the numbers that it has in the game.
 
 use xpired_engine::data::game;
 use xpired_engine::events::{ShotResult, UnitSetup, Weapon};
@@ -8,7 +8,6 @@ use crate::helpers::{Fight, RULES, alien, at, edge, field, setup, shots, soldier
 
 const WEAPONS: [&str; 4] = ["Rifle", "Shotgun", "Sniper rifle", "Autocannon"];
 
-/// Return a weapon as somebody in the squad carries it.
 fn weapon(name: &str) -> Weapon {
     let units = game().map_or_default(|game| game.units.as_slice());
     let mut weapons = units.iter().map(|unit| &unit.weapon);
@@ -18,7 +17,8 @@ fn weapon(name: &str) -> Weapon {
     found.clone()
 }
 
-/// Return the average damage of a shot over open ground, in thousandths.
+/// Return the average damage of a shot over open ground, in thousandths. With 1 action left, a
+/// weapon that needs 2 does none.
 fn harm(name: &str, distance: i32, actions: u32) -> i32 {
     let weapon = weapon(name);
     if actions < weapon.actions {
@@ -39,6 +39,9 @@ fn harm(name: &str, distance: i32, actions: u32) -> i32 {
     let mine = choices.iter().find(|choices| choices.unit == 1);
     let shot = mine.and_then(|choices| choices.shots.first());
     shot.map_or(0, |shot| {
+        // The average damage in hundredths is (low + high) / 2 × 100. A critical hit adds its
+        // damage as often as its chance says. Both are multiplied by the chance to hit, in percent,
+        // and that makes ten-thousandths.
         let average = (weapon.damage_low + weapon.damage_high) * 50;
         shot.chance * (average + RULES.critical_damage * shot.critical) / 10
     })
@@ -56,13 +59,13 @@ fn each_weapon_is_the_best_choice_somewhere() {
     assert_eq!(best(8, 1), Some("Rifle"));
     assert_eq!(best(8, 2), Some("Sniper rifle"));
     assert_eq!(best(15, 2), Some("Sniper rifle"));
-    // The autocannon is best against cover, which the test below shows.
 }
 
 #[test]
 fn only_the_autocannon_opens_the_way_even_when_it_misses() {
     let mut opened = WEAPONS.to_vec();
     opened.retain(|name| {
+        // With so little cover, a roll of 100 is a miss, and not a shot that the wall stops.
         let thin = ObstacleData {
             cover: 1,
             ..wall(1, edge(9, 1, WEST_EDGE), HIGH)

@@ -1,4 +1,4 @@
-"""The questions about a battle that `engine/src/bin/answers.rs` answers, for the Python engine.
+"""What `engine/src/bin/answers.rs` does for a battle, with the sim engine in Python.
 
 As a program, this takes the place of the Rust one. `python_program` starts it with a rule that is
 wrong on purpose, to show that a comparison finds the mistake.
@@ -32,15 +32,16 @@ type Refused = dict[str, str]
 
 
 class _Marks(NamedTuple):
-    """How much had happened, and how much each side knew of it, before an order."""
+    """How many events there were at some moment: all of them, and those that each side learned.
+
+    Everything after that is new.
+    """
 
     events: int
     known: tuple[int, ...]
 
 
 class BattleAnswers:
-    """One battle in the Python engine, and the answers to every question about it."""
-
     def __init__(self, engine: type[Battle] = Battle, bot: type[Bot] = Bot) -> None:
         self._engine = engine
         self._bot = bot
@@ -106,7 +107,6 @@ class BattleAnswers:
             return {"refused": str(error)}
 
     def bot_order(self, temper: str) -> dict[str, object]:
-        """Return what a bot would order the active side to do now, and why."""
         battle = self.battle
         bot = self._bot(battle.setup, battle.active, TEMPERS[temper])
         order, why = bot.next_order(view_for(battle, battle.active))
@@ -123,7 +123,10 @@ class BattleAnswers:
         return self._learned_since(_Marks(0, (0, 0)))
 
     def state(self) -> dict[str, object]:
-        """Return everything that a battle remembers and that can be compared at any time."""
+        """Return what is true in the battle now. Rust calls the same thing `State`.
+
+        The dice are not in it, and neither is who caused a building to collapse.
+        """
         battle, grid = self.battle, self.battle.map
         return {
             "turn": battle.turn,
@@ -166,12 +169,22 @@ def answer_line(answers: BattleAnswers, question: dict[str, Any]) -> str:
 
 
 def python_program(module: str, right: str, wrong: str, program: Path = Path(__file__)) -> Program:
-    """Start a copy of the Python engine in which one piece of code is replaced by another."""
+    """Start a copy of the sim engine in Python with one piece of its code replaced by another.
+
+    A comparison that finds nothing is good news only if it would find something. To know that, we
+    make a mistake on purpose, such as a shot that takes two rounds instead of one, and look whether
+    the comparison notices. If it does not, there is a hole in it. This is called mutation testing,
+    and works for every test. https://en.wikipedia.org/wiki/Mutation_testing
+
+    `right` is the code to replace, in the file `module` of `src/xpired`. The mistake goes into a
+    copy of that folder, so the real code never changes. PYTHONPATH makes the new program find the
+    copy before it finds the real one.
+    """
     code = (SOURCE / module).read_text(encoding="utf-8")
     if code.count(right) != 1:
         raise ValueError(f"{module} has this {code.count(right)} times and not once: {right}")
     changed = code.replace(right, wrong)
-    # An engine that cannot even start would look like one with a mistake that was found.
+    # A copy that cannot even start would look like one with a mistake that was found.
     compile(changed, module, "exec")
     folder = Path(mkdtemp(prefix="xpired-mistake-"))
     shutil.copytree(SOURCE, folder / SOURCE.name)

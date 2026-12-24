@@ -1,5 +1,3 @@
-//! Who fires at somebody that moves, and when.
-
 use xpired_engine::battle::battlefield::unit::Unit;
 use xpired_engine::events::{Event, Order, TeamId, UnitSetup};
 use xpired_engine::map_data::{HIGH, LOW, WEST_EDGE};
@@ -12,7 +10,7 @@ const fn overwatch(unit: u32) -> Order {
     Order::Overwatch { unit }
 }
 
-/// Write down who fires, who gets where, and what breaks or hurts, in the order it happens.
+/// Write down what happened, one line for each event that matters here.
 #[expect(
     clippy::wildcard_enum_match_arm,
     reason = "The rest does not matter here"
@@ -42,7 +40,8 @@ fn a_watcher_fires_once_after_the_first_step_in_view() {
     watcher.weapon.critical = 1_000;
     let units = vec![watcher, alien(2, at(10, 1))];
     let glass = pane(4, edge(4, 1, WEST_EDGE));
-    // A roll for a hit and one for the damage, and none for a critical hit in between.
+    // A shot on overwatch has 70 percent of the usual chance: 49 of 70. So 49 just hits. The 2 is
+    // the damage, with no roll for a critical hit in between.
     let mut fight = Fight::new(field(12, 3, vec![glass]), units, &[49, 2]);
     fight.give(overwatch(1));
     fight.end_turn();
@@ -63,9 +62,9 @@ fn a_watcher_fires_once_after_the_first_step_in_view() {
 fn a_shot_on_overwatch_has_70_percent_of_the_chance_before_its_limits() {
     for (aim, height, is_covered, chance) in [
         (70, 0, false, 49),
-        // 49.7 percent are rounded down.
+        // 70 percent of 71 are 49.7, which is rounded down.
         (71, 0, false, 49),
-        // Height and cover come first, and the limits come last.
+        // Height (+20) and cover (-20) come first, and the limits come last.
         (70, 8, false, 63),
         (70, 0, true, 35),
         (200, 0, false, 95),
@@ -95,6 +94,7 @@ fn watchers_fire_in_the_order_of_their_ids_until_the_target_is_dead() {
         weak,
         alien(8, at(11, 1)),
     ];
+    // Unit 1 misses with the 100. Unit 2 hits with the 1 and does 2 damage, which is enough.
     let mut fight = Fight::new(field(12, 3, vec![]), units, &[100, 1, 2]);
     for unit in [3, 2, 1] {
         fight.give(overwatch(unit));
@@ -126,7 +126,7 @@ fn overwatch_ends_when_the_next_turn_of_its_team_starts() {
 
 #[test]
 fn nobody_fires_at_somebody_who_stays_out_of_view() {
-    // The alien starts beside the end of a wall, and its first step leads behind the wall.
+    // The alien starts beside the southern end of a wall, and its first step leads behind the wall.
     let ids = (1..).zip(0..5);
     let screen = ids.map(|(id, y)| wall(id, edge(6, y, WEST_EDGE), HIGH));
     let units = vec![soldier(1, at(1, 1)), alien(2, at(6, 5))];
@@ -143,6 +143,8 @@ fn nobody_fires_at_somebody_who_stays_out_of_view() {
 
 #[test]
 fn a_watcher_fires_when_a_door_opens_and_a_dead_unit_does_not_go_through() {
+    // The door and two walls hide the alien. Its order is to go through the door, and it dies on
+    // the tile in front of it.
     let closed = door(1, edge(6, 1, WEST_EDGE), false);
     let mut obstacles = vec![closed];
     for (id, y) in [(2, 0), (3, 2)] {
@@ -161,8 +163,10 @@ fn a_watcher_fires_when_a_door_opens_and_a_dead_unit_does_not_go_through() {
 
 #[test]
 fn using_a_door_or_throwing_in_view_does_not_set_off_overwatch() {
+    // Rows 0 and 2 are open, so the soldier sees both aliens all the time.
     let units = vec![soldier(1, at(1, 1)), alien(2, at(6, 1)), alien(3, at(5, 0))];
     let map = field(12, 3, vec![door(1, edge(6, 1, WEST_EDGE), false)]);
+    // No rolls: a shot would stop the test.
     let mut fight = Fight::new(map, units, &[]);
     fight.give(overwatch(1));
     fight.end_turn();
@@ -195,7 +199,8 @@ fn a_dead_watcher_does_not_fire() {
         hp: 3,
         ..soldier(1, at(2, 1))
     };
-    // The other soldier sees the alien too, so nothing but the death keeps the first from firing.
+    // The other soldier sees the alien too, so nothing but the death of the first keeps them from
+    // firing.
     let units = vec![
         weak,
         soldier(2, at(0, 2)),

@@ -6,13 +6,13 @@ use crate::map_data::Position;
 use crate::rules::{HIGHEST_CHANCE, HIGHEST_HP};
 use crate::shots::Shooter;
 
-/// This is far beyond any sight we want. Finding out what somebody sees takes long beyond it.
+/// In tiles. This is far beyond any sight that we want, and finding out what somebody sees takes
+/// long beyond it.
 const FARTHEST_SIGHT: u32 = 100;
 
 /// Somebody alive, as they are now. Only the battle can change them.
 #[derive(Clone, Debug)]
 pub struct Unit {
-    /// What it was at the start. Its position and its team there are those where it started.
     setup: UnitSetup,
     position: Position,
     hp: i32,
@@ -24,7 +24,6 @@ pub struct Unit {
 }
 
 impl Unit {
-    /// Make a unit that is ready for its first turn.
     pub(super) fn new(setup: UnitSetup) -> Result<Self, BadSetupError> {
         check_unit(&setup)?;
         Ok(Self {
@@ -38,6 +37,7 @@ impl Unit {
         })
     }
 
+    /// Return what it was when the battle started. Its position and health there do not change.
     #[must_use]
     pub const fn setup(&self) -> &UnitSetup {
         &self.setup
@@ -48,28 +48,31 @@ impl Unit {
         self.setup.id
     }
 
+    /// Return the tile where it stands now.
     #[must_use]
     pub const fn position(&self) -> Position {
         self.position
     }
 
+    /// Return the health that it has left, which is at least 1.
     #[must_use]
     pub const fn hp(&self) -> i32 {
         self.hp
     }
 
+    /// Return how many shots are left in its weapon.
     #[must_use]
     pub const fn ammo(&self) -> u32 {
         self.ammo
     }
 
-    /// List what the unit still carries. It throws the first one next.
+    /// List the grenades that it still carries. It throws the first one next.
     #[must_use]
     pub fn grenades(&self) -> &[Grenade] {
         self.setup.grenades.get(self.thrown..).unwrap_or_default()
     }
 
-    /// Return how many actions it has left in this turn.
+    /// Return how many actions it has left in this turn. While another team moves, it has none.
     #[must_use]
     pub const fn actions(&self) -> u32 {
         self.actions
@@ -80,11 +83,14 @@ impl Unit {
         self.is_on_overwatch
     }
 
+    /// Say whether it has a shot loaded and enough actions left for its weapon. That does not mean
+    /// that there is anybody to shoot at.
     #[must_use]
     pub const fn can_fire(&self) -> bool {
         self.ammo > 0 && self.actions >= self.setup.weapon.actions
     }
 
+    /// Return what it takes to work out the odds of a shot by this unit.
     #[must_use]
     pub const fn shooter(&self) -> Shooter<'_> {
         Shooter {
@@ -94,7 +100,10 @@ impl Unit {
         }
     }
 
-    /// Get ready for a turn of its team. Overwatch ends here if nobody came along.
+    // `pub(in crate::battle)` opens a method to the rules in `battle` and to nobody else, so that
+    // bots and everybody outside can only look at a unit. The three that are `pub(super)` are for
+    // `Battlefield` alone, because more depends on them: a unit needs a tile that is allowed, and
+    // somebody without health has to be moved to the fallen.
     pub(in crate::battle) const fn start_turn(&mut self, actions: u32) {
         self.actions = actions;
         self.is_on_overwatch = false;
@@ -132,13 +141,12 @@ impl Unit {
         self.thrown += 1;
     }
 
-    /// Lose health. Whoever has none left does not stay a unit.
     pub(super) fn lose_hp(&mut self, amount: i32) {
         self.hp = (self.hp - amount).max(0);
     }
 }
 
-/// Somebody who died.
+/// Somebody who died, as they were then.
 #[derive(Clone, Copy, Debug)]
 pub struct Fallen {
     id: u32,
@@ -168,20 +176,23 @@ impl Fallen {
         self.position
     }
 
-    /// Return how many shots were left in the weapon.
+    /// Return how many shots were left in their weapon.
     #[must_use]
     pub const fn ammo(&self) -> u32 {
         self.ammo
     }
 
-    /// Return how many grenades were left.
+    /// Return how many grenades they still had.
     #[must_use]
     pub const fn grenades(&self) -> usize {
         self.grenades
     }
 }
 
-/// Refuse numbers that make no sense, or that are so large that a sum might not fit.
+/// Refuse a unit that has a number outside its limits.
+///
+/// The first number that is wrong is the one in the error. `damage_high` comes before `damage_low`,
+/// whose limit it is.
 fn check_unit(unit: &UnitSetup) -> Result<(), BadSetupError> {
     let weapon = &unit.weapon;
     let chances = -HIGHEST_CHANCE..=HIGHEST_CHANCE;

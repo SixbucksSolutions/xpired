@@ -19,6 +19,8 @@ use crate::problem::{Problem, ProblemKind};
 
 use super::SimMediator;
 
+// Both files belong to other test programs, and nothing can be imported from those. `#[path]`
+// compiles them here once more. `tests/battles/main.rs` does the same.
 #[expect(dead_code, reason = "The tests of the sim engine use the rest")]
 #[path = "../../../tests/rules/helpers.rs"]
 mod engine_helpers;
@@ -30,7 +32,7 @@ type Tested = Result<(), Box<dyn Error>>;
 const SOLDIERS: TeamId = TeamId::Soldiers;
 const SHOT: Order = Order::Shoot { unit: 1, target: 2 };
 
-/// Two people who see each other from the start. No order but a shot rolls any dice.
+/// Two people who see each other from the start. Only shots roll any dice, also those on overwatch.
 fn duel() -> BattleSetup {
     let units = vec![soldier(1, at(0, 0)), alien(2, at(7, 0))];
     let mut duel = setup(field(8, 1, vec![]), units);
@@ -44,6 +46,8 @@ fn two_people() -> Players {
         .into()
 }
 
+/// Make the next roll panic. The battle is replaced by the same one with loaded dice, and there is
+/// no roll left on them. This is how a test gets a mistake in the sim engine without making one.
 fn take_dice_away(mediator: &mut SimMediator, id: Uuid) {
     if let Some(open) = mediator.open.get_mut(&id) {
         open.take_dice_away();
@@ -144,6 +148,7 @@ fn a_crash_after_a_failed_save_does_not_promise_too_much() -> Tested {
     let folder = Folder::new();
     let mut mediator = SimMediator::new(folder.path(), "Test");
     let id = mediator.start_from(duel(), two_people())?.battle_id;
+    // She writes a save to `save.tmp` first. A folder with that name makes it fail.
     fs::create_dir_all(folder.file(id, "save.tmp"))?;
     let update = mediator.order(id, SOLDIERS, Order::Overwatch { unit: 1 })?;
     assert_eq!(update.notices.len(), 1);
@@ -163,7 +168,9 @@ fn a_crash_after_a_failed_save_does_not_promise_too_much() -> Tested {
     Ok(())
 }
 
-/// Give orders that roll no dice: one step there and back in each turn.
+/// Give the orders with these numbers, none of which rolls any dice. In each turn, somebody takes a
+/// step, goes back and ends the turn. So 6 orders are a turn of both teams, and the number alone
+/// says what comes next.
 fn walk(mediator: &mut SimMediator, id: Uuid, from: usize, to: usize) -> Tested {
     for number in from..to {
         let (team, unit, there, back) = if number % 6 < 3 {
@@ -185,9 +192,14 @@ fn walk(mediator: &mut SimMediator, id: Uuid, from: usize, to: usize) -> Tested 
     Ok(())
 }
 
-/// This is the example on page 5 of the posters.
+/// A log goes on when somebody goes back to an earlier order, and so it can belong to several
+/// saves. This plays the example on the poster "What lives around a save".
 #[test]
 fn saves_and_logs_belong_together_after_going_back_and_after_a_crash() -> Tested {
+    //   orders 1 to 30 -- 31 to 40 -- 41 to 50     `old_40` and `with_50`
+    //                  \- 31 to 40, other ones     `with_40`, and then a crash
+    //
+    // The log has all of these orders, so it belongs to all three saves.
     let folder = Folder::new();
     let mut mediator = SimMediator::new(folder.path(), "Test");
     let read = |id, name| fs::read(folder.file(id, name));
@@ -202,7 +214,7 @@ fn saves_and_logs_belong_together_after_going_back_and_after_a_crash() -> Tested
 
     assert_eq!(mediator.load(id, two_people(), Some(30))?.battle_id, id);
     assert_eq!(read(id, "save.jsonl")?, with_50);
-    // Other orders than before: whoever is first only ends the turn.
+    // Other orders than before: both teams only end their turns.
     for team in [SOLDIERS, TeamId::Aliens].into_iter().cycle().take(10) {
         mediator.order(id, team, Order::EndTurn {})?;
     }
@@ -223,7 +235,7 @@ fn saves_and_logs_belong_together_after_going_back_and_after_a_crash() -> Tested
     for save in [nothing, read(other, "save.jsonl")?] {
         assert_eq!(do_they_belong(&save, &log)?, Belonging::No);
     }
-    // The same battle with other orders at the end.
+    // The same battle with other orders at the end. The old copy of the log does not have them.
     mediator.load(id, two_people(), Some(12))?;
     mediator.order(id, SOLDIERS, Order::Overwatch { unit: 1 })?;
     let elsewhere = read(id, "save.jsonl")?;

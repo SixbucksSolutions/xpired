@@ -1,3 +1,8 @@
+/**
+ * Fills the lists beside the map: the squads, the saved games, the floors and the log. Each
+ * function throws away what was in its list and builds it anew.
+ */
+
 import type { Perspective } from "./draw.ts";
 import { canSee } from "./draw.ts";
 import type { GameSummary, MapData, Side, UnitChoices } from "./events.ts";
@@ -5,7 +10,6 @@ import { floorNames } from "./floors.ts";
 import type { BattleState, Unit } from "./state.ts";
 import type { LogLine } from "./words.ts";
 
-/** How to show the squads: who is looking, and who can act if it is a person's turn. */
 export interface SquadView {
   readonly perspective: Perspective;
   readonly choices: readonly UnitChoices[];
@@ -22,6 +26,7 @@ function unitStatus(unit: Unit, visible: boolean, choices: UnitChoices | undefin
   if (unit.overwatch) {
     return "On overwatch";
   }
+  // A filled circle for each action that is left
   return choices === undefined ? "" : "\u25CF".repeat(choices.actions);
 }
 
@@ -31,6 +36,7 @@ export function showSquad(
   side: Side,
   { perspective, choices, selected }: SquadView,
 ): void {
+  // Whom to highlight: the selected soldier while the person chooses, and otherwise whoever acts
   const active = choices.length > 0 ? selected : state.acting;
   const rows = [...state.units.values()]
     .filter((unit) => unit.setup.side === side)
@@ -69,6 +75,7 @@ function savedAt(time: string): string {
   const date = new Date(time);
   const hour = date.getHours();
   const minute = String(date.getMinutes()).padStart(2, "0");
+  // The hours 0 and 12 both become 12, and 13 becomes 1.
   const clock = `${((hour + 11) % 12) + 1}:${minute}${hour < 12 ? "am" : "pm"}`;
   const today = date.toDateString() === new Date().toDateString();
   const day = date.toLocaleDateString("en-US", { day: "numeric", month: "short" });
@@ -85,7 +92,6 @@ function describeSave(summary: GameSummary): string {
   return `Game ${game}: turn ${turn}, ${over ? ending : "unfinished"}, ${savedAt(time)}`;
 }
 
-/** List the saved games, leaving out the one on screen. */
 export function showSaves(
   select: HTMLSelectElement,
   games: readonly GameSummary[],
@@ -102,16 +108,15 @@ export function showSaves(
   select.disabled = others.length === 0;
 }
 
-/** List the floors of a map from the top down, and stay on the same one if it is there. */
 export function listFloors(select: HTMLSelectElement, map: MapData): void {
   const names = floorNames(map);
   const level = Math.min(Number(select.value), names.length - 1);
   const options = names.map((name, floor) => new Option(name, String(floor)));
+  // The highest floor stands at the top of the list.
   select.replaceChildren(...options.toReversed());
   select.value = String(level);
 }
 
-/** Go some floors up or down, as far as there are any. */
 export function changeFloor(select: HTMLSelectElement, change: number): void {
   const level = Number(select.value) + change;
   if (level >= 0 && level < select.options.length) {

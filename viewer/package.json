@@ -1,7 +1,7 @@
 {
   "name": "xpired-viewer",
   "version": "0.1.0",
-  "description": "Watches and reviews Xpired battles",
+  "description": "The page in the browser that shows a battle of Xpired and takes the clicks",
   "license": "MIT",
   "private": true,
   "type": "module",

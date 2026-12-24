@@ -28,9 +28,14 @@ pub struct Area {
 }
 
 impl Area {
-    /// Return how many tiles are between two areas. It is below 0 when they overlap.
+    /// Return how many tiles are between two areas. It is 0 when they touch, even if only at a
+    /// corner, and below 0 when they overlap.
     #[must_use]
     pub fn gap(self, other: Self) -> i32 {
+        // Next to each other, one of the two differences is how far the areas are apart and the
+        // other one is below 0, so only the larger one counts. The same goes for up and down. From
+        // column 3 to column 5 the difference is 2, but only one tile is in between, so 1 is taken
+        // off.
         let across = (self.left - other.right).max(other.left - self.right);
         let down = (self.top - other.bottom).max(other.top - self.bottom);
         across.max(down) - 1
@@ -41,7 +46,7 @@ impl Area {
         (self.left..=self.right).contains(&x) && (self.top..=self.bottom).contains(&y)
     }
 
-    /// Return this area with a border around it.
+    /// Return this area with a border of so many tiles around it.
     #[must_use]
     pub const fn grown(self, border: i32) -> Self {
         Self {
@@ -61,7 +66,7 @@ impl Area {
 /// A place that stands on the land.
 #[derive(Clone, Debug)]
 pub struct Site<'data> {
-    /// The key of the place in the data.
+    /// The key of the place in [`Game::places`].
     pub key: &'data str,
     /// The place, turned the way it faces.
     pub place: Place,
@@ -151,6 +156,8 @@ impl<'data> Land<'data> {
     /// Return what stands on a tile.
     #[must_use]
     pub fn mark_at(&self, (x, y): Square) -> char {
+        // In a drawing with edges, tile X is in column 2X + 1. The even columns are the edges
+        // between tiles. Rows work in the same way.
         self.marks.get(2 * x + 1, 2 * y + 1)
     }
 
@@ -161,6 +168,7 @@ impl<'data> Land<'data> {
     /// Return what stands on one side of a tile.
     #[must_use]
     pub fn mark_beside(&self, (x, y): Square, (dx, dy): (i32, i32)) -> char {
+        // One place away from a tile is its edge, and two places away is the next tile.
         self.marks.get(2 * x + 1 + dx, 2 * y + 1 + dy)
     }
 
@@ -198,7 +206,9 @@ impl<'data> Land<'data> {
             let is_edge = is_odd(column) != is_odd(row);
             let is_corner = !is_odd(column) && !is_odd(row);
             let is_thing = self.data.is_solid(mark) || mark == LADDER;
-            // Letters on corners are about the drawing, and so are most dots.
+            // Letters on corners, where four tiles meet, only told `place.py` something about the
+            // drawing, such as how high the ground is. A dot on a tile or a corner did too, and
+            // only one on an edge is a joint.
             if (is_edge && mark == JOINT) || (!is_corner && is_thing) {
                 self.marks
                     .set(2 * area.left + column, 2 * area.top + row, mark);
@@ -211,7 +221,7 @@ impl<'data> Land<'data> {
         self.random.roll(1, 100) <= percent
     }
 
-    /// Pick one of the letters in a text.
+    /// Pick one of several letters. One that is there twice is twice as likely.
     ///
     /// # Errors
     ///
@@ -220,14 +230,16 @@ impl<'data> Land<'data> {
         pick(self.random, letters).copied()
     }
 
-    /// Say how hard it is to cross each tile, so that a way over them winds.
+    /// Roll a price from 1 to 9 for each tile, row by row, so that the cheapest way winds.
     pub fn roughness(&mut self) -> BTreeMap<Square, i32> {
+        // The cheapest way winds because a detour over cheap tiles beats a straight line over
+        // expensive ones: four tiles for 2 each cost 8, and two for 7 each cost 14.
         self.tiles()
             .map(|tile| (tile, self.random.roll(1, 9)))
             .collect()
     }
 
-    /// Say that every tile is as hard to cross as an average one.
+    /// Give every tile the price 5, the average of [`Land::roughness`], and roll nothing.
     #[must_use]
     pub fn even_ground(&self) -> BTreeMap<Square, i32> {
         self.tiles().map(|tile| (tile, 5)).collect()
@@ -243,6 +255,10 @@ pub fn pick<'list, T>(
     random: &mut SeededRandom,
     options: &'list [T],
 ) -> Result<&'list T, GeneratorError> {
+    // With no options, `last` is -1. The roll is then 0, and `get` finds nothing.
+    //
+    // Dice roll an `i32` and a list wants a `usize`. Our lints forbid `as`, which would cut off a
+    // number that does not fit without a word. So `try_from` it is, although every list fits.
     let last = i32::try_from(options.len()).unwrap_or(i32::MAX) - 1;
     usize::try_from(random.roll(0, last))
         .ok()
@@ -253,8 +269,12 @@ pub fn pick<'list, T>(
 /// Put things in a random order.
 #[must_use]
 pub fn shuffled<T>(random: &mut SeededRandom, items: Vec<T>) -> Vec<T> {
+    // This is the Fisher-Yates shuffle. From the last place to the second, each place rolls which
+    // of the things that have no place yet it gets, and swaps it in. A thing may stay where it is.
+    // For [A, B, C], a roll of 0 for the last place gives [C, B, A], and then only C and B are
+    // left. Every order is equally likely, and N things take N - 1 rolls.
+    // https://en.wikipedia.org/wiki/Fisher%E2%80%93Yates_shuffle
     let mut order = items;
-    // From the last place to the second, each gets one of the things that have no place yet.
     for last in (1..order.len()).rev() {
         let limit = i32::try_from(last).unwrap_or(i32::MAX);
         order.swap(last, usize::try_from(random.roll(0, limit)).unwrap_or(last));
@@ -262,13 +282,16 @@ pub fn shuffled<T>(random: &mut SeededRandom, items: Vec<T>) -> Vec<T> {
     order
 }
 
-/// Find the cheapest way from one of several tiles to another. It is listed from its end.
+/// Find the cheapest way from any of the `starts` to any of the `ends`, without diagonal steps.
 ///
-/// - `prices` says what each tile of the land costs.
-/// - `extra` adds to the price of a tile, or rules it out by returning None.
+/// The tiles are listed backward, from the end to the start, and both are part of the list. It is
+/// empty when there is no way.
+///
+/// - `prices` says what each tile of the land costs, at least 1. The first tile of a way is free.
+/// - `extra` adds to the price of a tile, or rules it out by returning None. It is never below 0.
 ///
 /// Of ways that cost the same, the one wins whose last tile comes first by X and then Y. The same
-/// goes for the tile before each tile. There may be no way, and then the answer is empty.
+/// goes for the tile before each tile.
 pub fn cheapest_way<Extra>(
     prices: &BTreeMap<Square, i32>,
     starts: &[Square],
@@ -278,6 +301,19 @@ pub fn cheapest_way<Extra>(
 where
     Extra: Fn(Square) -> Option<i32>,
 {
+    // This is Dijkstra's algorithm: always go on from the cheapest tile found so far. Since no tile
+    // has a price below 0, nothing found later can lead to that tile for less.
+    // https://en.wikipedia.org/wiki/Dijkstra%27s_algorithm
+    //
+    // - `queue` has tiles to look at, each with the price of the whole way to it and the tile
+    //   before it. `BinaryHeap` gives the largest first, and `Reverse` turns that around.
+    // - `came_from` has every tile that is done, with the tile before it. A start has none.
+    //
+    // A tile gets into the queue once for each neighbor that leads to it. A heap cannot change what
+    // is in it, so all of them stay, and only the first to come out counts.
+    //
+    // The heap compares price, tile and tile before, in this order. That decides between ways that
+    // cost the same, and the sim engine in Python compares the same three.
     let mut came_from: BTreeMap<Square, Option<Square>> = BTreeMap::new();
     let mut queue: BinaryHeap<_> = starts
         .iter()
@@ -290,6 +326,7 @@ where
         }
         came_from.insert(tile, before);
         if ends.contains(&tile) {
+            // Follow `came_from` from the end back to a start.
             return successors(Some(tile), |step| came_from.get(step).copied().flatten()).collect();
         }
         for (dx, dy) in DIRECTIONS {

@@ -1,5 +1,3 @@
-/** Brings down buildings, and marks those that are about to go. */
-
 import type { Scene } from "./draw.ts";
 import type { BuildingCollapsed, MapData, Position } from "./events.ts";
 import { forgetEmptyTiles } from "./memory.ts";
@@ -7,13 +5,16 @@ import { COLORS, TILE } from "./paint.ts";
 import type { BattleState } from "./state.ts";
 import { positionOf } from "./tiles.ts";
 
-/** Return the tiles of a building that go when it collapses, as text to compare them by. */
 function tilesAbove(map: MapData, building: number): ReadonlySet<string> {
   const tiles = map.structures[building]?.tiles ?? [];
   return new Set(tiles.filter((tile) => tile[2] > 0).map(String));
 }
 
-/** Return a map without what a building had above the ground. Every building keeps its number. */
+/**
+ * Returns a new map and never changes the old one, because `tiles.ts` counts on that. The building
+ * stays in the list, but without tiles. Events name buildings by their place in the list, and that
+ * would change for all later ones.
+ */
 function withoutBuilding(map: MapData, building: number, gone: ReadonlySet<string>): MapData {
   return {
     ...map,
@@ -25,6 +26,10 @@ function withoutBuilding(map: MapData, building: number, gone: ReadonlySet<strin
   };
 }
 
+/**
+ * Takes down the upper floors of a building with its obstacles, ladders and stairs. Supports that
+ * still stood come back as rubble, under the same IDs.
+ */
 export function collapse(state: BattleState, { building, rubble }: BuildingCollapsed): void {
   const gone = tilesAbove(state.map, building);
   for (const id of state.map.structures[building]?.obstacles ?? []) {
@@ -36,10 +41,17 @@ export function collapse(state: BattleState, { building, rubble }: BuildingColla
   function below(position: Position): Position {
     return gone.has(String(position)) ? [position[0], position[1], 0] : position;
   }
-  // Whoever was up there is on the ground now. The engine says where, if anybody saw it.
+  /*
+   * Everybody upstairs is on the ground now, straight below. Whoever lands somewhere else gets a
+   * `unit_moved` event later, if the side can see that.
+   */
   for (const unit of state.units.values()) {
     unit.position = below(unit.position);
   }
+  /*
+   * This is a mistake: the sim engine remembers an enemy where somebody would land, and that is not
+   * always straight below. So a marker can be on the wrong tile, and no event corrects it.
+   */
   for (const sight of Object.values(state.sight)) {
     for (const [id, position] of sight.lastSeen) {
       sight.lastSeen.set(id, below(position));
@@ -50,7 +62,10 @@ export function collapse(state: BattleState, { building, rubble }: BuildingColla
   state.weakened.delete(building);
 }
 
-/** Hatch every building that is about to collapse, even in the dark, because both sides know. */
+/**
+ * Draws slanted lines over buildings that are about to collapse, also in the fog, because both
+ * sides are told about them.
+ */
 export function drawWarnings(
   context: CanvasRenderingContext2D,
   { map, state }: Scene,

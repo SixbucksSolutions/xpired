@@ -23,7 +23,11 @@ use crate::helpers::{
     upstairs, wall,
 };
 
-/// Change one number by its name. There is no such set of rules when it does not fit its type.
+/// Change one number of the rules by its name. There is no such set of rules when it does not fit
+/// its type.
+///
+/// Rust cannot look for a field by its name while the program runs. So this turns the rules into
+/// JSON and back.
 fn with(name: &str, number: i64) -> Option<Rules> {
     let mut rules = serde_json::to_value(RULES).ok()?;
     *rules.get_mut(name)? = number.into();
@@ -41,7 +45,6 @@ fn grid(rules: Rules, map: &MapData) -> TerrainGrid {
     grid.unwrap_or_else(|error| unreachable!("{error}"))
 }
 
-/// Return the chance to hit somebody 7 tiles away, unless the shooter or the way changes.
 fn chance(rules: Rules, distance: i32, change: fn(&mut UnitSetup)) -> i32 {
     let mut shooter = soldier(1, at(1, 1));
     change(&mut shooter);
@@ -50,7 +53,6 @@ fn chance(rules: Rules, distance: i32, change: fn(&mut UnitSetup)) -> i32 {
     shots(&events).first().map_or(0, |shot| shot.chance)
 }
 
-/// Return the chance to hit somebody who is 8 lower.
 fn chance_downhill(rules: Rules) -> i32 {
     let hill = raise(field(9, 1, vec![]), |tile| if tile.x < 2 { 8 } else { 0 });
     let units = vec![soldier(1, at(1, 0)), alien(2, at(8, 0))];
@@ -67,7 +69,7 @@ fn chance_on_overwatch(rules: Rules) -> i32 {
     shots(&events).first().map_or(0, |shot| shot.chance)
 }
 
-/// Return the damage of a shot that rolls these numbers. The target is behind low cover or none.
+/// Return how much damage a shot does, with or without a fence that gives 20.
 fn damage(rules: Rules, is_covered: bool, rolls: &[i32]) -> i32 {
     let fence = is_covered.then(|| wall(1, edge(8, 1, WEST_EDGE), LOW));
     let map = field(12, 3, fence.into_iter().collect());
@@ -119,7 +121,6 @@ fn cost(rules: Rules, map: &MapData, to: Position) -> i32 {
     found.map_or(-1, |(_, cost)| i32::try_from(cost).unwrap_or(-1))
 }
 
-/// Make ground that is this much higher from the third column on.
 fn a_step_of(height: i32) -> MapData {
     raise(
         field(4, 3, vec![]),
@@ -132,7 +133,7 @@ fn sees_over_a_high_wall(rules: Rules) -> i32 {
     can_see(&grid(rules, &row), at(0, 0), at(7, 0)).into()
 }
 
-/// Say whether somebody sees around a crate, on a tile beside them that is this much higher.
+/// Say whether somebody sees around a crate by leaning into a tile that is this much higher.
 fn sees_around(rules: Rules, crate_height: i32, height: i32) -> i32 {
     let map = raise(
         field(8, 2, vec![a_crate(1, at(1, 0), crate_height)]),
@@ -154,7 +155,6 @@ fn throws_over_a_tower(rules: Rules) -> i32 {
     can_throw(&grid(rules, &map), at(0, 0), at(6, 0)).into()
 }
 
-/// Say whether an explosion reaches the next tile, which is 4 higher.
 fn reaches_up(rules: Rules) -> i32 {
     blast_tiles(&grid(rules, &a_step_of(4)), at(1, 1), 4)
         .contains(&at(2, 1))
@@ -179,7 +179,7 @@ fn lost(rules: Rules, unit: u32) -> i32 {
     99 - after_a_collapse(rules).hp(unit)
 }
 
-/// Return the height, the cover and the toughness of what is left of a wall, and what it can take.
+/// Return the height, the cover, the toughness and the hp of what is left of a wall of the hut.
 fn rubble(rules: Rules) -> [i32; 4] {
     let fight = after_a_collapse(rules);
     let left = fight.0.grid().obstacle(3);
@@ -192,7 +192,11 @@ fn rubble(rules: Rules) -> [i32; 4] {
 
 type Question = fn(Rules) -> i32;
 
-/// What to change, a question about a battle, and its answer before and after the change.
+/// Each line has the name of a number, another value for it, a question about a battle, and the
+/// answer before and after the change. For example, with an `actions_per_turn` of 3 in the place of
+/// 2, somebody can take 3 steps in a turn.
+///
+/// If the sim engine used a constant of its own somewhere, the answer would not change.
 const EFFECTS: [(&str, i64, Question, i32, i32); 38] = [
     ("actions_per_turn", 3, steps_in_a_turn, 2, 3),
     ("close_range", 6, |rules| chance(rules, 5, |_| ()), 70, 76),
@@ -235,8 +239,8 @@ const EFFECTS: [(&str, i64, Question, i32, i32); 38] = [
         7,
     ),
     ("low_cover", 15, |rules| cover_below(rules, 4), 20, 15),
-    // Behind a fence that gives 20, somebody is flanked when low cover is more than that.
     (
+        // Behind a fence that gives 20, somebody is flanked when low cover is more than that.
         "low_cover",
         21,
         |rules| damage(rules, true, &[1, 60, 3]),
@@ -290,10 +294,11 @@ const EFFECTS: [(&str, i64, Question, i32, i32); 38] = [
         20,
         0,
     ),
-    // This deep, it counts as level ground then, and what stands on it protects as it does there.
     (
         "easy_step",
         3,
+        // This deep, it counts as level ground then, and what stands on it protects as it does
+        // there.
         |rules| cover_from_a_ditch(rules, 3, 2),
         0,
         20,
@@ -331,7 +336,6 @@ fn over_a_fence(rules: Rules) -> i32 {
     cost(rules, &map, at(2, 1))
 }
 
-/// List the names of all numbers, apart from the version.
 fn names() -> BTreeSet<String> {
     let rules = serde_json::to_value(RULES);
     let names = rules.as_ref().ok().and_then(Value::as_object);
@@ -346,6 +350,7 @@ fn a_battle_follows_every_number_of_its_own_rules() {
         let other = with(name, number).map(question);
         assert_eq!(other, Some(after), "With {number} as {name}");
     }
+    // A new number in the rules fails here until somebody writes a question about it.
     let tested = EFFECTS.map(|(name, ..)| name.to_owned());
     assert_eq!(BTreeSet::from(tested), names());
 }
@@ -372,7 +377,8 @@ fn nothing_goes_by_the_version() {
 #[test]
 fn every_number_of_the_rules_has_its_limits() {
     let (chance, height, hp) = (1_000, 10_000, 1_000_000);
-    // Some limits are other numbers of the rules: `easy_step` ends at `highest_step`, for example.
+    // The lowest and the highest value of each. Some limits are other numbers of the rules:
+    // `easy_step` ends at `highest_step`, for example, and `eye_height` at `throw_height`.
     let limits = [
         ("version", 1, u32::MAX.into()),
         ("actions_per_turn", 1, 1_000),
@@ -418,5 +424,6 @@ fn every_number_of_the_rules_has_its_limits() {
             assert_eq!(is_fine(name, number), expected, "{number} as {name}");
         }
     }
+    // `names` leaves out the version, which has limits too.
     assert_eq!(limits.len(), names().len() + 1);
 }

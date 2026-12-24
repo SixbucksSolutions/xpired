@@ -13,44 +13,67 @@ use crate::map_data::{DIRECTIONS, Position};
 use crate::paths;
 use crate::shots::{critical_chance, has_shot, shot_odds};
 
-/// A tile a unit can reach. Follow `before` back to the unit to get the path.
+/// A tile that a unit can reach with one move.
+///
+/// To get the `path` of the order, start here and look up the step whose `to` is this `before`, and so
+/// on, until `before` is where the unit stands.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 pub struct Step {
     pub to: Position,
+    /// The tile before this one on the cheapest way there.
     pub before: Position,
+    /// What the whole way costs.
     pub cost: u32,
-    /// To the north, east, south and west.
+    /// The cover that the unit would have there, to the north, east, south and west. Each is what it
+    /// takes off an enemy's chance to hit, and 0 when there is none.
     pub cover: [i32; 4],
 }
 
+/// An enemy that a unit can shoot now, and what the odds are.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 pub struct ShotChoice {
+    /// The ID of the enemy.
     pub target: u32,
+    /// The chance to hit in percent, with everything counted in, the cover too.
     pub chance: i32,
+    /// The chance in percent that a hit is critical.
     pub critical: i32,
+    /// What the target's cover takes off the chance.
     pub cover: i32,
+    /// Whether the target has less than low cover against this shot.
     pub flanked: bool,
 }
 
-/// Everything one unit is allowed to do now.
+/// Everything that one unit can do now, as far as its team knows.
+///
+/// Every choice in here is an order that the rules allow. Somebody unseen can still be in the way.
+/// Then a move ends early, or a door stays as it is.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[expect(
     clippy::module_name_repetitions,
-    reason = "The Python engine calls it that too"
+    reason = "The sim engine in Python calls it that too"
 )]
 pub struct UnitChoices {
+    /// The ID of the unit.
     pub unit: u32,
+    /// How many actions it has left in this turn.
     pub actions: u32,
+    /// How many shots are left in its weapon.
     pub ammo: u32,
+    /// The grenades that it still carries. It throws the first one next.
     pub grenades: Vec<Grenade>,
-    /// In the order of the tiles they lead to.
+    /// Where it can walk with one action, in the order of the tiles.
     pub steps: Vec<Step>,
-    /// In the order of the targets' IDs.
+    /// Whom it can shoot, in the order of their IDs.
     pub shots: Vec<ShotChoice>,
+    /// Where its next grenade can explode.
     pub throws: Vec<Position>,
+    /// Whether it can go on overwatch.
     pub overwatch: bool,
+    /// Whether it can reload.
     pub reload: bool,
-    /// The doors beside it that it can open or close. Nothing its team knows of is in their way.
+    /// The IDs of the doors beside it that it can open or close. Nothing its team knows of is in
+    /// their way.
     pub doors: Vec<u32>,
 }
 
@@ -59,15 +82,15 @@ pub struct UnitChoices {
 pub struct Blast {
     /// Everywhere people would be hurt, on any level, after the walls have broken.
     pub tiles: Vec<Position>,
-    /// Who stands there, friends and enemies alike.
+    /// The IDs of those who stand there, friends and enemies in view alike.
     pub units: Vec<u32>,
 }
 
-/// List what a unit of a team can do now.
+/// List what a unit can do now. It has to be on the team that `view` belongs to.
 #[must_use]
 #[expect(
     clippy::module_name_repetitions,
-    reason = "The Python engine calls it that too"
+    reason = "The sim engine in Python calls it that too"
 )]
 pub fn choices_for(view: &TeamView<'_>, unit: &Unit) -> UnitChoices {
     let mut choices = UnitChoices {
@@ -99,7 +122,6 @@ pub fn choices_for(view: &TeamView<'_>, unit: &Unit) -> UnitChoices {
     choices
 }
 
-/// Work out what a grenade would do to the map and to everybody the team knows of.
 pub(crate) fn blast_of(view: &TeamView<'_>, grenade: &Grenade, at: Position) -> Blast {
     let tiles = danger_zone(view.grid(), at, grenade);
     let friends = view.squad().iter().map(|unit| (unit.id(), unit.position()));
@@ -119,6 +141,8 @@ fn steps_of(view: &TeamView<'_>, unit: &Unit) -> Vec<Step> {
     paths::reach(view.grid(), unit.position(), budget, &occupied)
         .into_iter()
         .filter_map(|stop| {
+            // Only the tile where the unit stands has none before it. It is no step, so `?` skips
+            // it.
             let before = stop.previous?;
             Some(Step {
                 to: stop.tile,
@@ -130,9 +154,10 @@ fn steps_of(view: &TeamView<'_>, unit: &Unit) -> Vec<Step> {
         .collect()
 }
 
-/// Return the cover around a tile for a unit that comes from the one before it.
+/// Return the cover around a tile for a unit that comes from the tile `before`.
 ///
-/// A door it came through stays open, so that one protects nobody.
+/// On the map as it is now, a closed door between the two protects. But the unit opens it on its
+/// way, and it stays open, so there is no cover on that side when the unit gets there.
 fn cover_after(view: &TeamView<'_>, before: Position, tile: Position) -> [i32; 4] {
     let mut cover = cover_around(view.grid(), tile);
     if !view.grid().closed_doors_between(before, tile).is_empty() {

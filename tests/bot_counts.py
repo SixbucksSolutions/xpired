@@ -1,4 +1,4 @@
-"""Count what the bots decide, and why. Every decision has to come up in a comparison of engines."""
+"""Count what the bots decide, and why. A comparison fails when one of these never came up."""
 
 from collections import Counter
 from dataclasses import replace
@@ -21,7 +21,7 @@ from xpired.map_data import Position, distance_squared
 
 _COVERING = "Covering the others"
 _WAITING = "Waiting for whoever holds the door"
-# What a bot says about its orders, without the numbers.
+# What a bot says about its orders, up to the first comma.
 _REASONS = (
     "Getting out before the building collapses",
     "Out of ammunition",
@@ -45,31 +45,27 @@ _NAMES = (
         f"A {temper} bot said: {why}"
         for temper in TEMPERS
         for why in _REASONS
-        # A squad of hunters never waits for each other, and a careful one that has moved or tried a
-        # door covers the others.
+        # Hunters never stop to cover the others. A careful unit does that once it has moved or
+        # tried a door, so it never waits at the door.
         if (temper, why) not in {("hunter", _COVERING), ("careful", _WAITING)}
     ),
     *(f"A bot gave an order to the {side}" for side in SIDES),
-    # Whose turn it is
     "A bot let somebody whose weapon tears down cover go first",
     "A bot had nothing useful left to do for somebody with actions",
     "A bot could not wait on overwatch, because the weapon needs more actions",
     "A bot did not reload a weapon that never holds anything",
-    # Buildings that are about to collapse
     "A bot saw no way out of a building in time",
     "A bot needed more than one action to get out of a building",
     "A bot could not take the first step out of a building with one action",
     "A bot chose between ways out that cost the same",
     "A bot took another way out, because somebody held a door",
     "A bot kept out of a building that was about to collapse",
-    # Shots
     "A bot chose between targets with the same chance by their hp",
     "A bot chose between targets with the same chance and hp by their IDs",
     "A bot did not take a bad shot",
     "A bot let a sniper stay for a good shot",
     "A bot let a sniper stay, because nobody could fire at it",
     "A bot let a sniper look for a better tile",
-    # Grenades
     "A bot had an enemy too far away for a grenade",
     "A bot could not throw a grenade at an enemy in reach",
     "A bot spared a friend",
@@ -80,7 +76,6 @@ _NAMES = (
     "A bot threw a grenade, because no shot was any good",
     "A bot threw a grenade at the first of equal targets",
     "A bot threw a grenade at a later and better target",
-    # Better tiles
     "A bot stayed on the best tile",
     "A bot did not move for a small gain",
     "A bot moved for the smallest gain that is enough",
@@ -88,7 +83,6 @@ _NAMES = (
     "A bot did not move to a better tile behind a held door",
     "A bot counted only half of a sniper's shot from another tile",
     "A bot found a shot at it that was worse than its own",
-    # Moving on
     "A bot lost its patience",
     "A bot was still patient",
     "A bot let a sniper follow the others",
@@ -100,7 +94,6 @@ _NAMES = (
     "A bot chose between tiles that were equally good to move on to",
     "A bot found no way to its goal",
     "A bot stopped in front of a held door",
-    # Goals
     "A bot chose between enemies at the same distance",
     "A bot chose between last known positions at the same distance",
     "A bot searched straight across the map",
@@ -115,11 +108,17 @@ _NAMES = (
     "A bot saw every place it could search",
 )
 
+# `compare_fights.py` fails when one of these stays at 0 too.
 COVERED.update(dict.fromkeys(_NAMES, 0))
 
 
 class CountingBot(Bot):
-    """A bot that gives the same orders as any other, and counts how it chooses them."""
+    """A bot that gives the same orders as any other, and counts how it chooses them.
+
+    It is made like `CountingBattle` in fight_counts.py: it lets `super()` choose, and looks at
+    that. A bot tells only what it chose, and not what else was possible. So much of its thinking is
+    done again here, to see whether two choices were equally good, or what it decided against.
+    """
 
     @override
     def __init__(self, setup: BattleStarted, side: Side, temper: Temper) -> None:
@@ -153,6 +152,8 @@ class CountingBot(Bot):
             count("A bot had nothing useful left to do for somebody with actions")
             return None
         order, why = choice
+        # A weapon that needs all actions of a turn, such as a sniper rifle. Nobody can move
+        # and fire it in the same turn.
         slow = unit.setup.weapon.actions == view.map.rules.actions_per_turn
         if slow and self._values:
             count("A bot let a sniper look for a better tile")
@@ -169,7 +170,6 @@ class CountingBot(Bot):
 
     @staticmethod
     def _chances(unit: Unit, view: View) -> list[tuple[int, Unit]]:
-        """List the chance to hit each enemy that the unit has a shot at."""
         at = unit.position
         return [
             (shot_odds(view.map, unit.setup, at, enemy.position).chance, enemy)
@@ -194,8 +194,6 @@ class CountingBot(Bot):
         count("A bot could not wait on overwatch, because the weapon needs more actions", too_few)
         return choice
 
-    # Buildings that are about to collapse
-
     @override
     def _leave(self, unit: Unit, view: View) -> tuple[Order, str] | None:
         choice = super()._leave(unit, view)
@@ -211,6 +209,7 @@ class CountingBot(Bot):
             count("A bot needed more than one action to get out of a building", costs[0] > speed)
             count("A bot chose between ways out that cost the same", costs.count(costs[0]) > 1)
         if view.held:
+            # What would it do if it had not known about anybody at a door?
             other = super()._leave(unit, replace(view, last_known=()))
             count("A bot took another way out, because somebody held a door", choice != other)
         return choice
@@ -220,8 +219,6 @@ class CountingBot(Bot):
             tempting = view.map.paths.reach(unit.position, unit.setup.speed, view.occupied)
             near = not view.unsafe.isdisjoint(tempting)
             count("A bot kept out of a building that was about to collapse", near)
-
-    # Grenades
 
     @override
     def _grenade(self, unit: Unit, view: View, chance: int) -> tuple[Order, str] | None:
@@ -269,8 +266,6 @@ class CountingBot(Bot):
         later = any(total < totals[index] for total in totals[:index])
         count("A bot threw a grenade at a later and better target", later)
 
-    # Better tiles
-
     @override
     def _better_tile(self, unit: Unit, view: View) -> tuple[Order, str] | None:
         self._values = {}
@@ -299,8 +294,6 @@ class CountingBot(Bot):
         count("A bot counted only half of a sniper's shot from another tile", half)
         count("A bot found a shot at it that was worse than its own", value[0] < 0 < value[1])
         return value
-
-    # Moving on
 
     @override
     def _advance(self, unit: Unit, view: View) -> tuple[Order, str] | None:
@@ -357,8 +350,6 @@ class CountingBot(Bot):
             count(f"A bot moved on {scores[best][1]}")
         return best
 
-    # Goals
-
     @override
     def _goal(self, unit: Unit, view: View) -> tuple[Position, str]:
         goal, why = super()._goal(unit, view)
@@ -381,6 +372,7 @@ class CountingBot(Bot):
         count("A bot had no place to search, because nobody can stand on the ground", no_ground)
         index = next((index for index, tile in enumerate(places) if tile not in seen), None)
         if index is not None:
+            # A bot searches six places in this order: these two, and then the four corners.
             names = ("straight across the map", "the middle of the map")
             count(f"A bot searched {(*names, *['a corner of the map'] * 4)[index]}")
             beside = places[index] != self._search[index]
@@ -401,7 +393,6 @@ class CountingBot(Bot):
 
 
 def _nearest_open(place: Position, view: View) -> Position | None:
-    """Return a place on the ground, or the nearest tile to it if nobody can stand there."""
     if view.map.standable(place):
         return place
     ground = (tile for tile in view.map.floors if not tile.level and view.map.standable(tile))

@@ -101,6 +101,7 @@ impl Listener {
 
 #[test]
 fn the_news_of_a_team_is_exactly_what_it_sees() {
+    // The kinds of events that came up with `UNKNOWN_UNIT` in the place of somebody out of view.
     let mut unnamed = BTreeSet::new();
     for seed in 0..5 {
         let (mut battle, mut outcome) = start(generated(seed));
@@ -124,6 +125,8 @@ fn the_news_of_a_team_is_exactly_what_it_sees() {
                 let enemies = view.enemies().iter();
                 let enemies = enemies.map(|enemy| (enemy.id(), (enemy.position(), enemy.hp())));
                 let seen: BTreeMap<_, _> = squad.chain(enemies).collect();
+                // What the listener put together from the news has to be what the team sees now. So
+                // nothing was left out either.
                 assert_eq!(listener.people, seen, "Seed {seed}, {:?}", listener.team);
             }
             if battle.is_over() {
@@ -144,7 +147,8 @@ fn the_news_of_a_team_is_exactly_what_it_sees() {
     assert!(unnamed.is_superset(&expected.into()), "{unnamed:?}");
 }
 
-/// Ask for everything that whoever commands the soldiers can find out without giving an order.
+/// Ask for everything that whoever commands the soldiers can find out without giving an order. The
+/// answers are text.
 fn ask_everything(battle: &Battle, places: &BTreeSet<Position>) -> Vec<String> {
     let view = battle.view(TeamId::Soldiers);
     let mut answers: Vec<String> = [CAREFUL, HUNTER]
@@ -166,7 +170,8 @@ fn ask_everything(battle: &Battle, places: &BTreeSet<Position>) -> Vec<String> {
                 target: id,
             },
         ];
-        // Not a shot at an enemy out of view, because that refusal still tells its name (#86).
+        // Not a shot at an enemy out of view, because that refusal tells its name, and whether it
+        // is alive.
         let enemies = view.enemies().iter();
         orders.extend(enemies.map(|enemy| Order::Shoot {
             unit: id,
@@ -209,11 +214,13 @@ fn ask_everything(battle: &Battle, places: &BTreeSet<Position>) -> Vec<String> {
     answers
 }
 
-/// Give the same orders in two battles where only something hidden differs, for as long as the
-/// soldiers get the same news. Until then, they must not find out by asking either.
+/// Play two battles side by side in which only something hidden differs. As long as the soldiers
+/// get the same news in both, all their questions must have the same answers too. Otherwise, the
+/// answer tells them something that their team does not know.
 ///
-/// In the first battle the aliens move, and in the second one they wait. Returns how many times the
-/// two were compared, and the first news that differ.
+/// They get the same orders in both. In the first battle the aliens move, and in the second one
+/// they wait. Sooner or later, the soldiers see a difference, and this stops. It returns how many
+/// times the two were compared, and the first news that differ.
 fn compare(first: BattleSetup, second: BattleSetup) -> (usize, Option<Event>) {
     let places = first.units.iter().chain(&second.units);
     let places: BTreeSet<_> = places.map(|unit| unit.position).collect();
@@ -240,6 +247,8 @@ fn compare(first: BattleSetup, second: BattleSetup) -> (usize, Option<Event>) {
         while !one.is_over() && one.team_moving() == TeamId::Aliens {
             let (order, _) = next_order(&one.view(TeamId::Aliens), &HUNTER);
             let more = give(&mut one, order);
+            // What the soldiers hear of the turn of the aliens is added to the news of their last
+            // order.
             let learned = news.learned.entry(TeamId::Soldiers).or_default();
             learned.extend_from_slice(more.learned_by(TeamId::Soldiers));
         }
@@ -259,7 +268,7 @@ fn nobody_finds_out_by_asking_what_their_team_does_not_know() {
         let first = generated(seed);
         let mut second = first.clone();
         second.seed = Seed::from(seed + 1_000);
-        // One alien fewer, and all of the others somewhere else and different.
+        // One alien fewer. The others are all different, and all but one are somewhere else.
         second.units.pop();
         let aliens = second.units.iter_mut();
         let aliens = aliens.filter(|unit| unit.team == TeamId::Aliens);
@@ -310,7 +319,8 @@ fn nobody_finds_out_by_asking_who_is_behind_a_door_or_in_the_dark() {
             start.learned_by(TeamId::Soldiers).to_vec(),
         )
     };
-    // One holds the door, one stands where a grenade and a walk could go, and one is far away.
+    // One is far away, one holds the door, and one stands where a grenade and a walk could go. In
+    // all three, the answers and the news have to be the same.
     let away = hidden(at(11, 6));
     assert_eq!(hidden(at(4, 1)), away);
     assert_eq!(hidden(at(2, 4)), away);

@@ -57,7 +57,7 @@ LOAD_LIMIT_SECONDS = 0.5
 
 
 def pick(dice: Dice, update: PlayerUpdate) -> Order:
-    """Choose any order that is offered. Most of them would be moves, so a kind comes first."""
+    """Choose one of the orders that are offered. Most of them are moves, so a kind comes first."""
     kinds: dict[str, list[Order]] = {}
 
     def offer(*orders: Order) -> None:
@@ -76,7 +76,11 @@ def pick(dice: Dice, update: PlayerUpdate) -> Order:
 
 
 class Listener:
-    """What somebody knows who hears everything the soldiers are sent, and nothing else."""
+    """What somebody knows who hears everything the soldiers are sent, and nothing else.
+
+    It gets only events, and fails when one names an enemy whom the soldiers do not see. What it has
+    worked out from them can then be compared with the battle, which knows everything.
+    """
 
     def __init__(self) -> None:
         self.own: set[int] = set()
@@ -84,7 +88,6 @@ class Listener:
         self.people: dict[int, tuple[Position, int]] = {}
 
     def hear(self, event: Event) -> None:
-        """Check that an event names nobody else, and learn from it."""
         named = {getattr(event, role, UNKNOWN_UNIT) for role in ("unit", "target", "by")}
         if not isinstance(event, EnemySighted):
             assert named <= self.own | set(self.people) | {UNKNOWN_UNIT}, event
@@ -136,6 +139,8 @@ def test_a_loaded_game_continues_exactly(tmp_path: Path) -> None:
     for _ in range(25):
         left = first.give(1, pick(dice, left))
         learned += left.events
+    # The first `Games` played this battle, and the second one has only the file. Whatever is not in
+    # the file, such as where the dice are, would make them go different ways.
     save, copy = tmp_path / "1.jsonl", tmp_path / "copy" / "1.jsonl"
     copy.parent.mkdir()
     copy.write_bytes(save.read_bytes())
@@ -265,6 +270,9 @@ def test_nothing_offered_or_previewed_tells_where_somebody_unseen_stands() -> No
         assert not fight.spotted["soldiers"]
         return choices_for(fight, fight.units[1]), blast_of(fight, ThrowGrenade(1, ground(4, 5)))
 
+    # The soldier at 2, 5 sees only 2 tiles far. The alien is at 6, 5, where the soldier could go
+    # and the grenade would hurt somebody. Everything that is offered has to be the same as when the
+    # alien is far away in a corner. A tile that is missing would tell the player where it is.
     in_the_way = ground(6, 5)
     choices, blast = offered(in_the_way)
     assert in_the_way in {step.to for step in choices.steps}
@@ -277,6 +285,8 @@ def test_a_game_is_over_when_the_last_alien_dies_in_its_own_turn() -> None:
         field(),
         unit(1, "soldiers", ground(0, 5), aim=200, sight=8),
         unit(2, "aliens", ground(11, 5), hp=1, sight=2),
+        # With these numbers, the shot on overwatch hits for sure. The alien sees nobody, so it
+        # comes closer.
         rules=replace(RULES, highest_chance=100, reaction_percent=100),
     )
     game = Game(1, fight)

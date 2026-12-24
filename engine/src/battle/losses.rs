@@ -1,4 +1,6 @@
 //! What breaks, what falls down and who gets hurt.
+//!
+//! The rules are in `docs/rules.md#explosions` and `docs/rules.md#buildings-that-collapse`.
 
 use crate::events::{EndReason, Event};
 use crate::map_data::UNBREAKABLE;
@@ -7,7 +9,7 @@ use super::battlefield::Landing;
 use super::referee::Referee;
 use super::terrain_grid::{Building, Obstacle, PendingCollapse};
 
-/// What damage did to one obstacle.
+/// What one obstacle has lost. It has happened, but no event says so yet.
 pub(super) struct Damage {
     obstacle: u32,
     amount: i32,
@@ -15,12 +17,15 @@ pub(super) struct Damage {
 }
 
 impl Referee<'_> {
-    /// Damage every obstacle that is still there and no tougher than what `breaks` can break.
+    /// Take `amount` from each of these obstacles, if its toughness is at most `breaks`.
     ///
-    /// Nobody is told of it before `report`.
+    /// This records nothing. `report` does that, and is apart from this because the event for a
+    /// grenade has to come between the two.
     pub(super) fn damage(&mut self, obstacles: &[u32], amount: i32, breaks: i32) -> Vec<Damage> {
         let mut damage = Vec::new();
         for &obstacle in obstacles {
+            // It can be gone already. When somebody hides behind glass, the shot shatters it on its
+            // way, before it could damage it as cover.
             let there = self.battle.grid().obstacle(obstacle);
             if there.is_some_and(|there| there.data().toughness <= breaks)
                 && let Some(hp) = self.battlefield().damage(obstacle, amount)
@@ -35,7 +40,10 @@ impl Referee<'_> {
         damage
     }
 
-    /// Record what was damaged, and what follows when something is gone.
+    /// Record the damage. If something is gone, the teams look around, and then buildings that have
+    /// lost too many supports are about to collapse.
+    ///
+    /// - `by` is the unit that did it.
     pub(super) fn report(&mut self, damage: Vec<Damage>, by: u32) {
         let is_something_gone = damage.iter().any(|each| each.hp == 0);
         for each in damage {
@@ -51,9 +59,8 @@ impl Referee<'_> {
         }
     }
 
-    /// Break all glass that a shot or a grenade went through, whatever it could still take.
-    ///
-    /// All of it takes as much damage as the strongest pane needs.
+    /// Break glass walls, however strong they are. Each one takes what the strongest of them has
+    /// left, so all of them break, and every event has the same amount.
     pub(super) fn shatter(&mut self, panes: &[u32], by: u32) {
         let there = panes
             .iter()
@@ -63,19 +70,23 @@ impl Referee<'_> {
         self.report(damage, by);
     }
 
+    /// Find the buildings that have just lost too many supports, and tell everybody when they fall.
     fn warn_of_collapse(&mut self, by: u32) {
         let battlefield = self.battlefield();
         let Some(cause) = battlefield.team_of(by) else {
             return;
         };
-        // Everybody else has a turn to get out before the team that did it has its next.
+        // The building falls when the turn of this team ends. It is the last one to move before the
+        // team that did it moves again. When the soldiers did it, that is the end of the aliens'
+        // next turn.
         let team = battlefield.team_before(cause);
         for building in battlefield.weaken(PendingCollapse::new(team, by)) {
             self.record(Event::BuildingWeakened { building, team });
         }
     }
 
-    /// Bring down what was waiting for the end of this turn.
+    /// Bring down what is due at the end of this turn, in the order of the map's list. Whether
+    /// anybody won is asked only when all of them are down.
     pub(super) fn collapse_buildings(&mut self) {
         let is_due = |building: &Building| {
             let pending = building.pending_collapse();
@@ -95,8 +106,6 @@ impl Referee<'_> {
         }
     }
 
-    /// Bring down one building. People on its upper floors fall, and then those who had a floor or
-    /// a roof above them are hurt by it.
     fn collapse(&mut self, building: usize) {
         let Some(collapse) = self.battlefield().collapse(building) else {
             return;
@@ -112,13 +121,14 @@ impl Referee<'_> {
                 self.hurt(unit, damage, by);
             }
         }
+        // Somebody who fell from the floor below the roof is hit a second time here. Whoever died
+        // from the fall is left out, because `hurt` does nothing for the dead.
         for unit in collapse.buried {
             self.hurt(unit, rules.collapse_damage, by);
         }
     }
 
-    /// Take health from a unit, unless it is dead already. Once it dies, its enemies forget where it
-    /// was.
+    /// Take health from a living unit, and record that. For a dead one, nothing happens.
     pub(super) fn hurt(&mut self, unit: u32, amount: i32, by: u32) {
         let Some(hp) = self.battlefield().hurt(unit, amount) else {
             return;
@@ -126,14 +136,16 @@ impl Referee<'_> {
         self.record(Event::UnitDamaged { unit, amount, hp });
         if hp == 0 {
             self.record(Event::UnitKilled { unit, by });
+            // Only now, after both events. Until here the dead unit counts as spotted, and that is
+            // how the enemies who saw it learn that it was hurt and died.
             for enemy in self.enemies_of(unit) {
                 self.battlefield().knowledge_mut(enemy).forget(unit);
             }
         }
     }
 
-    /// End the battle if fewer than two teams have somebody left. Otherwise, see what the dead no
-    /// longer see.
+    /// End the battle if fewer than two teams are left, and otherwise look around. If nobody is
+    /// left at all, `left` is empty and nobody wins.
     pub(super) fn after_losses(&mut self) {
         let left = self.battle.teams_left();
         if left.len() < 2 {

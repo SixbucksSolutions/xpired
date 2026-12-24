@@ -1,12 +1,12 @@
-//! The recordings of the Python sim engine, one event in JSON on each line.
+//! Recordings of battles, as the sim engine in Python writes them: one event in JSON on each line.
 //!
 //! The first event holds the whole setup, and every order is recorded too, so a recording is enough
 //! to run the battle again. `src/xpired/events.py` has the same types. Some events have something
 //! in them that the ones here do not: the first one starts with the format, and each order comes with
 //! the reason that a bot had for it.
 //!
-//! What a team learned can be written in the same way, to compare it with the Python sim engine. It
-//! also starts with the format, and it is no recording that could be read again.
+//! What a team learned can be written in the same way, to compare it with the sim engine in Python.
+//! It also starts with the format, but nothing here can read it again.
 
 use std::borrow::Cow;
 
@@ -18,7 +18,10 @@ use crate::map_data::MapData;
 use crate::rules::Rules;
 use crate::seed::Seed;
 
-/// The version of the recordings that this sim engine reads and writes.
+/// The version of the recordings that this sim engine writes, and the only one that it reads.
+///
+/// `docs/adr/0006-old-saves-keep-working.md` says what we promise about old battles, from version 1.0
+/// of the game on.
 pub const FORMAT: u32 = 15;
 
 /// What it takes to run a recorded battle again.
@@ -26,27 +29,30 @@ pub const FORMAT: u32 = 15;
 pub struct Recording {
     pub setup: BattleSetup,
     pub orders: Vec<Order>,
-    /// Why each of the orders was given.
+    /// Why each of the orders was given, in the same order. Without a reason, the text is empty.
     pub reasons: Vec<String>,
 }
 
-/// What came of an order, and why it was given. The start of a battle has no reason.
+/// What came of an order, and why it was given. For the start of a battle, that text is empty.
 pub type Step = (Outcome, String);
 
-/// An event as the Python sim engine writes it.
+/// An event as the sim engine in Python writes it.
 #[derive(Clone, Debug)]
 pub struct RecordedEvent<'event> {
     pub event: Cow<'event, Event>,
-    /// Why somebody gave the order, if the event is one.
+    /// Why somebody gave the order. This is left out when the event is not an order.
     pub why: &'event str,
 }
 
-/// The two events that hold more than here.
+/// The two events that hold more in a recording than in [`Event`]: the format, and why an order was
+/// given. Everything else about them is the same.
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 enum Longer {
     BattleStarted {
-        /// Comes before the rest, so that nobody is told about a field that another format has.
+        /// This comes first in a recording, and fields are read in the order in which they stand
+        /// there. So a recording in another format is refused for that, and not for some field that
+        /// only the other format has.
         format: Format,
         seed: Seed,
         max_turns: u32,
@@ -61,7 +67,8 @@ enum Longer {
     },
 }
 
-/// The number of the format, which has to be the right one.
+/// Holds nothing, and can only be read from the right number. So whoever has read an event with a
+/// format in it knows that it is ours.
 struct Format;
 
 impl<'de> Deserialize<'de> for Format {
@@ -111,6 +118,8 @@ impl Serialize for RecordedEvent<'_> {
     where
         S: Serializer,
     {
+        // `flatten` puts the fields of the inner struct right beside the format, and not into an
+        // object of their own.
         #[derive(Serialize)]
         #[serde(tag = "type", rename = "battle_started")]
         struct Setup<'event> {
@@ -147,11 +156,12 @@ impl Serialize for RecordedEvent<'_> {
     }
 }
 
-/// Read the setup of a battle from its first event.
+/// Read the setup of a battle from its first event. Only
+/// [`Battle::new`](crate::battle::Battle::new) finds out whether a battle can start with it.
 ///
 /// # Errors
 ///
-/// Returns an error when it is another event, has another format or makes no sense.
+/// Returns an error when it is another event, has another format or does not have the right fields.
 pub fn read_setup<'de, D>(deserializer: D) -> Result<BattleSetup, D::Error>
 where
     D: Deserializer<'de>,
@@ -162,12 +172,15 @@ where
     }
 }
 
-/// Read one line of a recording: the event, and why it was given if it is an order.
+/// Read one line of a recording: the event, and why it was given if it is an order. Otherwise, that
+/// text is empty.
 ///
 /// # Errors
 ///
 /// Returns an error when the line is no event of this format.
 pub fn read_event(line: &str) -> serde_json::Result<(Event, String)> {
+    // This reads only the type of the event, and skips the rest. That says which of the two enums
+    // has to read the whole line.
     #[derive(Deserialize)]
     struct Kind<'line> {
         #[serde(rename = "type", borrow)]
@@ -181,7 +194,10 @@ pub fn read_event(line: &str) -> serde_json::Result<(Event, String)> {
     }
 }
 
-/// Read a recording. One with only a setup is a battle that has yet to start.
+/// Read a recording, and return its setup and its orders. One with only a setup has no orders.
+///
+/// Every line has to be an event, but what happened is not returned.
+/// [`Battle::replay`](crate::battle::Battle::replay) works it out again.
 ///
 /// # Errors
 ///
@@ -206,7 +222,8 @@ pub fn read(recording: &str) -> serde_json::Result<Recording> {
     })
 }
 
-/// Write an event as one line of a recording.
+/// Write an event as one line of a recording, with the end of the line. `why` is the reason for an
+/// order, and is left out for every other event.
 ///
 /// # Errors
 ///
@@ -218,7 +235,8 @@ pub fn write_event(event: &Event, why: &str) -> serde_json::Result<String> {
     Ok(line)
 }
 
-/// Write everything that happened from the start of a battle on.
+/// Write a recording. The first step has to be the start of the battle, and after it comes one for
+/// each order.
 ///
 /// # Errors
 ///

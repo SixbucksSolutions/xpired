@@ -1,10 +1,16 @@
-/** Says how high the ground is, and shows its steps and cliffs. */
+/**
+ * How high the ground is at any place, and the lines where its height changes.
+ *
+ * A slope is one even plane. It is `low` high on one side and `rise` higher on the opposite one,
+ * which is where `up` points. Its middle is half of the rise higher, and that is how high somebody
+ * on it stands.
+ */
 
 import type { MapData, Position, Rules } from "./events.ts";
 import { COLORS, TILE } from "./paint.ts";
 import { HEIGHT, RISE, UP, tileAt, tilesOn } from "./tiles.ts";
 
-/** Which way is up on a slope, in the order the engine counts directions. */
+/** The order counts: `up` in a tile is the index in this list. */
 const WAYS_UP = [
   { name: "north", dx: 0, dy: -1 },
   { name: "east", dx: 1, dy: 0 },
@@ -12,23 +18,23 @@ const WAYS_UP = [
   { name: "west", dx: -1, dy: 0 },
 ] as const;
 
-/** Where the ground changes height, on the west (axis 0) or north (axis 1) side of a tile. */
+/**
+ * An edge where the two tiles are not equally high. Axis 0 is the west side of `tile`, and axis 1
+ * its north side.
+ */
 export interface Step {
   readonly tile: Position;
   readonly axis: 0 | 1;
-  /** How much higher this tile is there than the one across the edge. */
+  /** How much higher this tile is than the one across the edge. Below 0, it is the lower one. */
   readonly rise: number;
 }
 
-/** How a tile that is not level rises. */
 export interface Slope {
   readonly up: (typeof WAYS_UP)[number];
-  /** The height of its low side. */
   readonly low: number;
   readonly rise: number;
 }
 
-/** Return how a tile rises, or undefined if it is level or there is none. */
 export function slopeAt(map: MapData, position: Position): Slope | undefined {
   const tile = tileAt(map, position);
   const up = WAYS_UP[tile?.[UP] ?? -1];
@@ -38,7 +44,15 @@ export function slopeAt(map: MapData, position: Position): Slope | undefined {
   return { low: tile[HEIGHT], rise: tile[RISE], up };
 }
 
-/** Return how high a tile is at a side or a corner, or in the middle when both numbers are 0. */
+/**
+ * Returns how high a tile is at one of its sides or corners, or null where there is no tile. `dx`
+ * and `dy` say which one: [1, 0] is the middle of the east side, [-1, -1] is the northwest corner,
+ * and [0, 0] is the middle of the tile.
+ *
+ * Take a slope that is 0 high in the west and 4 in the east. Toward the east, the bracket is 1 + 1,
+ * so the height is 0 + 2 * 2 = 4. In the middle it is 2, and toward the west 0. Toward the north it
+ * is 2 again, because that is across the slope.
+ */
 export function heightToward(map: MapData, tile: Position, dx: number, dy: number): number | null {
   const slope = slopeAt(map, tile);
   if (slope === undefined) {
@@ -48,12 +62,10 @@ export function heightToward(map: MapData, tile: Position, dx: number, dy: numbe
   return low + (rise / 2) * (1 + dx * up.dx + dy * up.dy);
 }
 
-/** Return how high somebody on a tile stands, or 0 where there is no tile. */
 export function heightOf(map: MapData, tile: Position): number {
   return heightToward(map, tile, 0, 0) ?? 0;
 }
 
-/** Say how high a tile is and which way it slopes, or return nothing for level ground at 0. */
 export function describeHeight(map: MapData, tile: Position): string {
   const height = heightOf(map, tile);
   const up = slopeAt(map, tile)?.up;
@@ -64,7 +76,11 @@ export function describeHeight(map: MapData, tile: Position): string {
   return `Height ${height < 0 ? "−" : ""}${Math.abs(height)}${slope}`;
 }
 
-/** List every edge on a level where the two tiles do not meet at the same height. */
+/**
+ * Each tile looks only west and north. Its east side is the west side of the next tile, which would
+ * find the same step again. Heights are compared in the middle of a side, and that goes for all of
+ * it.
+ */
 export function stepsOn(map: MapData, level: number): readonly Step[] {
   const steps: Step[] = [];
   for (const tile of tilesOn(map, level)) {
@@ -81,14 +97,13 @@ export function stepsOn(map: MapData, level: number): readonly Step[] {
   return steps;
 }
 
-/** Draw a line where the height changes, thick and with ticks on the low side for a cliff. */
 function drawStep(
   context: CanvasRenderingContext2D,
   { axis, rise, tile: [x, y] }: Step,
   rules: Rules,
 ): void {
   const [left, top] = [x * TILE, y * TILE];
-  // Nobody can climb it.
+  // Nobody can climb a cliff. It gets a thick line with five ticks that point to its low side.
   const cliff = Math.abs(rise) > rules.highest_step;
   context.lineWidth = cliff ? 3 : 1;
   context.beginPath();

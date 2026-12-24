@@ -23,7 +23,10 @@ interface Question {
   readonly answer: (blast: Blast | null) => void;
 }
 
-/** Make a preview whose questions wait until the test answers them. */
+/**
+ * Makes a preview that asks the test and not a server. `withResolvers` gives a promise together
+ * with the function that answers it. So a test decides when each answer comes, and in which order.
+ */
 function startPreview(): {
   readonly preview: BlastPreview;
   readonly questions: readonly Question[];
@@ -44,13 +47,20 @@ function startPreview(): {
   return { preview, questions, redraws: () => redrawn };
 }
 
-/** Let everything that waits for an answer run. */
+/**
+ * Lets all code run that has been waiting for an answer. It does not run at once when the answer is
+ * there, but only when nothing else runs.
+ */
 async function settle(): Promise<void> {
   const { promise, resolve } = Promise.withResolvers<undefined>();
   setImmediate(resolve, undefined);
   await promise;
 }
 
+/**
+ * In these tests, `setTimeout` uses a clock of the test's own. `tick(59)` moves it on by 59
+ * milliseconds, and nobody has to wait.
+ */
 void test("The engine is asked once, when the pointer rests on a tile", async (context) => {
   context.mock.timers.enable({ apis: ["setTimeout"] });
   const { preview, questions, redraws } = startPreview();
@@ -59,7 +69,7 @@ void test("The engine is asked once, when the pointer rests on a tile", async (c
   preview.aim(throwAt(2));
   context.mock.timers.tick(REST - 1);
   assert.equal(questions.length, 0);
-  // Moving within the tile does not start the wait again.
+  // The mouse moves within the same tile, and that does not start the wait again.
   preview.aim(throwAt(2));
   context.mock.timers.tick(1);
   assert.deepEqual(
@@ -101,10 +111,10 @@ void test("Putting the grenade away forgets the blast and any answer to come", a
   await settle();
   assert.equal(preview.blast, null);
   assert.equal(redraws(), 0);
-  // A grenade that is put away before the wait is over is never asked about.
   preview.aim(throwAt(1));
   preview.aim(null);
   context.mock.timers.tick(REST);
+  // The second grenade was put away before the wait was over, so nobody asked about it.
   assert.equal(questions.length, 1);
 });
 

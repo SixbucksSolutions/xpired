@@ -3,6 +3,9 @@
 A battle saves the whole set beside its map and its units, and keeps it until the end. A new
 version of the game can then change the rules for new battles only. What belongs to one weapon,
 grenade, unit, obstacle, link or kind of ground is saved there instead.
+
+docs/rules.md says what the rules do with these numbers, and docs/adr/0006-old-saves-keep-working.md
+what we promise about old battles.
 """
 
 from dataclasses import asdict, dataclass
@@ -23,8 +26,7 @@ class Rules:
 
     Turns:
 
-    - `actions_per_turn` is how many actions each unit gets. A move, a reload, a throw, and opening
-      or closing a door from beside it need one action each. A throw ends the unit's turn.
+    - `actions_per_turn` is how many actions each unit gets when the turn of its side starts.
 
     The chance to hit is the aim of the unit and its weapon, minus the target's cover, with these
     changes in this order:
@@ -46,21 +48,22 @@ class Rules:
       low cover. Anybody with less than `low_cover` is flanked.
     - `cliff_height` is how much higher the ground beside somebody has to be to give high cover.
       Ground that is not that high gives low cover if it is more than `easy_step` higher. The same
-      two heights limit the cover that an obstacle gives somebody in a ditch, by how far it sticks
-      out.
+      two heights limit the cover that an obstacle in a ditch gives somebody above it, by how far
+      it sticks out.
 
-    Movement, where the ground and links add costs of their own:
+    Movement, where the ground adds to every cost and a link has a cost of its own:
 
     - `step_cost` and `diagonal_cost` are what a step to the next tile costs.
     - `vault_cost` takes the place of `step_cost` when something is in the way that people can
       cross, or when the two tiles meet at heights more than `easy_step` apart.
+    - `easy_step` is the most that two surfaces can be apart where they meet and still count as
+      level.
     - `highest_step` is the most that they can be apart. Nobody gets across a higher step.
 
     Sight:
 
-    - `eye_height` is how far above the ground everybody's eyes are.
-    - `lean_height` is how far up something has to block sight for people to lean around it. They
-      only lean to tiles that are an `easy_step` away.
+    - `eye_height` is how far above the middle of their tile everybody's eyes are.
+    - `lean_height` is how far up something has to block sight for people to lean around it.
     - `glass_height` is how far up a wall that is all glass reaches.
 
     Grenades, explosions and buildings that collapse:
@@ -69,7 +72,8 @@ class Rules:
       tiles where it starts and lands.
     - `blast_height` limits an explosion. It reaches only tiles that are less than this much higher
       or lower than the one it is on, whatever level they are on.
-    - `fall_damage` is what somebody loses for each `fall_height` of a fall, rounded down.
+    - `fall_damage` is what somebody loses in a fall from `fall_height`. Other falls cost more or
+      less in proportion, and that damage is rounded down.
     - `collapse_damage` is what somebody loses when a floor or a roof comes down on them.
     - `rubble_height`, `rubble_hp` and `rubble_toughness` describe the rubble that is left. They
       mean the same as `height`, `hp` and `toughness` of any other obstacle.
@@ -113,7 +117,6 @@ class Rules:
     rubble_toughness: int
 
 
-# What a new battle starts with.
 RULES = Rules(
     version=3,
     actions_per_turn=2,
@@ -136,16 +139,16 @@ RULES = Rules(
     eye_height=6,
     lean_height=HIGH,
     glass_height=HIGH,
-    # A hand grenade really flies about this high. It gets over a house with one floor that is 6
-    # tiles deep, or 4 with a low wall around its roof, and over one with two floors that is 2 deep.
+    # A hand grenade really flies about this high. It gets over a house with one floor that is up to
+    # 6 tiles deep, or 4 with a low wall around its roof. With two floors, it is up to 2 deep.
     throw_height=3 * STOREY,
     blast_height=STOREY,
     fall_damage=2,
     fall_height=STOREY,
     collapse_damage=3,
     rubble_height=LOW,
-    # As tough as a plain wall.
     rubble_hp=6,
+    # As tough as a plain wall.
     rubble_toughness=EXPLOSIONS,
 )
 
@@ -163,14 +166,15 @@ _MAY_BE_ZERO = {
     "rubble_toughness",
 }
 
-# The limits for numbers are far beyond any battle we want, and all engines share them.
+# The limits are far beyond any battle we want, and both sim engines share them. This one is the
+# largest number that fits into 32 bits without a sign.
 LARGEST_NUMBER = (1 << 32) - 1
 HIGHEST_COST = 1_000
 HIGHEST_CHANCE = 1_000
 HIGHEST_HP = 1_000_000
 GREATEST_HEIGHT = 10_000
 
-# Everything else is a height.
+# The most that each number may be. Those that are not in here are heights.
 _MOST = {
     "version": LARGEST_NUMBER,
     "actions_per_turn": HIGHEST_COST,
@@ -194,7 +198,6 @@ _MOST = {
 
 
 def check_rules(rules: Rules) -> None:
-    """Raise a ValueError if a set of rules makes no sense."""
     values: dict[str, int] = asdict(rules)
     for name, value in values.items():
         if value < (0 if name in _MAY_BE_ZERO else 1):

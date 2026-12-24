@@ -270,7 +270,7 @@ BEAVER_POND = draw(
 )
 
 THEME = Theme(
-    # A place that is there twice is twice as likely, so that most maps have masts.
+    # The field of masts is there twice, so that most maps have masts.
     main=(
         MAST_FIELD,
         MAST_FIELD,

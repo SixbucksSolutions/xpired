@@ -1,3 +1,8 @@
+/**
+ * Draws what the selected soldier could do: where they can go, and what a click on the tile under
+ * the mouse would do.
+ */
+
 import { describeElsewhere, describeFriends, friendsHurt } from "./blast.ts";
 import { pathTo, sameTile, shotAt, throwAt } from "./command.ts";
 import type { Blast, Position, Rules, UnitChoices } from "./events.ts";
@@ -5,16 +10,17 @@ import { COLORS, FULL_CIRCLE, TILE, center, drawLabel, drawWarning, fillTile } f
 import type { BattleState } from "./state.ts";
 import { known } from "./state.ts";
 
-/** What the person is about to do. */
 export interface Plan {
   readonly choices: UnitChoices;
   readonly throwing: boolean;
   readonly hover: Position | null;
-  /** What the grenade that is being aimed would do, once the engine has said so. */
+  /** What the grenade would do, or null as long as the server has not answered. */
   readonly blast: Blast | null;
 }
 
-/** Return how wide the mark for some cover is, in tiles. */
+/**
+ * How long the line for some cover is, in tiles. Poor cover, such as a wire fence, gets only a dot.
+ */
 function markWidth(rules: Rules, cover: number): number {
   if (cover === 0) {
     return 0;
@@ -25,7 +31,7 @@ function markWidth(rules: Rules, cover: number): number {
   return cover >= rules.high_cover ? 0.75 : 0.3;
 }
 
-/** Which way each side of a tile lies, in the order the engine lists cover. */
+/** North, east, south and west. The `cover` of a step has its four numbers in the same order. */
 const SIDES = [
   [0, -1],
   [1, 0],
@@ -33,7 +39,6 @@ const SIDES = [
   [-1, 0],
 ] as const;
 
-/** Tint the tiles a unit can move or throw to. Units are drawn on top of this. */
 export function drawReach(context: CanvasRenderingContext2D, plan: Plan, level: number): void {
   const { choices, throwing } = plan;
   const tiles = throwing ? choices.throws : choices.steps.map(({ to }) => to);
@@ -52,8 +57,9 @@ function outlineTile(context: CanvasRenderingContext2D, [x, y]: Position, width 
 }
 
 /**
- * Return the rows of two tiles whose labels leave some marked tiles free. The labels are above
- * those, or below them at the top of the map. A label is written a row above its tile.
+ * Finds the rows for two labels that cover none of the marked tiles. They go above them, or below
+ * them when there is no room at the top of the map. `paint.ts` writes a label one row above the row
+ * that it gets, so [5, 4] puts them into the rows 4 and 3.
  */
 function rowsBeside(marked: readonly Position[]): readonly [first: number, second: number] {
   const rows = marked.map((tile) => tile[1]);
@@ -62,7 +68,6 @@ function rowsBeside(marked: readonly Position[]): readonly [first: number, secon
   return top >= 2 ? [top, top - 1] : [bottom + 2, bottom + 3];
 }
 
-/** Mark everywhere a grenade would hurt people, and whoever is known to stand there. */
 function drawBlast(
   context: CanvasRenderingContext2D,
   state: BattleState,
@@ -101,7 +106,6 @@ function drawBlast(
   }
 }
 
-/** Mark each side of a tile that has cover. The better the cover, the longer the mark. */
 function drawCover(
   context: CanvasRenderingContext2D,
   tile: Position,
@@ -143,7 +147,6 @@ function drawPath(
   context.setLineDash([]);
 }
 
-/** Show the odds of every shot, and what a click on the tile under the pointer would do. */
 export function drawAim(
   context: CanvasRenderingContext2D,
   state: BattleState,
@@ -171,7 +174,7 @@ export function drawAim(
     if (shot === aimed) {
       drawPath(context, position, [target]);
     }
-    // Of two enemies one above the other, only one can be clicked on.
+    // Of two enemies above each other, only the one that a click would hit gets its number.
     if (shotAt(choices, state, [target[0], target[1], level]) === shot) {
       drawLabel(context, `${shot.chance}%`, target, shot === aimed ? COLORS.danger : COLORS.text);
     }

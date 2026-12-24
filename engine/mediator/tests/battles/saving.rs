@@ -1,5 +1,3 @@
-//! What is saved comes back as it was.
-
 use xpired_engine::battle::Battle;
 use xpired_engine::bots;
 use xpired_engine::events::{Event, Order};
@@ -98,7 +96,8 @@ fn going_back_plays_on_from_an_earlier_order_of_the_same_battle() -> Tested {
     let save = read_save(&folder, id);
     let orders = mediator.check(id)?.orders;
 
-    // After the end of a turn, the bot plays on at once. That is not saved before the person does.
+    // Order 4 ended the turn, so the bot plays on as soon as this is loaded. That is not saved
+    // before the person gives an order.
     assert!(orders > 4);
     mediator.load(id, person_against_bot(), Some(4))?;
     assert_eq!(read_save(&folder, id), save);
@@ -109,7 +108,7 @@ fn going_back_plays_on_from_an_earlier_order_of_the_same_battle() -> Tested {
     assert_eq!(read_save(&folder, id), save);
     let too_many = mediator.load(id, person_against_bot(), Some(orders + 1));
     assert_eq!(kind_of(too_many), Some(ProblemKind::Missing));
-    // The battle that was open still is.
+    // The battle that was open still is, although the last load failed.
     let path = vec![at(1, 5)];
     mediator.order(id, SOLDIERS, Order::Move { unit: 3, path })?;
     assert_eq!(mediator.check(id)?.orders, 3);
@@ -126,7 +125,6 @@ fn bots_finish_a_battle_that_goes_back() -> Tested {
     let last = mediator.check(id)?.orders;
     for orders in [0, last / 4, last / 2] {
         assert!(mediator.load(id, only_bots(), Some(orders))?.is_over);
-        // They decide the same again.
         assert_eq!(without_time(&read_save(&folder, id)), without_time(&save));
         assert_eq!(mediator.check(id)?.log, Belonging::Yes);
     }

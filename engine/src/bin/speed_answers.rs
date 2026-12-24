@@ -1,9 +1,10 @@
-//! Measures the engine on one battle after another, next to another engine.
+//! Measures the sim engine in Rust on one battle after another, to compare it with the one in
+//! Python.
 //!
 //! It reads one question in JSON from each line and writes one line with the answer.
-//! `tests/compare_speed.py` asks them, and `tests/speed_answers.py` does the same for the Python
-//! engine. The clock runs only while the engine works, and not while a question or an answer is on
-//! its way.
+//! `tests/compare_speed.py` asks them, and `tests/speed_answers.py` does the same for the sim
+//! engine in Python. The clock runs only while the sim engine works, and not while a question or an
+//! answer is on its way.
 
 use std::collections::BTreeMap;
 use std::error::Error;
@@ -20,33 +21,36 @@ use xpired_engine::recordings::{Recording, Step, read, write, write_event};
 use xpired_engine::scenario::new_battle;
 use xpired_engine::seed::Seed;
 
-/// A recording has one event on each line. One with only a setup is a battle that has yet to start.
+/// What to measure. A recording is a text with one event on each line. One with only a setup is a
+/// battle that has yet to start.
 #[derive(Deserialize)]
 #[serde(tag = "ask", rename_all = "snake_case", deny_unknown_fields)]
 enum Question {
-    /// Set up the battle for a seed.
-    Map { seed: Seed },
+    Map {
+        seed: Seed,
+    },
     /// Start a battle and let bots play it to its end.
-    Play { recording: String },
-    /// Read a recording and run it again.
-    Replay { recording: String },
+    Play {
+        recording: String,
+    },
+    Replay {
+        recording: String,
+    },
     /// Give the recorded orders again, and list after each one what can be done next.
-    Orders { recording: String },
+    Orders {
+        recording: String,
+    },
     /// Read a saved battle, run it again and list what can be done next.
-    Load { recording: String },
+    Load {
+        recording: String,
+    },
 }
 
 #[derive(Serialize)]
 #[serde(untagged)]
 enum Answer {
-    /// How long everything took, and the recording that came out.
-    Measured {
-        times: Times,
-        recording: String,
-    },
-    Failed {
-        error: String,
-    },
+    Measured { times: Times, recording: String },
+    Failed { error: String },
 }
 
 /// How many nanoseconds each kind of work took, every time it was done.
@@ -107,6 +111,8 @@ fn answer(line: &str) -> Result<Answer, Box<dyn Error>> {
             let mut outcomes = vec![start];
             for order in recorded.orders {
                 let (outcome, _) = clock.time("orders", || {
+                    // Nobody reads the choices here. A game needs them after every order, so the
+                    // player waits for them too.
                     let outcome = battle.submit(order)?;
                     Ok::<_, IllegalOrderError>((outcome, battle.choices()))
                 })?;

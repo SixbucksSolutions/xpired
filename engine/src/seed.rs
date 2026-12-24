@@ -1,4 +1,7 @@
-//! The number that decides everything about a battle that nobody orders.
+//! The number that decides everything about a battle that nobody orders: the map and the dice.
+//!
+//! Whoever knows it knows every roll to come, so nobody is told before the battle is over.
+//! `docs/adr/0008-secret-seeds-and-chacha20.md` says how a seed can get out, and why it is so long.
 
 #![expect(
     clippy::little_endian_bytes,
@@ -13,9 +16,10 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::errors::BadSeedError;
 
-/// A whole number from 0 to 2^256 - 1, with its lowest byte first.
+/// A whole number from 0 to 2^256 - 1.
 ///
-/// As text it has nothing but the digits 0 to 9, and there is exactly one way to write each.
+/// As text, and in JSON, it has nothing but the digits 0 to 9, without a 0 in front. JSON has it in
+/// quotes, because many programs round a number that long. As 32 bytes, the lowest one comes first.
 ///
 /// `Debug` does not show it, because the text of a crash can reach a player.
 #[derive(Clone, Copy, Eq, PartialEq)]
@@ -61,11 +65,18 @@ impl FromStr for Seed {
             if !digit.is_ascii_digit() {
                 return Err(BadSeedError);
             }
-            // Multiply by ten and add the digit, one byte after the other.
+            // No number in Rust has 256 bits, so this multiplies by ten and adds the digit as
+            // people do on paper, from the lowest place up. Only that each place is a byte, and
+            // counts to 256 and not to 10. What does not fit into a byte is carried to the next
+            // one.
+            //
+            // For "300", the lowest byte is 30 before the last digit. 30 * 10 + 0 is 300, which is
+            // 44 and one times 256. `to_le_bytes` splits it like that: 44 stays, and 1 is carried.
             let mut carry = digit - b'0';
             for byte in &mut bytes {
                 [*byte, carry] = (u16::from(*byte) * 10 + u16::from(carry)).to_le_bytes();
             }
+            // Something is left after the highest byte, so the number is 2^256 or more.
             if carry > 0 {
                 return Err(BadSeedError);
             }
@@ -79,7 +90,10 @@ impl fmt::Display for Seed {
         let mut rest = self.0;
         let mut digits = Vec::new();
         while digits.is_empty() || rest != [0; 32] {
-            // Divide by ten, one byte after the other. What is left over is the next digit.
+            // This divides by ten as people do on paper, from the highest byte down. What is left
+            // over at each byte goes on to the next one, where it counts 256 times as much. What is
+            // left at the end is the last digit, so the digits come out in the wrong order, and are
+            // turned around below.
             let mut left = 0;
             for byte in rest.iter_mut().rev() {
                 let part = u16::from_le_bytes([*byte, left]);

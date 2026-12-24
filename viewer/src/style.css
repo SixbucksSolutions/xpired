@@ -47,6 +47,7 @@ h2 {
   font-size: 1rem;
 }
 
+/* Our own `display` below would show an element again that has the attribute `hidden`. */
 [hidden] {
   display: none !important;
 }
@@ -129,6 +130,10 @@ button[aria-pressed="true"] {
   background: var(--amber);
 }
 
+/*
+ * The button that a browser draws here is invisible, and the label around it looks like one of our
+ * buttons. With `display: none`, the keyboard could not get to it.
+ */
 .file input {
   position: absolute;
   width: 1px;
@@ -209,6 +214,9 @@ canvas {
   accent-color: var(--amber);
 }
 
+/*
+ * The colors in the legend are those of `paint.ts` and `looks.ts`, which draw the map. Change both.
+ */
 .legend {
   margin-top: 0.6rem;
   font-size: 0.875rem;
@@ -352,6 +360,7 @@ canvas {
   text-align: center;
 }
 
+/* As high as the window, so that the log scrolls inside it and the map stays where it is. */
 aside {
   display: flex;
   flex-direction: column;
@@ -416,6 +425,7 @@ aside {
   text-decoration: line-through;
 }
 
+/* All digits get the same width, so the numbers of a squad stand in straight columns. */
 .health {
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -459,6 +469,7 @@ aside {
   color: var(--danger);
 }
 
+/* In a narrow window, the map and the lists stand below each other. */
 @media (width < 60rem) {
   main {
     grid-template-columns: minmax(0, 1fr);

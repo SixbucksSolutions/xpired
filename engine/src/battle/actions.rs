@@ -1,4 +1,6 @@
 //! What units do: they move, use doors, fire and throw grenades.
+//!
+//! In which order things happen is a rule: `docs/rules.md#the-order-of-events`.
 
 use crate::events::{Event, Order, ShotResult};
 use crate::explosions::{blast_tiles, glass_in_the_way, obstacles_in_blast};
@@ -10,7 +12,6 @@ use super::battlefield::unit::Unit;
 use super::referee::Referee;
 
 impl Referee<'_> {
-    /// Do what a legal order says.
     pub(super) fn carry_out(&mut self, order: Order) {
         match order {
             Order::Move { unit, path } => {
@@ -44,9 +45,11 @@ impl Referee<'_> {
         }
     }
 
-    /// Take one step after the other, until something is in the way or the unit is dead.
+    /// Take the steps of a move, one after the other. Enemies on overwatch can fire after each of
+    /// them, and also when a door on the way opens, before the step through it.
     ///
-    /// Enemies on overwatch look twice at a step through a door: when it opens, and after the step.
+    /// The order was allowed by what the team knew. Whatever it did not know comes out here, and
+    /// ends the move.
     fn walk(&mut self, unit: u32, path: &[Position]) {
         for &step in path {
             let Some(from) = self.battle.unit(unit).map(Unit::position) else {
@@ -59,14 +62,17 @@ impl Referee<'_> {
             if !doors.is_empty() && !self.survives_overwatch(unit) {
                 return;
             }
-            // Somebody unseen can be in the way.
+            // `move_unit` refuses when somebody is on the tile. The order was checked against
+            // everybody the team saw then, so this is somebody it did not see.
             if !self.battlefield().move_unit(unit, step) {
                 return;
             }
+            // `spotted` is still from before this step, because nobody has looked around yet. So an
+            // enemy who watched the unit start the step learns where it went, even when that is out
+            // of sight.
             for enemy in self.enemies_of(unit) {
                 let known = self.battlefield().knowledge_mut(enemy);
                 if known.spotted().contains(&unit) {
-                    // Whoever watches this step knows where it leads, even if that is out of sight.
                     known.locate(unit, step);
                 }
             }
@@ -78,7 +84,8 @@ impl Referee<'_> {
         }
     }
 
-    /// Let every enemy on overwatch that sees a moving unit fire, and say whether it lives.
+    /// Let every enemy on overwatch who has a shot at a unit fire, in the order of their IDs. The
+    /// answer is whether the unit is still alive.
     fn survives_overwatch(&mut self, unit: u32) -> bool {
         let team = self.battle.team_of(unit);
         let enemies = team.map(|team| self.battle.state.battlefield.enemy_units(team));
@@ -88,6 +95,8 @@ impl Referee<'_> {
             .filter(|enemy| enemy.is_on_overwatch())
             .map(Unit::id)
             .collect();
+        // Who has a shot is asked again for each of them, because the shot before can have broken
+        // something. Whoever has none stays on overwatch.
         for watcher in watchers {
             if self.battle.can_target(watcher, unit) {
                 let battlefield = self.battlefield();
@@ -101,7 +110,10 @@ impl Referee<'_> {
         true
     }
 
-    /// Open or close a door, and say whether it could move.
+    /// Try to open or close a door, and say whether it moved.
+    ///
+    /// This asks who is really in the way. `Battle::check` could not, because its refusal would
+    /// tell the team about somebody it does not see.
     fn use_door(&mut self, unit: u32, door: u32) -> bool {
         let others: Vec<(u32, Position)> = self
             .battle
@@ -127,7 +139,7 @@ impl Referee<'_> {
         let space = obstacle.and_then(|there| there.data().swings_into);
         for (other, position) in others {
             if Some(position) == space {
-                // Each of the two now knows that somebody is on the other side of the door.
+                // The two met at the door, so each team learns where the other one's unit is.
                 self.reveal(unit);
                 self.reveal(other);
             }
@@ -135,9 +147,12 @@ impl Referee<'_> {
         false
     }
 
-    /// Fire at an enemy. The dice roll for a hit, then for a critical one, then for the damage.
+    /// Fire at an enemy.
     ///
-    /// A shot on overwatch is never critical and does not roll for that.
+    /// Both sim engines have to roll the dice in the same order: for the hit, then for a critical
+    /// hit, then for the damage. Only a hit rolls again, and a shot on overwatch never rolls for a
+    /// critical one. The roll for the damage comes after the glass and the cover have been dealt
+    /// with.
     fn fire(&mut self, unit: u32, target: u32, is_reaction: bool) {
         let battlefield = self.battlefield();
         battlefield.change(unit, Unit::use_one_shot);
@@ -158,6 +173,8 @@ impl Referee<'_> {
         let (damage_low, damage_high) = (weapon.damage_low, weapon.damage_high);
 
         let roll = self.battle.state.random.roll(1, 100);
+        // One roll decides between three things. With a chance of 60 and 20 for the cover, 1 to 60
+        // hits, 61 to 80 hits the cover, and 81 to 100 hits nothing.
         let result = if roll <= odds.chance {
             if !is_reaction && self.battle.state.random.roll(1, 100) <= critical {
                 ShotResult::Critical
@@ -213,7 +230,8 @@ impl Referee<'_> {
             unit.use_one_grenade();
         });
         self.shatter(&glass, unit);
-        // Break things first, because only what is still there after that protects anybody.
+        // Things break before anybody is hurt, because only what still stands then protects people.
+        // The events are told in another order: the explosion first, and then what it broke.
         let obstacles = obstacles_in_blast(self.battle.grid(), at, &grenade);
         let damage = self.damage(&obstacles, grenade.wall_damage, EXPLOSIONS);
         let tiles = blast_tiles(self.battle.grid(), at, grenade.blast);

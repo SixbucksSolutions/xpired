@@ -6,10 +6,11 @@ The sim engine in Rust says what happens in them. The one in Python has to say t
 writes nothing (ADR0003).
 
 They are what notices a rule that changes without a new FORMAT, which would break the battles that
-people have saved. So this refuses to change a file whose FORMAT is still the same. There are two:
+people have saved. So this refuses to change a file whose FORMAT is still the same.
 
-- engine/tests/recordings and viewer/tests/battle.jsonl have the FORMAT of the recordings.
-- engine/mediator/tests/saves has the same battles again, as the SimMediator saves them.
+There are two of these numbers. The files in engine/tests/recordings and viewer/tests/battle.jsonl
+have the one of the recordings. Those in engine/mediator/tests/saves have the one of the
+SimMediator, and are the battles in engine/tests/recordings again, as she saves them.
 
 `--add FILE` adds a recording to both folders. Each battle should be small and show something
 that no other one does.
@@ -49,15 +50,13 @@ class Played(NamedTuple):
 
 
 class Written(NamedTuple):
-    """A file, the FORMAT that it has and gets, and its new text."""
-
     path: Path
     format: int
     text: str
 
 
 def save_format() -> int:
-    """Return the FORMAT of the SimMediator."""
+    """Return the FORMAT that the SimMediator writes, which is not the one of the recordings."""
     source = ENGINE / "mediator" / "src" / "save_file.rs"
     line = r"pub const FORMAT: u32 = (\d+);"
     found = re.search(line, source.read_text(encoding="utf-8"))
@@ -71,12 +70,15 @@ def checksum(lines: bytes) -> dict[str, str]:
 
 
 def replay_checksum(battle: Battle) -> dict[str, str]:
-    """Return the checksum of everything that happened in a battle of the Python sim engine."""
+    """Return the checksum of all events of a battle, worked out by the sim engine in Python."""
     return checksum("".join(map(_line_of, battle.events)).encode())
 
 
 def _line_of(event: object) -> str:
-    """Leave out the two fields that only the recordings of Python have."""
+    """Write an event as the SimMediator does for her checksum.
+
+    Recordings have two more fields: the format, and why an order was given.
+    """
     fields: dict[str, Any] = codec.encode(event)
     if isinstance(event, BattleStarted):
         del fields["format"]
@@ -91,7 +93,10 @@ def id_for(name: str) -> str:
 
 
 def save_of(battle: Battle, battle_id: str) -> bytes:
-    """Write a save without any help from Rust."""
+    """Write a save without any help from Rust.
+
+    So the SimMediator is checked by a second program that writes the same bytes.
+    """
     start = codec.encode(battle.setup)
     del start["type"], start["format"]
     label = {
@@ -117,6 +122,7 @@ def play_again(path: Path, rust: RustEngine) -> Played:
     """Run a recording of any FORMAT again. Only its setup and its orders matter, and no event."""
     lines = [json.loads(line) for line in codec.lines_of(path.read_text(encoding="utf-8"))]
     try:
+        # The file can still have the old FORMAT, which both sim engines would refuse.
         setup = codec.decode(BattleStarted, lines[0] | {"format": FORMAT})
         given = [
             (number, codec.decode(Order, line["order"]), line["why"])
@@ -145,7 +151,6 @@ def play_again(path: Path, rust: RustEngine) -> Played:
 
 
 def _events_of(path: Path, answer: str, where: str = "") -> list[dict[str, Any]]:
-    """Return the events in an answer of the Rust engine, or say why it refused."""
     found: dict[str, Any] = json.loads(answer)
     if "events" not in found:
         raise CannotWriteError(
@@ -156,7 +161,6 @@ def _events_of(path: Path, answer: str, where: str = "") -> list[dict[str, Any]]
 
 
 def format_of(path: Path) -> int | None:
-    """Return the FORMAT that a file has now, or None if there is no such file."""
     if not path.exists():
         return None
     first: dict[str, Any] = json.loads(path.read_text(encoding="utf-8").split("\n", 1)[0])

@@ -44,6 +44,8 @@ from xpired.map_data import (
 from xpired.places.place import GAP, LONGEST, SAME, STAIR, Place, draw
 from xpired.themes import THEMES
 
+# Every place in every file. `pkgutil` lists the files in the folder, so that nobody can forget to
+# add a new one here.
 FOUND = [
     (module.name, place)
     for module in pkgutil.iter_modules(xpired.places.__path__)
@@ -55,6 +57,8 @@ FOUND = [
 def test_no_two_places_are_the_same() -> None:
     names = [(file, place.name) for file, place in FOUND]
     assert sorted(names) == sorted(set(names))
+    # All ways to turn or mirror each drawing. If two places had one in common, they would be the
+    # same place, and all of them together would have fewer.
     ways = [{tuple(turn(place.rows, way)) for way in range(WAYS)} for _, place in FOUND]
     assert sum(map(len, ways)) == len({drawing for facing in ways for drawing in facing})
 
@@ -151,7 +155,12 @@ def test_a_place_is_drawn_without_mistakes(place: Place) -> None:
 
 
 def misplaced_letters(place: Place) -> Iterator[str]:
-    """List every letter that means nothing where it is, as when a row is shifted."""
+    """List every letter that means nothing where it is, as when a row is shifted.
+
+    In a drawing, tiles are at odd columns of odd rows. An edge between two tiles has one odd number
+    and one even one, and a corner has two even ones. All checks in this file use that.
+    `xpired/drawing.py` explains more.
+    """
     height, width = len(place.rows), len(place.rows[0])
     if height % 2 == 0 or width % 2 == 0:
         yield f"{width} columns and {height} rows are not whole tiles with their edges"
@@ -163,6 +172,7 @@ def misplaced_letters(place: Place) -> Iterator[str]:
             for x, letter in enumerate(row):
                 where = f"{letter} in column {x} of row {y} on level {level}"
                 if letter == JOINT and x % 2 != y % 2:
+                    # The two tiles that a joint is between. They have to be the same thing.
                     sides = {
                         _letter(rows, x - y % 2, y - x % 2),
                         _letter(rows, x + y % 2, y + x % 2),
@@ -174,7 +184,6 @@ def misplaced_letters(place: Place) -> Iterator[str]:
 
 
 def _letters_at(rows: Sequence[str], x: int, y: int, level: int) -> Collection[str]:
-    """Return the letters that mean something on a tile, on an edge or on a corner."""
     if x % 2 and y % 2:
         return {*BLOCKS, GRASS, LADDER, STAIR, GAP if level else WATER}
     if x % 2 or y % 2:
@@ -190,6 +199,9 @@ def bad_doors(place: Place) -> Iterator[str]:
     for level, (rows, roof) in enumerate(zip(pages_of(place), roofs_of(place), strict=True)):
         for x, y in _edges_with(rows, DOORS):
             where = f"The door in column {x} of row {y} on level {level}"
+            # In which direction the wall of the door runs: 1, 0 is from west to east. So the
+            # corners at its two ends are one step along that, and the tiles on its two sides are
+            # one step across.
             along_x, along_y = x % 2, y % 2
             for end in (-1, 1):
                 corner_x, corner_y = x + end * along_x, y + end * along_y
@@ -280,7 +292,7 @@ def _edges_with(rows: Sequence[str], letters: Collection[str]) -> Iterator[tuple
 
 
 def _beside(x: int, y: int) -> tuple[tuple[int, int], tuple[int, int]]:
-    """Return the tiles on both sides of an edge in a drawing."""
+    """Return the tiles on both sides of an edge, counted in tiles and not in letters."""
     return (x // 2, y // 2), (x // 2 - y % 2, y // 2 - x % 2)
 
 

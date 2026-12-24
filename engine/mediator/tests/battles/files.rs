@@ -1,5 +1,3 @@
-//! The folder of the battles, its list of saves, the logs, and a disk that does not do as it should.
-
 use std::error::Error;
 use std::fs;
 use std::process::{Command, Stdio};
@@ -30,7 +28,7 @@ fn one_bad_save_does_not_hide_the_others() -> Tested {
     let folder = Folder::new();
     let mut mediator = mediator(&folder);
     assert_eq!(mediator.saves()?, []);
-    // A folder that cannot be read is not the same as one without saves.
+    // A folder that cannot be read is not the same as one without saves. Here, a file has its name.
     fs::write(folder.path(), "")?;
     assert_eq!(kind_of(mediator.saves()), Some(ProblemKind::Disk));
     fs::remove_file(folder.path())?;
@@ -95,7 +93,7 @@ fn the_newest_save_is_the_first() -> Tested {
             .battle_id;
         let saved_at = u128::try_from(mediator.check(id)?.label.saved_at)?;
         assert!((before..=now()).contains(&saved_at));
-        // The list does not check the file, so it can be changed for this.
+        // The list does not check the file, so the time in it can be changed for this.
         let text = read_save(&folder, id);
         let (before, after) = text.split_once("\"saved_at\":").ok_or("No time")?;
         let (_, after) = after.split_once('}').ok_or("No end")?;
@@ -179,6 +177,7 @@ fn a_log_names_no_folder() -> Tested {
     let id = mediator
         .start_from(doomed_hut(), person_against_bot())?
         .battle_id;
+    // She writes a save to `save.tmp` first, so a folder with that name makes it fail.
     fs::create_dir_all(folder.file(id, "save.tmp"))?;
     let update = mediator.order(id, SOLDIERS, WATCH)?;
     fs::remove_file(folder.file(id, "save.jsonl"))?;
@@ -243,9 +242,11 @@ fn a_log_goes_on_after_half_a_line() -> Tested {
     Ok(())
 }
 
-/// The program is stopped by force in the middle of a battle, and has no time to clean up.
 #[test]
 fn the_log_is_complete_when_the_program_dies() -> Tested {
+    // Start a program in which bots play a battle, and kill it in the middle. Nothing in it gets to
+    // run after that, so this shows what is on the disk at any moment. If the battle was over
+    // before, try again.
     for _ in 0..20 {
         let folder = Folder::new();
         let mut program = Command::new(env!("CARGO_BIN_EXE_battles"))
@@ -266,6 +267,8 @@ fn the_log_is_complete_when_the_program_dies() -> Tested {
         program.wait()?;
         let Some(id) = found else { continue };
         let log = log_of(&folder, id)?;
+        // Every order is in the log before it is carried out, and its events after that. So at most
+        // the last order is without its events.
         let orders = log
             .iter()
             .filter(|entry| matches!(entry, Entry::Order { .. }));
@@ -275,7 +278,7 @@ fn the_log_is_complete_when_the_program_dies() -> Tested {
         let (orders, done) = (orders.count(), done.count());
         assert!(orders == done || orders == done + 1, "{orders} and {done}");
 
-        // The save is from the start, because no person has decided anything yet.
+        // Until the bots have played to the end, the only save is the one from the start.
         let mut mediator = mediator(&folder);
         if mediator.check(id)?.orders == 0 {
             assert!(orders > 1);

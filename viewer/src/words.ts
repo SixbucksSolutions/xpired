@@ -13,18 +13,18 @@ import type { BattleState } from "./state.ts";
 import { known, otherSide } from "./state.ts";
 
 export interface LogLine {
-  /** How many events have happened once this line is true. */
+  /** The line is shown once this many events have happened. */
   readonly count: number;
   readonly text: string;
-  /** What a side reads instead when it cannot see who did this. */
+  /** What one side reads in place of `text`, because it did not see who did this. */
   readonly unseen: { readonly side: Side; readonly text: string } | null;
   readonly detail: string;
   readonly tone: "turn" | "order" | "good" | "bad" | "plain";
-  /** The sides that know this happened. */
+  /** Which sides may read this line at all. */
   readonly knownTo: readonly Side[];
 }
 
-/** A log line before it has a place in the battle. */
+/** A `LogLine` without its `count`, which `writeLog` adds. `unseen` may be left out. */
 export type Line = Omit<LogLine, "count" | "unseen"> & Partial<Pick<LogLine, "unseen">>;
 
 const BOTH: readonly Side[] = ["soldiers", "aliens"];
@@ -38,7 +38,7 @@ const SHOT_RESULTS = {
 
 export const SIDE_NAMES = { aliens: "Aliens", soldiers: "Soldiers" } as const;
 
-/** What it takes to break an obstacle, in the order of the engine's numbers for it. */
+/** The `toughness` of an obstacle is the index in this list. */
 const TOUGHNESS = ["anything can break it", "only explosions can break it", "nothing can break it"];
 
 export function describeCover(rules: Rules, cover: number): string {
@@ -55,12 +55,10 @@ export function describeToughness(toughness: number): string {
   return TOUGHNESS[toughness] ?? "";
 }
 
-/** Say when a building that is about to collapse comes down. */
 export function describeCollapse(side: Side): string {
   return `when the ${side} end their turn`;
 }
 
-/** Name the building a tile belongs to and warn if it is about to collapse, or return nothing. */
 export function buildingAt(state: BattleState, tile: Position): string {
   const number = state.map.structures.findIndex(({ tiles }) =>
     tiles.some((own) => sameTile(own, tile)),
@@ -74,7 +72,9 @@ function buildingName(state: BattleState, number: number): string {
   return state.map.structures[number]?.name ?? "Building";
 }
 
-/** Return a unit's name. A side's view uses an ID it was never told about for unseen units. */
+/**
+ * During a game, the ID is 0 when the soldiers do not know which unit it was. Nobody has that ID.
+ */
 function nameOf(state: BattleState, id: number): string {
   return state.units.get(id)?.setup.name ?? "Something";
 }
@@ -82,7 +82,10 @@ function nameOf(state: BattleState, id: number): string {
 function describeShot(state: BattleState, shot: ShotFired): Line {
   const enemy = known(state.units, shot.target).setup.side;
   const { spotted, tiles } = state.sight[enemy];
-  // A person playing is never told what the enemy sees, so say nothing about it.
+  /*
+   * During a game, the page is never told what the aliens see. So it must not claim that a soldier
+   * fired from the dark.
+   */
   const enemySightKnown = tiles.size > 0;
   const hidden = !state.units.has(shot.unit) || (enemySightKnown && !spotted.has(shot.unit));
   const reaction = shot.reaction ? " on overwatch" : "";
@@ -123,7 +126,6 @@ export function describeEnd(ended: BattleEnded): string {
   return `${SIDE_NAMES[ended.winner]} win in turn ${ended.turn}`;
 }
 
-/** Describe an event in a sentence, or return null if it is not worth a line. */
 export function describe(state: BattleState, event: Event): Line | null {
   switch (event.type) {
     case "turn_started": {

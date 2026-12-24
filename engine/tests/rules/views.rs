@@ -71,6 +71,9 @@ fn pick(battle: &Battle, random: &mut SeededRandom) -> Order {
 
 #[test]
 fn every_remembered_view_is_what_a_fresh_look_shows() {
+    // The sim engine remembers what each unit saw from where, and forgets that when the map
+    // changes. If it forgot too little, a unit would go on seeing what is no longer true. So after
+    // every order, this works out each view from nothing and compares.
     let (mut compared, mut changes) = (0, 0);
     for seed in 0..6 {
         let mut random = SeededRandom::new(Seed::from(seed), Purpose::Map);
@@ -179,7 +182,8 @@ impl Reader {
             if let &Event::UnitMoved { unit, to } = event
                 && self.in_view.contains(&unit)
             {
-                // They also watch the step that takes somebody out of view, and none after it.
+                // They also watch the step that takes somebody out of view, and none after it. The
+                // number is the one that `SightChanged` has for a tile.
                 let number = to.x + size.0 * (to.y + size.1 * to.level);
                 let is_seen = u32::try_from(number).is_ok_and(|tile| self.tiles.contains(&tile));
                 let team = self.team;
@@ -198,8 +202,8 @@ fn no_news_name_somebody_out_of_view() {
     for seed in 0..12 {
         let mut random = SeededRandom::new(Seed::from(seed), Purpose::Map);
         let mut setup = crowded();
+        // Aliens see 10 tiles far, and soldiers only 4, so that much happens out of their view.
         for unit in &mut setup.units {
-            // Aliens see farther, and most soldiers see too little to know what is going on.
             if unit.team == TeamId::Soldiers {
                 unit.sight = 4;
             }
@@ -267,7 +271,7 @@ fn the_order_in_which_a_setup_lists_things_changes_nothing() {
         let Ok((mut battle, _)) = Battle::new(setup) else {
             unreachable!("The setup is fine.");
         };
-        // Glass, doors and the hut all have a part in this.
+        // This makes the hut fall. After it, the bots break glass and destroy a door.
         let throw = Order::ThrowGrenade {
             unit: 1,
             at: at(3, 4),

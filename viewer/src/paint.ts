@@ -1,6 +1,22 @@
+/**
+ * What all drawing on the map shares.
+ *
+ * A canvas is one flat picture. It remembers no shapes, only colored pixels, so nothing on it can
+ * be moved or taken away. Whoever wants a change paints everything anew, and what comes later
+ * covers what was there. The `context` holds the current color, line width and so on, and keeps
+ * them for the next one who draws. That is why functions here set `globalAlpha`, which is how
+ * opaque things are, back to 1, and `setLineDash` back to `[]`, which is a line without gaps.
+ *
+ * Nothing is drawn before `stroke` or `fill`. `beginPath`, `moveTo` and `lineTo` only say what the
+ * shape is. Y grows downward, so north is up and has the smaller Y.
+ */
+
 import type { MapData, Position } from "./events.ts";
 
-/** How many map pixels one tile takes. */
+/**
+ * One tile is this many map pixels wide and high. A map pixel is a unit of our own, and
+ * `prepareCanvas` says how it becomes real ones.
+ */
 export const TILE = 30;
 export const FULL_CIRCLE = Math.PI * 2;
 
@@ -23,11 +39,14 @@ export const COLORS = {
   relief: "rgb(232 214 170 / 65%)",
 } as const;
 
+/**
+ * Counts the tiles row by row, and level after level. The events name tiles by this number, so it
+ * has to stay the same as in the sim engine.
+ */
 export function tileNumber(map: MapData, [x, y, level]: Position): number {
   return x + map.width * (y + map.height * level);
 }
 
-/** Return the middle of a tile in map pixels. */
 export function center([x, y]: Position): readonly [x: number, y: number] {
   return [(x + 0.5) * TILE, (y + 0.5) * TILE];
 }
@@ -56,10 +75,15 @@ function writeLabel(
   colors: LabelColors,
 ): void {
   const [x, y] = center(tile);
+  // `a` is how many real pixels a map pixel takes, as `prepareCanvas` has set it.
   const mapWidth = context.canvas.width / context.getTransform().a;
   context.font = "600 14px Bahnschrift, system-ui, sans-serif";
   context.textAlign = "center";
   context.textBaseline = "middle";
+  /*
+   * The label is one tile above its place, or below it in the top row. At the left and right side
+   * of the map, it moves inward until all of it can be read.
+   */
   const half = context.measureText(text).width / 2 + 6;
   const labelX = Math.min(Math.max(x, half), mapWidth - half);
   const labelY = y < TILE * 1.5 ? y + TILE : y - TILE;
@@ -71,7 +95,6 @@ function writeLabel(
   context.fillText(text, labelX, labelY);
 }
 
-/** Write a short label above a tile, or below it at the top of the map. */
 export function drawLabel(
   context: CanvasRenderingContext2D,
   text: string,
@@ -81,7 +104,6 @@ export function drawLabel(
   writeLabel(context, text, tile, { background: "rgb(12 17 23 / 88%)", text: color });
 }
 
-/** Write a label that nobody can miss. */
 export function drawWarning(context: CanvasRenderingContext2D, text: string, tile: Position): void {
   writeLabel(context, text, tile, { background: COLORS.danger, text: COLORS.ink });
 }

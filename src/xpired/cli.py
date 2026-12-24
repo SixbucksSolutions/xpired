@@ -1,4 +1,4 @@
-"""Run battles, serve them to the viewer and check recordings."""
+"""Fight battles, serve the browser game, check recordings and write files made from the code."""
 
 import argparse
 import sys
@@ -36,6 +36,7 @@ def run_battle(seed: int, out: Path | None) -> int:
 
 
 def _result(seed: int) -> tuple[str, int, int, int]:
+    """Fight a battle. Return who won, the last turn, and how many soldiers and aliens are left."""
     battle = play(new_battle(seed))
     soldiers, aliens = (len(battle.living(side)) for side in SIDES)
     winner = battle.ended.winner if battle.ended else None
@@ -44,6 +45,9 @@ def _result(seed: int) -> tuple[str, int, int, int]:
 
 def run_batch(count: int, first_seed: int) -> int:
     seeds = range(first_seed, first_seed + count)
+    # Several processes and not threads, because only one thread of a Python program runs Python
+    # code at a time. Each process gets 8 seeds at once, and the results come back in the order of
+    # the seeds.
     with ProcessPoolExecutor() as pool:
         results = list(pool.map(_result, seeds, chunksize=8))
     winners = Counter(winner for winner, *_ in results)
@@ -56,6 +60,7 @@ def run_batch(count: int, first_seed: int) -> int:
 
 
 def verify(path: Path) -> int:
+    """Play the orders of a recording again, and say whether the same events come out."""
     try:
         recorded = codec.load(path)
         replayed = replay(recorded).events

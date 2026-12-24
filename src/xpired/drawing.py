@@ -1,7 +1,11 @@
 """Maps as text drawings, which are easy to write by hand, turn around and print.
 
-A drawing of W by H tiles has 2W + 1 columns and 2H + 1 rows. Tiles are at odd columns
-and odd rows, and the edges between them are at the places in between, so this is a room
+`xpired/places/place.py` says how to draw a place of your own. The letters are listed here:
+`TERRAIN` has those of the ground, `WALLS` what can be on an edge and `BLOCKS` what can stand on a
+tile. The same letter can mean something else in each of them.
+
+A drawing of W by H tiles has 2W + 1 columns and 2H + 1 rows. Counted from 0, tiles are at odd
+columns and odd rows, and the edges between them are at the places in between, so this is a room
 of two tiles with a window on its left, a hay bale and a doorway on its right:
 
     +-+-+
@@ -14,7 +18,8 @@ So `V.V V` is a long van beside a short one.
 A relief is a drawing with one letter for each tile, which says how high the ground is there. A
 `+` is level with most of the map, a digit is that much higher and a `-` is a ditch 4 deep. An arrow
 is a slope and points up. It rises evenly from the tile behind it to the one ahead, and so do
-several arrows in a row. This is a hill 8 high with a slope on its left and a cliff on its right:
+several arrows in a row. Each tile has to rise by the same even number. This is a hill 8 high with a
+slope on its left and a cliff on its right:
 
     +>>88+
 
@@ -72,11 +77,13 @@ STEEP_ROOF = "A"
 STAIRS = "/"
 # Where there is no tile at all.
 NOTHING = " "
-# In a drawing of what is above a floor, a tile with a roof somewhere above it but nothing right
-# above it, such as stairs.
+# In a drawing of what is above a floor, a hole, such as the one above some stairs. What is below it
+# still counts as indoors.
 HOLE = "O"
 
-# What each letter means to the rules: whether anybody can stand there, and what a step costs.
+# What the ground can be made of. The `cost` comes on top of what a step costs, and nobody can stand
+# on what is not `passable`. A space and an O cannot be used for a new one, because they mean that
+# there is no tile.
 TERRAIN = {
     kind.letter: kind
     for kind in (
@@ -102,14 +109,14 @@ TERRAIN = {
     )
 }
 
-# The letters of a relief.
 LEVEL = "+"
 DITCH = "-"
+# A storey is 8 high, so the highest digit is one more than that. A ditch is 4 deep.
 HEIGHTS = {LEVEL: 0, DITCH: -LOW} | {str(height): height for height in range(1, 10)}
 # Slopes, by which way is up, in the order of `DIRECTIONS`.
 ARROWS = "^>v<"
 
-# What it costs to climb a ladder up or down, for each storey.
+# What it costs to climb a ladder up or down, in movement points for each storey.
 LADDER_COST = 4
 # The same as a step on level ground.
 STAIRS_COST = 2
@@ -117,10 +124,10 @@ STAIRS_COST = 2
 LADDER = "L"
 SOLDIER = "S"
 ALIEN = "A"
-# On the edge between two tiles, this means that the thing on one continues on the other.
+# On an edge, this makes one thing of what stands on both sides of it.
 JOINT = "."
 
-# How many ways a drawing can face: four turns, each with a mirrored version.
+# How many ways a drawing can face: four turns, each with a mirrored version. See `turn`.
 WAYS = 8
 # From this way on, a drawing lies on its side.
 SIDEWAYS = 4
@@ -131,12 +138,32 @@ SEE_THROUGH = 0
 
 
 class Kind(NamedTuple):
+    """One kind of thing that stands on an edge or on a tile, such as a hedge or a crate.
+
+    To add one, choose a letter that its table does not use yet, and give these options:
+
+    - `name` is what players read when they point at it.
+    - `height` is how far up it blocks sight. Use `LOW` (4) for what people look over and climb
+      over, `HIGH` (8) for what is as high as a wall, and `SEE_THROUGH` (0) for something tall that
+      everybody sees and shoots through, such as a wire fence.
+    - `hp` is how much damage it takes before it is gone. A shot does 2 to 6 of that, depending on
+      the weapon, and a frag grenade 8.
+    - `toughness` is what can damage it: `ANYTHING`, only `EXPLOSIONS`, or `UNBREAKABLE` for
+      nothing. An `UNBREAKABLE` one has 0 `hp`. On the ground floor, what only an explosion breaks
+      carries the building, if it is on an edge or as high as a wall.
+    - `glass` says that there is glass in it. If the `height` is 0, it is glass from the floor to
+      the ceiling, and breaks when a shot goes through it.
+    - `starts_open` makes it a door. It is True for one that stands open when a battle starts and
+      False for a closed one. Leave it out for everything else.
+
+    Whether people can climb over it and how much cover it gives follows from these.
+    """
+
     name: str
     height: int
     hp: int
     toughness: int = ANYTHING
     glass: bool = False
-    # Only doors have this. See `ObstacleData`.
     starts_open: bool | None = None
 
     @property
@@ -145,17 +172,18 @@ class Kind(NamedTuple):
 
     @property
     def cover(self) -> int:
+        """Return how much it takes off the chance to hit somebody behind it, in percent."""
         if self.height == SEE_THROUGH:
             return 0 if self.glass else POOR_COVER
         return HIGH_COVER if self.height >= HIGH else LOW_COVER
 
 
+# What can be on an edge. A dot cannot be used for a new one, because it is a joint.
 WALLS = {
     "-": Kind("wall", HIGH, 6, EXPLOSIONS),
     "|": Kind("wall", HIGH, 6, EXPLOSIONS),
     # The wall under the glass is as tough as the wall around it.
     "w": Kind("window", LOW, 6, EXPLOSIONS, glass=True),
-    # Glass from the floor to the ceiling.
     "g": Kind("glass wall", SEE_THROUGH, 1, glass=True),
     "s": Kind("stone wall", LOW, 6, EXPLOSIONS),
     "e": Kind("hedge", LOW, 4),
@@ -178,6 +206,9 @@ WALLS = {
     "<": Kind("half-glass door", LOW, 4, glass=True, starts_open=False),
 }
 DOORS = {letter for letter, kind in WALLS.items() if kind.starts_open is not None}
+# What can stand on a tile. These are taken and cannot be used for a new one: a dot, `~`, `:`, `L`
+# and `U`, which mean something else in the drawing of a place, and `S` and `A`, which are where
+# soldiers and aliens start.
 BLOCKS = {
     "a": Kind("altar", LOW, 8, EXPLOSIONS),
     "b": Kind("bush", LOW, 2),
@@ -248,10 +279,12 @@ FEWEST_SUPPORTS = 4
 
 
 class Storey(NamedTuple):
-    """One floor of a building above the ground floor, in drawings as large as the whole map.
+    """One floor of a building above the ground floor, as three drawings of the same area.
 
-    `marks` is what stands on it, `relief` has the arrows of its stairs and `roof` is what is
-    above it.
+    - `marks` is what stands on it, with edges.
+    - `relief` has the arrows of its stairs, one letter for each tile.
+    - `roof` is what is above it, one letter for each tile: a roof, or the floor of the next
+      storey.
     """
 
     marks: Sequence[str]
@@ -260,9 +293,10 @@ class Storey(NamedTuple):
 
 
 class Building(NamedTuple):
-    """The name of a building and a drawing of what is above its ground floor.
+    """The name of a building, and drawings as large as the whole map.
 
-    That is a roof, or the first of the `upper` floors. The drawing is as large as the whole map.
+    `roof` is what is above its ground floor. That is a roof, or the floor of the first of the
+    `upper` storeys.
     """
 
     name: str
@@ -271,7 +305,20 @@ class Building(NamedTuple):
 
 
 def turn(rows: Sequence[str], way: int) -> list[str]:
-    """Turn or mirror a drawing. Way 0 leaves it as it is."""
+    """Turn or mirror a drawing. There are 8 ways, and way 0 leaves it as it is.
+
+    The number of the way is three yes-or-no answers in one, a bit for each:
+
+    - 4 swaps rows and columns, so that the drawing lies on its side.
+    - 1 mirrors it from left to right.
+    - 2 mirrors it from top to bottom.
+
+    They happen in this order. Together they give all four turns, each with a mirrored version. Way
+    5 is 4 and 1, and that is a quarter turn clockwise:
+
+        ab  swap  ac  mirror  ca
+        cd   ->   bd    ->    db
+    """
     turned = ["".join(column) for column in zip(*rows, strict=True)] if way & 4 else list(rows)
     if way & 1:
         turned = [row[::-1] for row in turned]
@@ -279,7 +326,7 @@ def turn(rows: Sequence[str], way: int) -> list[str]:
 
 
 def turn_relief(rows: Sequence[str], way: int) -> list[str]:
-    """Turn or mirror a relief like `turn` does, with its arrows."""
+    """Turn a relief. Its arrows have to point another way afterwards, which `turn` cannot know."""
     arrows = str.maketrans({arrow: _turned_arrow(arrow, way) for arrow in ARROWS})
     return [row.translate(arrows) for row in turn(rows, way)]
 
@@ -290,6 +337,7 @@ def turn_storey(storey: Storey, way: int) -> Storey:
 
 
 def _turned_arrow(arrow: str, way: int) -> str:
+    """Do the same three things to the direction of an arrow as `turn` does to a drawing."""
     dx, dy = DIRECTIONS[ARROWS.index(arrow)]
     if way & 4:
         dx, dy = dy, dx
@@ -297,7 +345,7 @@ def _turned_arrow(arrow: str, way: int) -> str:
 
 
 def places(marks: Sequence[str], mark: str) -> list[Position]:
-    """Return every tile with a mark on it, in reading order."""
+    """Return every tile with this mark on it, row by row, as if all were on level 0."""
     return [
         Position(column, row, 0)
         for row, line in enumerate(marks[1::2])
@@ -313,9 +361,12 @@ def to_map(
     buildings: Sequence[Building] = (),
     relief: Sequence[str] = (),
 ) -> MapData:
-    """Turn a drawing of the ground, one of everything on it and the buildings into a map.
+    """Turn the finished drawings into the plain data that a battle starts with.
 
-    The ground is level without a relief.
+    The order in which obstacles get their IDs matters, because the rules go by them wherever
+    several are affected. It is: everything on the ground, then on each upper floor of one building
+    after the other, and at last the low walls around roofs. Within one drawing, it goes row by
+    row.
     """
     above = [tile for building in buildings for tile in _tiles_above(building)]
     tiles = [*_ground(ground, relief), *above]
@@ -328,6 +379,7 @@ def to_map(
     ]
     stairs = tuple(_stairs(tiles))
     drawn = [found for level, page in ((0, marks), *upper) for found in _obstacles(page, level)]
+    # Where walls are, so that no low wall is put on top of one at the edge of a roof.
     walls = {place for _, place in drawn if isinstance(place, Edge)}
     parapets = _parapets(flat, {tile.position for tile in above}, walls, stairs)
     obstacles = tuple(
@@ -346,7 +398,7 @@ def to_map(
         width=len(ground[0]),
         height=len(ground),
         terrain=tuple(kind for letter, kind in TERRAIN.items() if letter in used),
-        # The same map always lists its tiles in the same order.
+        # The same map always lists its tiles in the same order. See docs/adr/0004-map-format.md.
         tiles=tuple(sorted(tiles, key=lambda tile: (tile.level, tile.y, tile.x))),
         obstacles=obstacles,
         links=links,
@@ -365,7 +417,16 @@ def _ground(ground: Sequence[str], relief: Sequence[str]) -> Iterator[Tile]:
 
 
 def _surface(relief: Sequence[str], x: int, y: int) -> tuple[int, int, int]:
-    """Return how high the low side of a tile is, which way it rises and by how much."""
+    """Return how high the low side of a tile is, which way it rises and by how much.
+
+    A slope can be several arrows long, and all of its tiles rise by the same amount. In `+>>88+`,
+    two arrows go from 0 to 8, so each rises by 4. The low side of the first is at 0 and that of
+    the second at 4. For the second, `behind` is 2 and `ahead` is 1: the steps to the first tile
+    past each end of the slope. Both together are always one more than the number of arrows.
+
+    The rise has to be even, because half of it is how high the middle of the tile is, and rules
+    use whole numbers only.
+    """
     letter = relief[y][x]
     if letter not in ARROWS:
         return HEIGHTS[letter], 0, 0
@@ -380,7 +441,7 @@ def _surface(relief: Sequence[str], x: int, y: int) -> tuple[int, int, int]:
 
 
 def _end_of_slope(relief: Sequence[str], x: int, y: int, dx: int, dy: int) -> tuple[int, int]:
-    """Follow the same arrows one way. Return how far away they end, and the height there."""
+    """Follow the same arrows one way. Return how many steps away they end, and the height there."""
     arrow = relief[y][x]
     steps = 1
     while True:
@@ -395,7 +456,11 @@ def _end_of_slope(relief: Sequence[str], x: int, y: int, dx: int, dy: int) -> tu
 
 
 def _stair(letters: Sequence[str], relief: Sequence[str], x: int, y: int) -> tuple[int, int, int]:
-    """Return the same as `_surface` for one of two stairs in a row, counted from their floor."""
+    """Return the same as `_surface` for one of two stairs in a row, counted from their floor.
+
+    A stair with another one ahead of it is the lower one. It rises from 0 to 4, and the upper one
+    from 4 to 8, which is a storey.
+    """
     arrow = relief[y][x]
     up = ARROWS.index(arrow)
 
@@ -411,7 +476,10 @@ def _stair(letters: Sequence[str], relief: Sequence[str], x: int, y: int) -> tup
 
 
 def _stairs(tiles: Sequence[Tile]) -> Iterator[Link]:
-    """Lead every upper stair to the floor above."""
+    """Lead every upper stair to the floor above.
+
+    The lower stair needs no link. People step from it to the upper one as on any slope.
+    """
     at = {tile.position: tile for tile in tiles}
     for tile in tiles:
         if tile.terrain == STAIRS:
@@ -420,6 +488,8 @@ def _stairs(tiles: Sequence[Tile]) -> Iterator[Link]:
             if Position(x, y, level + 1) in at:
                 raise ValueError(f"The stairs at {x}, {y} on level {level} have no hole above.")
             top = Position(x + dx, y + dy, level + 1)
+            # The upper one of two stairs starts half a storey above its floor, and the lower one
+            # starts on it.
             if tile.height % STOREY:
                 if top not in at or at[top].rise or not TERRAIN[at[top].terrain].passable:
                     raise ValueError(f"The stairs at {x}, {y} on level {level} lead nowhere.")
@@ -427,7 +497,11 @@ def _stairs(tiles: Sequence[Tile]) -> Iterator[Link]:
 
 
 def _ladder(foot: Position, roof: set[Position]) -> Link:
-    """Lean a ladder against the building beside its foot, up to the roof there."""
+    """Lean a ladder against the building beside its foot, up to the lowest roof above it there.
+
+    When there are roofs on several sides, the first one in the order of `DIRECTIONS` counts.
+    """
+    # `sorted` goes by X, then Y, then level. So of several roofs on that tile, the lowest is first.
     top = next(
         tile
         for dx, dy in DIRECTIONS
@@ -438,14 +512,13 @@ def _ladder(foot: Position, roof: set[Position]) -> Link:
 
 
 def _roofs(building: Building) -> Iterator[tuple[int, Sequence[str]]]:
-    """List the drawings of what is above each floor, each with the level that puts it on."""
+    """List the drawings of what is above each floor, each with the level that this puts it on."""
     yield 1, building.roof
     for level, storey in enumerate(building.upper, start=2):
         yield level, storey.roof
 
 
 def _tiles_above(building: Building) -> Iterator[Tile]:
-    """List the tiles of a building above its ground floor, with those of its roof."""
     for level, letters in _roofs(building):
         for y, row in enumerate(letters):
             for x, letter in enumerate(row):
@@ -472,7 +545,10 @@ def _structures(
     obstacles: Sequence[ObstacleData],
     links: Sequence[Link],
 ) -> Iterator[Structure]:
-    """Work out what belongs to each building. A wall that two of them share goes to the first."""
+    """Work out what belongs to each building, so that all of it can come down together.
+
+    A wall that two buildings share goes to the first one.
+    """
     taken: set[int] = set()
     for building in buildings:
         above = [tile.position for tile in _tiles_above(building)]
@@ -499,9 +575,10 @@ def _structures(
 
 
 def _is_support(obstacle: ObstacleData) -> bool:
-    """Say whether part of a building carries it: a solid wall, a window in one, or a pillar.
+    """Say whether part of a building carries it.
 
-    Only the ground floor counts, because everything above it stands on that. A door never does.
+    The rule is in `docs/rules.md#buildings-that-collapse`. Only the ground floor counts, because
+    everything above it stands on that.
     """
     if obstacle.starts_open is not None:
         return False
@@ -528,9 +605,11 @@ def _with_swings(
 
 
 def _room_size(tile: Position, walls: set[Edge], indoors: set[Position]) -> int:
-    """Count the tiles somebody under a roof can get to without crossing an edge with a wall.
+    """Count the tiles of a room. Outdoors, return more than any room can have.
 
-    Outdoors, return more than any room can have.
+    This is a flood fill: start with one tile, add every tile beside it unless something is on the
+    edge in between, do the same for each of those, and stop when nothing new turns up.
+    https://en.wikipedia.org/wiki/Flood_fill
     """
     if tile not in indoors:
         return len(indoors) + 1
@@ -547,7 +626,10 @@ def _room_size(tile: Position, walls: set[Edge], indoors: set[Position]) -> int:
 
 
 def _tiles_at(obstacle: ObstacleData) -> tuple[Position, ...]:
-    """Return the tiles an obstacle stands on, or the two on either side of its edge."""
+    """Return the tiles an obstacle stands on, or the two beside its edge.
+
+    Of those two, the one to the south or east comes first.
+    """
     if obstacle.edge is None:
         return obstacle.tiles
     x, y, level, axis = obstacle.edge
@@ -577,11 +659,17 @@ def _obstacle(number: int, found: _Found) -> ObstacleData:
 
 
 def _obstacles(marks: Sequence[str], level: int) -> Iterable[_Found]:
-    """List what a drawing has on tiles and edges, each at its first tile in reading order."""
+    """List what a drawing has on tiles and edges, each at its first tile, row by row.
+
+    Whether the row and the column are odd says what a letter is about. If both are, it is on a
+    tile. If one is, it is on an edge. If none is, it is in a corner and nothing for this function.
+    """
     _check_joints(marks)
     joined: set[Position] = set()
     for row, line in enumerate(marks):
         for column, mark in enumerate(line):
+            # For something on an edge, this is the tile to its right or below it. An edge is named
+            # after that one.
             x, y = column // 2, row // 2
             on_column, on_row = column % 2 == 1, row % 2 == 1
             if on_column and on_row:
@@ -594,7 +682,10 @@ def _obstacles(marks: Sequence[str], level: int) -> Iterable[_Found]:
 
 
 def _tiles_joined_to(first: Position, marks: Sequence[str]) -> tuple[Position, ...]:
-    """Return a tile and every tile that joints connect it to, in reading order."""
+    """Return a tile and every tile that joints connect it to, row by row.
+
+    It is a flood fill as in `_room_size`, which goes on only where there is a joint.
+    """
     found, queue = {first}, [first]
     while queue:
         x, y, level = queue.pop()
@@ -607,7 +698,7 @@ def _tiles_joined_to(first: Position, marks: Sequence[str]) -> tuple[Position, .
 
 
 def _check_joints(marks: Sequence[str]) -> None:
-    """Raise an error unless every joint is between two tiles with the same thing on them."""
+    """Refuse a dot between two tiles that do not have the same thing on them, which is a slip."""
 
     def thing(row: int, column: int) -> str:
         inside = 0 <= row < len(marks) and 0 <= column < len(marks[row])
@@ -627,7 +718,11 @@ def _check_joints(marks: Sequence[str]) -> None:
 def _parapets(
     roof: set[Position], tiles: set[Position], walls: set[Edge], stairs: Iterable[Link]
 ) -> Iterable[_Found]:
-    """Put a low wall around flat roofs, except where there is a wall or where stairs come up."""
+    """Put a low wall on every side of a flat roof where people could fall off.
+
+    There is none where a wall already stands on that edge, and none where stairs come out on the
+    roof.
+    """
     ways_up = {(link.a[:2], link.b) for link in stairs}
     for tile in sorted(roof):
         for dx, dy in DIRECTIONS:

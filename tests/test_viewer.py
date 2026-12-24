@@ -31,9 +31,17 @@ LOOKERS: tuple[tuple[Side, bool], ...] = (
 
 
 def test_the_viewer_shows_what_is_true() -> None:
+    """Compare what the browser would show with the battle itself, after every order.
+
+    The browser never gets the state of a battle. It gets events, such as "unit 3 moved there", and
+    works out from them where everybody is. `Battle` knows that, so the two can be compared. The
+    code of the viewer is TypeScript, so a small program in Node.js runs it,
+    `viewer/tests/views.ts`.
+    """
     questions: list[dict[str, Any]] = []
     expected: list[Any] = []
     for battle, orders in _battles():
+        # These lists grow with the battle. `counts` keeps how long they were after each order.
         news = [battle.known[side] if played else battle.events for side, played in LOOKERS]
         counts = [list(map(len, news))]
         views = [[_view(battle, side) for side, _ in LOOKERS]]
@@ -55,13 +63,13 @@ def test_the_viewer_shows_what_is_true() -> None:
     assert any(views[-1]["tiles"] < views[0]["tiles"] for views in expected)
     for shown, views in zip(_ask_the_viewer(questions), expected, strict=True):
         for one, other in zip(shown, views, strict=True):
+            # For these, the browser may show a marker or none.
             for enemy in other.pop("unclear"):
                 one["markers"].pop(str(enemy), None)
             assert one == other
 
 
 def _battles() -> Iterator[tuple[Battle, Iterator[Order]]]:
-    """List battles with everything rare in them, and the orders to give in each."""
     for _, setup, orders in rare_fights():
         battle = Battle(setup)
         yield battle, (order for order in orders if not isinstance(order, Refused))
@@ -80,7 +88,11 @@ def _random_orders(battle: Battle, dice: Dice) -> Iterator[Order]:
 
 
 def _view(battle: Battle, side: Side) -> dict[str, object]:
-    """Return what the viewer should show to a side. Dictionaries with numbers have text as keys."""
+    """Return what the browser should show to a side.
+
+    Tiles are numbers, as in the events. Dictionaries with numbers have text as keys, because JSON
+    knows nothing else.
+    """
     grid, spotted, in_view = battle.map, battle.spotted[side], battle.sight[side]
     unclear = _unclear(battle, side)
     seen = [unit for unit in battle.units.values() if unit.alive]

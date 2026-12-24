@@ -1,5 +1,3 @@
-//! One of the teams that fight each other.
-
 use std::collections::BTreeMap;
 
 use crate::battle::battlefield_knowledge::BattlefieldKnowledge;
@@ -7,13 +5,14 @@ use crate::events::TeamId;
 
 use super::unit::{Fallen, Unit};
 
-/// Who is on a team, and what the team knows. The other teams are not told any of it.
 #[derive(Clone, Debug)]
 pub(super) struct Team {
     pub id: TeamId,
     /// Everybody who is alive, by ID.
     pub units: BTreeMap<u32, Unit>,
-    /// Everybody who died, by ID.
+    /// Everybody who died, by ID. They are kept so that `has` still knows their team: the news of a
+    /// death goes out when the unit is dead already, and a building can fall because of somebody
+    /// who has died since.
     pub fallen: BTreeMap<u32, Fallen>,
     pub knowledge: BattlefieldKnowledge,
 }

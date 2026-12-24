@@ -1,10 +1,17 @@
 //! The current state of a map: its tiles, and the obstacles on and between them.
 //!
-//! Obstacles matter to everybody else through the edges they are on. A crate is on the four
-//! edges around its tile, so walls and crates share one set of rules.
+//! Sight, cover and the way across an edge depend on the obstacles on that edge. A crate is on the
+//! four edges around its tile, so walls and crates share one set of rules. Nobody can stand on a
+//! tile that an obstacle stands on.
+//!
+//! Ladders and stairs name tiles by their numbers. A tile's number is its place in
+//! [`TerrainGrid::spots`], counted from 0. The numbers change when a building collapses.
+//!
+//! `docs/adr/0004-map-format.md` says why a tile does not know what stands on it, and what else we
+//! could have done.
 #![expect(
     clippy::indexing_slicing,
-    reason = "The indexes are made here, and `check` has seen every number from outside"
+    reason = "The indexes are made here, or `new` has checked them, or a caller got them from here"
 )]
 
 use std::cmp::Reverse;
@@ -21,7 +28,8 @@ use crate::map_data::{
 };
 use crate::rules::{GREATEST_HEIGHT, HIGHEST_CHANCE, HIGHEST_COST, HIGHEST_HP, Rules, check_rules};
 
-// These limits are far beyond any map we want. They keep every sum in the engine inside its type.
+// These limits are far beyond any map we want. A sum that does not fit into its type stops the sim
+// engine with a panic. With these limits, all later sums fit.
 const MOST_TILES: usize = 1_000_000;
 const LONGEST_SIDE: i32 = 2_000;
 const HIGHEST_LEVEL: i32 = 1_000;
@@ -30,11 +38,9 @@ const HIGHEST_LEVEL: i32 = 1_000;
 #[derive(Clone, Debug)]
 pub struct Spot {
     tile: Tile,
-    /// Whether its terrain is something people can stand on.
     is_passable: bool,
-    /// What its terrain adds to the cost of a step.
     cost: u32,
-    /// Whether an obstacle stands on it.
+    /// Whether an obstacle stands on it. It says nothing about units.
     is_taken: bool,
     /// Where ladders and stairs lead from here, by number in the list of spots, and their costs.
     links: Vec<(usize, u32)>,
@@ -46,22 +52,31 @@ impl Spot {
         self.tile.at
     }
 
+    /// Return what its terrain adds to the cost of a step.
     #[must_use]
     pub const fn cost(&self) -> u32 {
         self.cost
     }
 
+    /// List where ladders and stairs lead from here, in the order of the map's list.
+    ///
+    /// Each has the number of the tile at its other end, for [`TerrainGrid::numbered`], and its
+    /// cost.
     #[must_use]
     pub fn links(&self) -> &[(usize, u32)] {
         &self.links
     }
 
-    /// Say whether its ground or floor is something people can stand on.
+    /// Say whether its ground or floor is something people can stand on, even if an obstacle is in
+    /// the way there.
     #[must_use]
     pub const fn is_passable(&self) -> bool {
         self.is_passable
     }
 
+    /// Say whether people can stand here: on this terrain, and without an obstacle on it.
+    ///
+    /// The map does not know the units, so somebody may be there already.
     #[must_use]
     pub const fn is_standable(&self) -> bool {
         self.is_passable && !self.is_taken
@@ -73,13 +88,18 @@ impl Spot {
         self.tile.height + self.tile.rise / 2
     }
 
-    /// Return how high the surface is at a side or a corner, named by the way to it.
+    /// Return how high the surface is at a side or a corner, named by the way to it from the
+    /// middle. Both numbers of that way are from -1 to 1, as in [`DIRECTIONS`].
     #[must_use]
     pub const fn toward(&self, (dx, dy): (i32, i32)) -> i32 {
-        // Most tiles are flat, and lines of sight ask this more often than anything else.
+        // The sum below would give the same. Most tiles are flat, and lines of sight ask this for
+        // every tile that they pass.
         if self.tile.rise == 0 {
             return self.tile.height;
         }
+        // What is in the brackets below is 1 on the high side and at both of its corners, -1 on the
+        // low side and at its corners, and 0 in the middle and on the other two sides. A tile that
+        // rises by 4 to the east, (1, 0), is 2 above its middle at the northeast corner, (1, -1).
         let (up_x, up_y) = DIRECTIONS[self.tile.up];
         self.middle() + self.tile.rise / 2 * (dx * up_x + dy * up_y)
     }
@@ -94,38 +114,39 @@ pub struct Side {
     pub surface: i32,
     /// How far apart the two surfaces are, and 0 when there is only one.
     pub step: i32,
+    /// What is in the way there, and None when nothing is.
     pub barrier: Option<Barrier>,
 }
 
 /// What all obstacles on one edge add up to. An open door is not part of it.
 #[derive(Clone, Copy, Debug)]
 pub struct Barrier {
-    /// How far up it blocks sight, counted from the higher of the two surfaces.
+    /// How far up it blocks sight, counted from the `surface` of its [`Side`]. It is 0 for
+    /// something people can see through, and for something in a ditch that does not stick out.
     pub height: i32,
+    /// Whether people can get across all of them.
     pub crossable: bool,
 }
 
 /// An obstacle that is still there.
 #[derive(Clone, Debug)]
 pub struct Obstacle {
-    /// What it is made of. Its `hp` is what it had at first.
     data: ObstacleData,
-    /// How much damage it can still take.
     hp: i32,
-    /// Whether a door is open, and None for everything that is not a door.
     is_open: Option<bool>,
-    /// The edges it is on. Those of an obstacle with tiles say which tile it stands on there, and
-    /// the way from its middle to the edge.
+    /// Every edge where it is in the way. For an obstacle on tiles, those are its outer sides, each
+    /// with its [`Foot`]. For one on an edge, there is no foot.
     edges: Vec<(Edge, Option<Foot>)>,
 }
 
+/// The tile that an obstacle stands on beside one of its edges, and the way from the middle of that
+/// tile to the edge.
 type Foot = (Position, (i32, i32));
 
 /// A building that still stands.
 #[derive(Clone, Debug)]
 pub struct Building {
     structure: Structure,
-    /// Is empty as long as enough of its supports are left.
     pending_collapse: Option<PendingCollapse>,
 }
 
@@ -168,13 +189,13 @@ impl PendingCollapse {
         }
     }
 
-    /// Return the team at the end of whose next turn it comes down.
+    /// Return the team at the end of whose next turn it comes down. If that team is moving now, it
+    /// comes down at the end of this turn.
     #[must_use]
     pub const fn falls_after_turn_of(self) -> TeamId {
         self.falls_after_turn_of
     }
 
-    /// Return the unit that broke it.
     pub(super) const fn caused_by(self) -> u32 {
         self.caused_by
     }
@@ -189,20 +210,29 @@ impl fmt::Debug for PendingCollapse {
     }
 }
 
-/// Things at places on the map, sorted by X, then Y, with those at one place next to each other.
+/// Things at places on the map, sorted by X, then Y, then level.
 ///
-/// Besides the things, this takes 8 bytes for every place in the rectangle around the map.
+/// All of them are in one list, `items`. A place can have none, one or several, such as the floors
+/// of a house, and `starts` says where they are. Take a map of 2 by 2 tiles with A and B above each
+/// other at (0, 0), nothing at (0, 1), C at (1, 0) and D at (1, 1):
+///
+/// - `items` is A, B, C, D.
+/// - `starts` is 0, 2, 2, 3, 4.
+///
+/// The places have the numbers 0 to 3, column by column. What is at place 2 goes from `starts[2]`
+/// to `starts[3]`, which is only C. The 4 at the end is there so that the last place has an end
+/// too. Finding a place takes a multiplication and two lookups, and no search as in a tree. This
+/// way to store a table with gaps is known as "compressed sparse row". It takes 8 bytes for each
+/// place, also for an empty one.
 #[derive(Clone, Debug)]
 struct Columns<T> {
     width: usize,
     height: usize,
-    /// Where each place starts in the list, and one more for the end.
     starts: Vec<usize>,
     items: Vec<T>,
 }
 
 impl<T> Columns<T> {
-    /// Sort things by their positions. Whatever is outside the map is left out.
     fn new(width: i32, height: i32, items: impl IntoIterator<Item = (Position, T)>) -> Self {
         let [width, height] = [width, height].map(|side| usize::try_from(side).unwrap_or(0));
         let mut columns = Self {
@@ -215,7 +245,10 @@ impl<T> Columns<T> {
             .into_iter()
             .filter_map(|(at, item)| Some((columns.place(at.x, at.y)?, at.level, item)))
             .collect();
+        // Things at the same place and level stay in the order they came in.
         sorted.sort_by_key(|&(place, level, _)| (place, level));
+        // First count the things at each place, one further to the right. In the example, that
+        // gives 0, 2, 0, 1, 1. Then add up from the left, and each count turns into a start.
         for &(place, _, _) in &sorted {
             columns.starts[place + 1] += 1;
         }
@@ -228,13 +261,11 @@ impl<T> Columns<T> {
         columns
     }
 
-    /// Return the number of a place, or None outside the map.
     fn place(&self, x: i32, y: i32) -> Option<usize> {
         let (x, y) = (usize::try_from(x).ok()?, usize::try_from(y).ok()?);
         (x < self.width && y < self.height).then_some(x * self.height + y)
     }
 
-    /// Return where the things at a place are in the list. There are none outside the map.
     fn range(&self, x: i32, y: i32) -> Range<usize> {
         self.place(x, y)
             .map_or(0..0, |place| self.starts[place]..self.starts[place + 1])
@@ -248,23 +279,26 @@ pub struct TerrainGrid {
     width: i32,
     height: i32,
     spots: Columns<Spot>,
-    /// The west and the north edges, by axis.
+    /// The west edges and then the north edges. An `axis` is the place in this list.
     sides: [Columns<Side>; 2],
     obstacles: BTreeMap<u32, Obstacle>,
-    /// Which obstacles were on the west and the north edges when the tiles last changed, by axis.
-    /// Each has a level and an ID. Those on one edge are in the order of their IDs.
+    /// Which obstacles are on each edge, as a level and an ID, by axis like `sides`. Those on one
+    /// edge are in the order of their IDs.
+    ///
+    /// This is worked out only when the tiles change. An obstacle that was destroyed since then is
+    /// still in here, and no longer in `obstacles`.
     owners: [Columns<(i32, u32)>; 2],
     links: Vec<Link>,
-    /// The buildings that still stand, by their number in the map's list.
     buildings: BTreeMap<usize, Building>,
 }
 
 impl TerrainGrid {
-    /// Set up a map for a battle.
+    /// Set up a map as it is at the start of a battle.
     ///
     /// # Errors
     ///
-    /// Returns what is wrong when the map contradicts itself or is far larger than any we want.
+    /// Returns what is wrong when the map or the rules contradict themselves, or have numbers far
+    /// larger than any we want.
     pub fn new(data: &MapData, rules: Rules) -> Result<Self, BadMapError> {
         check_rules(&rules)?;
         check_tiles(data)?;
@@ -289,6 +323,7 @@ impl TerrainGrid {
             width: data.width,
             height: data.height,
             spots: Columns::new(0, 0, []),
+            // `measure` fills everything that is empty here.
             sides: [Columns::new(0, 0, []), Columns::new(0, 0, [])],
             obstacles: data
                 .obstacles
@@ -328,20 +363,21 @@ impl TerrainGrid {
         &self.spots.items
     }
 
-    /// Return a tile by its number in the list of spots, as `index_of` and `Spot::links` give it.
+    /// Return a tile by its number in the list of spots, as [`index_of`](Self::index_of) and
+    /// [`Spot::links`] give it. A number without a tile stops the program.
     #[must_use]
     pub fn numbered(&self, index: usize) -> &Spot {
         &self.spots.items[index]
     }
 
-    /// List the tiles at a place, from the lowest level up.
+    /// List the tiles at a place, from the lowest level up. There are none outside the map.
     #[must_use]
     pub fn column(&self, x: i32, y: i32) -> &[Spot] {
         &self.spots.items[self.spots.range(x, y)]
     }
 
-    /// List the tiles whose squared distance from another one is at most this, in the order of their
-    /// positions.
+    /// List the tiles whose squared distance from a place is at most `limit`, in the order of their
+    /// positions. Levels do not count for the distance, so tiles on every level are in the list.
     pub fn spots_near(&self, center: Position, limit: u64) -> impl Iterator<Item = &Spot> {
         let reach = u32::try_from(limit.isqrt()).unwrap_or(u32::MAX);
         let nearby = move |middle: i32, end: i32| {
@@ -355,7 +391,7 @@ impl TerrainGrid {
             .flat_map(|(x, y)| self.column(x, y))
     }
 
-    /// Return the number of a tile in the list of spots.
+    /// Return the number of a tile in the list of spots, or None when there is no tile.
     #[must_use]
     pub fn index_of(&self, tile: Position) -> Option<usize> {
         self.spots
@@ -363,18 +399,21 @@ impl TerrainGrid {
             .find(|&index| self.spots.items[index].tile.at.level == tile.level)
     }
 
+    /// Return the tile at a position, or None when there is none.
     #[must_use]
     pub fn spot(&self, tile: Position) -> Option<&Spot> {
         self.index_of(tile).map(|index| &self.spots.items[index])
     }
 
-    /// Say whether there is a tile here that somebody can stand on.
+    /// Say whether there is a tile here that somebody can stand on. The map does not know the
+    /// units, so somebody may be there already.
     #[must_use]
     pub fn is_standable(&self, tile: Position) -> bool {
         self.spot(tile).is_some_and(Spot::is_standable)
     }
 
-    /// List what is on an edge, on every level.
+    /// List what is on an edge, on every level from the lowest up. The level of `edge` does not
+    /// matter.
     #[must_use]
     pub fn sides(&self, edge: Edge) -> &[Side] {
         let sides = &self.sides[edge.axis];
@@ -395,6 +434,7 @@ impl TerrainGrid {
         self.obstacles.values()
     }
 
+    /// Return an obstacle, or None when it is gone or was never there.
     #[must_use]
     pub fn obstacle(&self, id: u32) -> Option<&Obstacle> {
         self.obstacles.get(&id)
@@ -416,7 +456,7 @@ impl TerrainGrid {
             .filter_map(|(_, id)| self.obstacles.get(id))
     }
 
-    /// List the buildings that still stand, by their number in the map's list.
+    /// List the buildings that still stand, by their number in the map's list, counted from 0.
     #[must_use]
     pub const fn buildings(&self) -> &BTreeMap<usize, Building> {
         &self.buildings
@@ -432,7 +472,7 @@ impl TerrainGrid {
             .collect()
     }
 
-    /// Remove an obstacle, and say whether it was there.
+    /// Remove an obstacle, whatever its toughness is, and say whether it was there.
     pub fn destroy(&mut self, obstacle: u32) -> bool {
         let was_there = self.obstacles.remove(&obstacle).is_some();
         if was_there {
@@ -441,7 +481,7 @@ impl TerrainGrid {
         was_there
     }
 
-    /// Return this map as it would be if some obstacles were gone.
+    /// Return a copy of this map as it would be if the obstacles with these IDs were gone.
     #[must_use]
     pub fn without(&self, obstacles: &[u32]) -> Self {
         let mut other = self.clone();
@@ -452,7 +492,8 @@ impl TerrainGrid {
         other
     }
 
-    /// Damage an obstacle, remove it when it has nothing left, and return what it has left.
+    /// Damage an obstacle, remove it when it has nothing left, and return what it has left. This
+    /// does not look at its toughness.
     ///
     /// Returns None when it was gone already.
     pub fn damage(&mut self, obstacle: u32, amount: i32) -> Option<i32> {
@@ -465,7 +506,8 @@ impl TerrainGrid {
         Some(left)
     }
 
-    /// Open a closed door or close an open one, and say whether it is open now.
+    /// Open a closed door or close an open one, and say whether it is open now. This does not look
+    /// at what is in the way, as [`can_swing`](Self::can_swing) does.
     ///
     /// Returns None when there is no such door.
     pub fn use_door(&mut self, door: u32) -> Option<bool> {
@@ -476,9 +518,10 @@ impl TerrainGrid {
         Some(now)
     }
 
-    /// Say whether a door has room to move, when somebody stands on some of the tiles.
+    /// Say whether a door has room to move: nobody and no obstacle is on the tile it swings into.
     ///
-    /// Something that is not a door never moves.
+    /// `is_taken` says whether somebody is on a tile. The answer is no for something that is not a
+    /// door, and for a door that is gone.
     pub fn can_swing<Taken>(&self, door: u32, is_taken: Taken) -> bool
     where
         Taken: Fn(Position) -> bool,
@@ -505,8 +548,8 @@ impl TerrainGrid {
         doors
     }
 
-    /// List the doors somebody has to open to get from a tile to another, in the order of their
-    /// IDs. There are none on the way to a tile that is not right beside the first one.
+    /// List the doors somebody has to open for a step from a tile to another, in the order of their
+    /// IDs. There are none unless the two share an edge, so a diagonal step has none.
     #[must_use]
     pub fn closed_doors_between(&self, tile: Position, beside: Position) -> Vec<u32> {
         if self.spot(tile).is_none() {
@@ -521,8 +564,8 @@ impl TerrainGrid {
             .collect()
     }
 
-    /// Take note of the buildings that have too few supports left to stand, and list the new ones by
-    /// their numbers.
+    /// Take note of the buildings that have too few supports left to stand, and list the numbers of
+    /// the new ones from the lowest up.
     pub(super) fn weaken(&mut self, pending: PendingCollapse) -> Vec<usize> {
         let mut weakened = Vec::new();
         for (&number, building) in &mut self.buildings {
@@ -536,11 +579,12 @@ impl TerrainGrid {
         weakened
     }
 
-    /// Return where somebody lands who falls: the nearest free tile on the surface below.
+    /// Return where somebody lands who falls: the nearest free tile on the level of the next
+    /// surface below. `is_taken` says whether somebody is on a tile.
     ///
-    /// When every tile on the level of that surface is taken, it is one on the next level below it,
-    /// and so on. Of two that are equally near, the first one by position counts. Returns None when
-    /// there is no free tile at all.
+    /// When there is no free tile on that level, it is one on the next lower level, and so on. Of
+    /// two that are equally near, the first one by position counts. Returns None when there is no
+    /// free tile at all.
     pub fn landing<Taken>(&self, from: Position, is_taken: Taken) -> Option<Position>
     where
         Taken: Fn(Position) -> bool,
@@ -561,8 +605,9 @@ impl TerrainGrid {
 
     /// Bring down a building, by its number in the map's list.
     ///
-    /// Its floors and everything in it are gone, and what is left of its supports becomes rubble.
-    /// The answer lists that rubble in the order of the IDs, or is None if the building was gone.
+    /// Its tiles above the ground level are gone, with the ladders and stairs to them, and so are
+    /// its obstacles. Supports that still stood become rubble. The answer lists that rubble in the
+    /// order of the IDs, or is None if the building was gone.
     pub fn collapse(&mut self, building: usize) -> Option<Vec<ObstacleData>> {
         let building = self.buildings.remove(&building)?.structure;
         for id in &building.obstacles {
@@ -595,6 +640,8 @@ impl TerrainGrid {
     }
 
     /// Work out everything that follows from the tiles, and place the obstacles on them.
+    ///
+    /// The order matters. Each step uses what the ones before it have found.
     fn measure(&mut self, spots: impl IntoIterator<Item = Spot>) {
         let spots = spots.into_iter().map(|spot| (spot.tile.at, spot));
         self.spots = Columns::new(self.width, self.height, spots);
@@ -604,6 +651,7 @@ impl TerrainGrid {
         self.place_obstacles();
     }
 
+    /// Work out how high the surfaces are at every west or north edge, without the obstacles.
     fn find_sides(&self, axis: usize) -> Columns<Side> {
         let (dx, dy) = if axis == WEST_EDGE { (1, 0) } else { (0, 1) };
         let mut found = Vec::new();
@@ -621,7 +669,8 @@ impl TerrainGrid {
             let before = self.spot(at.beside(-dx, -dy));
             let surface = spot.toward((-dx, -dy));
             add(at, surface, before.map(|before| before.toward((dx, dy))));
-            // The tile after this one lists the edge between them, if there is such a tile.
+            // Every tile lists the edge on its west or north side. The one on its other side
+            // belongs to the next tile, or to this one if there is no next tile.
             let after = at.beside(dx, dy);
             if self.spot(after).is_none() {
                 add(after, spot.toward((dx, dy)), None);
@@ -634,7 +683,8 @@ impl TerrainGrid {
     /// List the edges that have a wall and no tile on either side, such as those above stairs.
     ///
     /// A wall there stands at the height of the nearest tile of its level that does not slope. Of
-    /// two that are equally near, the one whose position comes first counts.
+    /// two that are equally near, the one whose position comes first counts. Without any such tile,
+    /// the edge is left out.
     fn find_walls_beside_holes(&self, axis: usize) -> Vec<(Position, Side)> {
         let edges: BTreeSet<Position> = self
             .obstacles
@@ -696,7 +746,11 @@ impl TerrainGrid {
         }
     }
 
-    /// Work out which edges and tiles are blocked.
+    /// Work out which tiles are taken, and what is in the way on every edge.
+    ///
+    /// This starts over whenever an obstacle or a door changes. A [`Barrier`] keeps only the
+    /// highest of the obstacles on its edge, so nobody could tell from it what is left when one of
+    /// them goes.
     fn place_obstacles(&mut self) {
         for spot in &mut self.spots.items {
             spot.is_taken = false;
@@ -714,8 +768,9 @@ impl TerrainGrid {
                 }
             }
             for &(edge, foot) in &obstacle.edges {
-                // Whatever has tiles stands on them, and so a log in a ditch may not stick up at
-                // all.
+                // An obstacle on an edge stands on the higher of the two surfaces. One on tiles
+                // stands on its own tile, which can be lower than the edge by `depth`. A log of
+                // height 4 in a ditch that is 4 deep does not stick out at all.
                 let own = foot.and_then(|(tile, way)| Some(self.spot(tile)?.toward(way)));
                 let sides = &mut self.sides[edge.axis];
                 let range = sides.range(edge.x, edge.y);
@@ -732,7 +787,6 @@ impl TerrainGrid {
 }
 
 impl Side {
-    /// Put one more obstacle on this edge.
     fn add(&mut self, height: i32, crossable: bool) {
         let before = self.barrier.unwrap_or(Barrier {
             height: 0,
@@ -746,7 +800,7 @@ impl Side {
 }
 
 impl Building {
-    /// Return what it was at the start.
+    /// Return what belonged to it at the start of the battle. Some of that may be gone.
     #[must_use]
     pub const fn structure(&self) -> &Structure {
         &self.structure
@@ -760,6 +814,8 @@ impl Building {
 }
 
 impl Obstacle {
+    /// Return what it is made of. The `hp` in there is what it had at first, and not what it has
+    /// now.
     #[must_use]
     pub const fn data(&self) -> &ObstacleData {
         &self.data
@@ -771,13 +827,12 @@ impl Obstacle {
         self.hp
     }
 
-    /// Say whether a door is open. Everything else has no answer.
+    /// Say whether a door is open, or return None for everything that is not a door.
     #[must_use]
     pub const fn is_open(&self) -> Option<bool> {
         self.is_open
     }
 
-    /// Turn a wall or a pillar into what is left of it after its building collapsed.
     fn fall_apart(&mut self, rules: &Rules) {
         "rubble".clone_into(&mut self.data.kind);
         self.data.height = rules.rubble_height;
@@ -790,6 +845,8 @@ impl Obstacle {
     }
 
     fn new(data: &ObstacleData) -> Self {
+        // Only the outer sides count. The edges between two tiles of the same obstacle are inside
+        // it.
         let around = data.tiles.iter().flat_map(|&tile| {
             DIRECTIONS
                 .into_iter()
@@ -863,9 +920,10 @@ fn check_tiles(data: &MapData) -> Result<(), BadMapError> {
     Ok(())
 }
 
-/// Check what stands on the tiles and connects them.
+/// Check the obstacles, links and buildings.
 fn check_the_rest(data: &MapData) -> Result<(), BadMapError> {
     let tiles: BTreeSet<Position> = data.tiles.iter().map(|tile| tile.at).collect();
+    // The IDs of all obstacles, and whether each is a door.
     let mut doors = BTreeMap::new();
     for obstacle in &data.obstacles {
         let id = obstacle.id;

@@ -1,5 +1,3 @@
-//! Buildings that lose their supports, and what happens to the people in them.
-
 use xpired_engine::battle::terrain_grid::{Building, PendingCollapse};
 use xpired_engine::cover::cover_around;
 use xpired_engine::events::{EndReason, Event, Order, TeamId, UnitSetup};
@@ -10,12 +8,12 @@ use crate::helpers::{
     Fight, a_crate, alien, at, door, edge, floor, hurt, hut, names, raise, setup, soldier, upstairs,
 };
 
-/// Somebody who can throw at the western side of the hut, from where nothing falls.
+/// Somebody who can throw at the western side of the hut, and is not hurt when it falls.
 fn thrower() -> UnitSetup {
     soldier(1, at(0, 4))
 }
 
-/// Somebody far away, so that the battle goes on.
+/// An enemy far away, so that the battle goes on.
 fn bystander() -> UnitSetup {
     alien(2, at(11, 11))
 }
@@ -25,14 +23,16 @@ fn with_hp(mut unit: UnitSetup, hp: i32) -> UnitSetup {
     unit
 }
 
-/// Break two of the four supports of the first hut on a map. It needs three.
+/// Break the western walls of the first hut on a map, which are two of its four supports. It needs
+/// three.
 fn broken(map: MapData, units: Vec<UnitSetup>) -> Fight {
     let mut fight = Fight::new(map, units, &[]);
     fight.throw(1, at(3, 4));
     fight
 }
 
-/// Break the hut, and end two turns, so that it falls.
+/// Bring that hut down. It falls at the end of the next turn of the other team, so this ends two
+/// turns. The events are those of the second one.
 fn fallen(map: MapData, units: Vec<UnitSetup>) -> (Fight, Vec<Event>) {
     let mut fight = broken(map, units);
     fight.end_turn();
@@ -40,7 +40,6 @@ fn fallen(map: MapData, units: Vec<UnitSetup>) -> (Fight, Vec<Event>) {
     (fight, events)
 }
 
-/// List the buildings that fall in some events.
 fn falling(events: &[Event]) -> Vec<usize> {
     let building = |event: &Event| {
         let Event::BuildingCollapsed { building, .. } = event else {
@@ -51,7 +50,7 @@ fn falling(events: &[Event]) -> Vec<usize> {
     events.iter().filter_map(building).collect()
 }
 
-/// List the warnings in some events, each with the team that has a turn to get out.
+/// List the warnings in some events, each with the team after whose turn the building falls.
 fn warnings(events: &[Event]) -> Vec<(usize, TeamId)> {
     let warning = |event: &Event| {
         let Event::BuildingWeakened { building, team } = event else {
@@ -62,7 +61,7 @@ fn warnings(events: &[Event]) -> Vec<(usize, TeamId)> {
     events.iter().filter_map(warning).collect()
 }
 
-/// Add a second floor to the hut, with a roof that is 16 high.
+/// Add a second storey to the hut, so that it has a floor at 8 and a roof at 16.
 fn tower() -> MapData {
     let mut map = hut(12);
     let above = [(4, 4), (4, 5), (5, 4), (5, 5)].map(|(x, y)| upstairs(x, y, 2));
@@ -91,9 +90,9 @@ fn a_building_falls_at_the_end_of_the_next_turn_of_the_other_team() {
             fight.end_turn();
         }
         assert_eq!(warnings(&fight.throw(1, at(3, 4))), [(0, other)]);
-        // Both teams are told, wherever they are.
         for each in fight.0.teams() {
             assert_eq!(warnings(&fight.learned_by(each)), [(0, other)]);
+            // The 4 tiles inside and the 4 of the roof.
             assert_eq!(fight.0.view(each).unsafe_tiles().len(), 8);
         }
         assert_eq!(falling(&fight.end_turn()), [0_usize; 0]);
@@ -110,7 +109,8 @@ fn a_building_falls_at_the_end_of_the_next_turn_of_the_other_team() {
 
 #[test]
 fn whoever_leaves_too_few_supports_has_caused_the_collapse() {
-    // Each of the soldiers breaks one support. The hut needs three of its four.
+    // Each of the soldiers breaks one support: wall 1 can go, and without wall 2 too few are left.
+    // So it was unit 5, who gets the kill when the alien falls from the roof.
     let units = vec![
         soldier(1, at(0, 3)),
         soldier(5, at(0, 6)),
@@ -127,6 +127,7 @@ fn whoever_leaves_too_few_supports_has_caused_the_collapse() {
     assert_eq!((fight.wall_hp(3), fight.wall_hp(4)), (None, None));
     assert_eq!(warnings(&events), []);
     let events = fight.end_turn();
+    // Only supports that still stood leave rubble, and none did.
     let rubble = vec![];
     assert!(events.contains(&Event::BuildingCollapsed {
         building: 0,
@@ -137,8 +138,9 @@ fn whoever_leaves_too_few_supports_has_caused_the_collapse() {
 
 #[test]
 fn a_building_broken_in_the_turn_of_the_other_team_falls_at_the_end_of_it() {
-    // A weapon that tears hits the low wall that an alien steps behind. No map of ours has a support
-    // that a shot can break.
+    // A soldier on overwatch fires while the aliens move. The weapon tears down the low wall that
+    // the alien steps behind, and here the hut needs all four. No map of ours has a support that a
+    // shot can break.
     let mut map = hut(12);
     for support in map.obstacles.iter_mut().filter(|each| each.id == 1) {
         support.height = LOW;
@@ -160,7 +162,8 @@ fn a_building_broken_in_the_turn_of_the_other_team_falls_at_the_end_of_it() {
 
 #[test]
 fn several_buildings_fall_one_after_the_other_in_the_order_of_the_map() {
-    // The second hut is a copy of the first, a few rows farther south.
+    // The second hut is a copy of the first, 5 rows farther south. In the copy, the IDs of the
+    // walls are 10 higher.
     let mut map = hut(14);
     let south = |tile: Position| Position {
         y: tile.y + 5,
@@ -197,12 +200,14 @@ fn several_buildings_fall_one_after_the_other_in_the_order_of_the_map() {
         alien(4, at(5, 4)),
     ];
     let mut fight = Fight::new(map, units, &[]);
+    // The second one breaks first, and still falls last.
     assert_eq!(warnings(&fight.throw(3, at(3, 9))), [(1, TeamId::Aliens)]);
     assert_eq!(warnings(&fight.throw(1, at(3, 4))), [(0, TeamId::Aliens)]);
     fight.end_turn();
     let events = fight.end_turn();
     assert_eq!(falling(&events), [0, 1]);
-    // People in the first one are hurt before the second one falls.
+    // Alien 4 is in the first hut and alien 2 in the second. Everything about one building happens
+    // before the next one falls, so here the order is not that of the IDs.
     assert_eq!(hurt(&events), [(4, 3), (2, 3)]);
 }
 
@@ -210,7 +215,7 @@ fn several_buildings_fall_one_after_the_other_in_the_order_of_the_map() {
 fn supports_become_rubble_and_the_rest_of_the_building_is_gone() {
     let mut map = hut(12);
     // A pillar, a crate and an open door belong to the hut, and only the pillar carries it. Another
-    // crate stands beside it.
+    // crate stands outside.
     let mut pillar = a_crate(7, at(5, 4), HIGH);
     pillar.toughness = EXPLOSIONS;
     let mut parts = [
@@ -240,7 +245,7 @@ fn supports_become_rubble_and_the_rest_of_the_building_is_gone() {
         };
         Some(rubble.clone())
     });
-    // The hut lists its supports in another order.
+    // The rubble goes by the IDs, although the hut lists its supports the other way around.
     let expected = before
         .into_iter()
         .filter(|part| [3, 4, 7].contains(&part.id));
@@ -257,6 +262,7 @@ fn supports_become_rubble_and_the_rest_of_the_building_is_gone() {
     assert_eq!(rubble, Some(expected.collect()));
     let left: Vec<_> = (1..11).map(|id| fight.wall_hp(id)).collect();
     let (whole, gone) = (Some(6), None);
+    // These are the obstacles 1 to 10. Rubble keeps the ID of the support, and has 6 hp.
     let expected = [
         gone, gone, whole, whole, gone, gone, whole, gone, gone, whole,
     ];
@@ -273,6 +279,7 @@ fn supports_become_rubble_and_the_rest_of_the_building_is_gone() {
 
 #[test]
 fn people_walk_see_and_hide_where_a_building_stood() {
+    // Before and after the collapse: up the ladder, and in through the eastern wall.
     let climb = Order::Move {
         unit: 5,
         path: vec![upstairs(4, 5, 1)],
@@ -299,7 +306,6 @@ fn people_walk_see_and_hide_where_a_building_stood() {
     assert!(!can_see(fight.0.grid(), at(8, 4), at(4, 4)));
     fight.end_turn();
     let events = fight.end_turn();
-    // Everybody looks around at once.
     assert_eq!(names(&events)[2], "SightChanged");
     assert_eq!(refusal(&fight, &climb), no_way("(4, 6, 0)", "(4, 5, 1)"));
     assert_eq!(refusal(&fight, &cross), None);
@@ -309,6 +315,7 @@ fn people_walk_see_and_hide_where_a_building_stood() {
 
 #[test]
 fn people_of_all_teams_fall_and_are_buried_in_the_order_of_their_ids() {
+    // The list is not in the order of the IDs, and the IDs of the two teams are mixed.
     let mut units = vec![
         soldier(7, upstairs(5, 5, 1)),
         alien(6, upstairs(5, 4, 1)),
@@ -330,15 +337,15 @@ fn people_of_all_teams_fall_and_are_buried_in_the_order_of_their_ids() {
         };
         Some((*unit, *to))
     });
-    // Two of them find the tile below them taken, and the first of the two has the first pick.
+    // Units 6 and 7 find the tile below them taken. Unit 7 would get (4, 5) if unit 3 had not
+    // landed there first.
     let landed = [(3, at(4, 5)), (6, at(4, 4)), (7, at(5, 6))];
     assert_eq!(moved.collect::<Vec<_>>(), landed);
     for (unit, tile) in landed {
         assert_eq!(fight.position(unit), Some(tile));
     }
+    // First everybody falls, for 2 damage each, and then everybody below is buried, for 3.
     assert_eq!(hurt(&events), [(3, 2), (6, 2), (7, 2), (4, 3), (5, 3)]);
-    // Everybody has landed before anybody looks around, and everybody has fallen before anybody is
-    // buried.
     let order = [
         "OrderGiven",
         "BuildingCollapsed",
@@ -359,15 +366,19 @@ fn people_of_all_teams_fall_and_are_buried_in_the_order_of_their_ids() {
 
 #[test]
 fn every_floor_counts_for_a_fall_and_whoever_had_one_above_them_is_buried_too() {
+    // Who loses how much. The grenade has hurt units 4 and 6 before that:
+    //
+    // - Unit 2 falls from the roof by two storeys: 4.
+    // - Unit 3 falls by one storey, and has the roof above: 2 and 3.
+    // - Unit 4 is on the ground floor: 3.
+    // - Unit 5 dies of the fall, and the dead are not hurt again: 2.
+    // - Unit 6 is on the ground floor too, below a hole in both floors: nothing.
     let units = vec![
         thrower(),
         with_hp(alien(2, upstairs(5, 4, 2)), 9),
         with_hp(alien(3, upstairs(5, 5, 1)), 9),
-        // The grenade has hurt this one already.
         with_hp(alien(4, at(4, 5)), 12),
-        // The fall kills this one, and the dead are not hurt again.
         with_hp(alien(5, upstairs(4, 5, 1)), 2),
-        // There is a hole above this one.
         with_hp(alien(6, at(4, 4)), 12),
     ];
     let mut map = tower();
@@ -384,6 +395,8 @@ fn every_floor_counts_for_a_fall_and_whoever_had_one_above_them_is_buried_too() 
 
 #[test]
 fn a_fall_hurts_by_its_height_rounded_down() {
+    // 2 damage for every 8 of height. A fall of 7 would be 1.75, and is 1. The last two cases have
+    // other ground below, because only the way down counts.
     for (height, ground, amount) in [
         (3, 0, 0),
         (4, 0, 1),
@@ -391,7 +404,6 @@ fn a_fall_hurts_by_its_height_rounded_down() {
         (8, 0, 2),
         (11, 0, 2),
         (12, 0, 3),
-        // Only the way down counts.
         (12, 4, 2),
         (6, -2, 2),
     ] {
@@ -409,16 +421,17 @@ fn a_fall_hurts_by_its_height_rounded_down() {
 
 #[test]
 fn whoever_falls_lands_on_the_surface_below_or_on_the_nearest_free_tile() {
-    // The roof is one tile on level 2. A floor of another building is on level 1.
+    // The roof is one tile on level 2. The cases put floors on level 1 below it. Those belong to no
+    // building, so they stay. `taken` is where other people stand.
     let from = upstairs(4, 4, 2);
     let near = [at(3, 4), at(4, 3), at(4, 5), at(5, 4)];
     for (name, floors, taken, expected) in [
         ("The ground", vec![], vec![], at(4, 4)),
         ("A floor", vec![at(4, 4)], vec![], upstairs(4, 4, 1)),
-        // The next surface below is what counts, even when a floor is right beside it.
+        // The next surface right below counts, even when a floor beside it is higher.
         ("Beside a floor", vec![at(5, 4)], vec![], at(4, 4)),
-        // Then a free tile on the same level is better than a closer one farther down.
         (
+            // A free tile on the same level is better than a closer one farther down.
             "Farther away",
             vec![at(4, 4), at(8, 4)],
             vec![upstairs(4, 4, 1)],
@@ -430,7 +443,7 @@ fn whoever_falls_lands_on_the_surface_below_or_on_the_nearest_free_tile() {
             vec![upstairs(4, 4, 1)],
             at(4, 4),
         ),
-        // Four tiles are equally near.
+        // Four tiles are equally near, and the first position counts.
         ("West", vec![], vec![at(4, 4)], near[0]),
         ("North", vec![], vec![at(4, 4), near[0]], near[1]),
         ("South", vec![], vec![at(4, 4), near[0], near[1]], near[2]),
@@ -447,7 +460,7 @@ fn whoever_falls_lands_on_the_surface_below_or_on_the_nearest_free_tile() {
             building.links.clear();
         }
         let mut units = vec![soldier(1, at(0, 4)), with_hp(alien(9, from), 20)];
-        // Their IDs are higher, and still they were there first.
+        // Their IDs are higher, and still they keep their tiles, because they were there first.
         let others = (10..).zip(taken);
         units.extend(others.map(|(id, tile)| with_hp(alien(id, tile), 20)));
         let (fight, _) = fallen(map, units);
@@ -457,6 +470,8 @@ fn whoever_falls_lands_on_the_surface_below_or_on_the_nearest_free_tile() {
 
 #[test]
 fn nobody_lands_in_water_or_on_an_obstacle() {
+    // The alien falls onto water at (5, 4). The first tile beside it has a crate, so the second one
+    // counts.
     let mut map = hut(12);
     for tile in map.tiles.iter_mut().filter(|tile| tile.at == at(5, 4)) {
         tile.terrain = '~';
@@ -471,6 +486,7 @@ fn nobody_lands_in_water_or_on_an_obstacle() {
 
 #[test]
 fn a_battle_ends_after_everybody_in_the_building_was_hurt() {
+    // The soldier falls for 2 damage and alien 3 is buried for 3. Alien 2 always dies of the fall.
     for (soldier_hp, alien_hp, winner, reason) in [
         (2, 3, None, EndReason::Eliminated),
         (9, 3, Some(TeamId::Soldiers), EndReason::Eliminated),
@@ -502,7 +518,8 @@ fn a_battle_ends_after_everybody_in_the_building_was_hurt() {
 
 #[test]
 fn nothing_that_a_team_can_print_says_who_caused_a_collapse() {
-    // The ID of the thrower is nowhere else in what the aliens know.
+    // The aliens must not learn who threw. The ID of the thrower is an odd number that is nowhere
+    // else in what they know, so it would stand out in the text.
     let units = vec![soldier(777, at(0, 4)), alien(2, at(11, 11))];
     let mut fight = Fight::new(hut(12), units, &[]);
     fight.throw(777, at(3, 4));

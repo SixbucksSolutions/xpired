@@ -18,12 +18,25 @@ from xpired.map_data import (
     Tile,
 )
 
+# These maps come from Hypothesis (https://hypothesis.readthedocs.io), a library for tests with
+# random input. We describe what a map can look like, and it makes up as many as the test wants.
+#
+# - A strategy describes values. `st.integers(0, 7)` stands for any of these numbers, and
+#   `st.sampled_from(things)` for one of the things in a list. What is in the list several times
+#   comes up more often.
+# - `draw` takes one value from a strategy.
+# - `@st.composite` turns a function that draws many values into a strategy for what it returns,
+#   which is a whole map here.
+#
+# Our own dice could do that too. But Hypothesis remembers what was drawn for a map. When the two
+# sim engines disagree on one, it tries again with smaller numbers and shorter lists, for as long as
+# they still disagree. This is called shrinking, and what is left is a map with hardly anything on
+# it but the mistake. `compare_engines.py` runs all this.
 SIZE = 7
 
 
 @st.composite
 def rough_maps(draw: st.DrawFn) -> MapData:
-    """Make small maps with steep ground, slopes, up to three floors above it and obstacles."""
     tiles = draw(_lands())
     places = [tile.position for tile in tiles]
     anywhere = st.builds(
@@ -33,7 +46,8 @@ def rough_maps(draw: st.DrawFn) -> MapData:
         st.integers(0, max(at.level for at in places)),
         st.sampled_from([WEST_EDGE, NORTH_EDGE]),
     )
-    # A shot has to break glass at a corner only if there is some on both ways around it.
+    # How many walls there are at least, and what kinds. A shot has to break glass at a corner only
+    # if there is some on both ways around it, so about one map in three has a lot of it.
     many = (10, ["low", "high", "high", "glass", "window", "fence", "door", "open door"])
     least, kinds = draw(
         st.sampled_from([many, many, (30, ["glass"] * 6 + ["high", "high", "window", "fence"])])
@@ -76,16 +90,18 @@ def _on_edge(number: int, edge: Edge, kind: str, places: set[Position]) -> Obsta
 
 @st.composite
 def _lands(draw: st.DrawFn) -> list[Tile]:
-    """Make up to four levels, each above whatever is below it, even where that slopes."""
+    """Make up to four levels, each above the one below it. A slope can reach up through one."""
     size = range(SIZE)
-    # On steep ground, hardly any wall is ever in the way of a line.
+    # On steep ground, hardly any wall is ever in the way of a line. So only about one
+    # map in three is steep. Another one has a few steps, and the third is level.
     steep = [0, 0, 0, 0, 2, 4, 8, -4, 1, 11]
     grounds = st.sampled_from(draw(st.sampled_from([steep, [0] * 9 + [2, 3, 4, -4], [0]])))
     under = [[draw(grounds) for _ in size] for _ in size]
-    # Some maps have places without any ground.
     is_there = st.sampled_from(draw(st.sampled_from([[True], [True], [True, True, False]])))
     here = [[draw(is_there) for _ in size] for _ in size]
+    # A map needs at least one tile.
     here[0][0] = True
+    # One tile in six is a slope, or all of them where this is 0.
     slopes = draw(st.sampled_from([5, 5, 5, 0]))
     tiles: list[Tile] = []
     for level in range(draw(st.integers(1, 4))):
@@ -94,6 +110,8 @@ def _lands(draw: st.DrawFn) -> list[Tile]:
             uneven = st.sampled_from([0, 0, 0, 0, 1, 2, 4])
             is_there = st.sampled_from([True, True, False])
             here = [[draw(is_there) for _ in size] for _ in size]
+            # Half of the floors are nearly level. The others go up and down with what is below
+            # them.
             base = max(map(max, under)) + 4 if draw(st.booleans()) else None
             under = [
                 [(under[y][x] if base is None else base) + gap + draw(uneven) for x in size]

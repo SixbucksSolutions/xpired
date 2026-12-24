@@ -1,5 +1,3 @@
-//! Nobody who plays is told the seed of their battle.
-
 use std::error::Error;
 use std::fs;
 
@@ -16,7 +14,7 @@ use crate::Tested;
 use crate::folder::Folder;
 use crate::helpers::{SOLDIERS, events_of, kind_of, mediator, play_on, read_save};
 
-/// The digits of these cannot be in an answer by accident.
+/// The digits of this one cannot be in an answer by accident.
 const SMALL: u32 = 3_141_592_653;
 /// This one has all 256 bits.
 const LARGE: [u8; 32] = *b"Nobody who plays may know this.\xFF";
@@ -31,7 +29,7 @@ fn shows(seed: Seed, bytes: &[u8], text: &str) -> bool {
     written.iter().any(|seed| text.contains(seed))
 }
 
-/// Everything that a player was sent, as text.
+/// Everything that a person was told, as one long text.
 #[derive(Default)]
 struct Told(String);
 
@@ -45,7 +43,6 @@ impl Told {
         Ok(())
     }
 
-    /// Add something that has to be refused, with the reason for a developer.
     fn add_problem<Answer>(&mut self, answer: Result<Answer, Problem>) -> Tested {
         let problem = answer.err().ok_or("This has to be refused.")?;
         Ok(self.add(&problem)?)
@@ -66,7 +63,7 @@ fn play_and_look_for(seed: Seed, bytes: &[u8]) -> Result<(), Box<dyn Error>> {
     told.add(&opened)?;
     let id = opened.battle_id;
     told.add(&mediator.start_again(id, person_against_bot())?)?;
-    // The save has it, so it would be found if an answer had it too.
+    // The save has the seed. So this shows that it would be found if an answer had it too.
     assert!(shows(seed, bytes, &read_save(&folder, id)), "{seed}");
 
     let mut dice = SeededRandom::new(Seed::from(1), Purpose::Map);
@@ -77,7 +74,8 @@ fn play_and_look_for(seed: Seed, bytes: &[u8]) -> Result<(), Box<dyn Error>> {
             for choice in &update.choices {
                 if let Some(&at) = choice.throws.first() {
                     let blast = mediator.preview(id, SOLDIERS, choice.unit, at);
-                    // The first of the two updates is from before the order.
+                    // The first of the two updates is from before the order, so its throws may not
+                    // be possible any more.
                     if let Ok(blast) = blast {
                         told.add(&blast)?;
                         throws += 1;
@@ -105,7 +103,6 @@ fn play_and_look_for(seed: Seed, bytes: &[u8]) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// Read the line of a save that holds how the battle started.
 fn setup_in(save: &str) -> Result<Value, serde_json::Error> {
     serde_json::from_str(save.lines().nth(2).unwrap_or_default())
 }
@@ -165,7 +162,6 @@ fn a_battle_can_be_started_again_from_its_save() -> Tested {
     second.check(again.battle_id)?;
     assert_eq!((read("save.jsonl")?, read("log.jsonl")?), (save, log));
 
-    // Others can play it this time.
     assert!(second.start_again(id, only_bots())?.is_over);
     assert_eq!(second.saves()?.len(), 3);
     Ok(())

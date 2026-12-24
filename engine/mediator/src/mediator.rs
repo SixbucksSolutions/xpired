@@ -1,4 +1,4 @@
-//! Whoever wants something from the sim engine asks the `SimMediator`.
+//! The [`SimMediator`] herself, and what she answers.
 
 use std::cmp::Reverse;
 use std::collections::HashMap;
@@ -37,69 +37,93 @@ const ORDER_FAILED_UNSAVED: &str = "This order hit a mistake in the game, and th
                                     only what an older save has is safe. You can load that or go \
                                     back to the main menu.";
 
-/// A battle that was just started or loaded. Ask for an update to see what a team knows.
+/// A battle that was just started or loaded. [`SimMediator::update`] says what a team knows of it.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub struct Opened {
+    /// Every later call about this battle needs it. It is also the name of its folder.
     pub battle_id: Uuid,
+    /// Whether the battle has ended. One that only bots play always has.
     pub is_over: bool,
-    /// What the player has to know apart from the battle, such as a disk that is full.
+    /// What to tell the player apart from the battle, such as that the disk is full. Each is given
+    /// out only once.
     pub notices: Vec<String>,
 }
 
 /// What a team has learned, and what it can do next. It holds nothing that the team does not know.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub struct TeamUpdate {
+    /// The battle that this is about.
     pub battle_id: Uuid,
+    /// What the team learned, in the order in which it happened.
     pub events: Vec<Event>,
     /// How many events the team has learned since the start of the battle, these included.
+    ///
+    /// Give this number to [`SimMediator::update`] to get only what comes after them.
     pub known: usize,
-    /// What each unit can do now. It is empty while another team moves and when the battle is over.
+    /// What each living unit of the team can do now. It is empty while another team moves and when
+    /// the battle is over.
     pub choices: Vec<UnitChoices>,
+    /// Whether the battle has ended. Its last event says who won.
     pub is_over: bool,
-    /// What the player has to know apart from the battle, such as a disk that is full.
+    /// What to tell the player apart from the battle, such as that the disk is full. Each is given
+    /// out only once.
     pub notices: Vec<String>,
 }
 
 /// One line in the list of saves.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub struct ListedSave {
+    /// What to load. It is the name of the folder that the save is in.
     pub battle_id: Uuid,
-    /// What the save says about itself. Only loading it shows whether that is true.
+    /// What the save says about itself, if that can be read. Only [`SimMediator::check`] and loading
+    /// it show whether the save is intact.
     pub label: Option<Label>,
-    /// Why it cannot be loaded, as far as its first two lines show.
+    /// Why it cannot be loaded, as far as its first two lines show. A save from another version of
+    /// the game can have a label and a problem.
     pub problem: Option<Problem>,
 }
 
-/// What a save that can be loaded holds.
+/// What [`SimMediator::check`] says about a save that can be loaded.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 pub struct CheckedSave {
+    /// What the save says about itself.
     pub label: Label,
+    /// How many orders it holds, those of all teams together.
     pub orders: usize,
-    /// Whether the log of the battle belongs to it. Without a log, nobody can tell.
+    /// Whether the log in the same folder is about this save. Without a log, nobody can tell.
     pub log: Belonging,
 }
 
 /// Runs the turns of every battle, and looks after the saves and the logs.
 ///
-/// Each battle has a folder with its save and its log, named after its ID. Everything that she gives
-/// out is plain data, and what a team gets never holds more than that team knows.
+/// A game makes one of her and keeps it. [The first page](crate#how-a-game-uses-her) says which calls
+/// a battle takes, and in which order.
 ///
-/// She does one thing at a time. Whoever has several threads needs a lock around her.
+/// Each battle has a folder with its save and its log, named after its ID. She can have several
+/// battles open at the same time.
+///
+/// She does one thing at a time, and every call returns only when it is done. Whoever has several
+/// threads needs a lock around her.
 #[derive(Debug)]
 #[expect(
     clippy::module_name_repetitions,
     reason = "This is her name everywhere"
 )]
 pub struct SimMediator {
+    /// Has one folder for each battle.
     folder: PathBuf,
     build: String,
+    /// A battle that crashed stays in here without its sim engine, until it is closed or loaded
+    /// again. Every question about it gets `Stop::Gone`.
     open: HashMap<Uuid, OpenBattle>,
 }
 
 impl SimMediator {
-    /// Look after the battles in a folder, which does not have to exist yet.
+    /// Look after the battles in a folder.
     ///
-    /// `build` is what the logs call this build of the game.
+    /// - `folder` is where the folders of the battles are. It does not have to exist yet.
+    /// - `build` says which build of the game this is, for whoever reads a log later. Nothing depends
+    ///   on it.
     #[must_use]
     pub fn new<Folder, Build>(folder: Folder, build: Build) -> Self
     where
@@ -113,13 +137,17 @@ impl SimMediator {
         }
     }
 
-    /// Start a battle with a random seed, and play until a person has to decide.
+    /// Start a battle on a new map, and let the bots play until a person has to decide.
     ///
-    /// Nobody is told the seed, because whoever knows it knows everything that will happen.
+    /// The seed is random, and the answer does not have it, because whoever knows the seed can work
+    /// out the map, the enemies and every roll of the dice. The save has it.
     ///
     /// # Errors
     ///
-    /// Returns an error when a team has no player, or when there is a mistake in the game.
+    /// - [`ProblemKind::Mistake`]: A team has no player.
+    /// - [`ProblemKind::Crash`]: There is a mistake in the game, or the system has no random numbers.
+    ///
+    /// A battle that cannot be saved starts anyway, and `notices` says so.
     pub fn start_random(&mut self, players: Players) -> Result<Opened, Problem> {
         let mut bytes = [0; 32];
         getrandom::fill(&mut bytes).map_err(start_failed)?;
@@ -128,32 +156,37 @@ impl SimMediator {
 
     /// Start the battle of a save again from its beginning, as a new battle with an ID of its own.
     ///
-    /// The save stays as it is.
+    /// Map, units and dice are the same as the first time. The save stays as it is.
     ///
     /// # Errors
     ///
-    /// Returns an error when the save cannot be loaded, or when a team has no player.
+    /// The same as for [`load`](Self::load). The whole save has to be fine, and not only its start.
     pub fn start_again(&mut self, id: Uuid, players: Players) -> Result<Opened, Problem> {
         let start = self.replay_save(id, Some(0))?;
         self.begin(start, players)
     }
 
-    /// Start the battle for a seed, and play until a person has to decide.
+    /// Start the battle for a seed, and let the bots play until a person has to decide.
+    ///
+    /// In one version of the game, the same seed always gives the same map, units and dice.
     ///
     /// # Errors
     ///
-    /// Returns an error when a team has no player, or when there is a mistake in the game.
+    /// The same as for [`start_random`](Self::start_random).
     pub fn start(&mut self, seed: Seed, players: Players) -> Result<Opened, Problem> {
         let setup = catch(move || new_battle(seed)).map_err(start_failed)?;
         self.start_from(setup.map_err(start_failed)?, players)
     }
 
-    /// Start a battle from its setup, and play until a person has to decide.
+    /// Start a battle from its setup, and let the bots play until a person has to decide.
+    ///
+    /// This is for a map or units that do not come from the map generator, as in a test.
     ///
     /// # Errors
     ///
-    /// Returns an error when the setup makes no sense, when a team has no player, or when there is a
-    /// mistake in the game.
+    /// - [`ProblemKind::Mistake`]: A team has no player, or the setup cannot start a battle, for
+    ///   example because two units stand on the same tile. `detail` says what is wrong with it.
+    /// - [`ProblemKind::Crash`]: There is a mistake in the game.
     pub fn start_from(&mut self, setup: BattleSetup, players: Players) -> Result<Opened, Problem> {
         let started = catch(move || {
             let (battle, start) = Battle::new(setup).map_err(|error| {
@@ -164,10 +197,11 @@ impl SimMediator {
             progress.add(start).map_err(start_failed)?;
             Ok((battle, progress))
         });
+        // Two things can go wrong, so there are two `?`. The first is for a panic that `catch`
+        // caught, and the second for a setup that makes no sense.
         self.begin(started.map_err(start_failed)??, players)
     }
 
-    /// Give a new battle its ID, its folder and its first save.
     fn begin(&mut self, started: (Battle, Progress), players: Players) -> Result<Opened, Problem> {
         check_players(&started.0, &players)?;
         let id = Uuid::new_v4();
@@ -176,6 +210,8 @@ impl SimMediator {
         fs::create_dir_all(&folder).unwrap_or_default();
         let mut open = OpenBattle::new(id, folder, players, started, &self.build);
         let failed = |stop| problem_with(stop, START_FAILED);
+        // This save is from before the bots play. If one of them crashes the sim engine, the start
+        // of the battle is still there.
         open.save().map_err(failed)?;
         let before = open.ask(|battle| battle.orders().len()).map_err(failed)?;
         open.let_bots_play().map_err(failed)?;
@@ -185,17 +221,27 @@ impl SimMediator {
         self.take_in(id, open, START_FAILED)
     }
 
-    /// Load the save of a battle, and play until a person has to decide.
+    /// Load the save of a battle, and let the bots play until a person has to decide.
     ///
-    /// With a number of orders, the battle goes back to where it was after that many. The save keeps
-    /// all of its orders until the next order of a person. Only when bots play every team, the end of
-    /// the battle is saved here, because no order of a person ever would.
+    /// - `players` says who plays from now on. That can be somebody else than before.
+    /// - `orders` is `None` to go on where the save ends. With a number, the battle goes back to where
+    ///   it was after that many orders, those of all teams counted together. 0 is its beginning.
     ///
-    /// If this does not work, a battle that is open already stays as it is.
+    /// Loading does not change the save. After going back, it keeps the later orders until a person
+    /// gives the next one, and then they are gone. Only when bots play every team, the end of the
+    /// battle is saved right here, because no order of a person ever would.
+    ///
+    /// A battle that is open already is replaced. If loading does not work, it stays as it is.
     ///
     /// # Errors
     ///
-    /// Returns what is wrong with the save, and what is to blame for that.
+    /// - [`ProblemKind::Missing`]: There is no such save, or it has fewer orders than `orders`.
+    /// - [`ProblemKind::Disk`]: The file is there and cannot be read.
+    /// - [`ProblemKind::File`], [`Format`](ProblemKind::Format), [`Setup`](ProblemKind::Setup),
+    ///   [`Replay`](ProblemKind::Replay) and [`ReplayChecksum`](ProblemKind::ReplayChecksum): One of
+    ///   the five questions about a save has the wrong answer.
+    /// - [`ProblemKind::Mistake`]: A team has no player.
+    /// - [`ProblemKind::Crash`]: There is a mistake in the game.
     pub fn load(
         &mut self,
         id: Uuid,
@@ -232,16 +278,25 @@ impl SimMediator {
         Ok(opened)
     }
 
-    /// Carry out an order of a person, let the bots move and save the battle.
+    /// Carry out an order of a person, let the bots play until a person has to decide, and save the
+    /// battle.
     ///
-    /// It returns everything that the team learned from that.
+    /// `team` is the team that the person plays. The answer has everything that this team learned
+    /// from the order and from what the bots did after it. If the save cannot be written, the battle
+    /// goes on, and `notices` says so.
     ///
     /// # Errors
     ///
-    /// Returns why the order is not allowed, and then nothing has changed. After a crash, the battle
-    /// takes no more orders until somebody loads it again.
+    /// - [`ProblemKind::Refused`]: The rules do not allow this order now, or it is not the turn of
+    ///   this team. Nothing has changed, and `message` says why.
+    /// - [`ProblemKind::NotOpen`]: The battle has to be loaded first.
+    /// - [`ProblemKind::Mistake`]: No person plays this team.
+    /// - [`ProblemKind::Crash`]: There is a mistake in the game, and the battle is closed. The save
+    ///   still has everything before this order, unless `message` says that it could not be written.
+    ///   After loading it, the battle can go on.
     pub fn order(&mut self, id: Uuid, team: TeamId, order: Order) -> Result<TeamUpdate, Problem> {
         let open = self.find(id, team)?;
+        // What the team learns from here on is the answer, also what it learns while the bots play.
         let known = open.known_to(team);
         let given = open.give(team, order, None);
         let done = given
@@ -258,15 +313,21 @@ impl SimMediator {
         self.update(id, team, known)
     }
 
-    /// Return what a team knows and can do now, without the first `known` events.
+    /// Return what a team knows and can do now. This changes nothing in the battle.
+    ///
+    /// `known` is how many events the caller has already, and those are left out. With 0, the answer
+    /// has all of them, which is what a game needs after starting or loading a battle.
     ///
     /// # Errors
     ///
-    /// Returns an error when the battle is not open or no person plays the team.
+    /// - [`ProblemKind::NotOpen`]: The battle has to be loaded first.
+    /// - [`ProblemKind::Mistake`]: No person plays this team.
+    /// - [`ProblemKind::Crash`]: There is a mistake in the game, and the battle is closed.
     pub fn update(&mut self, id: Uuid, team: TeamId, known: usize) -> Result<TeamUpdate, Problem> {
         let open = self.find(id, team)?;
         let asked = open.ask(move |battle| {
-            // The sim engine answers this for whoever moves, and that can be another team.
+            // The sim engine answers for the team that moves. When that is another team, its
+            // choices are none of this team's business.
             let is_moving = battle.team_moving() == team;
             let choices = if is_moving {
                 battle.choices()
@@ -286,11 +347,17 @@ impl SimMediator {
         })
     }
 
-    /// Work out what a grenade would do, as far as the team that throws it knows.
+    /// Work out what a grenade would do, as far as the team that throws it knows. Nobody throws it.
+    ///
+    /// - `unit` is the ID of the unit that would throw its next grenade.
+    /// - `at` is the tile where it would explode.
+    ///
+    /// Somebody whom the team does not see is not in the answer, and would be hurt all the same.
     ///
     /// # Errors
     ///
-    /// Returns why the throw is not allowed right now.
+    /// [`ProblemKind::Refused`] when the throw is not allowed right now, and otherwise the same as
+    /// for [`update`](Self::update).
     pub fn preview(
         &mut self,
         id: Uuid,
@@ -310,16 +377,20 @@ impl SimMediator {
             .map_err(|stop| problem_with(stop, PLAYING_ON_FAILED))
     }
 
-    /// Forget a battle that nobody plays any more. Its save and its log stay.
+    /// Close a battle that nobody plays any more. Its save and its log stay, so it can be loaded
+    /// again. If it is not open, nothing happens.
     pub fn close(&mut self, id: Uuid) {
         self.open.remove(&id);
     }
 
-    /// List every save, the newest first. Those that nobody can read come last.
+    /// List every save, the newest first. Those whose label cannot be read come last.
+    ///
+    /// This reads only the first two lines of each file, so it is quick, and a save in the list can
+    /// still turn out to be damaged.
     ///
     /// # Errors
     ///
-    /// Returns an error when the folder cannot be read. One that does not exist has no saves.
+    /// [`ProblemKind::Disk`] when the folder cannot be read. One that does not exist has no saves.
     pub fn saves(&self) -> Result<Vec<ListedSave>, Problem> {
         let entries = match fs::read_dir(&self.folder) {
             Ok(entries) => entries,
@@ -331,6 +402,7 @@ impl SimMediator {
             .map(|id| self.describe(id))
             .collect();
         let time = |save: &ListedSave| save.label.map(|label| label.saved_at);
+        // A `None` is less than every time. `Reverse` puts the newest first, and `None` last.
         saves.sort_by_key(|save| (Reverse(time(save)), save.battle_id));
         Ok(saves)
     }
@@ -339,6 +411,8 @@ impl SimMediator {
         let start = File::open(self.folder_of(battle_id).join(SAVE))
             .and_then(|file| read_start(BufReader::new(file)));
         let (label, problem) = start.unwrap_or_else(|error| (None, Some(cannot_read(&error))));
+        // Somebody may have copied or renamed a folder. Then the label is about another battle, and
+        // is not shown.
         let wrong = label.and_then(|label| check_id(battle_id, &label).err());
         ListedSave {
             battle_id,
@@ -347,11 +421,14 @@ impl SimMediator {
         }
     }
 
-    /// Ask the five questions about a save without playing on, and compare it with its log.
+    /// Find out whether a save can be loaded, and compare it with its log. This changes nothing.
+    ///
+    /// It asks the five questions that [`ProblemKind`] begins with, so it takes as long as loading.
     ///
     /// # Errors
     ///
-    /// Returns what is wrong with the save, and what is to blame for that.
+    /// What is wrong with the save. The kinds are those of [`load`](Self::load), apart from
+    /// `Mistake`.
     pub fn check(&self, id: Uuid) -> Result<CheckedSave, Problem> {
         let bytes = self.read(id)?;
         let save = check_file(&bytes)?;
@@ -368,13 +445,12 @@ impl SimMediator {
         })
     }
 
-    /// Return where the save and the log of a battle are.
+    /// Return the folder of a battle, which has `save.jsonl` and `log.jsonl`. It may not exist.
     #[must_use]
     pub fn folder_of(&self, id: Uuid) -> PathBuf {
         self.folder.join(id.to_string())
     }
 
-    /// Find an open battle for a team that a person plays.
     fn find(&mut self, id: Uuid, team: TeamId) -> Result<&mut OpenBattle, Problem> {
         let open = self.open.get_mut(&id).ok_or_else(not_open)?;
         if open.is_for_person(team) {
@@ -389,7 +465,6 @@ impl SimMediator {
         fs::read(self.folder_of(id).join(SAVE)).map_err(|error| cannot_read(&error))
     }
 
-    /// Return the battle of a save as it was after some of its orders, or after all of them.
     fn replay_save(&self, id: Uuid, orders: Option<usize>) -> Result<(Battle, Progress), Problem> {
         let loaded = self.read(id).and_then(|bytes| {
             let save = check_file(&bytes)?;
@@ -411,14 +486,17 @@ impl SimMediator {
     }
 }
 
-/// Return the battle that a folder belongs to, if it is one of ours.
+/// Return the battle that a folder belongs to, or `None` when it is no folder of a battle.
+///
+/// `try_parse` also accepts an ID in capitals or without its hyphens. Nobody would find such a
+/// folder again, because `folder_of` writes the ID in only one way. So the name has to be written
+/// like that.
 fn battle_in(folder: &Path) -> Option<Uuid> {
     let name = folder.file_name()?.to_str()?;
     let id = Uuid::try_parse(name).ok()?;
     (id.to_string() == name).then_some(id)
 }
 
-/// Refuse a save that somebody has put into the folder of another battle.
 fn check_id(id: Uuid, label: &Label) -> Result<(), Problem> {
     if label.battle_id == id {
         Ok(())
@@ -456,7 +534,8 @@ where
     Problem::new(ProblemKind::Crash, START_FAILED).with_detail(detail)
 }
 
-/// Say why a battle does not go on. A crash gets the message that fits to what the player did.
+/// Say in words for the player what went wrong. `crash_message` is for a crash, and depends on what
+/// the player was doing.
 fn problem_with(stop: Stop, crash_message: &str) -> Problem {
     match stop {
         Stop::Refused(why) => Problem::new(ProblemKind::Refused, why),

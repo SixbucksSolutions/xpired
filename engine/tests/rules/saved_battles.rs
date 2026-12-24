@@ -33,7 +33,7 @@ A rule, an event or the layout of a recording has changed. Battles that people h
   Does tests/test_recordings.py say something else about this file? Then the two sim engines
   disagree. Stop, and follow \"When they disagree\" in docs/adr/0003-python-engine-as-witness.md.";
 
-/// Return the name and the text of every saved battle. The viewer has one of its own.
+/// Read all of them. One is in the folder of the viewer, which uses it too.
 fn saved_battles() -> Result<Vec<(String, String)>, Box<dyn Error>> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut paths = vec![root.join("../viewer/tests/battle.jsonl")];
@@ -48,7 +48,8 @@ fn saved_battles() -> Result<Vec<(String, String)>, Box<dyn Error>> {
     read.collect()
 }
 
-/// Run a saved battle again. If it goes another way now, say where and what to do.
+/// Play a saved battle again from its setup and its orders, and compare every event with the line
+/// that was saved. This stops at the first difference, because the rest follows from that.
 fn check(saved: &str) -> Result<(), String> {
     let recording = read(saved).map_err(|error| {
         if saved.starts_with(&format!(
@@ -63,6 +64,7 @@ fn check(saved: &str) -> Result<(), String> {
         }
     })?;
     let (mut number, mut lines) = (0_u32, saved.lines());
+    // `write` makes the lines for one order as they would be saved today.
     let mut compare = |outcome: Outcome, why: String| {
         let now = write(&[(outcome, why)]).map_err(|error| error.to_string())?;
         for now in now.lines() {
@@ -113,6 +115,8 @@ fn every_saved_battle_goes_exactly_as_it_did() -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn the_saved_battles_have_everything_that_they_are_for() -> Result<(), Box<dyn Error>> {
+    // A rule that no saved battle needs could change without anybody noticing. So this plays them
+    // all, and makes a list of what came up. `what_came_up` names everything that has to be there.
     let mut seen = BTreeMap::new();
     for (name, saved) in saved_battles()? {
         let recording = read(&saved).map_err(|error| format!("{name}: {error}"))?;
@@ -131,6 +135,8 @@ fn the_saved_battles_have_everything_that_they_are_for() -> Result<(), Box<dyn E
             }
         }
     }
+    // Names get into the list only when their kind of order or event comes up at all. Without this
+    // number, one that never did would be missing without a word.
     assert_eq!(seen.len(), 47, "Some kind of event never came up.");
     let missing: Vec<_> = seen.iter().filter(|(_, is_there)| !**is_there).collect();
     assert!(
@@ -141,7 +147,6 @@ fn the_saved_battles_have_everything_that_they_are_for() -> Result<(), Box<dyn E
     Ok(())
 }
 
-/// One order, with the battle before and after it.
 struct Played<'battle> {
     before: &'battle Battle,
     after: &'battle Battle,
@@ -281,7 +286,7 @@ impl Played<'_> {
     }
 
     fn by_a_step(&self, from: Position, to: Position) -> Found {
-        // A door that opened on the way is not in the way any more.
+        // The grid from after the order: a door that opened on the way is not in the way any more.
         let grid = self.after.grid();
         let setup = self.before.setup();
         let (dx, dy) = (to.x - from.x, to.y - from.y);

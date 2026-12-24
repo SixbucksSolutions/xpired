@@ -20,7 +20,7 @@ use crate::helpers::{
 
 const TEMPERS: [Temper; 2] = [CAREFUL, HUNTER];
 
-/// Ask a bot for the next order of the active team, and check that the rules allow it.
+/// Ask a bot for an order, and check that the rules allow it.
 fn ask(battle: &Battle, temper: Temper) -> Order {
     let (order, why) = next_order(&battle.view(battle.team_moving()), &temper);
     assert_eq!(battle.check(&order), Ok(()), "{why}: {order:?}");
@@ -32,13 +32,14 @@ fn unarmed(mut unit: UnitSetup) -> UnitSetup {
     unit
 }
 
-/// Give somebody a weapon that takes a whole turn to fire.
+/// Give a unit a weapon that needs both actions of a turn, so it can move or fire and not both.
 fn sniper(mut unit: UnitSetup) -> UnitSetup {
     unit.weapon.actions = 2;
     unarmed(unit)
 }
 
-/// Close off the east of a map that is 3 tiles high, with a door in the middle.
+/// Close off the east of a map that is 3 tiles high, between the columns 3 and 4, with a door in
+/// the middle.
 fn front(swings_into: Position) -> Vec<ObstacleData> {
     let mut way_through = door(1, edge(4, 1, WEST_EDGE), false);
     way_through.swings_into = Some(swings_into);
@@ -59,7 +60,8 @@ fn a_bot_knows_what_to_do_in_odd_situations() {
     }
     let mut weak = alien(9, at(6, 1));
     weak.hp = 1;
-    // Something so high that no grenade gets over it, and a friend who sees behind it
+    // Walls so high that no grenade gets over them. In `hidden`, a friend sees the alien behind
+    // them.
     let tower = (1..).zip(0..3);
     let tower = tower.map(|(id, y)| wall(id, edge(4, y, WEST_EDGE), 40));
     let hidden = vec![
@@ -101,7 +103,8 @@ fn a_bot_knows_what_to_do_in_odd_situations() {
             let Ok((mut battle, _)) = Battle::new(setup(map.clone(), units.clone())) else {
                 unreachable!("The setup is fine: {what}");
             };
-            // Nobody has more than a few orders for one turn.
+            // Nobody has more than a few orders for one turn. After 10, a bot must be going around
+            // in circles.
             let mut left = 10;
             while !battle.is_over() && battle.team_moving() == TeamId::Soldiers {
                 left -= 1;
@@ -152,7 +155,7 @@ fn a_bot_finds_and_defeats_whoever_only_waits() {
     ];
     hunt("On a roof", &setup(hut(12), squad), &[]);
 
-    // Nobody can see into this room from any place where a bot looks first.
+    // Nobody can see into this room before its door is open.
     let room = vec![
         wall(2, edge(9, 4, WEST_EDGE), HIGH),
         wall(3, edge(10, 4, WEST_EDGE), HIGH),
@@ -302,6 +305,7 @@ fn in_whole_battles_bots_get_what_they_expect_and_somebody_wins() {
                 .any(|unit| battle.team_of(unit.id()) == Some(team))
         }));
         assert!(
+            // When time runs out, the turn number goes one above the limit.
             battle.turn() <= battle.setup().max_turns,
             "Nobody won with seed {seed}"
         );
@@ -320,7 +324,7 @@ fn a_bot_hurts_nobody_of_its_own_squad_with_a_grenade() {
         target.hp = 1;
         let units = vec![thrower, unarmed(soldier(2, friend)), target];
         let mut fight = Fight::new(field(12, 7, obstacles), units, &[]);
-        // The friend has nothing left to do, so that only the thrower is asked.
+        // The friend has nothing left to do, so that the bot can only command the thrower.
         fight.give(Order::Overwatch { unit: 2 });
         TEMPERS.map(|temper| matches!(ask(&fight.0, temper), Order::ThrowGrenade { .. }))
     };
@@ -329,18 +333,19 @@ fn a_bot_hurts_nobody_of_its_own_squad_with_a_grenade() {
         wall.hp = hp;
         vec![wall]
     };
+    // The blast goes 2 tiles far, and the friend is 3 tiles away. Then 2.
     assert_eq!(throws(at(6, 6), 4, vec![]), [true; 2]);
     assert_eq!(throws(at(6, 5), 4, vec![]), [false; 2]);
-    // The grenade that somebody has counts, and not the usual one.
+    // The grenade that somebody has counts, and not the usual one. This blast goes 3 tiles far.
     assert_eq!(throws(at(6, 6), 9, vec![]), [false; 2]);
-    // The thrower stands 5 tiles away.
+    // This one goes 5 tiles far, which is where the thrower stands.
     assert_eq!(throws(at(11, 6), 25, vec![]), [false; 2]);
-    // A wall protects the friend only if it would still stand after the explosion.
+    // A wall protects the friend only if it would still stand after the 8 damage of the explosion.
     assert_eq!(throws(at(7, 3), 4, between(9)), [true; 2]);
     assert_eq!(throws(at(7, 3), 4, between(8)), [false; 2]);
 }
 
-/// Let a soldier throw a grenade at the hut or far away from it, and give the turn to an alien.
+/// Let a soldier throw a grenade at a tile, and leave the next turn to an alien near the hut.
 fn beside_the_hut(unit: UnitSetup, target: Position) -> Fight {
     let units = vec![soldier(1, at(0, 4)), unarmed(unit)];
     let mut fight = Fight::new(hut(12), units, &[]);
@@ -349,6 +354,7 @@ fn beside_the_hut(unit: UnitSetup, target: Position) -> Fight {
     fight
 }
 
+/// A grenade here makes the hut fall at the end of the aliens' turn.
 const AT_THE_HUT: Position = at(3, 4);
 
 #[test]
@@ -381,7 +387,8 @@ fn a_bot_gets_out_of_a_building_that_is_about_to_fall() {
 
 #[test]
 fn a_bot_without_the_time_to_get_out_does_something_else() {
-    // The ladder takes both actions of the first one, and the second one is too far away from it.
+    // The ladder costs 4, and with a speed of 2 no move may cost more than 2. So there is no way
+    // down.
     for inside in [upstairs(4, 5, 1), upstairs(5, 5, 1)] {
         let mut unit = alien(9, inside);
         unit.speed = 2;
@@ -405,6 +412,8 @@ fn a_bot_stays_out_of_a_building_that_is_about_to_fall() {
             .any(|tile| matches!((tile.x, tile.y), (4 | 5, 4 | 5)))
     };
     let mut tempted = 0;
+    // A bot that never wants to go there would pass this test too. So it also counts how often one
+    // goes in when the grenade falls far away, and the hut is safe.
     for start in (3..=6).flat_map(|x| [at(x, 1), at(x, 9)]) {
         for temper in TEMPERS {
             tempted += i32::from(goes_in(start, at(0, 9), temper));

@@ -4,7 +4,6 @@ import { test } from "node:test";
 import type { MapData, Tile } from "../src/events.ts";
 import { floorNames } from "../src/floors.ts";
 
-/** A map with a tile on every level up to the highest. */
 function mapUpTo(top: number): MapData {
   const tiles = Array.from({ length: top + 1 }, (_value, level): Tile => [
     0,

@@ -1,10 +1,24 @@
+/**
+ * Plays a battle: shows a moment, waits, and shows the next one. `timeline.ts` says what a moment
+ * is.
+ *
+ * This knows nothing about the page. It is told what to call after each change, and whom to ask for
+ * the speed, so a test can run it without a browser.
+ */
+
 import type { Moment } from "./timeline.ts";
 
-/** Steps through the moments of a battle, on request or as time passes. */
 export class Playback {
+  /**
+   * A name that starts with `#` is private, and nothing outside the class can reach it. The `get`
+   * functions below look like fields from outside: `playback.index`, without brackets.
+   */
   #moments: readonly Moment[] = [];
   #index = 0;
   #playing = false;
+  /**
+   * `setTimeout` calls a function later and returns something to cancel it with. This is its type.
+   */
   #timer: ReturnType<typeof setTimeout> | undefined;
   readonly #changed: () => void;
   readonly #speed: () => number;
@@ -30,12 +44,10 @@ export class Playback {
     return this.#index === this.last;
   }
 
-  /** How many events have happened by now. */
   get count(): number {
     return this.#moments[this.#index]?.count ?? 0;
   }
 
-  /** Take new moments and stop at one of them. */
   load(moments: readonly Moment[], index: number): void {
     this.#moments = moments;
     this.goTo(index);
@@ -72,7 +84,10 @@ export class Playback {
     }
   }
 
-  /** Wait for the current moment to pass, at the speed chosen now. */
+  /**
+   * Cancels the wait that was going on, so there are never two at once. Whoever changes the speed
+   * calls this too, and the current moment starts its wait again.
+   */
   schedule(): void {
     clearTimeout(this.#timer);
     const moment = this.#moments[this.#index];

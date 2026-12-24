@@ -42,8 +42,6 @@ THEMES = {
 
 
 class Font:
-    """Turns words into outlines."""
-
     def __init__(self, name: str) -> None:
         path = FONTS / name
         self._glyphs = TTFont(path)
@@ -52,7 +50,16 @@ class Font:
         self._units: int = self._glyphs["head"].unitsPerEm
 
     def outline(self, words: str, x: float, y: float, size: float, anchor: str) -> str:
-        """Return the outline of a line of text that stands on y."""
+        """Return the outline of a line of text that stands on y.
+
+        It takes two steps. HarfBuzz, the library `uharfbuzz`, chooses a shape for each letter and
+        says how far the next one is away, which depends on both: "AV" is closer together than "AH".
+        fontTools then draws each shape as lines and curves, in the language of an SVG `path`.
+
+        A font has a grid of its own, with `_units` to the size of a letter, and its y grows upward.
+        In an SVG it grows downward, so `place` makes the shapes smaller, turns them over and moves
+        them.
+        """
         buffer = hb.Buffer()
         buffer.add_str(words)
         buffer.guess_segment_properties()
@@ -105,7 +112,6 @@ class Picture:
         *,
         accent: bool = False,
     ) -> None:
-        """Draw a box with a title and some lines in its middle."""
         x, y, w, h = place
         self.frame(x, y, w, h, accent=accent)
         lines = tuple(lines)
@@ -123,7 +129,6 @@ class Picture:
     def arrow(
         self, start: float, end: float, y: float, above: str = "", below: Iterable[str] = ()
     ) -> None:
-        """Draw a level arrow with words above or below it."""
         ahead = 1 if end > start else -1
         color = self.theme.line
         self._parts.append(

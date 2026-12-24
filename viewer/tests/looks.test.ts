@@ -6,10 +6,15 @@ import type { MapData } from "../src/events.ts";
 import { BLOCKS, GROUND, WALLS } from "../src/looks.ts";
 import { terrainOf } from "../src/terrain.ts";
 
+/**
+ * The Python file that says what can be on a map. These tests search its text for every kind of
+ * obstacle and ground, so nobody has to keep a second list here.
+ */
 const DRAWING = readFileSync(new URL("../../src/xpired/drawing.py", import.meta.url), "utf8");
 
 void test("everything the engine can put on a map has its own look", () => {
   const kinds = Array.from(DRAWING.matchAll(/Kind\("(?<kind>[^"]+)"/gu), (match) => match[1] ?? "");
+  // These have no look of their own on purpose. `drawWall` draws them as plain high or low walls.
   const plain = new Set(["wall", "stone wall", "parapet"]);
   const missing = kinds.filter((kind) => !plain.has(kind) && !BLOCKS.has(kind) && !WALLS.has(kind));
   assert.ok(kinds.length > 40);

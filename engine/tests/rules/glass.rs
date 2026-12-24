@@ -27,6 +27,10 @@ fn damaged(events: &[Event]) -> Vec<(u32, i32, i32)> {
 
 #[test]
 fn every_shot_breaks_the_glass_on_its_way_and_it_protects_nobody() {
+    // The way of the shot, with the IDs of the panes. The fence, which is 9, is on the same edge as
+    // pane 1:
+    //
+    //   shooter ---- 2, 7 ---- 1, 9 target ---- 5
     let mut tough = pane(1, edge(8, 1, WEST_EDGE));
     tough.hp = 50;
     tough.toughness = UNBREAKABLE;
@@ -34,12 +38,12 @@ fn every_shot_breaks_the_glass_on_its_way_and_it_protects_nobody() {
     fence.toughness = EXPLOSIONS;
     let glass = vec![
         tough,
-        // Two on one edge break in the order of their IDs.
         pane(7, edge(4, 1, WEST_EDGE)),
         pane(2, edge(4, 1, WEST_EDGE)),
-        // This one is behind the target.
         pane(5, edge(9, 1, WEST_EDGE)),
     ];
+    // Glass gives no cover, so without the fence the chance is 70. The fence gives 20 in the last
+    // case.
     for (rolls, cover, result) in [
         (vec![71], 0, ShotResult::Miss),
         (vec![70, 61, 2], 0, ShotResult::Hit),
@@ -56,12 +60,12 @@ fn every_shot_breaks_the_glass_on_its_way_and_it_protects_nobody() {
             .map(|shot| (shot.cover, shot.result))
             .collect();
         assert_eq!(fired, [(cover, result)]);
-        // All of them take what the strongest one needs.
+        // Two on one edge break in the order of their IDs. All of them take the 50 that the
+        // strongest one needs, and pane 5 behind the target is still there.
         assert_eq!(damaged(&events), [(2, 50, 0), (7, 50, 0), (1, 50, 0)]);
     }
 }
 
-/// List what a shot along a row of level ground breaks.
 fn broken_by_a_shot(obstacles: Vec<ObstacleData>) -> Vec<u32> {
     let map = grid(&field(12, 3, obstacles));
     shattered_by(&map, at(1, 1), at(8, 1), Flight::Line)
@@ -81,6 +85,8 @@ fn only_a_wall_that_is_all_glass_breaks() {
 
 #[test]
 fn a_shot_through_a_corner_takes_the_way_without_glass() {
+    // The shot goes exactly through the corner between (1, 1) and (2, 2). It can get around that
+    // through (2, 1) or through (1, 2), and each pane is on one of these ways.
     let north_way = pane(5, edge(2, 1, WEST_EDGE));
     let south_way = pane(3, edge(1, 2, NORTH_EDGE));
     let broken = |obstacles| {
@@ -90,7 +96,7 @@ fn a_shot_through_a_corner_takes_the_way_without_glass() {
     assert_eq!(broken(vec![north_way.clone()]), [0_u32; 0]);
     assert_eq!(broken(vec![south_way.clone()]), [0_u32; 0]);
     assert_eq!(broken(vec![north_way.clone(), south_way.clone()]), [3, 5]);
-    // A closed way does not count.
+    // A closed way does not count, so the shot has to take the one with glass.
     let closed = wall(1, edge(1, 2, NORTH_EDGE), HIGH);
     assert_eq!(broken(vec![north_way, closed]), [5]);
 }

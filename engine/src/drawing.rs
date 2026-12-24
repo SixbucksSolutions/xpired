@@ -11,12 +11,13 @@ use crate::map_data::DIRECTIONS;
 
 /// Where there is no tile at all, or nothing on it.
 pub const NOTHING: char = ' ';
-/// Slopes, by which way is up, in the order of `DIRECTIONS`.
+/// The letters of slopes that rise to the north, east, south and west, in the order of
+/// [`DIRECTIONS`].
 pub const ARROWS: [char; 4] = ['^', '>', 'v', '<'];
 /// How many ways a drawing can face: four turns, each with a mirrored version.
 pub const WAYS: i32 = 8;
 
-/// A tile on the ground, or a place in a drawing: X, then Y. They are in that order too.
+/// A tile on the ground, or a place in a drawing: X, then Y. Squares are sorted by X, then Y.
 pub type Square = (i32, i32);
 
 /// A rectangle of letters.
@@ -25,7 +26,7 @@ pub type Square = (i32, i32);
 pub struct Drawing {
     width: i32,
     height: i32,
-    /// One row after the other.
+    /// One row after the other, so the letter at X and Y has the number `y * width + x`.
     letters: Vec<char>,
 }
 
@@ -100,6 +101,9 @@ impl Drawing {
 
     /// List every place in reading order: row by row, and each from left to right.
     pub fn places(&self) -> impl Iterator<Item = Square> + use<> {
+        // `use<>` in the type says that the iterator borrows nothing from the drawing, only copies
+        // of two numbers. So a loop over the places can change the drawing. Without it, Rust would
+        // assume that the iterator still needs `self`.
         let width = self.width;
         (0..self.height).flat_map(move |y| (0..width).map(move |x| (x, y)))
     }
@@ -109,7 +113,7 @@ impl Drawing {
         self.places().zip(self.letters.iter().copied())
     }
 
-    /// Copy all of a smaller drawing into this one.
+    /// Copy another drawing into this one, blanks included. What does not fit is left out.
     pub fn stamp(&mut self, left: i32, top: i32, other: &Self) {
         for ((x, y), letter) in other.letters() {
             self.set(left + x, top + y, letter);
@@ -144,7 +148,7 @@ impl Drawing {
     }
 }
 
-/// How to turn or mirror a drawing. The first of these that is set also happens first.
+/// How to turn or mirror a drawing. What is set happens in the order of these fields.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Way {
     /// Rows become columns, and columns become rows.
@@ -160,6 +164,13 @@ impl Way {
     #[must_use]
     pub const fn numbered(number: i32) -> Self {
         Self {
+            // Each of the three answers is one bit of the number, which has the values 4, 2 and 1.
+            // Three yes-or-no answers give 2 * 2 * 2 = 8 ways: a sheet of paper has two faces, and
+            // each can be turned to four sides. A quarter turn is made of two answers. Clockwise is
+            // 5 = 4 + 1:
+            //
+            //     A B  sideways  A C  mirrored  C A
+            //     C D            B D            D B
             sideways: number & 4 != 0,
             mirrored: number & 1 != 0,
             flipped: number & 2 != 0,
@@ -170,6 +181,9 @@ impl Way {
         let Some((dx, dy)) = direction_of(letter) else {
             return letter;
         };
+        // Swapping and mirroring a direction works as for a place, but around 0: left is -1 and
+        // right is 1, so mirroring only changes the sign. Way 5 makes '^', which is (0, -1), first
+        // (-1, 0) and then (1, 0), which is '>'.
         let (dx, dy) = if self.sideways { (dy, dx) } else { (dx, dy) };
         let turned = (
             if self.mirrored { -dx } else { dx },
@@ -182,13 +196,13 @@ impl Way {
     }
 }
 
-/// Say whether a number is odd. In a drawing with edges, those of tiles are.
+/// Say whether a number is odd. In a drawing with edges, tiles are at odd columns and odd rows.
 #[must_use]
 pub const fn is_odd(number: i32) -> bool {
     number & 1 == 1
 }
 
-/// Return which way an arrow points, or None for every other letter.
+/// Return which way an arrow points, as one of the [`DIRECTIONS`], or None for every other letter.
 #[must_use]
 pub fn direction_of(letter: char) -> Option<(i32, i32)> {
     let number = ARROWS.into_iter().position(|arrow| arrow == letter)?;

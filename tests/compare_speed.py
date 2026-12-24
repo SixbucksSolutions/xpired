@@ -1,15 +1,15 @@
-"""Measure the Python engine and the Rust engine on the same battles, and print how they compare.
+"""Measure both sim engines on the same battles, and print how they compare.
 
     uv run python tests/compare_speed.py
     uv run python tests/compare_speed.py --seeds 600 --processes 4 --save after.json
     uv run python tests/compare_speed.py --compare before.json after.json
 
-All times are in milliseconds. Both engines have to produce the same events in every battle, or the
-comparison stops, because the speed of a wrong answer is worth nothing. It does not compare the
+All times are in milliseconds. Both sim engines have to produce the same events in every battle, or
+the comparison stops, because the speed of a wrong answer is worth nothing. It does not compare the
 choices after each order, which `compare_fights.py` does.
 
-Close other programs first. One engine works at a time, on one battle. With several processes, the
-battles from seeds compete for the computer, so compare only runs with the same number of them.
+Close other programs first. One sim engine works at a time, on one battle. With several processes,
+the battles from seeds compete for the computer, so compare only runs with the same number of them.
 """
 
 import argparse
@@ -53,7 +53,7 @@ TURNS = 10
 TIMES = 2
 
 type Engines = Mapping[str, Callable[[], Program]]
-# Every time in milliseconds, or the peak memory in MiB, for each kind of work and each engine.
+# Every time in milliseconds, or the peak memory in MiB, for each kind of work and each sim engine.
 type Times = dict[str, dict[str, list[float]]]
 # The times of each case, such as a map of some size, for each part of the comparison.
 type Results = dict[str, dict[str, Times]]
@@ -95,8 +95,6 @@ COLUMNS = {
 
 
 class Pair:
-    """Both engines, which get the same questions one after the other."""
-
     def __init__(self, engines: Engines) -> None:
         self.times: Times = defaultdict(lambda: defaultdict(list))
         self._programs = {engine: start() for engine, start in engines.items()}
@@ -111,7 +109,7 @@ class Pair:
             program.stop()
 
     def ask(self, ask: str, **details: str | int) -> str:
-        """Measure some work in both engines, and return the recording that they agree on."""
+        """Measure some work in both sim engines, and return the recording that they agree on."""
         recordings: dict[str, str] = {}
         for engine, program in self._programs.items():
             answer: dict[str, Any] = json.loads(program.ask({"ask": ask, **details}))
@@ -122,6 +120,7 @@ class Pair:
             if ask == "orders":
                 measured[SLOWEST] = [max(measured["orders"])]
             for work, times in measured.items():
+                # The programs measure in nanoseconds.
                 self.times[work][engine] += [each / 1_000_000 for each in times]
         # These run a recording again, which has to give the same one.
         if ask in {"replay", "orders", "load"}:
@@ -134,7 +133,6 @@ class Pair:
         return right
 
     def measure(self, start: BattleStarted | int) -> str:
-        """Measure everything about one battle, from its setup or its seed, and return it."""
         is_seed = isinstance(start, int)
         setup = self.ask("map", seed=str(start)) if is_seed else codec.to_lines([start])
         recording = self.ask("play", recording=setup)
@@ -153,13 +151,14 @@ class Pair:
 def _first_difference(first: str, right: str, other: str, recording: str) -> str:
     rows = right.splitlines(), recording.splitlines()
     pairs = zip(*rows, strict=False)
+    # The first line that differs. If there is none, one recording ends before the other does.
     same = next((n for n, (a, b) in enumerate(pairs) if a != b), min(map(len, rows)))
     a, b = ((*each, "Nothing")[min(same, len(each))] for each in rows)
     return f"  Event {same}\n  {first}: {a:.300}\n  {other}: {b:.300}"
 
 
 def until_last_order(recording: str) -> str:
-    """Return the save of a battle that has one order to go, because nothing follows its end."""
+    """Return the save of a battle that has one order to go. After its end, there are no choices."""
     before, _, _ = recording.rpartition('{"type":"order_given"')
     return before
 
@@ -171,9 +170,6 @@ def join(parts: Iterable[Times]) -> Times:
             for engine, times in engines.items():
                 joined[work][engine] += times
     return joined
-
-
-# What is measured
 
 
 def measure_seeds(engines: Engines, seeds: Iterable[int]) -> Times:
@@ -255,7 +251,6 @@ def more_maps(count: int) -> BattleStarted:
 
 
 def more_units(setup: BattleStarted, times: int) -> BattleStarted:
-    """Put copies of everybody on the nearest free tiles of the ground."""
     grid = BattleMap(setup.map, setup.rules)
     free = {tile for tile in grid.tiles if tile.level == 0 and grid.standable(tile)}
     free -= {each.position for each in setup.units}
@@ -268,11 +263,7 @@ def more_units(setup: BattleStarted, times: int) -> BattleStarted:
     return replace(setup, units=tuple(units))
 
 
-# What is printed
-
-
 def about(seeds: int, processes: int) -> dict[str, str]:
-    """Describe what was measured and where, so that a result explains itself."""
     cargo = tomllib.loads((ENGINE / "Cargo.toml").read_text(encoding="utf-8"))
     return {
         "Python engine": f"{version('xpired')} on Python {platform.python_version()}",
@@ -308,7 +299,6 @@ def number(value: float) -> str:
 
 
 def ratio(engines: Mapping[str, list[float]]) -> str:
-    """Return how many times as much the first engine needs."""
     python, rust = map(mean, engines.values())
     return f"{python / rust:.1f}"
 
@@ -327,7 +317,11 @@ def print_details(title: str, works: Mapping[str, str], times: Times) -> None:
 
 
 def percentile(times: list[float], percent: int) -> float:
-    """Return the lowest time that at least this many percent do not exceed."""
+    """Return the lowest time that at least this many percent do not exceed.
+
+    Of 100 times, 95 percent is the 95th from the shortest. An average alone hides that a few take
+    long.
+    """
     return sorted(times)[math.ceil(len(times) * percent / 100) - 1]
 
 
@@ -343,7 +337,6 @@ def print_cases(title: str, cases: Mapping[str, Times]) -> None:
 
 
 def print_comparison(before: Path, after: Path) -> None:
-    """Print the averages of two saved runs next to each other."""
     old, new = (json.loads(path.read_text(encoding="utf-8")) for path in (before, after))
     for name in new["about"]:
         say(f"{name}: {old['about'][name]}")

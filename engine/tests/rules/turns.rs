@@ -1,5 +1,3 @@
-//! Turns, moves and the end of a battle.
-
 use xpired_engine::battle::battlefield::unit::Unit;
 use xpired_engine::events::{EndReason, Event, Order, TeamId, UnitSetup};
 use xpired_engine::map_data::{Position, WEST_EDGE};
@@ -10,7 +8,6 @@ const fn moved(unit: u32, to: Position) -> Event {
     Event::UnitMoved { unit, to }
 }
 
-/// List tiles of the first row.
 fn row(columns: &[i32]) -> Vec<Position> {
     columns.iter().map(|&x| at(x, 0)).collect()
 }
@@ -108,6 +105,7 @@ fn moves_reloads_and_doors_cost_one_action_and_everything_else_costs_all() {
     };
     let reload = || Order::Reload { unit: 1 };
     assert_eq!(fight.refusal(reload()), "Unit 1 is already loaded.");
+    // One line for each turn: the orders, each with how many actions are left after it.
     let turns = [
         vec![(shoot(), 0)],
         vec![(reload(), 1), (walk(2), 0)],
@@ -153,6 +151,11 @@ fn a_weapon_can_need_more_actions_than_are_left() {
 
 #[test]
 fn a_path_has_to_be_open_free_and_short_enough() {
+    // S is the soldier who walks, F a friend and A an alien in view:
+    //
+    //   . S . . .
+    //   . F . . .
+    //   . . . A .
     let crossroads = || {
         let units = vec![
             soldier(1, at(1, 0)),
@@ -225,6 +228,7 @@ fn an_enemy_who_is_only_remembered_makes_no_path_illegal() {
     let units = vec![blind(soldier(1, at(0, 0))), alien(2, at(3, 0))];
     let mut fight = Fight::new(field(8, 1, vec![]), units, &[100]);
     fight.end_turn();
+    // The shot tells the soldiers where the alien is, although nobody sees it.
     fight.shoot(2, 1);
     fight.end_turn();
     let known = fight.0.known(TeamId::Soldiers).last_known();
@@ -250,6 +254,8 @@ fn the_dead_are_in_nobodys_way() {
 fn whoever_spots_an_enemy_on_the_way_keeps_walking() {
     let mut walker = soldier(1, at(0, 0));
     walker.sight = 3;
+    // The soldier sees 3 tiles far. After the first step the alien is 3 away, and after the second
+    // a little more.
     let units = vec![walker, blind(alien(2, at(4, 0)))];
     let mut fight = Fight::new(field(8, 4, vec![]), units, &[]);
     let path = [at(1, 0), at(1, 1), at(1, 2), at(1, 3)];

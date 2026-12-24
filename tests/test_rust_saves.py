@@ -1,4 +1,4 @@
-"""How long the SimMediator in Rust takes to load the longest battles there are."""
+"""How long the SimMediator takes to load the longest battles there are, and to start a new one."""
 
 import re
 import subprocess
@@ -22,15 +22,12 @@ from xpired.scenario import new_battle
 
 
 class Battles:
-    """The program that tries out the SimMediator, with a folder for its battles."""
-
     def __init__(self, folder: Path) -> None:
         name = "battles.exe" if sys.platform == "win32" else "battles"
         self._program = ENGINE / "target" / "release" / name
         self.folder = folder
 
     def run(self, *words: str) -> str:
-        """Run a command that has to work, and return what it prints."""
         command = [self._program, "--folder", self.folder, *words]
         done = subprocess.run(  # noqa: S603  Only a program of this repository gets here
             command, capture_output=True, encoding="utf-8", check=False
@@ -86,6 +83,7 @@ def test_rust_loads_and_starts_the_longest_battles_in_time(
     orders = [event.order for event in battle.events if isinstance(event, OrderGiven)]
     walks = [order for order in orders if isinstance(order, Move)]
     ends = 2 * setup.max_turns
+    # This is about the longest battle only if everybody used every action, and went far with it.
     assert len(orders) == len(setup.units) * setup.max_turns * setup.rules.actions_per_turn + ends
     assert sum(len(walk.path) for walk in walks) > 5 * len(walks)
     battle_id = id_for("The longest battle")
@@ -93,6 +91,8 @@ def test_rust_loads_and_starts_the_longest_battles_in_time(
     save.parent.mkdir(parents=True)
     save.write_bytes(save_of(battle, battle_id))
 
+    # The program prints how long it takes to load the battle, and to start it again. The best of
+    # three tries counts.
     tries = [re.findall(r"(\d+) ms", battles.run("time", battle_id)) for _ in range(3)]
     load, again = (min(map(int, times)) / 1000 for times in zip(*tries, strict=True))
     assert load < LOAD_LIMIT_SECONDS

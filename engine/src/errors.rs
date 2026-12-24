@@ -1,4 +1,6 @@
-//! What is wrong with what the engine was given.
+//! What the sim engine says when it cannot use what it was given.
+//!
+//! Each error has a text for a person, which `to_string` returns.
 
 use std::error::Error;
 use std::fmt;
@@ -15,7 +17,7 @@ impl fmt::Display for BadMapError {
 
 impl Error for BadMapError {}
 
-/// What is wrong with the setup of a battle.
+/// What is wrong with the setup of a battle: its map, its rules, its units or its number of turns.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct BadSetupError(String);
 
@@ -39,7 +41,7 @@ impl From<BadMapError> for BadSetupError {
     }
 }
 
-/// A text that is not a seed.
+/// A text is not a seed. The error does not repeat the text.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct BadSeedError;
 
@@ -54,6 +56,9 @@ impl fmt::Display for BadSeedError {
 impl Error for BadSeedError {}
 
 /// Why the rules do not allow an order right now.
+///
+/// The text about a shot can name an enemy that nobody on the team sees. The `SimMediator` refuses
+/// such a shot first, with a text of her own.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct IllegalOrderError(String);
 
@@ -71,7 +76,8 @@ impl From<String> for IllegalOrderError {
     }
 }
 
-/// Return an error with this message unless something is true.
+/// Return an error unless `is_fine`. `message` is a closure, so that its text is put together only
+/// when something is wrong, and not for every tile that is fine.
 pub(crate) fn check<Message>(is_fine: bool, message: Message) -> Result<(), BadMapError>
 where
     Message: FnOnce() -> String,

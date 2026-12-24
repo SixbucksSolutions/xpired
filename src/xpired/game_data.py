@@ -1,8 +1,8 @@
-"""Write what the next engine needs to know about our maps and squads into one file.
+"""Write what the sim engine in Rust needs to know about our maps and squads into one file.
 
-Places are drawn in Python, because trying one out takes minutes there. The Rust engine has the
-rules for putting them together (ADR0007), and reads everything that is not a rule from this file:
-the finished places, the themes, what each letter means, the usual set of rules and the squads.
+Places are drawn in Python, because trying one out takes minutes there. The sim engine in Rust puts
+them together itself. It reads from this file: the finished places, the themes, what each letter
+means, the usual set of rules and the squads.
 """
 
 import json
@@ -27,7 +27,6 @@ NOWHERE = Position(0, 0, 0)
 
 
 def generate() -> str:
-    """Return the file. A changed row of a drawing changes one line of it."""
     drawn = _places()
     keys = {place: key for key, place in drawn.items()}
     data = {
@@ -45,7 +44,10 @@ def generate() -> str:
 
 
 def _places() -> dict[str, Place]:
-    """Return every place by its file and its name, because two files can use the same name."""
+    """Return every place by its file and its name, because two files can use the same name.
+
+    It looks at everything that is defined in each file of `places`, so a new place needs no list.
+    """
     names = [module.name for module in pkgutil.iter_modules(places.__path__)]
     return {
         f"{name}/{place.name}": place
@@ -60,12 +62,17 @@ def _kind(kind: Kind) -> dict[str, object]:
 
 
 def _theme(theme: Theme, keys: dict[Place, str]) -> dict[str, object]:
+    """Name the places of a theme by their keys, so that each drawing is in the file only once."""
     main, others = ([keys[place] for place in group] for group in (theme.main, theme.others))
     return {**theme._asdict(), "main": main, "others": others}
 
 
 def _lines(value: object) -> str:
-    """Write JSON that breaks a line only where a value would be too long for it."""
+    """Write JSON with a line for each item of whatever is too long for one line.
+
+    So changing one place changes only a few lines of the file, and a difference in Git is easy to
+    read.
+    """
     text = json.dumps(value, separators=(",", ":"), ensure_ascii=False)
     if len(text) <= LONGEST_LINE:
         return text

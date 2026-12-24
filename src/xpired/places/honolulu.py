@@ -1,4 +1,4 @@
-"""Honolulu: thin wooden houses, low apartments, small shops and what lies by the beach."""
+"""Honolulu: houses with thin wooden walls, apartments, small shops and what lies by the beach."""
 
 from xpired.drawing import GRASS, PAVEMENT, SAND, STREET
 from xpired.places.place import draw

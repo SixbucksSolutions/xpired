@@ -10,7 +10,6 @@ from xpired.terrain import generate
 from xpired.weapons import AUTOCANNON, FRAG, RIFLE, SHARD_GUN, SHOTGUN, SNIPER_RIFLE
 
 MAX_TURNS = 20
-# Everybody sees less far than in XCOM on purpose, and aliens see a little farther than soldiers.
 
 SOLDIERS = (
     ("Vega", SHOTGUN),
@@ -21,6 +20,7 @@ SOLDIERS = (
 ALIENS = ("Lurker A", "Lurker B", "Lurker C", "Lurker D", "Lurker E")
 
 
+# Everybody sees less far than in XCOM on purpose, and aliens see a little farther than soldiers.
 def _soldier(unit_id: int, name: str, position: Position, weapon: Weapon) -> UnitSetup:
     return UnitSetup(
         id=unit_id,
@@ -52,7 +52,6 @@ def _alien(unit_id: int, name: str, position: Position) -> UnitSetup:
 
 
 def squads(soldiers: Iterable[Position], aliens: Iterable[Position]) -> tuple[UnitSetup, ...]:
-    """Return everybody who fights, given where each squad starts."""
     return (
         *(
             _soldier(number, name, position, weapon)
@@ -70,7 +69,6 @@ def squads(soldiers: Iterable[Position], aliens: Iterable[Position]) -> tuple[Un
 
 
 def new_battle(seed: int) -> BattleStarted:
-    """Set up the battle for a seed. The same seed always gives the same one."""
     terrain = generate(seed)
     return BattleStarted(
         format=FORMAT,

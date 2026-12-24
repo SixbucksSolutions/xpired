@@ -4,7 +4,10 @@ import { test } from "node:test";
 import { contoursOn, spotHeights } from "../src/contours.ts";
 import type { MapData, Tile } from "../src/events.ts";
 
-/** Level ground, a slope up to the east, a hilltop beside a cliff and a ditch. */
+/**
+ * From west to east: level ground, a slope up to the east, a hilltop, a drop to level ground,
+ * and a ditch
+ */
 const HILL: MapData = {
   name: "Hill",
   width: 5,

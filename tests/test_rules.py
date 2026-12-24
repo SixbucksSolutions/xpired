@@ -1,4 +1,4 @@
-"""The set of rules that a battle saves, and everything that has to follow it."""
+"""The version of the rules has to go up when anything about the balance changes."""
 
 import json
 from dataclasses import replace
@@ -51,8 +51,9 @@ OTHER = Rules(
     rubble_toughness=ANYTHING,
 )
 
-# Raise the version in `rules.py` whenever something about the balance changes, and then record
-# both of these again.
+# Raise the version in `rules.py` whenever something about the balance changes, and then record both
+# of these again. The fingerprint is a hash of all numbers of the balance. It cannot say which one
+# changed, but no change gets past it.
 VERSION = 3
 FINGERPRINT = "981927ad470455c9"
 
@@ -62,6 +63,7 @@ def test_the_version_goes_up_when_the_balance_changes() -> None:
     balance = (
         replace(RULES, version=0),
         MAX_TURNS,
+        # Where units start is up to the map, and no question of balance.
         tuple(replace(unit, position=Position(0, 0, 0)) for unit in setup.units),
         tuple(TERRAIN.values()),
         tuple(WALLS.values()),

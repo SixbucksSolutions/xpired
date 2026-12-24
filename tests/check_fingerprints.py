@@ -2,9 +2,9 @@
 
     uv run python tests/check_fingerprints.py
 
-The Rust engine plays 600 battles, and the SimMediator saves 200, with seeds from 0 to 2^256 - 1.
-Each number below stands for all of them. `--python` lets the Python engine play the 600 as well,
-which takes much longer.
+The sim engine in Rust plays 600 battles, and the SimMediator saves 200, with seeds from 0 to
+2^256 - 1. All 600 together give one number, and so do all 200. This program knows the right ones.
+`--python` lets the sim engine in Python play the 600 as well, which takes longer.
 """
 
 import argparse
@@ -22,6 +22,10 @@ from seeds import spread
 
 # These two numbers stand nowhere else. The first covers 600 battles, all events after the setup.
 # The second covers 200 saves, from the line of the setup to the replay_checksum.
+#
+# A hash such as SHA2-256 turns a text of any length into a short number. When one letter of the
+# text is another one, so is the number. So one number is enough to check hundreds of battles, but
+# it cannot tell which of them changed.
 BATTLES = "6a8b64a9680c18fc"
 SAVES = "f9761196df67aba3ff41d918606011aef041c15da254cfc0083e265097a0af59"
 
