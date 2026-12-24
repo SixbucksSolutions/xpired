@@ -5,7 +5,8 @@ from dataclasses import replace
 import pytest
 
 from helpers import battle, crate, door, field, ground, pane, unit, wall, with_tiles
-from test_floors import FOOT, HOUSE, LOWER, TOP, around, at
+from houses import HOUSE
+from scenes import FOOT, LOWER, TOP, around, at
 from xpired.battle import blast_tiles, hurt_by, obstacles_in_blast
 from xpired.battle_map import BattleMap
 from xpired.bots import HUNTER, Bot, view_for

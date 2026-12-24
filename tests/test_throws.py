@@ -5,7 +5,8 @@ from unittest.mock import ANY
 import pytest
 
 from helpers import battle, crate, field, ground, pane, unit, wall
-from test_floors import FLAT_HOUSE, STAIRS_TO_THE_ROOF, around, at
+from houses import STAIRS_TO_THE_ROOF
+from scenes import FLAT_HOUSE, around, at
 from xpired.battle import Battle, IllegalOrderError, can_throw
 from xpired.battle_map import BattleMap
 from xpired.bots import HUNTER, Bot, view_for

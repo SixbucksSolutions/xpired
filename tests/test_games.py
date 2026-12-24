@@ -9,8 +9,9 @@ from time import process_time
 import pytest
 
 from helpers import battle, crate, field, ground, unit, wall
+from houses import FAR_WEST
 from landscapes import with_floors, with_hills
-from test_doors import FAR_WEST, WEST, divided
+from scenes import WEST, divided
 from xpired import codec
 from xpired.battle import Battle, IllegalOrderError
 from xpired.battle_map import BattleMap

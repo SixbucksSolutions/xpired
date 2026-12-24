@@ -6,11 +6,28 @@ from typing import NamedTuple
 
 from helpers import crate, door, field, ground, pane, unit, wall, with_tiles
 from landscapes import with_floors
-from test_collapse import TARGET, THROWER, alien, roof, soldier, village
-from test_doors import DOOR, EAST, FAR_EAST, WEST, divided
-from test_floors import FLAT_HOUSE, FOOT, LOWER, STAIRS_UP_AND_UP, TOP, UPPER, around
-from test_heights import land_data
-from test_memory import WALL
+from scenes import (
+    CORNER,
+    DOOR,
+    EAST,
+    FAR_EAST,
+    FLAT_HOUSE,
+    FOOT,
+    LOWER,
+    STAIRS_UP_AND_UP,
+    TARGET,
+    THROWER,
+    TOP,
+    UPPER,
+    WEST,
+    alien,
+    around,
+    divided,
+    land_data,
+    roof,
+    soldier,
+    village,
+)
 from xpired.battle import shot_odds
 from xpired.battle_map import BattleMap
 from xpired.dice import Dice
@@ -407,7 +424,7 @@ def _explosions() -> Iterator[RareFight]:
 
 def _land() -> Iterator[RareFight]:
     gunner = replace(soldier(ground(0, 1), hp=30), weapon=AUTOCANNON)
-    cliffs = land_data(["++++-+48++>4"] * 3)
+    cliffs = land_data(["++++-+48++>4"] * 3, [" " * 25] * 7)
     yield (
         "shots at people below the ground",
         _setup(cliffs, gunner, alien(ground(4, 1), hp=30), alien(ground(7, 1), 8, hp=30)),
@@ -474,7 +491,7 @@ def _turns() -> Iterator[RareFight]:
     )
     # The alien goes behind a wall, and later nobody is where it was last seen.
     behind = _setup(
-        field(*WALL),
+        field(*CORNER),
         replace(soldier(ground(5, 7), hp=30), sight=4),
         alien(ground(7, 7), hp=30),
         alien(ground(11, 0), 8, sight=2),
