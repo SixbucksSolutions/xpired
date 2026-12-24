@@ -2,7 +2,7 @@
 # requires-python = ">=3.15"
 # dependencies = ["fonttools", "uharfbuzz"]
 # ///
-"""Draws the pictures in the README and in architecture.md, each for a light and a dark page.
+"""Draws the pictures in architecture.md, each for a light and a dark page.
 
 `uv run --script docs/pictures/pictures.py` writes them beside this file. It needs the font Inter,
 which `apt install fonts-inter` puts where this looks for it. Name another folder if it

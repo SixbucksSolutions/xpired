@@ -7,11 +7,32 @@ agents.
 
 ## Who reads it
 
-| What | Who reads it |
-| --- | --- |
-| **Internal:** comments, docstrings, documentation of what is not public, and most of [`docs`](docs) | A college intern after the second year, on the first day here |
-| **Public:** what `cargo doc` shows of [`engine/mediator`](engine/mediator), and of what a game gets from the sim engine | Somebody who builds a game on it, and may never have seen Rust |
-| [README](README.md) and [playing.md](docs/playing.md) | People who want to play |
+There are three kinds of readers. Before you write, decide which one it is for. A document that is for everybody helps
+nobody.
+
+| Reader | Reads | Wants |
+| --- | --- | --- |
+| **A player** | The [README](README.md) and [playing.md](docs/playing.md) | To know in half a minute what this is and how to start it. Knows nothing about code. |
+| **Our intern,** a college student after the second year, on the first day here | Comments, docstrings, documentation of what is not public, and everything else in [`docs`](docs) | To understand why the code is as it is |
+| **Somebody who builds on it** in a fork or a game of their own | [forking.md](docs/forking.md), and what `cargo doc` shows of [`engine/mediator`](engine/mediator) and of what a game gets from the sim engine | To change something and see it work. Does not know us, and may never have seen Rust. |
+
+## The README
+
+It is for players, and it is short. Whoever opens it decides in seconds whether to stay.
+
+- The top MUST say what Xpired is, show a picture of it, and lead straight to starting the game.
+- It MUST NOT explain the code, the tests or how we work. One link leads to [forking.md](docs/forking.md), and
+  everything for developers starts there.
+- Whatever a player does not need before the first battle SHOULD be in [playing.md](docs/playing.md).
+
+## People who build on it
+
+Xpired is under the MIT License because we want others to build on it. So they get real help:
+[forking.md](docs/forking.md) MUST have every step from a fresh copy to a change that works. Whoever changes something
+that a step there relies on, such as a command, a file or the check that fails on purpose, MUST try that step again.
+
+They do not know our names, our board or our habits. So a page for them says what a thing does before it says what we
+call it.
 
 ## The intern
 
