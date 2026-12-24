@@ -10,7 +10,7 @@ export interface Plan {
   readonly choices: UnitChoices;
   readonly throwing: boolean;
   readonly hover: Position | null;
-  /** What the grenade that is being aimed would do, once the engine has said so. */
+  /** What the grenade that is being aimed would do, once the sim engine has said so. */
   readonly blast: Blast | null;
 }
 
@@ -25,7 +25,7 @@ function markWidth(rules: Rules, cover: number): number {
   return cover >= rules.high_cover ? 0.75 : 0.3;
 }
 
-/** Which way each side of a tile lies, in the order the engine lists cover. */
+/** Which way each side of a tile lies: north, east, south, west, as in the `cover` of a step. */
 const SIDES = [
   [0, -1],
   [1, 0],
@@ -62,7 +62,10 @@ function rowsBeside(marked: readonly Position[]): readonly [first: number, secon
   return top >= 2 ? [top, top - 1] : [bottom + 2, bottom + 3];
 }
 
-/** Mark everywhere a grenade would hurt people, and whoever is known to stand there. */
+/**
+ * Mark where a grenade would hurt people on the floor of its target, and everybody known to stand
+ * in its blast. A label counts the tiles on other floors.
+ */
 function drawBlast(
   context: CanvasRenderingContext2D,
   state: BattleState,
@@ -143,7 +146,10 @@ function drawPath(
   context.setLineDash([]);
 }
 
-/** Show the odds of every shot, and what a click on the tile under the pointer would do. */
+/**
+ * Show the chances to hit, and what a click on the tile under the pointer would do. While somebody
+ * aims a grenade, show only what that would do.
+ */
 export function drawAim(
   context: CanvasRenderingContext2D,
   state: BattleState,

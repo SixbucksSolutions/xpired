@@ -1,11 +1,11 @@
-/** What a grenade would do, as the engine works it out while somebody aims one. */
+/** What a grenade would do, as the sim engine works it out while somebody aims one. */
 
 import { sameTile } from "./command.ts";
 import type { Blast, ThrowGrenade } from "./events.ts";
 import type { BattleState } from "./state.ts";
 import { known } from "./state.ts";
 
-/** How long the pointer rests on a tile before the engine is asked, in milliseconds. */
+/** How long the pointer rests on a tile before the sim engine is asked, in milliseconds. */
 export const REST = 60;
 
 function sameThrow(one: ThrowGrenade | null, other: ThrowGrenade | null): boolean {
@@ -28,7 +28,7 @@ export class BlastPreview {
     this.#answered = answered;
   }
 
-  /** What the aimed grenade would do, or null until the engine has answered. */
+  /** What the aimed grenade would do. Null without an answer, or when no grenade is aimed. */
   get blast(): Blast | null {
     return this.#blast;
   }

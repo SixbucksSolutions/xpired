@@ -18,8 +18,8 @@ export function pathTo({ steps }: UnitChoices, tile: Position): readonly Positio
 }
 
 /**
- * Return the shot a unit has at whoever stands on a tile, whichever floor is showing. When two
- * stand one above the other, it is the one on that floor.
+ * Return the shot a unit has at whoever stands on a tile, or above or below it. Somebody on the
+ * tile itself comes first, and then the first one in the list of shots.
  */
 export function shotAt(
   { shots }: UnitChoices,
@@ -103,7 +103,10 @@ export function nextUnit(choices: readonly UnitChoices[], current: number | null
   return order.find(({ actions }) => actions > 0)?.unit ?? null;
 }
 
-/** Keep the current unit while it can act, and move on to the next one when it cannot. */
+/**
+ * Keep the current unit while it can act, and move on to the next one when it cannot. When nobody
+ * can act, return the first one, or null if there is none.
+ */
 export function readyUnit(choices: readonly UnitChoices[], current: number | null): number | null {
   const kept = choices.find(({ unit }) => unit === current);
   if (kept !== undefined && kept.actions > 0) {

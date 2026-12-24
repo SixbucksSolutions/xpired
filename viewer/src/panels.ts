@@ -111,7 +111,7 @@ export function listFloors(select: HTMLSelectElement, map: MapData): void {
   select.value = String(level);
 }
 
-/** Go some floors up or down, as far as there are any. */
+/** Go some floors up or down, or stay if the map has no such floor. */
 export function changeFloor(select: HTMLSelectElement, change: number): void {
   const level = Number(select.value) + change;
   if (level >= 0 && level < select.options.length) {

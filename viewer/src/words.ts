@@ -38,7 +38,7 @@ const SHOT_RESULTS = {
 
 export const SIDE_NAMES = { aliens: "Aliens", soldiers: "Soldiers" } as const;
 
-/** What it takes to break an obstacle, in the order of the engine's numbers for it. */
+/** What it takes to break an obstacle, by its `toughness`. */
 const TOUGHNESS = ["anything can break it", "only explosions can break it", "nothing can break it"];
 
 export function describeCover(rules: Rules, cover: number): string {
@@ -74,7 +74,7 @@ function buildingName(state: BattleState, number: number): string {
   return state.map.structures[number]?.name ?? "Building";
 }
 
-/** Return a unit's name. A side's view uses an ID it was never told about for unseen units. */
+/** Return a unit's name. What a side is told has the ID 0 for a unit that it does not see. */
 function nameOf(state: BattleState, id: number): string {
   return state.units.get(id)?.setup.name ?? "Something";
 }

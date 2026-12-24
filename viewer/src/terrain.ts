@@ -1,4 +1,4 @@
-/** Draws the ground and everything that stands on it, apart from the units. */
+/** Draws and describes the ground and everything that stands on it, apart from the units. */
 
 import { sameTile } from "./command.ts";
 import { colorHeights, drawContours } from "./contours.ts";
@@ -25,7 +25,7 @@ function tintSight(context: CanvasRenderingContext2D, { map, state }: Scene, til
   }
 }
 
-/** Add lines that tell crops, water, fords and slow ground apart from the rest. */
+/** Add lines and dots to crops, pavement, water, creeks, fords and slow ground. */
 function drawTexture(context: CanvasRenderingContext2D, [x, y]: Position, ground: string): void {
   const [left, top] = [x * TILE, y * TILE];
   context.fillStyle = "rgb(255 255 255 / 7%)";

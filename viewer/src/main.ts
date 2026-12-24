@@ -21,7 +21,7 @@ import {
   toggleThrow,
 } from "./session.ts";
 
-/** Return the seed the person typed, or nothing. Only the engine says whether it is one. */
+/** Return the seed the person typed, or nothing. Only the server says whether it is one. */
 function typedSeed(): Seed {
   const seed = page.seed.value.trim();
   return seed === "" ? {} : { seed };
@@ -50,7 +50,10 @@ async function begin(): Promise<void> {
   );
 }
 
-/** Start the battle on screen again. A seed the person typed gives the same kind of battle there. */
+/**
+ * Start the battle on screen again. If the person typed a seed, start a new battle with it instead:
+ * a game if a person plays or played the one on screen, and otherwise one between bots.
+ */
 async function restart(): Promise<void> {
   const game = currentGame();
   const typed = "seed" in typedSeed();

@@ -26,7 +26,7 @@ interface Shown {
   readonly context: CanvasRenderingContext2D;
   /** The game's number if a person is or was playing. */
   readonly game: number | null;
-  /** What the person can do, or null when there is nothing to decide. */
+  /** The last answer of the server while a person plays, or null when a recording is shown. */
   readonly update: PlayerUpdate | null;
 }
 
@@ -54,7 +54,7 @@ function perspective(): Perspective {
   return chosenPerspective(Boolean(shown?.update));
 }
 
-/** Return what the person can do right now, or nothing while events play out. */
+/** Return what the person can do now: nothing unless the last event is shown and no order waits. */
 function choices(): readonly UnitChoices[] {
   const ready = playback.atEnd && !playback.playing && !waiting;
   return ready ? (shown?.update?.choices ?? []) : [];
@@ -117,7 +117,7 @@ export function show(): void {
   page.seeAs.hidden = shown.update !== null || !page.fog.checked;
 }
 
-/** Return whom to follow from floor to floor: who is selected, or who acts and can be seen. */
+/** Return where the unit is whose floor to show: the selected one, or one that acts in view. */
 function followed(): Position | undefined {
   const unit = state?.units.get(selection()?.unit ?? state.acting ?? 0);
   return state && unit && canSee(state, perspective(), unit) ? unit.position : undefined;
@@ -188,7 +188,7 @@ export async function openGame(update: PlayerUpdate): Promise<void> {
   await refreshSaves();
 }
 
-/** Show a finished game in full, including everything the soldiers never saw. */
+/** Open the full recording of a finished game. The fog stays on until the person turns it off. */
 async function review(game: number): Promise<void> {
   const recording = parseRecording(await gameRecording(game));
   page.fog.checked = true;
@@ -199,7 +199,7 @@ async function review(game: number): Promise<void> {
   await refreshSaves();
 }
 
-/** Give an order, or do nothing without one. */
+/** Give an order. Do nothing without one, or when the person cannot give any now. */
 export function give(order: Order | null): void {
   const update = shown?.update;
   if (order === null || shown === null || !update || choices().length === 0) {

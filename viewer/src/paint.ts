@@ -23,6 +23,7 @@ export const COLORS = {
   relief: "rgb(232 214 170 / 65%)",
 } as const;
 
+/** Return the number of a tile, counted as in the `sight_changed` events. */
 export function tileNumber(map: MapData, [x, y, level]: Position): number {
   return x + map.width * (y + map.height * level);
 }
@@ -81,7 +82,6 @@ export function drawLabel(
   writeLabel(context, text, tile, { background: "rgb(12 17 23 / 88%)", text: color });
 }
 
-/** Write a label that nobody can miss. */
 export function drawWarning(context: CanvasRenderingContext2D, text: string, tile: Position): void {
   writeLabel(context, text, tile, { background: COLORS.danger, text: COLORS.ink });
 }

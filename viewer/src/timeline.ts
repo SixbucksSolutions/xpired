@@ -68,7 +68,7 @@ export function findMoments({ events }: Recording): readonly Moment[] {
   }
   moments.push({ count: events.length, duration });
   if (isAttack(events[moments.at(-2)?.count ?? 0])) {
-    // Nothing follows this attack, so add a moment to stop at after it has been shown.
+    // Nothing that takes time follows this attack, so add a moment to stop at after it.
     moments.push({ count: events.length, duration: 0 });
   }
   return moments;
