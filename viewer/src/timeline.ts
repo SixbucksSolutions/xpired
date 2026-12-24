@@ -14,6 +14,7 @@ export interface Moment {
 
 const DURATIONS: Readonly<Record<Event["type"], number>> = {
   battle_started: 600,
+  team_briefed: 600,
   turn_started: 700,
   order_given: 350,
   unit_moved: 130,

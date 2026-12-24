@@ -12,7 +12,7 @@ import { attempt, chosenPerspective, page, say } from "./page.ts";
 import { listFloors, showLog, showSaves, showSquad } from "./panels.ts";
 import { Playback } from "./playback.ts";
 import type { Recording } from "./recording.ts";
-import { parseRecording, recordingOf } from "./recording.ts";
+import { parseRecording, recordingOfGame, titleOf } from "./recording.ts";
 import type { BattleState } from "./state.ts";
 import { stateAfter } from "./state.ts";
 import type { Point } from "./terrain.ts";
@@ -153,7 +153,7 @@ export function select(unit: number): void {
 }
 
 function open(recording: Recording, game: number | null, update: PlayerUpdate | null): void {
-  const { map, seed } = recording.setup;
+  const { map } = recording.setup;
   // What a grenade would do in the battle that was on screen means nothing in this one.
   preview.aim(null);
   shown = {
@@ -164,7 +164,7 @@ function open(recording: Recording, game: number | null, update: PlayerUpdate | 
     update,
   };
   listFloors(page.level, map);
-  page.heading.textContent = `${map.name}, seed ${seed}`;
+  page.heading.textContent = titleOf(recording);
   say("");
 }
 
@@ -180,7 +180,7 @@ export async function refreshSaves(): Promise<void> {
 }
 
 export async function openGame(update: PlayerUpdate): Promise<void> {
-  const recording = recordingOf(update.events);
+  const recording = recordingOfGame(update.events);
   open(recording, update.game, update);
   selected = readyUnit(update.choices, null);
   const moments = findMoments(recording);
@@ -212,7 +212,7 @@ export function give(order: Order | null): void {
   void attempt(async () => {
     try {
       const next = await giveOrder(update.game, order);
-      const longer = recordingOf([...recording.events, ...next.events]);
+      const longer = recordingOfGame([...recording.events, ...next.events]);
       const moments = findMoments(longer);
       open(longer, game, next);
       selected = readyUnit(next.choices, selected);

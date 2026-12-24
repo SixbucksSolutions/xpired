@@ -200,6 +200,7 @@ export function applyEvent(state: BattleState, event: Event): void {
       break;
     }
     case "battle_started":
+    case "team_briefed":
     case "door_blocked":
     case "unit_revealed":
     case "grenade_exploded":

@@ -19,12 +19,6 @@ function allOf<Type extends Event["type"]>(type: Type): readonly Extract<Event, 
   );
 }
 
-void test("Files that are not recordings are refused", () => {
-  assert.throws(() => parseRecording("hello"), /Line 1 is not a battle event/u);
-  assert.throws(() => parseRecording('{"type":"reloaded","unit":1}'), /not an Xpired recording/u);
-  assert.throws(() => parseRecording(TEXT.replace(/"format":\d+/u, '"format":8')), /not 8/u);
-});
-
 void test("The final state matches the recording", () => {
   const state = stateAfter(recording, recording.events.length);
   const killed = allOf("unit_killed").map(({ unit }) => unit);

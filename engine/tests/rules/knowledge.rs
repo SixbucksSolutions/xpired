@@ -13,7 +13,7 @@ fn screen() -> Vec<ObstacleData> {
 }
 
 #[test]
-fn a_team_starts_with_its_own_units_only() {
+fn a_team_is_told_how_the_battle_starts_without_the_seed_and_the_enemies() {
     let units = vec![
         alien(5, at(7, 0)),
         soldier(3, at(1, 0)),
@@ -22,11 +22,21 @@ fn a_team_starts_with_its_own_units_only() {
     let fight = Fight::new(field(8, 6, screen()), units, &[]);
     for (team, ids) in [(TeamId::Soldiers, vec![3, 1]), (TeamId::Aliens, vec![5])] {
         let learned = fight.learned_by(team);
-        let Some(Event::BattleStarted(setup)) = learned.first() else {
-            unreachable!("A battle starts with its setup.");
+        let Some(Event::TeamBriefed(briefing)) = learned.first() else {
+            unreachable!("A team is told first how the battle starts.");
         };
-        let found: Vec<u32> = setup.units.iter().map(|unit| unit.id).collect();
-        assert_eq!(found, ids);
+        let found: Vec<u32> = briefing.units.iter().map(|unit| unit.id).collect();
+        assert_eq!((briefing.team, found), (team, ids));
+        // Whatever a new field of the setup is, somebody has to decide whether a team may know it.
+        let told = serde_json::to_value(briefing).unwrap_or_default();
+        let mut told = told.as_object().cloned().unwrap_or_default();
+        let setup = serde_json::to_value(fight.0.setup()).unwrap_or_default();
+        let mut setup = setup.as_object().cloned().unwrap_or_default();
+        assert!(told.remove("side").is_some() && setup.remove("seed").is_some());
+        assert!(told.remove("units").is_some() && setup.remove("units").is_some());
+        assert_eq!(told, setup);
+        let is_start = |event: &Event| matches!(event, Event::BattleStarted { .. });
+        assert!(!learned.iter().any(is_start));
     }
 }
 

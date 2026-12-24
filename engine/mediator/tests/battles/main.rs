@@ -22,5 +22,6 @@ mod folder;
 mod helpers;
 mod playing;
 mod saving;
+mod seeds;
 
 type Tested = Result<(), Box<dyn Error>>;

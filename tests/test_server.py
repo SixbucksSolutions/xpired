@@ -193,6 +193,58 @@ def test_play_a_whole_game_through_the_port(port: int) -> None:
     assert next(save for save in saved if save["game"] == update["game"])["over"]
 
 
+# Its digits cannot be in an answer by accident.
+SEED = 3141592653
+
+
+def shows_the_seed(text: str) -> bool:
+    return str(SEED) in text or f"{SEED:x}" in text.lower()
+
+
+def test_nobody_who_plays_is_told_the_seed_before_the_battle_is_over(
+    port: int, saves: Path
+) -> None:
+    told: list[str] = []
+    statuses: set[int] = set()
+
+    def ask(method: str, path: str, body: object = None) -> dict[str, Any]:
+        sent = None if body is None else json.dumps(body)
+        status, reply = request(port, method, path, sent, JSON)
+        statuses.add(status)
+        told.append(reply)
+        return json.loads(reply)
+
+    update = ask("POST", "/api/games", {"seed": SEED})
+    number = update["game"]
+    game = f"/api/games/{number}"
+    # The save has it, so it would be found if an answer had it too.
+    assert shows_the_seed((saves / f"{number}.jsonl").read_text(encoding="utf-8"))
+    ask("POST", "/api/games", {"again": number})
+    throws = 0
+    while not update["over"]:
+        assert ask("GET", game)["choices"] == update["choices"]
+        ask("GET", "/api/games")
+        for unit in update["choices"]:
+            for at in unit["throws"][:1]:
+                throw = {"type": "throw_grenade", "unit": unit["unit"], "at": at}
+                assert ask("POST", f"{game}/preview", throw)["tiles"]
+                throws += 1
+        ask("POST", f"{game}/orders", {"type": "overwatch", "unit": 9})
+        ask("POST", f"{game}/orders", {"type": "dance"})
+        ask("POST", f"{game}/preview", {"type": "throw_grenade", "unit": 1, "at": [-1, 0, 0]})
+        ask("GET", f"{game}/events")
+        update = ask("POST", f"{game}/orders", simple_order(update))
+    ask("GET", game)
+    ask("GET", "/api/games")
+    ask("GET", "/api/games/999")
+    ask("POST", "/api/games", {"again": 999})
+    ask("POST", "/api/games", {"again": number, "seed": 1})
+    assert throws > 0
+    assert statuses == {200, 201, 400, 404, 409}
+    assert not shows_the_seed("\n".join(told))
+    assert shows_the_seed(request(port, "GET", f"{game}/events")[1])
+
+
 @pytest.mark.parametrize(
     ("body", "expected"),
     [
