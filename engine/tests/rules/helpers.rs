@@ -394,3 +394,10 @@ pub(crate) fn shots(events: &[Event]) -> Vec<Shot> {
     };
     events.iter().filter_map(shot).collect()
 }
+
+/// Leave out which tiles came into view and which went out of it.
+pub(crate) fn without_tiles(events: &[Event]) -> Vec<Event> {
+    let mut rest = events.to_vec();
+    rest.retain(|event| !matches!(event, Event::SightChanged { .. }));
+    rest
+}

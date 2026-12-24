@@ -19,6 +19,7 @@ mod helpers;
 mod knowledge;
 mod maps;
 mod overwatch;
+mod paths;
 mod recordings;
 mod setups;
 mod shots;
