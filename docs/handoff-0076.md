@@ -42,7 +42,8 @@ this file when #76 is done.
 | [speed.md](speed.md) | 3,050 | AGENTS.md sends people here before they make anything faster. The first tables are older than ChaCha20, and the text says that they are a record. |
 | [handoff.md](handoff.md) | 2,400 | Loses every part that is done or has moved. |
 | [Mara's notes](<L7-L8 Review/L7 - 2026-12-23.md>) | 1,060 | Hers. The next Mara starts with them, so they stay as they are. |
-| [Posters](posters) | | Seven pages. Page 6 says that a save has format 15, and it is 16 since ChaCha20. |
+| [ADR0008](adr/0008-secret-seeds-and-chacha20.md) | 690 | Written on December 24 from what #84 decided. Uses the new names. |
+| [Posters](posters) | | Seven pages. Compared with a real save and with the code on December 24, and corrected. |
 
 - **Two numbers in ADR0007.** It says that each place on a map takes 24 bytes. `TerrainGrid` has five tables
   now, and the last look at it gave 40. Its count of 236 mistakes may be wrong, as a comment on #79 explains.
@@ -56,18 +57,16 @@ this file when #76 is done.
 
 - `docs/posters/posters.py` has what they should show: page 1 has what is inside a battle, page 2 who creates
   one and what happens on every order, and page 7 who is who. Three small pictures work better than one.
-- **Two comments on the card are out of date.** The shape they call a target has been built since #83, so no
-  picture has to say that it shows something to come. Only the Adapters are missing (#74), and the bug report
-  (#82). The shape with `Constants` was dropped before that. `FORMAT` in Rust is in AGENTS.md by now, too.
+- **Three comments on the card are out of date,** and the newest one there says which. What the pictures show
+  has been built since #83. Only the Adapters are missing (#74), the bug report (#82), and old sim engines for
+  old saves, which come with version 1.0.
 - The posters are for paper: 14 by 8.5 inches, without color. A picture in README.md has other needs, such as
   a narrow window and the dark mode of GitHub. GitHub draws Mermaid from text, which is easy to change and
   leaves little control over how it looks. Ask Terry which way to go.
 
 ## What needs a home
 
-- "What #84 decided" in [handoff.md](handoff.md) holds rules that have to last, about the seed and ChaCha20.
-  An ADR of its own is one way.
-- "Who decided what" and "Known gaps" there are the only record of some decisions. Look at each before it goes.
+- "Who decided what" and "Known gaps" in [handoff.md](handoff.md) are the only record of some decisions. Look at each before it goes.
 - The names of the big parts, the layout of a save and why the shape is as it is live only in comments on #79
   and on the posters. Those comments replace each other several times, and the newest one counts.
 
