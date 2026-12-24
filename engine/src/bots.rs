@@ -5,7 +5,7 @@
 //! the start of the battle, which is where its own team stood, is part of the view.
 //!
 //! Wherever several choices are equally good, the documentation of the function says which one it
-//! takes. Another engine has to take the same one.
+//! takes. The sim engine in Python has to take the same one.
 
 use std::cmp::Reverse;
 
@@ -21,8 +21,10 @@ use crate::map_data::Position;
 use crate::paths::{Stop, reach};
 use crate::shots::{Shooter, ShotOdds, has_shot, shot_odds};
 
-/// A grenade is worth it for two hits, for one kill, or when no shot is any good.
+/// A grenade is worth it for two hits or for one kill.
 const WORTH_A_GRENADE: usize = 2;
+/// If the best shot has a lower chance to hit than this, a grenade is worth it for a single hit
+/// too.
 const POOR_SHOT: i32 = 45;
 
 /// What a rifle does on average. Weapons that hit harder are worth more than their hit chance.
@@ -41,18 +43,21 @@ const FROM_THE_EDGE: i32 = 3;
 /// How a squad behaves.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Temper {
-    /// How much a point of the enemy's hit chance matters compared with a point of its own, in
-    /// percent.
+    /// How much the enemy's best shot at a tile counts compared with the unit's own best shot from
+    /// there, in percent. With 100, both count the same.
     pub caution: i32,
-    /// A squad that creeps moves once and then goes on overwatch. Otherwise it uses both actions to
-    /// close in.
+    /// Whether a unit moves only once in a turn while no enemy is in view, and then goes on
+    /// overwatch. Otherwise it uses all of its actions to move, and so does a sniper who is too far
+    /// behind.
     pub creeps: bool,
-    /// The lowest chance to hit that is worth a shot.
+    /// The lowest chance to hit that is worth a shot, in percent.
     pub lowest_shot: i32,
-    /// How much better another tile has to be before somebody moves there.
+    /// How much better another tile has to be before somebody moves there. This is in percent of a
+    /// hit chance, for a weapon that does as much damage as a rifle.
     pub move_gain: i32,
 }
 
+/// A squad that creeps. [`play`] gives this to the soldiers.
 pub const CAREFUL: Temper = Temper {
     caution: 80,
     creeps: true,
@@ -60,6 +65,8 @@ pub const CAREFUL: Temper = Temper {
     move_gain: 10,
 };
 
+/// A squad that does not creep, and counts danger half as much as [`CAREFUL`]. [`play`] gives this
+/// to the aliens.
 pub const HUNTER: Temper = Temper {
     caution: 40,
     creeps: false,
@@ -69,11 +76,12 @@ pub const HUNTER: Temper = Temper {
 /// An order, and why the bot gives it.
 type Choice = (Order, String);
 
-/// Choose the next order for a team.
+/// Choose the next order for a team, which has to be the one whose turn it is. The text says why
+/// the bot gives it, in English.
 ///
 /// Units with a weapon that tears cover apart go first, so that the others get better shots. Apart
 /// from that, they go in the order of their IDs. The first one that has something useful left to do
-/// gets the order.
+/// gets the order. When nobody has, the order ends the turn.
 #[must_use]
 pub fn next_order(view: &TeamView<'_>, temper: &Temper) -> (Order, String) {
     let mut squad = view.squad().to_vec();
@@ -203,9 +211,10 @@ impl Mind<'_> {
             .then(|| shot_odds(grid, shooter, start, target, false))
     }
 
-    /// Say whether the unit should stay where it is and fire from there.
+    /// Say whether the unit should stay where it is.
     ///
-    /// A sniper who moves cannot fire, so it stays until somebody can shoot back.
+    /// A sniper who moves cannot fire, so it leaves only when it has no shot worth taking and
+    /// somebody could shoot at it.
     fn is_settled(&self, chance: i32) -> bool {
         let here = self.unit.position();
         let is_threat =
@@ -287,7 +296,6 @@ impl Mind<'_> {
             (value >= WORTH_A_GRENADE || chance < POOR_SHOT).then_some((value, at))
         };
         let targets = view.enemies().iter().map(|enemy| enemy.position());
-        // Of equal ones, this is the first.
         let (_, at) = targets
             .filter_map(count_at)
             .min_by_key(|&(value, _)| Reverse(value))?;
@@ -298,7 +306,8 @@ impl Mind<'_> {
         Some((order, "A grenade beats any shot from here".to_owned()))
     }
 
-    /// Move to a tile that is clearly better to fight from, if one action gets the unit there.
+    /// Move to the best tile to fight from, if one action gets the unit there and it is better by
+    /// at least `move_gain`.
     ///
     /// Of equal tiles, it is the first by position. If the way there leads through a door that an
     /// enemy holds, the unit does not go anywhere, not even to the second best tile.
@@ -321,8 +330,8 @@ impl Mind<'_> {
         Some(self.walk(path, &why))
     }
 
-    /// List where one action can get the unit, around everybody it knows of and out of buildings
-    /// that are about to collapse. They come in the order of their positions.
+    /// List where one action can get the unit, around everybody it knows of and without entering
+    /// buildings that are about to collapse. They come in the order of their positions.
     fn reach_safely(&self) -> Vec<Stop> {
         let (view, unit) = (self.view, self.unit);
         let mut avoid: Vec<Position> = view.occupied().into_iter().collect();
@@ -478,8 +487,9 @@ impl Mind<'_> {
             .map_or(first, |stop| stop.tile)
     }
 
-    /// Return how many steps of a path come before a door that somebody was last known to stand in
-    /// the way of. That is all of them if there is no such door.
+    /// Return how many steps of a path come before a closed door that has no room to open, because
+    /// of an obstacle or of somebody who was last known to stand there. That is all of them if
+    /// there is no such door.
     ///
     /// A bot tries such a door once a turn and waits the rest of it. Whoever is behind it can still
     /// open it, because the door swings toward them.
@@ -508,8 +518,9 @@ fn worth_of_shot(shooter: Shooter<'_>, odds: &ShotOdds) -> i64 {
     (i64::from(odds.chance) * twice_the_damage).div_euclid(2 * TYPICAL_DAMAGE)
 }
 
-/// List where the enemy might be when nobody knows: straight across the map from where this team
-/// started, in the middle, and near the northwest, northeast, southeast and southwest corners.
+/// List where the enemy might be when nobody knows: as far from the middle of the map as this team
+/// started, but on the opposite side, then in the middle, and then near the northwest, northeast,
+/// southeast and southwest corners.
 ///
 /// Where the team started is the average of its units, rounded down. On a small map, some of these
 /// places are outside of it.
