@@ -101,8 +101,8 @@ folder keeps its older name, `XSpired`.
 - A bot MUST NOT remember anything between orders. Whatever it needs belongs in
   the battle, so that a loaded battle continues exactly as it would have.
 - Loading, starting or restarting a battle MUST take less than half a second,
-  even for the longest battle the rules allow. `tests/test_games.py` enforces it for Python.
-  The limit also applies to Rust and to the 3D graphics.
+  even for the longest battle the rules allow. `tests/test_games.py` enforces it for Python,
+  and `tests/test_rust_saves.py` for Rust. The limit also applies to the 3D graphics.
 - Before trying to make a sim engine faster, an agent MUST read [docs/speed.md](docs/speed.md). It lists
   what is worth another look, and what was tried and led nowhere. Whoever rewrites a large part of
   the code that an entry names MUST check whether the entry still holds.
