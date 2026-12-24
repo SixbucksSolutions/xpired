@@ -1,8 +1,8 @@
 """The rules in docs/rules.md followed step by step, to judge what both sim engines say about sight.
 
 This takes nothing from the grid but the rules and what the map is made of right now: its tiles, its
-obstacles, its ladders and stairs, and which doors are open. It uses fractions, so
-that nothing has to be rounded.
+obstacles, its ladders and stairs, and which doors are open. It uses fractions, so that nothing has
+to be rounded.
 """
 
 from collections import Counter
