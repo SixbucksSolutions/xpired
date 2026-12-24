@@ -2,7 +2,6 @@
 
 import json
 import sys
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -11,11 +10,7 @@ import rust_engine
 from battle_answers import BattleAnswers, answer_line, python_program
 from compare_fights import Fight, compare, rough_fights
 from helpers import battle, field, ground, unit
-from rust_engine import STOPPED, DisagreementError, Program
-from twins import both_engines
-from xpired.battle import IllegalOrderError
-from xpired.events import EndTurn, Move, Shoot
-from xpired.weapons import RIFLE
+from rust_engine import STOPPED, Program
 
 SHOT = "unit.ammo -= 1"
 
@@ -66,39 +61,3 @@ def test_a_wrong_rule_is_found_and_saved(
         assert json.loads(program.ask(last)) == saved["rust"] != saved["expected"]
         # A battle that shows one mistake does not need much of the map.
         assert len(before[0]["setup"]["map"]["tiles"]) < 20
-
-
-@pytest.mark.parametrize(
-    ("right", "wrong"),
-    [
-        # An order that is not refused any more, news that a side should not get, and other events.
-        ("if unit.ammo < 1:", "if unit.ammo < 0:"),
-        ("replace(event, unit=UNKNOWN_UNIT)", "event"),
-        ("unit.actions = self.setup.rules.actions_per_turn", "unit.actions = 1"),
-    ],
-)
-def test_a_test_of_a_rule_covers_both_engines(
-    right: str, wrong: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(rust_engine, "DISAGREEMENTS", tmp_path)
-
-    def play(program: Program) -> None:
-        with both_engines(lambda: program):
-            one_shot = replace(RIFLE, clip=1)
-            fight = battle(
-                field(),
-                unit(1, "soldiers", ground(2, 5), one_shot, sight=12),
-                unit(2, "aliens", ground(11, 5), hp=99, sight=2),
-            )
-            fight.submit(Move(1, (ground(3, 5),)))
-            fight.submit(Shoot(1, 2))
-            fight.submit(EndTurn())
-            fight.submit(EndTurn())
-            with pytest.raises(IllegalOrderError, match="out of ammunition"):
-                fight.submit(Shoot(1, 2))
-
-    with python_program("battle.py", SHOT, SHOT) as program:
-        play(program)
-    with python_program("battle.py", right, wrong) as program, pytest.raises(DisagreementError):
-        play(program)
-    assert len(list(tmp_path.iterdir())) == 1

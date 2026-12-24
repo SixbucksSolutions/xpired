@@ -5,7 +5,6 @@ from dataclasses import replace
 import pytest
 
 from helpers import battle, field, ground, unit, wall
-from twins import without_rust
 from xpired.battle import Battle, shot_odds
 from xpired.battle_map import BattleMap
 from xpired.events import (
@@ -74,7 +73,6 @@ def test_a_wall_beside_the_line_takes_no_damage(target: Position) -> None:
 
 def test_a_shot_on_overwatch_takes_the_same_line() -> None:
     fight = around_the_corner(IN_THE_EAST)
-    without_rust(fight)
     fight.units[2].position = ground(8, 3)
     fight.submit(Overwatch(1))
     fight.submit(EndTurn())
