@@ -136,6 +136,8 @@ RULES = Rules(
     eye_height=6,
     lean_height=HIGH,
     glass_height=HIGH,
+    # A hand grenade really flies about this high. It gets over a house with one floor that is up to
+    # 6 tiles deep, or 4 with a low wall around its roof. With two floors, it is up to 2 deep.
     throw_height=3 * STOREY,
     blast_height=STOREY,
     fall_damage=2,
@@ -143,9 +145,11 @@ RULES = Rules(
     collapse_damage=3,
     rubble_height=LOW,
     rubble_hp=6,
+    # As tough as a plain wall.
     rubble_toughness=EXPLOSIONS,
 )
 
+# Everything else has to be at least 1.
 _MAY_BE_ZERO = {
     "close_range",
     "height_bonus",
@@ -159,12 +163,15 @@ _MAY_BE_ZERO = {
     "rubble_toughness",
 }
 
+# The limits are far beyond any battle we want, and both sim engines share them. This one is the
+# largest number that fits into 32 bits without a sign.
 LARGEST_NUMBER = (1 << 32) - 1
 HIGHEST_COST = 1_000
 HIGHEST_CHANCE = 1_000
 HIGHEST_HP = 1_000_000
 GREATEST_HEIGHT = 10_000
 
+# The most that each number may be. Those that are not in here are heights.
 _MOST = {
     "version": LARGEST_NUMBER,
     "actions_per_turn": HIGHEST_COST,
