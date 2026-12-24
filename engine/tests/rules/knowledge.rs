@@ -454,8 +454,8 @@ fn printing_what_a_team_sees_gives_no_secret_of_an_enemy_away() {
     };
     assert_eq!((enemy.id(), enemy.hp()), (2, 5));
     assert!(!enemy.is_on_overwatch());
-    // This is everything that may be printed of an enemy. How many shots and grenades it has left is
-    // not in it, so whoever adds a field has to decide here whether a team may know it.
+    // This is everything that may be printed of an enemy. How many shots and grenades it has left
+    // is not in it, so whoever adds a field has to decide here whether a team may know it.
     let (position, shooter) = (enemy.position(), enemy.shooter());
     let expected = format!(
         "Enemy {{ id: 2, position: {position:?}, hp: 5, is_on_overwatch: false, \
