@@ -642,6 +642,8 @@ fn a_drawing_that_makes_no_sense_is_an_error() -> Outcome {
         let wrong = plan(&[".."], &["     ", marks, "     "])?;
         assert!(message(to_map(data, &wrong)).contains("does not join one thing"));
     }
+    let below = plan(&[".", "."], &["   ", " c ", " . ", " b ", "   "])?;
+    assert!(message(to_map(data, &below)).contains("does not join one thing"));
     let ladder = plan(&[".."], &["     ", " L   ", "     "])?;
     assert!(message(to_map(data, &ladder)).contains("has no roof beside it"));
     let mut unknown = field(1, 1);
