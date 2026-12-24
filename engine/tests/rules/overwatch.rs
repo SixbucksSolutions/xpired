@@ -1,31 +1,87 @@
 //! Who fires at somebody that moves, and when.
 
 use xpired_engine::battle::battlefield::unit::Unit;
-use xpired_engine::events::{Event, Order, ShotResult, TeamId};
-use xpired_engine::map_data::{HIGH, WEST_EDGE};
+use xpired_engine::events::{Event, Order, TeamId, UnitSetup};
+use xpired_engine::map_data::{HIGH, LOW, WEST_EDGE};
 
-use crate::helpers::{Fight, alien, at, door, edge, field, shots, soldier, wall};
+use crate::helpers::{
+    Fight, alien, at, door, edge, field, hut, pane, raise, shots, soldier, upstairs, wall,
+};
 
 const fn overwatch(unit: u32) -> Order {
     Order::Overwatch { unit }
 }
 
+/// Write down who fires, who gets where, and what breaks or hurts, in the order it happens.
+#[expect(
+    clippy::wildcard_enum_match_arm,
+    reason = "The rest does not matter here"
+)]
+fn happened(events: &[Event]) -> Vec<String> {
+    let line = |event: &Event| match event {
+        Event::ShotFired {
+            unit,
+            reaction,
+            result,
+            ..
+        } => Some(format!("{unit} fires: {result:?}, {reaction}")),
+        Event::UnitMoved { unit, to } => Some(format!("{unit} at {}, {}", to.x, to.y)),
+        Event::UnitSpotted { unit, .. } => Some(format!("{unit} spotted")),
+        Event::UnitDamaged { unit, hp, .. } => Some(format!("{unit} has {hp}")),
+        Event::ObstacleDamaged { obstacle, .. } => Some(format!("Obstacle {obstacle} hit")),
+        _ => None,
+    };
+    events.iter().filter_map(line).collect()
+}
+
 #[test]
-fn a_watcher_fires_once_at_a_reduced_chance_that_is_never_critical() {
-    let units = vec![soldier(1, at(1, 1)), alien(2, at(9, 1))];
+fn a_watcher_fires_once_after_the_first_step_in_view() {
+    let mut watcher = soldier(1, at(1, 1));
+    watcher.sight = 7;
+    // On overwatch, not even this is critical.
+    watcher.weapon.critical = 1_000;
+    let units = vec![watcher, alien(2, at(10, 1))];
+    let glass = pane(4, edge(4, 1, WEST_EDGE));
     // A roll for a hit and one for the damage, and none for a critical hit in between.
-    let mut fight = Fight::new(field(12, 3, vec![]), units, &[49, 2]);
+    let mut fight = Fight::new(field(12, 3, vec![glass]), units, &[49, 2]);
     fight.give(overwatch(1));
     fight.end_turn();
-    let events = fight.walk(2, &[at(8, 1), at(7, 1)]);
-    let fired = shots(&events);
-    assert_eq!(fired.len(), 1);
-    // 70% of 70.
-    assert_eq!(fired.first().map(|shot| shot.chance), Some(49));
-    assert_eq!(fired.first().map(|shot| shot.result), Some(ShotResult::Hit));
-    // It walks on.
-    assert_eq!(fight.position(2), Some(at(7, 1)));
-    assert_eq!(fight.hp(2), 3);
+    let events = fight.walk(2, &[at(9, 1), at(8, 1), at(7, 1)]);
+    let expected = [
+        "2 at 9, 1",
+        "2 at 8, 1",
+        "2 spotted",
+        "1 fires: Hit, true",
+        "Obstacle 4 hit",
+        "2 has 3",
+        "2 at 7, 1",
+    ];
+    assert_eq!(happened(&events), expected);
+}
+
+#[test]
+fn a_shot_on_overwatch_has_70_percent_of_the_chance_before_its_limits() {
+    for (aim, height, is_covered, chance) in [
+        (70, 0, false, 49),
+        // 49.7 percent are rounded down.
+        (71, 0, false, 49),
+        // Height and cover come first, and the limits come last.
+        (70, 8, false, 63),
+        (70, 0, true, 35),
+        (200, 0, false, 95),
+        (5, 0, false, 5),
+    ] {
+        let fence = is_covered.then(|| wall(1, edge(8, 1, WEST_EDGE), LOW));
+        let map = field(12, 3, fence.into_iter().collect());
+        let hill = raise(map, |tile| if tile.x < 2 { height } else { 0 });
+        let mut watcher = soldier(1, at(1, 1));
+        watcher.aim = aim;
+        let mut fight = Fight::new(hill, vec![watcher, alien(2, at(8, 0))], &[100]);
+        fight.give(overwatch(1));
+        fight.end_turn();
+        let fired = shots(&fight.walk(2, &[at(8, 1)]));
+        assert_eq!(fired.first().map(|shot| shot.chance), Some(chance));
+    }
 }
 
 #[test]
@@ -57,12 +113,15 @@ fn overwatch_ends_when_the_next_turn_of_its_team_starts() {
     let units = vec![soldier(1, at(1, 1)), alien(2, at(9, 1))];
     let mut fight = Fight::new(field(12, 3, vec![]), units, &[]);
     fight.give(overwatch(1));
-    let watching = |fight: &Fight| fight.0.unit(1).map(Unit::is_on_overwatch);
-    assert_eq!(watching(&fight), Some(true));
+    let watching = |fight: &Fight| {
+        let state = |unit: &Unit| (unit.is_on_overwatch(), unit.actions());
+        fight.0.unit(1).map(state)
+    };
+    assert_eq!(watching(&fight), Some((true, 0)));
     fight.end_turn();
-    assert_eq!(watching(&fight), Some(true));
+    assert_eq!(watching(&fight), Some((true, 0)));
     fight.end_turn();
-    assert_eq!(watching(&fight), Some(false));
+    assert_eq!(watching(&fight), Some((false, 2)));
 }
 
 #[test]
@@ -95,20 +154,58 @@ fn a_watcher_fires_when_a_door_opens_and_a_dead_unit_does_not_go_through() {
     let mut fight = Fight::new(field(12, 3, obstacles), units, &[1, 2]);
     fight.give(overwatch(1));
     fight.end_turn();
-    let events = fight.walk(2, &[at(5, 1)]);
-    let is_step = |event: &Event| matches!(event, Event::UnitMoved { .. });
-    assert!(!events.iter().any(is_step));
+    fight.walk(2, &[at(5, 1)]);
     assert_eq!(fight.position(2), Some(at(6, 1)));
     assert_eq!(fight.hp(2), 0);
 }
 
 #[test]
-fn nobody_fires_at_somebody_who_opens_a_door_without_moving() {
-    let units = vec![soldier(1, at(1, 1)), alien(2, at(6, 1))];
+fn using_a_door_or_throwing_in_view_does_not_set_off_overwatch() {
+    let units = vec![soldier(1, at(1, 1)), alien(2, at(6, 1)), alien(3, at(5, 0))];
     let map = field(12, 3, vec![door(1, edge(6, 1, WEST_EDGE), false)]);
     let mut fight = Fight::new(map, units, &[]);
     fight.give(overwatch(1));
     fight.end_turn();
     fight.give(Order::UseDoor { unit: 2, door: 1 });
-    assert_eq!(fight.hp(2), 5);
+    fight.throw(3, at(8, 0));
+    let spotted = fight.0.known(TeamId::Soldiers).spotted();
+    assert_eq!(spotted.iter().collect::<Vec<_>>(), [&2, &3]);
+    assert_eq!(fight.0.unit(1).map(Unit::is_on_overwatch), Some(true));
+}
+
+#[test]
+fn falling_in_view_does_not_set_off_overwatch() {
+    let units = vec![
+        soldier(1, at(0, 4)),
+        soldier(2, at(5, 9)),
+        alien(3, upstairs(5, 5, 1)),
+    ];
+    let mut fight = Fight::new(hut(12), units, &[]);
+    fight.throw(1, at(3, 4));
+    fight.give(overwatch(2));
+    fight.end_turn();
+    fight.end_turn();
+    assert_eq!(fight.position(3), Some(at(5, 5)));
+    assert!(fight.0.known(TeamId::Soldiers).spotted().contains(&3));
+}
+
+#[test]
+fn a_dead_watcher_does_not_fire() {
+    let weak = UnitSetup {
+        hp: 3,
+        ..soldier(1, at(2, 1))
+    };
+    // The other soldier sees the alien too, so nothing but the death keeps the first from firing.
+    let units = vec![
+        weak,
+        soldier(2, at(0, 2)),
+        alien(3, at(7, 1)),
+        alien(4, at(9, 1)),
+    ];
+    let mut fight = Fight::new(field(12, 3, vec![]), units, &[]);
+    fight.give(overwatch(1));
+    fight.end_turn();
+    fight.throw(3, at(2, 1));
+    assert_eq!(fight.hp(1), 0);
+    fight.walk(4, &[at(8, 1)]);
 }

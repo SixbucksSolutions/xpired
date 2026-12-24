@@ -7,6 +7,12 @@
 //!
 //! Everything uses whole numbers. A map is checked when it is loaded, and the limits in
 //! [`battle::terrain_grid`] and [`rules`] keep every later sum far from overflowing.
+//!
+//! Nothing but the setup, the orders and the seed may decide how a battle goes. `clippy.toml` lists
+//! what that rules out, such as files, clocks and hash maps (ADR0007), and only this library turns
+//! these two lints on.
+
+#![deny(clippy::disallowed_methods, clippy::disallowed_types)]
 
 pub mod battle;
 pub mod bots;

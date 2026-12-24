@@ -87,22 +87,27 @@ folder keeps its older name, `XSpired`.
 ## Rules for the sim engines
 
 - A sim engine MUST NOT depend on the viewer or know how a battle is drawn.
-- A battle MUST have exactly one seed. The same setup and orders MUST produce
-  the same events.
+- A battle MUST have exactly one seed, and that is its only source of randomness. The same setup and orders MUST
+  produce the same events, bit for bit, on Linux/arm64, Linux/amd64 and Windows/amd64, with the newest stable Rust
+  and Python. There are no exceptions.
 - Rules MUST use whole numbers. Another language has to be able to reproduce
   every result exactly.
 - The sim engine in Python MUST stay up to date, as a witness for the one in Rust. Both MUST produce the
   same events from the same setup and orders. A change to the rules MUST reach both in the same commit,
   and `check.py` MUST fail when they disagree
   ([ADR0003](docs/adr/0003-python-engine-as-witness.md)).
+- The sim engine in Rust is authoritative, and the one that customers get. Written tests of the rules MUST be in Rust.
+- When the two sim engines disagree and nobody expected it, neither is right by default. All other work on them MUST
+  stop until the root cause is known and both agree again, as
+  [ADR0003](docs/adr/0003-python-engine-as-witness.md#when-they-disagree) says.
 - A computer-controlled squad MUST use only what its own side knows.
 - What a person is sent MUST hold only what their side has learned. In Python the events come from
   `Battle.known`, and in Rust from `Outcome::learned`.
 - A bot MUST NOT remember anything between orders. Whatever it needs belongs in
   the battle, so that a loaded battle continues exactly as it would have.
 - Loading, starting or restarting a battle MUST take less than half a second,
-  even for the longest battle the rules allow. `tests/test_games.py` enforces it for Python.
-  The limit also applies to Rust and to the 3D graphics.
+  even for the longest battle the rules allow. `tests/test_games.py` enforces it for Python,
+  and `tests/test_rust_saves.py` for Rust. The limit also applies to the 3D graphics.
 - Before trying to make a sim engine faster, an agent MUST read [docs/speed.md](docs/speed.md). It lists
   what is worth another look, and what was tried and led nowhere. Whoever rewrites a large part of
   the code that an entry names MUST check whether the entry still holds.
@@ -112,10 +117,13 @@ folder keeps its older name, `XSpired`.
   `uv run xpired data`. The sim engine in Rust reads all of these from the file that it writes.
 - When a change means that old recordings can no longer be read, or no longer
   replay the same, `FORMAT` MUST be raised in `events.py`, in `viewer/src/recording.ts` and in
-  `engine/src/recordings.rs`. Then save `viewer/tests/battle.jsonl` again.
+  `engine/src/recordings.rs`.
 - The save files of the `SimMediator` have a number of their own, `FORMAT` in
   `engine/mediator/src/save_file.rs`. It MUST go up when the layout of a save, an event or the logic of
-  a rule changes, a fix included. `tests/test_rust_saves.py` has the number too.
+  a rule changes, a fix included.
+- After raising a `FORMAT`, run `uv run python tests/write_saved_battles.py`. It writes the saved battles in
+  `engine/tests/recordings` and `engine/mediator/tests/saves` again, which notice a rule that changed without a
+  new `FORMAT`.
 - From version 1.0 on, a new version MUST open every battle saved by version 1.0 or later
   and continue it under the rules it started with. Before that, any change MAY break old
   saves ([ADR0006](docs/adr/0006-old-saves-keep-working.md)).

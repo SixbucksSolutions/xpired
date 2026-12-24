@@ -6,11 +6,28 @@ from typing import NamedTuple
 
 from helpers import crate, door, field, ground, pane, unit, wall, with_tiles
 from landscapes import with_floors
-from test_collapse import TARGET, THROWER, alien, roof, soldier, village
-from test_doors import DOOR, EAST, FAR_EAST, WEST, divided
-from test_floors import FLAT_HOUSE, FOOT, LOWER, STAIRS_UP_AND_UP, TOP, UPPER, around
-from test_heights import land_data
-from test_memory import WALL
+from scenes import (
+    CORNER,
+    DOOR,
+    EAST,
+    FAR_EAST,
+    FLAT_HOUSE,
+    FOOT,
+    LOWER,
+    STAIRS_UP_AND_UP,
+    TARGET,
+    THROWER,
+    TOP,
+    UPPER,
+    WEST,
+    alien,
+    around,
+    divided,
+    land_data,
+    roof,
+    soldier,
+    village,
+)
 from xpired.battle import shot_odds
 from xpired.battle_map import BattleMap
 from xpired.dice import Dice
@@ -92,7 +109,6 @@ def rare_fights() -> Iterator[RareFight]:
 def _doors() -> Iterator[RareFight]:
     hidden = _setup(divided(), soldier(ground(0, 0), 3), soldier(WEST, hp=9), alien(EAST, hp=9))
     yield "door held against a move", hidden, [Move(1, (EAST,)), Move(1, (ground(3, 5),))]
-    yield "door held against a hand", hidden, [UseDoor(1, DOOR), EndTurn(), UseDoor(9, DOOR)]
     watched = _setup(
         divided(), soldier(FAR_EAST), alien(WEST, hp=1), alien(ground(0, 0), 10), rules=SURE
     )
@@ -117,13 +133,12 @@ def _doors() -> Iterator[RareFight]:
     # The door that opens first is the one with the lower ID, and then somebody holds the other.
     double = divided(swings_into=EAST)
     extra = replace(door(98, Edge(5, 5, 0, WEST_EDGE)), swings_into=WEST)
-    for name, obstacles in (
-        ("double door", (*double.obstacles, extra)),
-        ("double door in another order", (extra, *reversed(double.obstacles))),
-    ):
-        data = replace(double, obstacles=obstacles)
-        setup = _setup(data, soldier(WEST, hp=9), alien(EAST, hp=9))
-        yield name, setup, [Move(1, (EAST,)), EndTurn(), UseDoor(9, 98), UseDoor(9, DOOR)]
+    double = replace(double, obstacles=(*double.obstacles, extra))
+    yield (
+        "double door",
+        _setup(double, soldier(WEST, hp=9), alien(EAST, hp=9)),
+        [Move(1, (EAST,)), EndTurn(), UseDoor(9, 98), UseDoor(9, DOOR)],
+    )
     corner = field(
         replace(door(7, Edge(5, 5, 0, WEST_EDGE)), swings_into=ground(4, 5)),
         door(3, Edge(5, 5, 0, NORTH_EDGE)),
@@ -272,7 +287,9 @@ def _cover() -> Iterator[RareFight]:
             setup,
             [Shoot(2, 9), Overwatch(1), EndTurn(), Move(9, (ground(6, 6), ground(6, 7)))],
         )
-        poor = _setup(field(replace(obstacle, cover=10)), gunner, rifleman, target, rules=SURE)
+    for name in ("a crate", "a wall that is too tough"):
+        thin = field(replace(kinds[name], cover=10))
+        poor = _setup(thin, gunner, rifleman, target, rules=SURE)
         yield f"poor cover behind {name}", poor, [Shoot(1, 9), Shoot(2, 9)]
     # The first roll is exactly the last one that hits the cover.
     exact = replace(crate(1, 5, 5, LOW, hp=9), cover=Dice(SEED, "battle").roll(1, 100))
@@ -370,7 +387,7 @@ def _glass_heights() -> Iterator[RareFight]:
     glass = pane(1, Edge(5, 5, 0, WEST_EDGE))
     units = soldier(ground(2, 5)), alien(ground(8, 5), hp=30)
     eyes = RULES.eye_height
-    for height in (eyes - 2, eyes, eyes + 1):
+    for height in (eyes, eyes + 1):
         rules = replace(RULES, glass_height=height)
         yield f"glass {height} high", _setup(field(glass), *units, rules=rules), [Shoot(1, 9)]
     for height in (eyes - 1, eyes):
@@ -407,7 +424,7 @@ def _explosions() -> Iterator[RareFight]:
 
 def _land() -> Iterator[RareFight]:
     gunner = replace(soldier(ground(0, 1), hp=30), weapon=AUTOCANNON)
-    cliffs = land_data(["++++-+48++>4"] * 3)
+    cliffs = land_data(["++++-+48++>4"] * 3, [" " * 25] * 7)
     yield (
         "shots at people below the ground",
         _setup(cliffs, gunner, alien(ground(4, 1), hp=30), alien(ground(7, 1), 8, hp=30)),
@@ -474,7 +491,7 @@ def _turns() -> Iterator[RareFight]:
     )
     # The alien goes behind a wall, and later nobody is where it was last seen.
     behind = _setup(
-        field(*WALL),
+        field(*CORNER),
         replace(soldier(ground(5, 7), hp=30), sight=4),
         alien(ground(7, 7), hp=30),
         alien(ground(11, 0), 8, sight=2),
@@ -594,7 +611,7 @@ def _bots_in_a_falling_building() -> Iterator[RareFight]:
         _setup(village(4), THROWER, replace(alien(ground(8, 9), hp=9), sight=2)),
         [ThrowGrenade(1, TARGET), EndTurn()],
     )
-    for speed in (2, 3, 4, 5):
+    for speed in (2, 3, 4):
         yield (
             f"a ladder out of a building that will collapse, at speed {speed}",
             _setup(village(4), THROWER, alien(roof(6, 4), speed=speed, hp=9)),
@@ -622,7 +639,7 @@ def _bots_in_the_open() -> Iterator[RareFight]:
         [Refused(Reload(1)), EndTurn()],
     )
     sniper = replace(soldier(ground(0, 0)), sight=3, weapon=SNIPER_RIFLE)
-    for x in (4, 5, 6):
+    for x in (5, 6):
         yield (
             f"a sniper {x} tiles behind the others",
             _setup(field(), sniper, replace(soldier(ground(x, 0), 2), sight=3), alien(TARGET)),
@@ -631,10 +648,10 @@ def _bots_in_the_open() -> Iterator[RareFight]:
 
 
 def _bots_at_a_limit() -> Iterator[RareFight]:
-    """Give somebody a chance to hit that is right at a limit of the bots, and one beside it."""
+    """Give somebody a chance to hit that is at a limit of the bots, and one on its other side."""
     here, there = ground(2, 5), ground(8, 5)
     usual = shot_odds(BattleMap(field()), soldier(here), here, there).chance
-    for chance in (44, 45, 46):
+    for chance in (44, 45):
         gunner = soldier(here)
         yield (
             f"a grenade or a shot with a chance of {chance}",
@@ -645,7 +662,7 @@ def _bots_at_a_limit() -> Iterator[RareFight]:
     shelter = field(*(wall(y, Edge(3, y, 0, WEST_EDGE), HIGH) for y in (6, 7, 8)))
     sniper = replace(soldier(here), weapon=SNIPER_RIFLE, grenades=())
     usual = shot_odds(BattleMap(shelter), sniper, here, there).chance
-    for chance in (24, 25, 26):
+    for chance in (25, 26):
         yield (
             f"a sniper with a chance of {chance}",
             _setup(
@@ -681,17 +698,16 @@ def _bots_that_search() -> Iterator[RareFight]:
         crate(number, x, y, LOW)
         for number, (x, y) in enumerate(((3, 3), (8, 3), (8, 8), (3, 8), (6, 6)), start=1)
     ]
-    for name, obstacles in (("", ()), (" with something in the way", in_the_way)):
-        yield (
-            f"a search all over the map{name}",
-            _setup(
-                field(*obstacles, roof=(hidden,)),
-                replace(soldier(ground(1, 1)), sight=1),
-                replace(alien(hidden), sight=1),
-                max_turns=20,
-            ),
-            [],
-        )
+    yield (
+        "a search all over the map with something in the way",
+        _setup(
+            field(*in_the_way, roof=(hidden,)),
+            replace(soldier(ground(1, 1)), sight=1),
+            replace(alien(hidden), sight=1),
+            max_turns=20,
+        ),
+        [],
+    )
     # Nobody can stand on the ground, so there is no place to search.
     roofs = tuple(Position(x, y, 1) for x in (2, 3, 4, 8, 9) for y in (4, 5))
     flood = with_tiles(

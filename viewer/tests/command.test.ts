@@ -1,15 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import {
-  heldDoors,
-  nextUnit,
-  orderAt,
-  pathTo,
-  readyUnit,
-  sideOf,
-  simpleOrder,
-} from "../src/command.ts";
+import { heldDoors, nextUnit, orderAt, readyUnit, sideOf, simpleOrder } from "../src/command.ts";
 import type {
   Edge,
   ObstacleData,
@@ -99,19 +91,15 @@ const state: BattleState = {
   weakened: new Map(),
 };
 
-void test("A path lists every step in order, across floors", () => {
-  assert.deepEqual(pathTo(choicesFor(1), [2, 0, 1]), [
-    [1, 0, 0],
-    [2, 0, 0],
-    [2, 0, 1],
-  ]);
-  assert.deepEqual(pathTo(choicesFor(1), [9, 9, 0]), []);
-});
-
 void test("A click moves, shoots or does nothing, depending on the tile", () => {
   const choices = choicesFor(1);
-  assert.deepEqual(orderAt(choices, state, [1, 0, 0], false), {
-    path: [[1, 0, 0]],
+  // The path has every step in order, across floors.
+  assert.deepEqual(orderAt(choices, state, [2, 0, 1], false), {
+    path: [
+      [1, 0, 0],
+      [2, 0, 0],
+      [2, 0, 1],
+    ],
     type: "move",
     unit: 1,
   });

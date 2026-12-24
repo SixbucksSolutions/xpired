@@ -394,3 +394,42 @@ pub(crate) fn shots(events: &[Event]) -> Vec<Shot> {
     };
     events.iter().filter_map(shot).collect()
 }
+
+/// Name the kind of each event, to compare their order.
+pub(crate) fn names(events: &[Event]) -> Vec<String> {
+    let name = |event| {
+        let printed = format!("{event:?}");
+        let end = printed.find(' ').unwrap_or(printed.len());
+        printed.chars().take(end).collect()
+    };
+    events.iter().map(name).collect()
+}
+
+/// List who was hurt in some events, and how much.
+pub(crate) fn hurt(events: &[Event]) -> Vec<(u32, i32)> {
+    let damage = |event: &Event| {
+        let Event::UnitDamaged { unit, amount, .. } = event else {
+            return None;
+        };
+        Some((*unit, *amount))
+    };
+    events.iter().filter_map(damage).collect()
+}
+
+/// List what was damaged in some events, and what it has left.
+pub(crate) fn damaged(events: &[Event]) -> Vec<(u32, i32)> {
+    let damage = |event: &Event| {
+        let Event::ObstacleDamaged { obstacle, hp, .. } = event else {
+            return None;
+        };
+        Some((*obstacle, *hp))
+    };
+    events.iter().filter_map(damage).collect()
+}
+
+/// Leave out which tiles came into view and which went out of it.
+pub(crate) fn without_tiles(events: &[Event]) -> Vec<Event> {
+    let mut rest = events.to_vec();
+    rest.retain(|event| !matches!(event, Event::SightChanged { .. }));
+    rest
+}

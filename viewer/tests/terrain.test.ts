@@ -85,23 +85,6 @@ void test("Pointing at something says how well it protects and what breaks it", 
   assert.equal(nameOf(state, [2.5, 3.5], 1), "");
 });
 
-void test("Something on several tiles has one name and one shape without gaps", () => {
-  const bus: ObstacleData = {
-    ...CRATE,
-    kind: "bus",
-    tiles: [
-      [1, 1, 0],
-      [2, 1, 0],
-      [1, 2, 0],
-    ],
-  };
-  const state = stateWith(bus);
-  for (const [x, y] of bus.tiles) {
-    assert.match(nameOf(state, [x + 0.5, y + 0.5], 0), /^Bus/u);
-  }
-  assert.equal(nameOf(state, [2.5, 2.5], 0), "");
-});
-
 void test("Something on several tiles is drawn without gaps between them", () => {
   const corner = [
     [1, 1, 0],

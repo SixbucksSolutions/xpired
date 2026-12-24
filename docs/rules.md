@@ -41,6 +41,8 @@ those of version 3 of the rules.
 - People walk to any of the eight tiles around them on the same level, or use a ladder or stairs. Nobody can
   stand on a tile that an obstacle is on, or whose ground is not passable.
 - All steps of a move together cost at most the unit's `speed`.
+- Of several cheapest paths to a tile, the one counts whose tile before it is the cheapest to get to, and then the
+  first by position. So it goes for every step on the way.
 - A diagonal step needs both tiles beside it to be ones people can stand on, and somebody may be there. None
   of the four edges around that corner may have an obstacle or a step higher than `easy_step`.
 - Nobody gets across an edge with both an obstacle and a step higher than `easy_step`, not even through a door.
@@ -180,7 +182,8 @@ Only one of the two ends of a line leans, never both.
 - Everybody knows the whole map, so the reason for refusing a throw gives nothing away.
 
 With today's numbers, an arc gets over a house with one floor that is up to 6 tiles deep, or 4 with a low
-wall around its roof. It gets over two floors only if the house is up to 2 deep and has no wall around its roof.
+wall around its roof. It gets over two floors only if the house is up to 2 deep, or 1 with a low wall around its
+roof.
 
 ### Explosions
 
@@ -273,7 +276,9 @@ ties included. The comments in [`bots.rs`](../engine/src/bots.rs) describe it be
 ## Where both sim engines are wrong
 
 - When a wall on the ground level that has no ground on either side is destroyed, its edge still blocks sight as
-  if ground were there. `tests/slow_sight.py` has it right. None of 1,500 generated maps has such a wall.
+  if ground were there. `tests/slow_sight.py` has it right. While such a wall still stands, it blocks below its
+  foot too, for the same reason, and there `slow_sight.py` follows the sim engines. None of 1,500 generated maps
+  has such a wall.
 
 ## Decided, but not built yet
 

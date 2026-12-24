@@ -389,7 +389,7 @@ impl Battlefield {
 /// Put the units of several teams in the order of their IDs.
 fn by_id<'units>(units: impl Iterator<Item = &'units Unit>) -> Vec<&'units Unit> {
     let mut units: Vec<&Unit> = units.collect();
-    units.sort_unstable_by_key(|unit| unit.id());
+    units.sort_by_key(|unit| unit.id());
     units
 }
 

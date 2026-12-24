@@ -30,7 +30,8 @@ They keep working, from version 1.0 on.
 Before version 1.0 nothing is promised, even for versions that other people can already play.
 Any change MAY make old saves unreadable, as long as their format goes up. There are two numbers for
 that, both called `FORMAT`: one for the recordings of Python and the browser, and one for the saves of the
-`SimMediator`. [AGENTS.md](../../AGENTS.md) says where they are.
+`SimMediator`. [AGENTS.md](../../AGENTS.md) says where they are. A small set of saved battles, with everything that
+is rare, makes `check.py` fail when a rule changes and a `FORMAT` does not.
 
 Keeping an old sim engine and replaying saves of old versions do not exist yet. Both have to be ready
 before the first change to a rule after version 1.0 (#56 on the board).

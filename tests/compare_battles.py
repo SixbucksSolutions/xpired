@@ -6,12 +6,14 @@ Save how they go before a change, and compare after it:
     uv run python tests/compare_battles.py compare before.txt
 
 Both also count who won and what happened, to show whether battles are still fair. The fingerprint
-covers all the battles together. It has to be the same on every computer.
+covers all the battles together. It has to be the same on every computer, and
+`tests/check_fingerprints.py` knows the right one.
 """
 
 import argparse
 import sys
 from collections import Counter
+from collections.abc import Iterable
 from concurrent.futures import ProcessPoolExecutor
 from hashlib import sha256
 from pathlib import Path
@@ -33,11 +35,27 @@ class Result(NamedTuple):
     happened: Counter[str]
 
 
+def digest_of(recording: str) -> str:
+    """Return a hash of the events of one battle, written as in a recording."""
+    # This puts a line feed after every letter. A change would give every battle another hash.
+    return sha256("\n".join(recording).encode()).hexdigest()
+
+
+def listed(digests: Iterable[tuple[int, str]]) -> str:
+    """List battles, one seed with its hash on each line."""
+    return "".join(f"{seed} {digest}\n" for seed, digest in digests)
+
+
+def fingerprint_of(battles: str) -> str:
+    """Return one short hash for a whole list of battles."""
+    return sha256(battles.encode()).hexdigest()[:16]
+
+
 def result(seed: int) -> Result:
     fight = play(new_battle(seed))
     # The first event holds the map and the rules, which can change without changing the battle.
     events = fight.events[1:]
-    digest = sha256("\n".join(codec.to_lines(events)).encode()).hexdigest()
+    digest = digest_of(codec.to_lines(events))
     happened = Counter(type(event).__name__ for event in events)
     winner = (fight.ended and fight.ended.winner) or "nobody"
     return Result(seed, fight.setup.map.name, digest, winner, fight.turn, happened)
@@ -60,10 +78,10 @@ def main() -> int:
     print("Won:", ", ".join(f"{who} {n / len(results):.1%}" for who, n in winners.most_common()))
     print("Happened:", ", ".join(f"{kind} {count}" for kind, count in happened.most_common()))
 
-    listed = "".join(f"{each.seed} {each.digest}\n" for each in results)
-    print("Fingerprint:", sha256(listed.encode()).hexdigest()[:16])
+    battles = listed((each.seed, each.digest) for each in results)
+    print("Fingerprint:", fingerprint_of(battles))
     if arguments.action == "save":
-        arguments.file.write_text(listed, encoding="utf-8", newline="\n")
+        arguments.file.write_text(battles, encoding="utf-8", newline="\n")
         return 0
     before = dict(line.split() for line in arguments.file.read_text(encoding="utf-8").splitlines())
     different = [each for each in results if before.get(str(each.seed)) != each.digest]

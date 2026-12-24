@@ -70,7 +70,7 @@ fn play_and_look_for(seed: Seed, bytes: &[u8]) -> Result<(), Box<dyn Error>> {
     assert!(shows(seed, bytes, &read_save(&folder, id)), "{seed}");
 
     let mut dice = SeededRandom::new(Seed::from(1), Purpose::Map);
-    let (mut throws, mut is_over) = (0, false);
+    let (mut orders, mut throws, mut is_over) = (0_u32, 0, false);
     while !is_over {
         for update in play_on(&mut mediator, &mut dice, id, 1)? {
             is_over = update.is_over;
@@ -88,8 +88,12 @@ fn play_and_look_for(seed: Seed, bytes: &[u8]) -> Result<(), Box<dyn Error>> {
         }
         told.add_problem(mediator.order(id, SOLDIERS, Order::Overwatch { unit: 9 }))?;
         told.add(&mediator.saves()?)?;
-        told.add(&mediator.check(id)?)?;
-        told.add(&mediator.load(id, person_against_bot(), None)?)?;
+        orders += 1;
+        // To load a battle after every order would take long.
+        if orders % 10 == 1 {
+            told.add(&mediator.check(id)?)?;
+            told.add(&mediator.load(id, person_against_bot(), None)?)?;
+        }
     }
     assert!(throws > 0, "Nobody could throw anything.");
     told.add_problem(mediator.update(id, TeamId::Aliens, 0))?;

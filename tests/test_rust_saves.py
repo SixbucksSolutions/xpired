@@ -1,36 +1,24 @@
-"""The save files of the SimMediator in Rust, compared with hashlib and the Python sim engine.
+"""How long the SimMediator in Rust takes to load the longest battles there are."""
 
-If the code that writes a checksum also checked it, both could be wrong in the same way.
-"""
-
-import json
+import re
 import subprocess
 import sys
-from collections import Counter
-from collections.abc import Iterable, Sequence
-from hashlib import sha256
+from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
-from typing import Any
-from uuid import uuid4
+from time import perf_counter
 
 import pytest
 
-from rare_fights import Refused, rare_fights
+from fight_orders import path_to
+from landscapes import with_floors, with_hills
 from rust_engine import ENGINE
-from rust_engine import text as to_json
-from xpired import codec
+from test_games import LOAD_LIMIT_SECONDS, with_three_floors
+from write_saved_battles import id_for, save_of
 from xpired.battle import Battle
-from xpired.events import (
-    FORMAT,
-    BattleEnded,
-    BattleStarted,
-    BuildingCollapsed,
-    EndTurn,
-    Order,
-    OrderGiven,
-)
-
-SAVE_FORMAT = 16
+from xpired.events import BattleStarted, EndTurn, Move, OrderGiven
+from xpired.games import choices_for
+from xpired.scenario import new_battle
 
 
 class Battles:
@@ -62,87 +50,54 @@ def battles(built: None, tmp_path: Path) -> Battles:  # noqa: ARG001  It only ha
     return Battles(tmp_path)
 
 
-def checksum(lines: bytes) -> dict[str, str]:
-    return {"algo": "sha2-256", "value": sha256(lines).hexdigest()}
+def with_more_floors(setup: BattleStarted) -> BattleStarted:
+    return replace(setup, map=with_floors(setup.map))
 
 
-def replay_checksum(setup: BattleStarted, orders: Iterable[Order]) -> dict[str, str]:
-    """Return the checksum of what the Python sim engine makes of some orders."""
+def everybody_walks(setup: BattleStarted) -> Battle:
+    """Let everybody walk as far as they can with every action, which takes the longest to replay.
+
+    Both teams look around after every step, and nobody may die before the time is up.
+    """
     battle = Battle(setup)
-    for order in orders:
-        battle.submit(order, "This is not in the checksum")
-    return checksum("".join(map(_line_of, battle.events)).encode())
+    while not battle.ended:
+        for unit in battle.living(battle.active):
+            while unit.actions:
+                choices = choices_for(battle, unit)
+                farthest = max(choices.steps, key=lambda step: (step.cost, step.to))
+                battle.submit(Move(unit.id, path_to(choices, farthest.to)))
+        battle.submit(EndTurn())
+    return battle
 
 
-def _line_of(event: object) -> str:
-    """Leave out the two fields that only the recordings of Python have."""
-    fields: dict[str, Any] = codec.encode(event)
-    if isinstance(event, BattleStarted):
-        del fields["format"]
-    if isinstance(event, OrderGiven):
-        del fields["why"]
-    return to_json(fields) + "\n"
-
-
-def write_save(folder: Path, setup: BattleStarted, orders: Sequence[Order]) -> None:
-    """Write a save without any help from Rust."""
-    battle_id = str(uuid4())
-    start = codec.encode(setup)
-    del start["type"], start["format"]
-    label = {"battle_id": battle_id, "turn": 1, "is_over": False, "winner": None, "saved_at": 0}
-    lines = [
-        {"format": SAVE_FORMAT},
-        {"label": label},
-        {"battle_setup": start},
-        *({"order": order} for order in orders),
-        {"replay_checksum": replay_checksum(setup, orders)},
-    ]
-    above = "".join(to_json(line) + "\n" for line in lines).encode()
-    save = folder / battle_id / "save.jsonl"
+@pytest.mark.timing
+@pytest.mark.parametrize(
+    "start",
+    [lambda: with_more_floors(new_battle(32)), with_three_floors],
+    ids=["more floors", "three floors"],
+)
+def test_rust_loads_and_starts_the_longest_battles_in_time(
+    battles: Battles, start: Callable[[], BattleStarted]
+) -> None:
+    setup = start()
+    setup = replace(setup, map=with_hills(setup.map))
+    tough = replace(setup, units=tuple(replace(each, hp=500) for each in setup.units))
+    battle = everybody_walks(tough)
+    orders = [event.order for event in battle.events if isinstance(event, OrderGiven)]
+    walks = [order for order in orders if isinstance(order, Move)]
+    ends = 2 * setup.max_turns
+    assert len(orders) == len(setup.units) * setup.max_turns * setup.rules.actions_per_turn + ends
+    assert sum(len(walk.path) for walk in walks) > 5 * len(walks)
+    battle_id = id_for("The longest battle")
+    save = battles.folder / battle_id / "save.jsonl"
     save.parent.mkdir(parents=True)
-    save.write_bytes(above + to_json({"file_checksum": checksum(above)}).encode() + b"\n")
+    save.write_bytes(save_of(battle, battle_id))
 
-
-@pytest.mark.parametrize("seed", range(12))
-def test_both_checksums_of_a_save_are_right(battles: Battles, seed: int) -> None:
-    battles.run("play", str(seed))
-    (path,) = battles.folder.glob("*/save.jsonl")
-    save = path.read_bytes()
-    *above, last = save.splitlines(keepends=True)
-    assert json.loads(last) == {"file_checksum": checksum(b"".join(above))}
-    first, label, setup, *orders, replayed = map(json.loads, above)
-    assert first == {"format": SAVE_FORMAT}
-    assert label["label"]["battle_id"] == path.parent.name
-    start = codec.decode(BattleStarted, {"format": FORMAT, **setup["battle_setup"]})
-    given = [codec.decode(Order, order["order"]) for order in orders]
-    assert replayed == {"replay_checksum": replay_checksum(start, given)}
-
-    log = (path.parent / "log.jsonl").read_text(encoding="utf-8")
-    head = json.loads(log.splitlines()[0])
-    assert head["battle"]["setup_checksum"] == checksum(above[2])
-
-
-def test_rust_opens_saves_that_python_wrote(battles: Battles) -> None:
-    seen: Counter[object] = Counter()
-    saves = 0
-    for _, setup, script in rare_fights():
-        orders = [order for order in script if not isinstance(order, Refused)]
-        battle = Battle(setup)
-        for order in orders:
-            battle.submit(order)
-        # Whatever is about to fall comes down, and time runs out.
-        while not battle.ended:
-            battle.submit(EndTurn())
-            orders.append(EndTurn())
-        seen.update(type(event) for event in battle.events)
-        seen.update(event.reason for event in battle.events if isinstance(event, BattleEnded))
-        write_save(battles.folder, setup, orders)
-        saves += 1
-    assert seen[BuildingCollapsed] > 5
-    assert seen["turn_limit"] > 5
-    assert seen["eliminated"] > 0
-
-    for save in battles.folder.iterdir():
-        assert battles.run("check", save.name).startswith("The save is fine.")
-    listed = battles.run("list").splitlines()
-    assert sum(line.startswith("Battle ") for line in listed) == saves
+    tries = [re.findall(r"(\d+) ms", battles.run("time", battle_id)) for _ in range(3)]
+    load, again = (min(map(int, times)) / 1000 for times in zip(*tries, strict=True))
+    assert load < LOAD_LIMIT_SECONDS
+    assert again < LOAD_LIMIT_SECONDS
+    # A new battle also needs a map. This even plays it to its end.
+    before = perf_counter()
+    battles.run("play", setup.seed)
+    assert perf_counter() - before < LOAD_LIMIT_SECONDS

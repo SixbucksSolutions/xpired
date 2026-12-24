@@ -47,7 +47,7 @@ CHECKS = (
     Check(
         "Same answers in Python and Rust",
         ROOT,
-        "uv run python tests/compare_engines.py --seeds 3 --every 9 --rough 20",
+        "uv run python tests/compare_engines.py --seeds 3 --every 9 --rough 60",
     ),
     Check(
         "Same battles in Python and Rust",
@@ -60,6 +60,12 @@ CHECKS = (
         "Same maps in Python and Rust",
         ROOT,
         "uv run python tests/compare_maps.py --seeds 300 --partly",
+    ),
+    # The numbers that ADR0008 wants to be the same everywhere.
+    Check(
+        "Same battles on every computer",
+        ROOT,
+        "uv run python tests/check_fingerprints.py",
     ),
     Check("Viewer lint", VIEWER, "npm run --silent lint"),
     Check("Viewer format", VIEWER, "npm run --silent format:check"),

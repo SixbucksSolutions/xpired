@@ -11,9 +11,10 @@ Delete what is done or has moved to a better place, and the whole file when noth
 
 - The sim engine in Rust makes every map, plays by every rule and has the bots. The `SimMediator` runs the
   turns, saves, loads and writes logs. The browser game still runs on Python.
-- **Next** are the tests (#77), which have a [handoff of their own](handoff-0077.md). Then come comments
-  (#78), tech debt (#79) and planning (#80), in the triage order. Nothing starts until Terry says so. Terry's
-  favorite for the planning is moving the browser game to Rust (#74).
+- **Next** are comments (#78), tech debt (#79) and planning (#80), in the triage order. Nothing starts until Terry
+  says so. Terry's favorite for the planning is moving the browser game to Rust (#74).
+- [How Xpired is built](architecture.md#how-it-is-tested) says what the tests are for. The programs that make
+  mistakes on purpose, in hundreds of copies, are on #77.
 - #74 needs an Adapter, and probably a little more: the browser asks for all events once a battle is over, and
   the `SimMediator` has no function that gives them.
 - `battles`, the program to try out the `SimMediator`, calls its build `0.1.0` in the log. A real game has to say
@@ -34,9 +35,8 @@ Delete what is done or has moved to a better place, and the whole file when noth
 ## A new host
 
 1. Run `uv run check.py`. It takes about 2 minutes with 4 processors.
-2. Run `uv run python tests/compare_battles.py save before.txt`. The fingerprint of these 600 battles is
-   `9a18c7b4d55a1ecf`, on every computer. If it is not, stop and find out why, because replays, saves and the
-   second sim engine depend on it. When random numbers change,
+2. Run `uv run python tests/check_fingerprints.py --python`. If a result is not the right one, stop and find out
+   why, because replays, saves and the second sim engine depend on it. When random numbers change,
    [ADR0008](adr/0008-secret-seeds-and-chacha20.md) says which results have to agree. The keeper makes those
    for amd64.
 

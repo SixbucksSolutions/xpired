@@ -21,6 +21,7 @@ mod files;
 mod folder;
 mod helpers;
 mod playing;
+mod saved_battles;
 mod saving;
 mod seeds;
 

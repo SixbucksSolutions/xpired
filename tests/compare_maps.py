@@ -18,7 +18,7 @@ from collections.abc import Callable, Iterable
 from concurrent.futures import ProcessPoolExecutor
 from typing import Any, NamedTuple, cast
 
-from rust_engine import RustEngine
+from rust_engine import RustEngine, verdict
 from xpired import codec, terrain
 from xpired.dice import MAX_SEED
 from xpired.drawing import (
@@ -294,6 +294,7 @@ SPECIAL_NAMES = sorted(
 
 # What has to come up in every run.
 OFTEN = (
+    *(f"The theme was {theme.where!r}" for theme in THEMES),
     *(f"The map was turned way {way}" for way in range(WAYS)),
     "Two streets crossed",
     "The only street ran from left to right",
@@ -327,7 +328,6 @@ OFTEN = (
 )
 # What takes more seeds than a short run has.
 SELDOM = (
-    *(f"The theme was {theme.where!r}" for theme in THEMES),
     *(f"A map was {name}" for name in SPECIAL_NAMES),
     *sorted({_built(place) for theme in THEMES for place in (*theme.main, *theme.others)}),
     *(_faced(way, upstairs=upstairs) for upstairs in (False, True) for way in range(WAYS)),
@@ -420,7 +420,7 @@ def main() -> None:
     missing = [what for what in needed if not came_up[what]]
     if missing:
         print("This compared too little, because these never came up:", *missing, sep="\n  ")
-    print(f"The engines disagree {len(differences)} times." if differences else "They agree.")
+    print(verdict(len(differences)))
     sys.exit(bool(differences or missing))
 
 

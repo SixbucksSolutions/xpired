@@ -15,6 +15,8 @@ Rust. One library in [`engine`](../../engine) holds all the rules. The `SimMedia
 to it, is the only way to it from a game. [How Xpired is built](../architecture.md) shows both.
 
 - The library MUST NOT open files, read a clock, use a network or draw anything. The `SimMediator` does that.
+- Only the setup, the orders and the seed decide how a battle goes. Whatever else could MUST be in
+  [`clippy.toml`](../../engine/clippy.toml), which lists what the library cannot use.
 - A panic of the sim engine MUST NOT end the game. The `SimMediator` catches it and throws the battle
   away, because it may be half changed. So no build may use `panic = "abort"`.
 - The sim engine MUST NOT use `unsafe`. Unreal will need a thin layer in C++ that calls Rust, and that needs

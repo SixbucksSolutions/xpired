@@ -64,6 +64,10 @@ default_numeric_fallback = "allow"  # A plain number is an i32, and the compiler
 integer_division = "allow"          # Rules round down on purpose
 integer_division_remainder_used = "allow"  # It is about secrets, and nobody can time a roll
 
+# Only the library of the sim engine turns these on, because `clippy.toml` lists what ADR0007 forbids it.
+disallowed_methods = "allow"
+disallowed_types = "allow"
+
 # These are for libraries that others build on. Only this repository uses this one.
 exhaustive_enums = "allow"
 exhaustive_structs = "allow"

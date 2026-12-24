@@ -32,9 +32,10 @@ JavaScript and many other programs round large numbers. There is exactly one way
 - Both sim engines have it by hand, in about 40 lines each. The numbers of the RFC test both.
 
 **When random numbers change, six results MUST agree** before the change goes into `main`: Python and Rust,
-each on Linux/arm64, Linux/amd64 and Windows/amd64. For Python it is the fingerprint that
-`tests/compare_battles.py` prints for 600 battles. For Rust it is one hash over 200 saves, which `ref.py` on #84
-makes.
+each on Linux/arm64, Linux/amd64 and Windows/amd64. `uv run python tests/check_fingerprints.py --python` gives
+both results of one computer: a fingerprint of 600 battles, and a hash over 200 saves of the `SimMediator`. The
+right numbers stand in that program and nowhere else. `check.py` runs it on every computer without `--python`, and
+then Rust plays the 600 battles too.
 
 A test that rests on a seed MUST fail when what it needs does not come up with that seed. Seven tests passed
 or would have passed without showing anything when the numbers changed.

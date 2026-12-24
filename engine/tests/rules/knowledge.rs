@@ -1,15 +1,41 @@
 //! What each team learns, remembers and forgets.
 
-use xpired_engine::events::{Event, TeamId, UNKNOWN_UNIT};
-use xpired_engine::map_data::{HIGH, ObstacleData, WEST_EDGE};
+use xpired_engine::events::{Event, Order, ShotResult, TeamId, UNKNOWN_UNIT, UnitSetup};
+use xpired_engine::map_data::{HIGH, NORTH_EDGE, ObstacleData, Position, UNBREAKABLE, WEST_EDGE};
 
-use crate::helpers::{Fight, alien, at, edge, field, soldier, wall};
+use crate::helpers::{
+    Fight, alien, at, door, edge, field, floor, hut, soldier, upstairs, wall, without_tiles,
+};
 
 /// Put a high wall across the first three rows of a map.
 fn screen() -> Vec<ObstacleData> {
     let ids = (1..).zip(0..3);
     ids.map(|(id, y)| wall(id, edge(4, y, WEST_EDGE), HIGH))
         .collect()
+}
+
+fn sees_only(sight: u32, mut unit: UnitSetup) -> UnitSetup {
+    unit.sight = sight;
+    unit
+}
+
+fn with_hp(hp: i32, mut unit: UnitSetup) -> UnitSetup {
+    unit.hp = hp;
+    unit
+}
+
+/// Return where a team believes an enemy to be.
+fn remembered(fight: &Fight, team: TeamId, enemy: u32) -> Option<Position> {
+    let known = fight.0.known(team).last_known();
+    known.get(&enemy).copied()
+}
+
+/// Return what the soldiers learned from the last order, apart from the tiles in view.
+fn news(fight: &Fight) -> Vec<Event> {
+    let last = fight.1.last();
+    last.map_or_else(Vec::new, |each| {
+        without_tiles(each.learned_by(TeamId::Soldiers))
+    })
 }
 
 #[test]
@@ -41,111 +67,334 @@ fn a_team_is_told_how_the_battle_starts_without_the_seed_and_the_enemies() {
 }
 
 #[test]
-fn spotting_an_enemy_tells_where_and_how_it_is_now() {
-    let units = vec![soldier(1, at(1, 0)), alien(2, at(7, 0))];
-    let mut fight = Fight::new(field(8, 6, screen()), units, &[]);
-    assert!(fight.0.view(TeamId::Soldiers).enemies().is_empty());
-    fight.end_turn();
-    fight.walk(2, &[at(7, 1), at(7, 2), at(6, 3), at(5, 4)]);
-    let seen = fight.learned_by(TeamId::Soldiers).iter().find_map(|event| {
-        let Event::EnemySighted { unit, hp, .. } = event else {
-            return None;
-        };
-        Some((unit.id, *hp, unit.position))
-    });
-    // The soldier leans around nothing here, so it sees the alien once it is past the wall.
-    let Some((2, 5, first)) = seen else {
-        unreachable!("The alien walked into view.");
-    };
-    assert_ne!(first, at(7, 0));
-    let view = fight.0.view(TeamId::Soldiers);
-    let enemies: Vec<_> = view
-        .enemies()
-        .iter()
-        .map(|enemy| (enemy.id(), enemy.position()))
-        .collect();
-    assert_eq!(enemies, [(2, at(5, 4))]);
-}
-
-#[test]
-fn a_team_remembers_the_tile_behind_the_corner_until_it_looks_there() {
-    let units = vec![soldier(1, at(1, 0)), alien(2, at(4, 4))];
-    let mut fight = Fight::new(field(8, 6, screen()), units, &[]);
-    fight.end_turn();
-    fight.walk(2, &[at(4, 3), at(4, 2), at(4, 1)]);
-    let known = |fight: &Fight| {
-        fight
-            .0
-            .known(TeamId::Soldiers)
-            .last_known()
-            .get(&2)
-            .copied()
-    };
-    let behind = known(&fight);
-    assert!(fight.0.known(TeamId::Soldiers).spotted().is_empty());
-    // At (4, 2) it could still be seen, because it could lean out from there.
-    assert_eq!(behind, Some(at(4, 1)));
-    // The alien leaves, and nobody notices. The soldier comes to look.
-    fight.walk(2, &[at(5, 1), at(6, 0), at(7, 0)]);
-    assert_eq!(known(&fight), behind);
-    fight.end_turn();
-    fight.walk(1, &[at(2, 1), at(3, 2), at(3, 3), at(4, 3)]);
-    let is_there = fight.0.known(TeamId::Soldiers).sees(at(4, 1));
-    assert!(is_there);
-    assert_ne!(known(&fight), behind);
-}
-
-#[test]
-fn a_shot_from_the_dark_tells_where_it_came_from_and_not_who_fired() {
-    let mut far = alien(2, at(11, 0));
-    far.sight = 12;
-    let units = vec![soldier(1, at(0, 0)), far];
-    let mut fight = Fight::new(field(12, 1, vec![]), units, &[100]);
-    fight.end_turn();
-    fight.shoot(2, 1);
-    let known = fight.0.known(TeamId::Soldiers);
-    let learned = fight.learned_by(TeamId::Soldiers);
-    let shot = learned.iter().find_map(|event| {
-        let Event::ShotFired { unit, .. } = event else {
-            return None;
-        };
-        Some(*unit)
-    });
-    assert_eq!(shot, Some(UNKNOWN_UNIT));
-    assert!(learned.contains(&Event::UnitRevealed {
-        team: TeamId::Soldiers,
-        unit: UNKNOWN_UNIT,
-        at: at(11, 0),
-    }));
-    assert_eq!(known.last_known().get(&2), Some(&at(11, 0)));
-    // Its orders stay secret.
-    let is_order = |event: &&Event| {
+fn a_team_sees_new_tiles_first_and_then_enemies_by_id_and_soldiers_come_first() {
+    let units = vec![
+        sees_only(0, alien(4, at(9, 5))),
+        sees_only(0, alien(3, at(2, 5))),
+        sees_only(3, alien(2, at(8, 3))),
+        sees_only(3, soldier(1, at(5, 5))),
+    ];
+    let mut fight = Fight::new(field(12, 12, vec![]), units, &[]);
+    let events = fight.walk(1, &[at(6, 5)]);
+    let is_change = |event: &Event| {
         matches!(
             event,
-            Event::OrderGiven {
-                team: TeamId::Aliens,
+            Event::SightChanged {
+                team: TeamId::Soldiers,
                 ..
             }
         )
     };
-    assert_eq!(learned.iter().filter(is_order).count(), 0);
+    assert!(events.get(2).is_some_and(is_change));
+    let team = TeamId::Soldiers;
+    let expected = [
+        Event::UnitSpotted { team, unit: 2 },
+        Event::UnitLost { team, unit: 3 },
+        Event::UnitSpotted { team, unit: 4 },
+        Event::UnitSpotted {
+            team: TeamId::Aliens,
+            unit: 1,
+        },
+    ];
+    assert_eq!(events.get(3..), Some(expected.as_slice()));
 }
 
 #[test]
-fn a_team_does_not_learn_that_it_hurt_somebody_unseen() {
-    let mut blind = soldier(1, at(0, 0));
-    blind.sight = 4;
-    let units = vec![blind, alien(2, at(5, 0))];
-    let mut fight = Fight::new(field(12, 1, vec![]), units, &[]);
-    fight.throw(1, at(4, 0));
-    assert_eq!(fight.hp(2), 2);
-    let hurt = Event::UnitDamaged {
-        unit: 2,
-        amount: 3,
-        hp: 2,
+fn tiles_that_come_into_view_have_numbers_that_count_rows_and_then_levels() {
+    let mut map = field(4, 3, vec![]);
+    map.tiles.push(floor(upstairs(3, 1, 1), 8));
+    let units = vec![
+        sees_only(1, soldier(1, at(1, 1))),
+        sees_only(0, alien(2, upstairs(3, 1, 1))),
+    ];
+    let mut fight = Fight::new(map, units, &[]);
+    let start = Event::SightChanged {
+        team: TeamId::Aliens,
+        gained: vec![19],
+        lost: vec![],
     };
-    assert!(fight.learned_by(TeamId::Aliens).contains(&hurt));
-    assert!(!fight.learned_by(TeamId::Soldiers).contains(&hurt));
+    assert_eq!(fight.events().last(), Some(&start));
+    let change = Event::SightChanged {
+        team: TeamId::Soldiers,
+        gained: vec![2, 7, 10, 19],
+        lost: vec![1, 4, 9],
+    };
+    assert_eq!(fight.walk(1, &[at(2, 1)]).get(2), Some(&change));
+}
+
+/// Return what the soldiers are told of an order for unit 2, with this much sight.
+///
+/// Before it, the unit gets the other orders. The aliens have to learn all of it.
+fn told_about(sight: u32, before: &[Order], order: &Order, rolls: &[i32]) -> Vec<Event> {
+    let units = vec![
+        sees_only(sight, with_hp(99, soldier(1, at(2, 5)))),
+        sees_only(sight, with_hp(2, soldier(3, at(2, 8)))),
+        with_hp(99, alien(2, at(6, 5))),
+        with_hp(3, alien(4, at(9, 2))),
+    ];
+    let shed = door(1, edge(6, 6, NORTH_EDGE), false);
+    let mut fight = Fight::new(field(12, 12, vec![shed]), units, rolls);
+    fight.end_turn();
+    for each in before {
+        fight.give(each.clone());
+    }
+    let mut theirs = fight.give(order.clone());
+    theirs.retain(|event| {
+        !matches!(
+            event,
+            Event::SightChanged { team, .. } | Event::UnitRevealed { team, .. }
+            if *team == TeamId::Soldiers
+        )
+    });
+    let told = fight.1.last().map(|each| each.learned_by(TeamId::Aliens));
+    assert_eq!(told, Some(theirs.as_slice()));
+    news(&fight)
+}
+
+const FAR: u32 = 12;
+
+#[test]
+fn what_an_enemy_out_of_view_does_quietly_goes_unnoticed() {
+    let (path, to) = (vec![at(7, 5)], at(7, 5));
+    let shoot = Order::Shoot { unit: 2, target: 1 };
+    let empty = [shoot, Order::EndTurn {}, Order::EndTurn {}];
+    let cases: [(&[Order], Order, &[i32], Event); 3] = [
+        (
+            &[],
+            Order::Move { unit: 2, path },
+            &[],
+            Event::UnitMoved { unit: 2, to },
+        ),
+        (
+            &[],
+            Order::Overwatch { unit: 2 },
+            &[],
+            Event::OverwatchSet { unit: 2 },
+        ),
+        (
+            &empty,
+            Order::Reload { unit: 2 },
+            &[100],
+            Event::Reloaded { unit: 2 },
+        ),
+    ];
+    for (before, order, rolls, seen) in cases {
+        assert_eq!(told_about(FAR, before, &order, rolls), [seen]);
+        assert_eq!(told_about(0, before, &order, rolls), []);
+    }
+    // Everybody knows whose turn it is.
+    let (turn, team) = (2, TeamId::Soldiers);
+    for sight in [FAR, 0] {
+        let told = told_about(sight, &[], &Order::EndTurn {}, &[]);
+        assert_eq!(told, [Event::TurnStarted { turn, team }]);
+    }
+}
+
+#[test]
+fn everybody_notices_doors_shots_and_explosions_but_not_who_did_it_out_of_view() {
+    for (sight, by) in [(FAR, 2), (0, UNKNOWN_UNIT)] {
+        let told = |order, rolls: &[i32]| told_about(sight, &[], &order, rolls);
+        let opened = Event::DoorUsed {
+            unit: by,
+            door: 1,
+            is_open: true,
+        };
+        assert_eq!(told(Order::UseDoor { unit: 2, door: 1 }, &[]), [opened]);
+
+        // Of the shot at a soldier, they learn everything else, and who died of it.
+        let mut expected = vec![Event::ShotFired {
+            unit: by,
+            target: 3,
+            start: at(6, 5),
+            end: at(2, 8),
+            reaction: false,
+            chance: 70,
+            cover: 0,
+            flanked: true,
+            roll: 1,
+            result: ShotResult::Hit,
+        }];
+        if by == UNKNOWN_UNIT {
+            expected.push(Event::UnitRevealed {
+                team: TeamId::Soldiers,
+                unit: by,
+                at: at(6, 5),
+            });
+        }
+        let (unit, amount, hp) = (3, 2, 0);
+        expected.push(Event::UnitDamaged { unit, amount, hp });
+        expected.push(Event::UnitKilled { unit, by });
+        let shoot = Order::Shoot { unit: 2, target: 3 };
+        assert_eq!(told(shoot, &[1, 100, 2]), expected);
+
+        // The grenade kills an alien, which nobody notices who does not see it.
+        let throw = Order::ThrowGrenade {
+            unit: 2,
+            at: at(11, 2),
+        };
+        let explosion = told(throw, &[]);
+        let is_theirs = |event: &Event| {
+            matches!(event, Event::GrenadeExploded { unit, at: middle, .. }
+                if (*unit, *middle) == (by, at(11, 2)))
+        };
+        assert!(explosion.first().is_some_and(is_theirs));
+        let (unit, amount, hp) = (4, 3, 0);
+        let death = [
+            Event::UnitDamaged { unit, amount, hp },
+            Event::UnitKilled { unit, by },
+        ];
+        let expected = if by == UNKNOWN_UNIT { &[] } else { &death[..] };
+        assert_eq!(explosion.get(1..), Some(expected));
+    }
+}
+
+#[test]
+fn spotting_an_enemy_tells_where_and_how_it_is_now() {
+    let enemy = sees_only(0, alien(2, at(9, 0)));
+    let units = vec![sees_only(3, soldier(1, at(0, 0))), enemy.clone()];
+    let mut fight = Fight::new(field(12, 1, vec![]), units, &[]);
+    fight.end_turn();
+    fight.walk(2, &[at(8, 0)]);
+    fight.throw(2, at(8, 0));
+    fight.end_turn();
+    fight.end_turn();
+    fight.give(Order::Overwatch { unit: 2 });
+    fight.end_turn();
+    fight.walk(1, &[1, 2, 3, 4, 5].map(|x| at(x, 0)));
+    let sighted = Event::EnemySighted {
+        team: TeamId::Soldiers,
+        unit: Box::new(UnitSetup {
+            position: at(8, 0),
+            ..enemy
+        }),
+        hp: 2,
+        overwatch: true,
+    };
+    assert_eq!(news(&fight).last(), Some(&sighted));
+    let view = fight.0.view(TeamId::Soldiers);
+    let enemies = view.enemies().iter();
+    let enemies = enemies.map(|enemy| (enemy.id(), enemy.hp(), enemy.is_on_overwatch()));
+    assert_eq!(enemies.collect::<Vec<_>>(), [(2, 2, true)]);
+}
+
+/// Let an alien walk north behind a wall that nothing breaks, and lose sight of it there.
+fn behind_the_corner() -> Fight {
+    let mut walls = screen();
+    for wall in &mut walls {
+        (wall.toughness, wall.hp) = (UNBREAKABLE, 0);
+    }
+    let units = vec![
+        sees_only(5, soldier(1, at(1, 0))),
+        with_hp(3, alien(2, at(4, 4))),
+        alien(3, at(11, 0)),
+    ];
+    let mut fight = Fight::new(field(12, 6, walls), units, &[]);
+    fight.end_turn();
+    fight.walk(2, &[at(4, 3), at(4, 2), at(4, 1)]);
+    fight
+}
+
+#[test]
+fn a_team_remembers_the_tile_behind_the_corner_until_it_looks_there() {
+    let mut fight = behind_the_corner();
+    let team = TeamId::Soldiers;
+    // At (4, 2) it could still be seen, because it could lean out from there. Whoever watches the
+    // last step knows where it leads.
+    let step = |to| Event::UnitMoved { unit: 2, to };
+    let expected = [
+        step(at(4, 3)),
+        step(at(4, 2)),
+        step(at(4, 1)),
+        Event::UnitLost { team, unit: 2 },
+    ];
+    assert_eq!(news(&fight), expected);
+    assert_eq!(remembered(&fight, team, 2), Some(at(4, 1)));
+    // The alien leaves, and nobody notices. Then the soldier comes to look.
+    fight.walk(2, &[at(5, 0), at(6, 0), at(7, 0), at(8, 0), at(9, 0)]);
+    assert_eq!(news(&fight), []);
+    fight.end_turn();
+    fight.walk(1, &[at(2, 1), at(3, 1)]);
+    assert!(!fight.0.known(team).sees(at(4, 1)));
+    assert_eq!(remembered(&fight, team, 2), Some(at(4, 1)));
+    fight.walk(1, &[at(3, 2), at(3, 3), at(4, 3)]);
+    assert!(fight.0.known(team).sees(at(4, 1)));
+    assert!(!fight.0.known(team).spotted().contains(&2));
+    assert_eq!(remembered(&fight, team, 2), None);
+}
+
+#[test]
+fn a_team_forgets_an_enemy_who_dies_and_is_not_told_of_it() {
+    let mut fight = behind_the_corner();
+    let events = fight.throw(2, at(4, 1));
+    assert!(events.contains(&Event::UnitKilled { unit: 2, by: 2 }));
+    let explosion = news(&fight);
+    assert!(matches!(
+        explosion.as_slice(),
+        [Event::GrenadeExploded {
+            unit: UNKNOWN_UNIT,
+            ..
+        }]
+    ));
+    assert_eq!(remembered(&fight, TeamId::Soldiers, 2), None);
+}
+
+#[test]
+fn a_soldier_who_dies_in_the_blast_that_opens_a_wall_still_tells_what_is_behind_it() {
+    let units = vec![
+        with_hp(3, soldier(1, at(3, 1))),
+        sees_only(0, soldier(3, at(0, 0))),
+        alien(2, at(7, 1)),
+    ];
+    let mut fight = Fight::new(field(8, 3, screen()), units, &[]);
+    let events = without_tiles(&fight.throw(1, at(3, 1)));
+    let team = TeamId::Soldiers;
+    let (unit, amount, hp) = (1, 3, 0);
+    let expected = [
+        Event::UnitSpotted { team, unit: 2 },
+        Event::UnitSpotted {
+            team: TeamId::Aliens,
+            unit: 1,
+        },
+        Event::UnitSpotted {
+            team: TeamId::Aliens,
+            unit: 3,
+        },
+        Event::UnitDamaged { unit, amount, hp },
+        Event::UnitKilled { unit, by: 1 },
+        Event::UnitLost { team, unit: 2 },
+    ];
+    assert!(events.ends_with(&expected), "{events:?}");
+    assert_eq!(remembered(&fight, team, 2), Some(at(7, 1)));
+}
+
+#[test]
+fn a_memory_falls_with_its_building_to_where_somebody_alone_would_land() {
+    for is_crowded in [false, true] {
+        // An alien breaks the hut under the other one. So it falls after the turn of the soldiers.
+        let mut units = vec![
+            sees_only(6, soldier(1, at(0, 4))),
+            alien(2, at(0, 3)),
+            with_hp(20, alien(3, upstairs(4, 4, 1))),
+        ];
+        if is_crowded {
+            units.push(with_hp(20, alien(4, at(4, 4))));
+        }
+        let mut fight = Fight::new(hut(12), units, &[]);
+        fight.end_turn();
+        fight.throw(2, at(3, 4));
+        fight.end_turn();
+        let known = |fight: &Fight| remembered(fight, TeamId::Soldiers, 3);
+        assert_eq!(known(&fight), Some(upstairs(4, 4, 1)));
+        // The soldier goes too far away to see any of it.
+        fight.walk(1, &[5, 6, 7, 8, 9, 10].map(|y| at(0, y)));
+        assert!(!fight.0.known(TeamId::Soldiers).sees(at(4, 4)));
+        fight.end_turn();
+        assert_eq!(fight.position(3) == Some(at(4, 4)), !is_crowded);
+        assert_eq!(known(&fight), Some(at(4, 4)));
+        let told = news(&fight);
+        let is_landing = |event: &Event| matches!(event, Event::UnitMoved { .. });
+        assert!(!told.iter().any(is_landing));
+    }
 }
 
 #[test]
@@ -182,6 +431,7 @@ fn printing_what_a_team_sees_gives_no_secret_of_an_enemy_away() {
         unreachable!("One of the two is close enough to be seen.");
     };
     assert_eq!((enemy.id(), enemy.hp()), (2, 5));
+    assert!(!enemy.is_on_overwatch());
     for printed in [format!("{enemy:?}"), format!("{view:?}")] {
         assert!(printed.contains("Enemy { id: 2"), "{printed}");
         assert!(!printed.contains("Secret"), "{printed}");

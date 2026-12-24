@@ -1,241 +1,475 @@
-//! Grenades: where they can fly, what they break and whom they hurt.
+//! What an explosion breaks and whom it hurts.
 
-use xpired_engine::battle::battlefield::unit::Unit;
-use xpired_engine::events::{Event, Order};
-use xpired_engine::explosions::can_throw;
-use xpired_engine::map_data::{EXPLOSIONS, Edge, HIGH, LOW, MapData, UNBREAKABLE, WEST_EDGE};
+use xpired_engine::bots::{HUNTER, next_order};
+use xpired_engine::choices::Blast;
+use xpired_engine::events::{Event, Grenade, Order};
+use xpired_engine::map_data::{
+    EXPLOSIONS, Edge, HIGH, LOW, Link, MapData, NORTH_EDGE, ObstacleData, Position, UNBREAKABLE,
+    WEST_EDGE,
+};
+use xpired_engine::sight::can_see;
 
 use crate::helpers::{
-    Fight, a_crate, alien, at, edge, field, floor, grid, raise, soldier, upstairs, wall,
+    Fight, a_crate, alien, at, damaged, door, edge, field, floor, frag, grid, hurt, hut, names,
+    pane, raise, soldier, upstairs, wall,
 };
 
-const fn throw(x: i32, y: i32) -> Order {
-    Order::ThrowGrenade {
-        unit: 1,
-        at: at(x, y),
-    }
+/// Where most of these grenades explode, and the tile to the east of it.
+const CENTER: Position = at(5, 5);
+const BESIDE: Position = at(6, 5);
+
+/// What a grenade of `frag` can never break.
+const TOUGH: i32 = 99;
+
+fn with_hp(mut obstacle: ObstacleData, hp: i32) -> ObstacleData {
+    obstacle.hp = hp;
+    obstacle
 }
 
-/// Put a solid house on a row of tiles, with walls and floors up to its roof.
-fn with_house(from: i32, to: i32, storeys: i32) -> MapData {
-    let mut map = field(14, 1, vec![]);
-    let mut id = 0;
-    for level in 0..storeys {
-        for x in [from, to] {
-            id += 1;
-            let mut side = wall(id, edge(x, 0, WEST_EDGE), HIGH);
-            side.edge = Some(Edge {
-                level,
-                ..edge(x, 0, WEST_EDGE)
-            });
-            map.obstacles.push(side);
-        }
-        let above = (from..to).map(|x| floor(upstairs(x, 0, level + 1), 8 * (level + 1)));
-        map.tiles.extend(above);
-    }
-    map
+fn with_toughness(mut obstacle: ObstacleData, toughness: i32) -> ObstacleData {
+    obstacle.toughness = toughness;
+    obstacle
 }
 
-#[test]
-fn a_grenade_flies_over_a_low_house_and_not_over_a_deep_or_a_high_one() {
-    // The thrower and the target are 7 tiles apart, as far as a grenade can go.
-    let over =
-        |from, to, storeys| can_throw(&grid(&with_house(from, to, storeys)), at(2, 0), at(9, 0));
-    assert!(over(3, 9, 1));
-    assert!(over(5, 7, 2));
-    assert!(!over(4, 8, 2));
-    assert!(!over(5, 7, 3));
+/// What an explosion did.
+struct Explosion {
+    tiles: Vec<Position>,
+    /// Each obstacle that was damaged, with what it has left.
+    damaged: Vec<(u32, i32)>,
+    hurt: Vec<u32>,
 }
 
-#[test]
-fn a_ceiling_stops_an_arc_and_not_a_line() {
-    let mut map = field(9, 1, vec![]);
-    map.tiles
-        .extend((0..3).map(|x| floor(upstairs(x, 0, 1), 8)));
-    assert!(can_throw(&grid(&map), at(1, 0), at(7, 0)));
-    map.obstacles.push(wall(1, edge(4, 0, WEST_EDGE), HIGH));
-    assert!(!can_throw(&grid(&map), at(1, 0), at(7, 0)));
-}
-
-#[test]
-fn a_throw_is_refused_with_the_first_reason_against_it() {
-    let mut map = field(12, 3, vec![]);
-    map.obstacles = (0..3_i32)
-        .map(|y| wall(2 + y.unsigned_abs(), edge(4, y, WEST_EDGE), HIGH))
-        .collect();
-    map.tiles
-        .extend((0..12).flat_map(|x| (0..3).map(move |y| floor(upstairs(x, y, 1), 8))));
-    let mut empty = soldier(3, at(0, 0));
-    empty.grenades.clear();
-    let units = vec![soldier(1, at(1, 1)), empty, alien(2, at(11, 1))];
-    let mut fight = Fight::new(map.clone(), units.clone(), &[]);
-    assert_eq!(
-        fight.refusal(throw(9, 1)),
-        "That tile is too far to throw to."
-    );
-    assert_eq!(
-        fight.refusal(throw(6, 1)),
-        "Nobody on this side can see that tile."
-    );
-    let none = Order::ThrowGrenade {
-        unit: 3,
-        at: at(1, 0),
+/// Let unit 1 throw, and check that the preview says the same about everybody in view.
+fn explode(fight: &mut Fight, tile: Position) -> Explosion {
+    let preview = fight.0.preview(1, tile);
+    let view = fight.0.view(fight.0.team_moving());
+    let in_view = |unit: &u32| {
+        view.enemies().iter().any(|enemy| enemy.id() == *unit)
+            || view.squad().iter().any(|own| own.id() == *unit)
     };
-    assert_eq!(fight.refusal(none), "Unit 3 has no grenades.");
-
-    let mut spotter = units;
-    spotter.push(soldier(4, at(7, 0)));
-    let mut seen = Fight::new(map, spotter, &[]);
-    let solid = "Something solid is in the way of a throw to that tile.";
-    assert_eq!(seen.refusal(throw(6, 1)), solid);
-}
-
-#[test]
-fn an_explosion_breaks_things_in_the_order_of_their_ids_and_then_hurts_people() {
-    let mut stone = a_crate(7, at(6, 1), HIGH);
-    stone.toughness = UNBREAKABLE;
-    let mut plain = wall(3, edge(5, 1, WEST_EDGE), HIGH);
-    plain.toughness = EXPLOSIONS;
-    let mut thick = wall(5, edge(4, 2, WEST_EDGE), LOW);
-    thick.hp = 10;
-    let map = field(12, 3, vec![stone, thick, plain]);
-    let units = vec![soldier(1, at(1, 1)), alien(9, at(5, 1)), alien(8, at(4, 1))];
-    let mut fight = Fight::new(map, units, &[]);
-    let events = fight.throw(1, at(4, 1));
-    let mut kept = events.iter().filter(|event| {
-        matches!(
-            event,
-            Event::ObstacleDamaged { .. }
-                | Event::UnitDamaged { .. }
-                | Event::GrenadeExploded { .. }
-        )
+    let mut known: Vec<u32> = (1..10).collect();
+    known.retain(in_view);
+    let events = fight.throw(1, tile);
+    let tiles = events.iter().find_map(|event| {
+        let Event::GrenadeExploded { unit: 1, at, tiles } = event else {
+            return None;
+        };
+        (*at == tile).then(|| tiles.clone())
     });
-    assert!(matches!(
-        kept.next(),
-        Some(Event::GrenadeExploded { unit: 1, .. })
-    ));
-    let damaged = |obstacle, hp| Event::ObstacleDamaged {
-        obstacle,
-        amount: 8,
-        hp,
+    let found = Explosion {
+        tiles: tiles.unwrap_or_default(),
+        damaged: damaged(&events),
+        hurt: hurt(&events).into_iter().map(|(unit, _)| unit).collect(),
     };
-    // The wall with the ID 3 breaks, so it does not protect whoever is behind it.
-    let hurt = |unit| Event::UnitDamaged {
-        unit,
-        amount: 3,
-        hp: 2,
+    known.retain(|unit| found.hurt.contains(unit));
+    let expected = Blast {
+        tiles: found.tiles.clone(),
+        units: known,
     };
-    let rest: Vec<&Event> = kept.collect();
-    assert_eq!(rest, [&damaged(3, 0), &damaged(5, 2), &hurt(8), &hurt(9)]);
-    assert_eq!(fight.wall_hp(7), Some(6));
+    assert_eq!(preview, Ok(expected));
+    found
+}
+
+/// Explode in the middle of a map with somebody on one of its tiles.
+fn explode_near(map: MapData, victim: Position) -> Explosion {
+    let units = vec![soldier(1, at(5, 1)), alien(2, victim)];
+    explode(&mut Fight::new(map, units, &[]), CENTER)
 }
 
 #[test]
-fn a_high_wall_that_stands_protects_and_a_low_one_does_not() {
-    for (height, hp) in [(LOW, 2), (HIGH, 5)] {
-        let mut stone = wall(1, edge(5, 1, WEST_EDGE), height);
-        stone.toughness = UNBREAKABLE;
-        let units = vec![soldier(1, at(1, 1)), alien(2, at(6, 1))];
-        let mut fight = Fight::new(field(12, 3, vec![stone]), units, &[]);
-        fight.throw(1, at(4, 1));
-        assert_eq!(fight.hp(2), hp);
-    }
-}
-
-#[test]
-fn height_and_not_the_level_says_who_is_in_reach() {
-    for (height, hp) in [(7, 2), (8, 5), (-7, 2), (-8, 5)] {
-        let map = raise(
-            field(12, 3, vec![]),
-            |tile| if tile.x >= 5 { height } else { 0 },
+fn a_blast_hurts_people_as_far_as_its_grenade_says() {
+    for (blast, farthest) in [(0, 0), (1, 1), (4, 2), (9, 3)] {
+        let mut thrower = soldier(1, at(0, 0));
+        thrower.grenades = vec![Grenade { blast, ..frag() }];
+        let mut fight = Fight::new(
+            field(11, 11, vec![]),
+            vec![thrower, alien(2, at(10, 10))],
+            &[],
         );
-        let units = vec![
-            soldier(1, at(1, 1)),
-            alien(2, at(5, 1)),
-            alien(3, at(11, 1)),
-        ];
-        let mut fight = Fight::new(map, units, &[]);
-        fight.throw(1, at(4, 1));
-        assert_eq!(fight.hp(2), hp, "On ground that is {height} high");
+        let tiles = explode(&mut fight, at(4, 4)).tiles;
+        let mut expected = Vec::new();
+        for x in 0..11_i32 {
+            for y in 0..11_i32 {
+                if (x - 4).pow(2) + (y - 4).pow(2) <= farthest * farthest {
+                    expected.push(at(x, y));
+                }
+            }
+        }
+        assert_eq!(tiles, expected, "With a blast of {blast}");
     }
+}
+
+#[test]
+fn a_grenade_brings_its_own_damage() {
+    let mut thrower = soldier(1, at(0, 5));
+    thrower.grenades = vec![Grenade {
+        damage: 2,
+        wall_blast: 4,
+        wall_damage: 5,
+        ..frag()
+    }];
+    let far = wall(1, edge(8, 5, WEST_EDGE), LOW);
+    let too_far = wall(2, edge(9, 5, WEST_EDGE), LOW);
+    let units = vec![thrower, alien(2, BESIDE)];
+    let mut fight = Fight::new(field(11, 11, vec![far, too_far]), units, &[]);
+    assert_eq!(explode(&mut fight, CENTER).damaged, [(1, 1)]);
+    assert_eq!(fight.hp(2), 3);
+}
+
+/// Break nothing but damage a lot, and return what was damaged.
+fn damaged_among(obstacles: Vec<ObstacleData>) -> Vec<u32> {
+    let sturdy = obstacles.into_iter().map(|each| with_hp(each, TOUGH));
+    let units = vec![soldier(1, at(0, 5)), alien(2, at(10, 10))];
+    let mut fight = Fight::new(field(11, 11, sturdy.collect()), units, &[]);
+    let found = explode(&mut fight, CENTER);
+    found.damaged.into_iter().map(|(id, _)| id).collect()
+}
+
+#[test]
+fn obstacles_are_damaged_that_touch_a_tile_in_reach_from_any_side() {
+    // The nine tiles around the middle are in reach. What stands on a tile right beside one of them
+    // touches it. The IDs go down, and the events still go by them.
+    let square = || (2..9_i32).flat_map(|x| (2..9_i32).map(move |y| (x, y)));
+    let numbered = || square().zip((100..200_u32).rev());
+    let ids = |is_hit: &dyn Fn(i32, i32) -> bool| {
+        let hit = numbered().filter(|&((x, y), _)| is_hit(x - 5, y - 5));
+        let mut ids: Vec<u32> = hit.map(|(_, id)| id).collect();
+        ids.sort_unstable();
+        ids
+    };
+    let crates = numbered().map(|((x, y), id)| a_crate(id, at(x, y), LOW));
+    let beside = |dx: i32, dy: i32| {
+        let (near, far) = (dx.abs().min(dy.abs()), dx.abs().max(dy.abs()));
+        near <= 1 && far <= 2
+    };
+    assert_eq!(damaged_among(crates.collect()), ids(&beside));
+    let walls = |axis| numbered().map(move |((x, y), id)| wall(id, edge(x, y, axis), LOW));
+    let west = |dx: i32, dy: i32| (-1..=2).contains(&dx) && dy.abs() <= 1;
+    assert_eq!(damaged_among(walls(WEST_EDGE).collect()), ids(&west));
+    let north = |dx: i32, dy: i32| (-1..=2).contains(&dy) && dx.abs() <= 1;
+    assert_eq!(damaged_among(walls(NORTH_EDGE).collect()), ids(&north));
+}
+
+#[test]
+fn height_says_who_and_what_is_in_reach() {
+    for (height, rise, is_hit) in [
+        (7, 0, true),
+        (8, 0, false),
+        (-7, 0, true),
+        (-8, 0, false),
+        // The middle of a slope counts.
+        (5, 4, true),
+        (6, 4, false),
+    ] {
+        // The crate touches no other tile in reach than the one that the alien is on.
+        let crate_behind = with_hp(a_crate(1, at(7, 5), 0), TOUGH);
+        let mut map = field(11, 11, vec![crate_behind]);
+        for tile in map.tiles.iter_mut().filter(|tile| tile.at.x > 5) {
+            (tile.height, tile.up, tile.rise) = (height, 1, rise);
+        }
+        let units = vec![soldier(1, at(1, 5)), alien(2, BESIDE)];
+        let mut fight = Fight::new(map, units, &[]);
+        let found = explode(&mut fight, CENTER);
+        let name = format!("On ground that is {height} high and rises by {rise}");
+        assert_eq!(found.hurt.len(), usize::from(is_hit), "{name}");
+        assert_eq!(found.damaged.len(), usize::from(is_hit), "{name}");
+    }
+}
+
+#[test]
+fn an_obstacle_on_another_level_needs_a_line_of_sight_from_before_the_explosion() {
+    // The ground from column 6 on is as high as a roof of one tile that ends there. The low wall is
+    // on the far side of that roof, and the alien stands in between.
+    let cliff = |y, hp| with_hp(wall(y, edge(6, y.cast_signed(), WEST_EDGE), HIGH), hp);
+    for (name, walls, is_damaged, is_hurt) in [
+        ("Nothing in between", vec![], true, true),
+        // Somebody in the middle could lean out and see the wall. Nobody leans to be hurt.
+        ("Around a wall", vec![cliff(5, TOUGH)], true, false),
+        // What to damage is decided before anything breaks, and who is hurt is decided after that.
+        (
+            "Behind walls that break",
+            vec![cliff(4, 1), cliff(5, 1), cliff(6, 1)],
+            false,
+            true,
+        ),
+    ] {
+        let mut map = raise(field(11, 11, walls), |tile| if tile.x > 5 { 8 } else { 0 });
+        map.tiles.push(floor(upstairs(5, 5, 1), 8));
+        let mut railing = with_hp(wall(20, edge(5, 5, WEST_EDGE), LOW), TOUGH);
+        railing.edge = Some(Edge {
+            level: 1,
+            ..edge(5, 5, WEST_EDGE)
+        });
+        map.obstacles.push(railing);
+        let units = vec![soldier(1, at(9, 5)), alien(2, upstairs(5, 5, 1))];
+        let found = explode(&mut Fight::new(map, units, &[]), BESIDE);
+        let is_in = found.damaged.iter().any(|&(id, _)| id == 20);
+        assert_eq!((is_in, found.hurt == [2]), (is_damaged, is_hurt), "{name}");
+    }
+}
+
+/// This changes with #87. Then what still stands protects the obstacles behind it too.
+#[test]
+fn a_wall_does_not_protect_the_obstacles_behind_it_on_the_same_level() {
+    // From the middle, nobody could see the tile that the crate touches, not even by leaning out.
+    let front = (1..4).zip(4..7);
+    let front = front.map(|(id, y)| wall(id, edge(6, y, WEST_EDGE), HIGH));
+    let mut obstacles: Vec<_> = front
+        .map(|solid| with_toughness(solid, UNBREAKABLE))
+        .collect();
+    obstacles.push(a_crate(9, at(7, 5), LOW));
+    let map = field(11, 11, obstacles);
+    assert!(!can_see(&grid(&map), CENTER, BESIDE));
+    let found = explode_near(map, BESIDE);
+    assert_eq!((found.damaged, found.hurt), (vec![(9, 0)], vec![]));
+}
+
+#[test]
+fn only_what_still_stands_and_is_high_protects_people() {
+    let between = |height| with_toughness(wall(1, edge(6, 5, WEST_EDGE), height), EXPLOSIONS);
+    let closed = |is_open| {
+        let door = door(1, edge(6, 5, WEST_EDGE), is_open);
+        with_toughness(door, UNBREAKABLE)
+    };
+    let next = |id, hp| with_hp(wall(id, edge(7, 5, WEST_EDGE), HIGH), hp);
+    let container = |height, hp| with_hp(a_crate(1, BESIDE, height), hp);
+    let behind = at(7, 5);
+    let cases: Vec<(&str, Vec<ObstacleData>, Position, bool)> = vec![
+        ("Nothing", vec![], behind, true),
+        (
+            "A wall with 1 left",
+            vec![with_hp(between(HIGH), 9)],
+            BESIDE,
+            false,
+        ),
+        (
+            "A wall that breaks",
+            vec![with_hp(between(HIGH), 8)],
+            BESIDE,
+            true,
+        ),
+        ("A closed door", vec![closed(false)], BESIDE, false),
+        ("An open door", vec![closed(true)], BESIDE, true),
+        (
+            "A low wall",
+            vec![with_hp(between(LOW), TOUGH)],
+            BESIDE,
+            true,
+        ),
+        (
+            "Glass",
+            vec![with_hp(pane(1, edge(6, 5, WEST_EDGE)), TOUGH)],
+            BESIDE,
+            true,
+        ),
+        ("A container", vec![container(HIGH, 9)], behind, false),
+        ("One that breaks", vec![container(HIGH, 8)], behind, true),
+        ("A low one", vec![container(LOW, 9)], behind, true),
+        // Everything breaks first, whatever its ID.
+        (
+            "Two that break",
+            vec![between(HIGH), next(2, 8)],
+            behind,
+            true,
+        ),
+        (
+            "The second stands",
+            vec![between(HIGH), next(2, 9)],
+            behind,
+            false,
+        ),
+        (
+            "The first stands",
+            vec![with_hp(between(HIGH), 9), next(2, 8)],
+            behind,
+            false,
+        ),
+        (
+            "In another order",
+            vec![next(0, 9), between(HIGH)],
+            behind,
+            false,
+        ),
+    ];
+    for (name, obstacles, victim, is_hurt) in cases {
+        let found = explode_near(field(11, 11, obstacles), victim);
+        assert_eq!(found.hurt == [2], is_hurt, "{name}");
+        assert_eq!(found.tiles.contains(&victim), is_hurt, "{name}");
+    }
+}
+
+#[test]
+fn a_low_wall_on_top_of_a_step_protects_whoever_is_behind_it() {
+    // It is a high one from below. The step alone protects nobody.
+    let low = with_hp(wall(1, edge(6, 5, WEST_EDGE), LOW), TOUGH);
+    for (obstacles, is_hurt) in [(vec![], true), (vec![low], false)] {
+        let map = raise(
+            field(11, 11, obstacles),
+            |tile| if tile.x > 5 { 4 } else { 0 },
+        );
+        assert_eq!(explode_near(map, at(7, 5)).hurt == [2], is_hurt);
+    }
+}
+
+#[test]
+fn nobody_leans_into_a_blast_and_a_ladder_gives_no_way_in() {
+    // Whoever is beside the end of this wall could look around it.
+    let screen = with_hp(wall(1, edge(7, 5, WEST_EDGE), HIGH), TOUGH);
+    let around = field(11, 11, vec![screen]);
+    assert!(can_see(&grid(&around), CENTER, at(7, 5)));
+    assert_eq!(explode_near(around, at(7, 5)).hurt, [0_u32; 0]);
+
+    // The upper end of a ladder is a little lower than usual, and so it is in reach.
+    let top = upstairs(6, 5, 1);
+    let mut roof = field(11, 11, vec![]);
+    roof.tiles.push(floor(top, 7));
+    roof.links.push(Link {
+        a: CENTER,
+        b: top,
+        kind: "ladder".to_owned(),
+        cost: 4,
+    });
+    assert_eq!(explode_near(roof.clone(), top).hurt, [2]);
+    let mut railing = with_hp(wall(1, edge(6, 5, WEST_EDGE), LOW), TOUGH);
+    railing.edge = Some(Edge {
+        level: 1,
+        ..edge(6, 5, WEST_EDGE)
+    });
+    roof.obstacles.push(railing);
+    assert!(can_see(&grid(&roof), CENTER, top));
+    assert_eq!(explode_near(roof, top).hurt, [0_u32; 0]);
+}
+
+#[test]
+fn whoever_is_in_the_middle_is_always_hurt() {
+    let sides = [
+        (5, 5, WEST_EDGE),
+        (6, 5, WEST_EDGE),
+        (5, 5, NORTH_EDGE),
+        (5, 6, NORTH_EDGE),
+    ];
+    let walls = (1..).zip(sides);
+    let walls = walls.map(|(id, (x, y, axis))| with_hp(wall(id, edge(x, y, axis), HIGH), TOUGH));
+    let map = field(11, 11, walls.collect());
+    let units = vec![soldier(1, CENTER), soldier(3, BESIDE), alien(2, at(10, 10))];
+    let found = explode(&mut Fight::new(map, units, &[]), CENTER);
+    assert_eq!((found.tiles, found.hurt), (vec![CENTER], vec![1]));
 }
 
 #[test]
 fn a_floor_protects_people_and_walls_on_the_other_side_of_it() {
-    let mut map = field(9, 3, vec![]);
-    let above = (0..9).flat_map(|x| (0..3).map(move |y| floor(upstairs(x, y, 1), 7)));
-    map.tiles.extend(above);
-    let mut upper = wall(1, edge(5, 1, WEST_EDGE), HIGH);
-    if let Some(place) = &mut upper.edge {
-        place.level = 1;
-    }
-    map.obstacles.push(upper);
-    let units = vec![
-        soldier(1, at(1, 1)),
-        alien(2, upstairs(4, 1, 1)),
-        alien(3, at(4, 2)),
-    ];
-    let mut fight = Fight::new(map, units, &[]);
-    fight.throw(1, at(4, 1));
-    assert_eq!((fight.hp(2), fight.hp(3)), (5, 2));
-    assert_eq!(fight.wall_hp(1), Some(6));
-}
-
-#[test]
-fn grenades_are_thrown_in_the_order_of_the_list() {
-    let mut thrower = soldier(1, at(1, 1));
-    if let Some(mut weak) = thrower.grenades.first().cloned() {
-        weak.damage = 1;
-        thrower.grenades.insert(0, weak);
-    }
-    let units = vec![thrower, alien(2, at(6, 1)), alien(3, at(11, 1))];
-    let mut fight = Fight::new(field(12, 3, vec![]), units, &[]);
-    fight.throw(1, at(6, 1));
-    assert_eq!(fight.hp(2), 4);
-    assert_eq!(fight.0.unit(1).map(Unit::actions), Some(0));
-    fight.end_turn();
-    fight.end_turn();
-    fight.throw(1, at(6, 1));
-    assert_eq!(fight.hp(2), 1);
-    assert_eq!(fight.0.unit(1).map(|unit| unit.grenades().len()), Some(0));
-}
-
-#[test]
-fn a_grenade_can_land_in_water_and_hurts_nobody_there() {
-    let mut map = field(12, 3, vec![]);
-    for tile in &mut map.tiles {
-        if tile.at.x == 5 {
-            tile.terrain = '~';
+    for (level, hurt, damaged) in [(0, 3, 1), (1, 2, 2)] {
+        // The floor is a little lower than usual, and so everything is in reach.
+        let mut map = field(11, 11, vec![]);
+        let above = (0..11).flat_map(|x| (0..11).map(move |y| floor(upstairs(x, y, 1), 7)));
+        map.tiles.extend(above);
+        for (id, level) in [(1, 0), (2, 1)] {
+            let mut low = wall(id, edge(6, 5, WEST_EDGE), LOW);
+            low.edge = Some(Edge {
+                level,
+                ..edge(6, 5, WEST_EDGE)
+            });
+            map.obstacles.push(low);
         }
+        let units = vec![
+            soldier(1, upstairs(1, 5, level)),
+            alien(2, upstairs(6, 5, 1)),
+            alien(3, BESIDE),
+        ];
+        let found = explode(&mut Fight::new(map, units, &[]), upstairs(5, 5, level));
+        assert_eq!(
+            (found.hurt, found.damaged),
+            (vec![hurt], vec![(damaged, 0)])
+        );
     }
-    let units = vec![soldier(1, at(1, 1)), alien(2, at(6, 1))];
-    let mut fight = Fight::new(map, units, &[]);
-    let events = fight.throw(1, at(5, 1));
-    let tiles = events.iter().find_map(|event| {
-        let Event::GrenadeExploded { tiles, .. } = event else {
-            return None;
-        };
-        Some(tiles.iter().all(|tile| tile.x != 5) && tiles.contains(&at(6, 1)))
-    });
-    assert_eq!(tiles, Some(true));
 }
 
 #[test]
-fn a_grenade_hurts_people_of_all_teams_in_the_order_of_their_ids() {
+fn a_grenade_can_land_where_nobody_can_stand() {
+    // Nobody is in the water, so it is not among the tiles where people are hurt.
+    let mut pond = field(11, 11, vec![]);
+    for tile in pond.tiles.iter_mut().filter(|tile| tile.at == CENTER) {
+        tile.terrain = '~';
+    }
+    let found = explode_near(pond, BESIDE);
+    assert_eq!((found.tiles.len(), found.hurt), (12, vec![2]));
+    assert!(!found.tiles.contains(&CENTER));
+
+    // From high above, the thrower looks into a container, which has no lid. Its sides keep the
+    // blast inside, unless they break.
+    for (hp, tiles) in [(9, 1), (8, 13)] {
+        let map = field(11, 11, vec![with_hp(a_crate(1, CENTER, HIGH), hp)]);
+        let map = raise(map, |tile| if tile.x > 7 { 16 } else { 0 });
+        let units = vec![soldier(1, at(8, 5)), alien(2, at(4, 5))];
+        let found = explode(&mut Fight::new(map, units, &[]), CENTER);
+        assert_eq!(
+            (found.tiles.len(), found.damaged),
+            (tiles, vec![(1, hp - 8)])
+        );
+    }
+}
+
+#[test]
+fn an_explosion_comes_before_the_damage_and_people_come_last() {
+    // One soldier dies in the hut whose western wall breaks, and an alien behind that wall is hurt.
+    let mut map = hut(12);
+    let stone = with_toughness(a_crate(9, at(2, 5), LOW), UNBREAKABLE);
+    // This one stands on two tiles in reach, and is damaged once.
+    let mut long = with_hp(a_crate(7, at(3, 3), LOW), 10);
+    long.tiles.push(at(2, 3));
+    map.obstacles.extend([stone, long]);
+    let mut weak = soldier(6, at(4, 5));
+    weak.hp = 3;
     let units = vec![
-        soldier(1, at(1, 1)),
-        soldier(7, at(5, 1)),
-        alien(6, at(6, 1)),
-        soldier(3, at(6, 2)),
-        alien(2, at(6, 0)),
+        soldier(1, at(0, 4)),
+        soldier(7, at(2, 4)),
+        weak,
+        alien(3, at(4, 4)),
+        soldier(2, at(3, 5)),
+        alien(8, at(11, 11)),
     ];
-    let mut fight = Fight::new(field(12, 3, vec![]), units, &[]);
-    let events = fight.throw(1, at(6, 1));
-    let hurt = events.iter().filter_map(|event| {
-        let Event::UnitDamaged { unit, .. } = event else {
-            return None;
+    let mut fight = Fight::new(map, units, &[]);
+    let events = fight.throw(1, at(3, 4));
+    let expected = [
+        "OrderGiven",
+        "GrenadeExploded",
+        "ObstacleDamaged",
+        "ObstacleDamaged",
+        "ObstacleDamaged",
+        "SightChanged",
+        "SightChanged",
+        "BuildingWeakened",
+        "UnitDamaged",
+        "UnitDamaged",
+        "UnitDamaged",
+        "UnitKilled",
+        "UnitDamaged",
+    ];
+    assert_eq!(names(&events), expected);
+    assert_eq!(damaged(&events), [(1, 0), (2, 0), (7, 2)]);
+    // Friends and enemies go by their IDs.
+    assert_eq!(hurt(&events), [(2, 3), (3, 3), (6, 3), (7, 3)]);
+    assert!(events.contains(&Event::UnitKilled { unit: 6, by: 1 }));
+}
+
+#[test]
+fn a_bot_expects_walls_to_break_too() {
+    // A friend is behind a wall, right beside an alien that one grenade would kill.
+    for (hp, throws) in [(8, false), (9, true)] {
+        let screen = with_hp(wall(1, edge(6, 5, WEST_EDGE), HIGH), hp);
+        let mut weak = alien(2, CENTER);
+        weak.hp = 1;
+        let mut friend = soldier(3, BESIDE);
+        friend.grenades.clear();
+        let units = vec![soldier(1, at(5, 1)), friend, weak];
+        let mut fight = Fight::new(field(11, 11, vec![screen]), units, &[]);
+        // The friend has nothing left to do, so that only the thrower is asked.
+        fight.give(Order::Overwatch { unit: 3 });
+        let (order, _) = next_order(&fight.0.view(fight.0.team_moving()), &HUNTER);
+        let throw = Order::ThrowGrenade {
+            unit: 1,
+            at: CENTER,
         };
-        Some(*unit)
-    });
-    assert_eq!(hurt.collect::<Vec<_>>(), [2, 3, 6, 7]);
+        assert_eq!(order == throw, throws);
+    }
 }

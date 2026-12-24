@@ -180,8 +180,9 @@ fn every_field_of_the_setup_counts() -> Tested {
     ];
     let mut seen = Vec::new();
     for leaf in leaves {
-        // There are 144 tiles that are all alike.
-        if leaf.starts_with("/battle_setup/map/tiles/1") {
+        // There are 144 tiles that are all alike, and four of a roof.
+        let tile = leaf.strip_prefix("/battle_setup/map/tiles/");
+        if tile.is_some_and(|tile| !tile.starts_with("0/") && !tile.starts_with("147/")) {
             continue;
         }
         let [before, after] = case.change_json(SETUP, |json| {

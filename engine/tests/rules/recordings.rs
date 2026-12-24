@@ -1,36 +1,9 @@
-//! Both engines read and write the same text.
+//! What is no recording. `saved_battles` has those that are.
 
-use std::iter;
-
-use xpired_engine::battle::Battle;
 use xpired_engine::events::Order;
-use xpired_engine::recordings::{read, read_event, write, write_event};
+use xpired_engine::recordings::{FORMAT, read, read_event};
 
-/// One that the Python engine saved.
 const RECORDING: &str = include_str!("../../../viewer/tests/battle.jsonl");
-
-#[test]
-fn a_recording_of_the_python_engine_is_written_again_in_the_same_bytes() {
-    for line in RECORDING.lines() {
-        let event = read_event(line);
-        let written = event.and_then(|(event, why)| write_event(&event, &why));
-        let written = written.map_err(|error| error.to_string());
-        assert_eq!(written, Ok(format!("{line}\n")));
-    }
-}
-
-#[test]
-fn a_recorded_battle_of_the_python_engine_runs_again_in_the_same_bytes() {
-    let Ok(recording) = read(RECORDING) else {
-        unreachable!("The Python engine wrote it.");
-    };
-    let Ok((_, outcomes)) = Battle::replay(recording.setup, recording.orders) else {
-        unreachable!("Every order was allowed.");
-    };
-    let reasons = iter::once(String::new()).chain(recording.reasons);
-    let steps: Vec<_> = outcomes.into_iter().zip(reasons).collect();
-    assert_eq!(write(&steps).ok().as_deref(), Some(RECORDING));
-}
 
 #[test]
 fn a_recording_without_a_setup_or_in_another_format_is_refused() {
@@ -39,10 +12,12 @@ fn a_recording_without_a_setup_or_in_another_format_is_refused() {
     assert!(without_a_setup.contains("starts with a battle_started event"));
     assert!(refusal("").contains("starts with a battle_started event"));
     // The message names the format even when that format has other fields too.
+    let right = format!(r#""format":{FORMAT},"#);
     for rest in ["", r#""luck":1,"#] {
-        let other = format!(r#""format":14,{rest}"#);
-        let found = refusal(&RECORDING.replacen(r#""format":15,"#, &other, 1));
-        assert!(found.contains("reads format 15, not 14"), "{found}");
+        let other = format!(r#""format":{},{rest}"#, FORMAT - 1);
+        let found = refusal(&RECORDING.replacen(&right, &other, 1));
+        let expected = format!("reads format {FORMAT}, not {}", FORMAT - 1);
+        assert!(found.contains(&expected), "{found}");
     }
 }
 
