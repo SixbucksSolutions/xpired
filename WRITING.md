@@ -1,0 +1,110 @@
+# How to write for Xpired
+
+> The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in [BCP 14](https://www.rfc-editor.org/bcp/bcp14) [[RFC2119](https://www.rfc-editor.org/info/rfc2119/)] [[RFC8174](https://www.rfc-editor.org/info/rfc8174/)] when, and only when, they appear in all capitals, as shown here.
+
+This is about comments, documentation and everything else that we write about the code. It is for people and for AI
+agents.
+
+## Who reads it
+
+| What | Who reads it |
+| --- | --- |
+| **Internal:** comments, docstrings, documentation of what is not public, and most of [`docs`](docs) | A college intern after the second year, on the first day here |
+| **Public:** what `cargo doc` shows of [`engine/mediator`](engine/mediator), and of what a game gets from the sim engine | Somebody who builds a game on it, and may never have seen Rust |
+| [README](README.md) and [playing.md](docs/playing.md) | People who want to play |
+
+## The intern
+
+The intern is smart, and has had two years of Rust and Python and a course in data structures.
+
+| Knows, so do not explain it | Has not seen, so help |
+| --- | --- |
+| Loops, closures, iterators, `Option`, `Result`, traits, ownership | What the compiler does with the code: inlining, overflow checks, what a panic leaves behind |
+| Vectors, hash maps, trees, heaps, stacks and queues, and what they cost | Algorithms, such as Dijkstra's for the cheapest way, or a flood fill |
+| Classes, dataclasses, type hints, generators | Packing many yes-or-no answers into the bits of one number |
+| JSON, tests, Git | Fractions done in whole numbers, random numbers that anybody can repeat, checksums |
+| Turn-based games, from playing them | Our code: which parts there are, and why it is done in this way and not in the obvious one |
+
+TypeScript was not in those two years. Most of it reads like what they know, and the rest needs a word.
+
+## The test
+
+Read the code without its comments, as the intern. Where you think **"What the hell is this?"**, write a comment. Where
+you do not, write none.
+
+A comment that helps does one or more of these:
+
+- **It gives the thing its name.** "This is Dijkstra's algorithm" can be looked up. A link to a good page MAY follow.
+- **It says why.** Why not the simple way, what breaks without this line, what was tried.
+- **It says what the pieces stand for.** What a bit, a pair of numbers or a unit of time means here.
+- **It shows a small example** with real numbers, when words alone get long.
+- **It points to where the rest is:** the rule in [rules.md](docs/rules.md), the measurement in
+  [speed.md](docs/speed.md), the decision in [an ADR](docs/adr).
+
+## Examples
+
+**Nothing to explain.** The intern reads this loop faster than a sentence about it:
+
+```rust
+for unit in units {
+    unit.start_turn(actions);
+}
+```
+
+**An algorithm.** Its name, and the two things that nobody can guess:
+
+```rust
+// This is Dijkstra's algorithm: go on from the cheapest tile found so far, until none is left.
+// `BinaryHeap` gives the largest first, and `Reverse` turns that around.
+let mut queue = BinaryHeap::from([Reverse((0, start))]);
+```
+
+**Something for the compiler.** What it does, why here and nowhere else, and where the numbers are:
+
+```rust
+// `inline(always)` copies this function into the one that calls it, which saves the call. Lines of
+// sight are the hottest loop that we have, and without this a replay takes almost 10% longer. See
+// docs/speed.md before you do it anywhere else.
+#[inline(always)]
+fn next(&mut self) -> Option<Step> {
+```
+
+## What a comment has to be
+
+- **True.** Whoever writes or changes one MUST check it against the code. One that reads well and is wrong is worse
+  than none. Whoever changes code MUST read the comments around it.
+- **Needed.** It MUST NOT repeat what the name, the types or the next line say.
+- **Something that can be checked.** A limit, an order, a number that somebody measured. Not "fast", "clean" or
+  "makes sense".
+- **About now.** It MUST NOT name a card, a commit or a day. The history has those.
+- **No excuse for a bad name.** Change the name instead, or put it on the board.
+
+These MUST be written down, because nobody can see them in the code:
+
+- Which of several equal choices counts, and in which order the dice are rolled. The two sim engines have to agree
+  on both ([ADR0003](docs/adr/0003-python-engine-as-witness.md)).
+- The unit of a number, when the name does not say it: tiles, percent, the scale of heights, milliseconds.
+- Why a lint rule is turned off, beside the place where it is ([ADR0001](docs/adr/0001-strict-sane-linting.md)).
+
+A rule of the game is written once, in [rules.md](docs/rules.md). A comment says what a number means and points there.
+
+## Public documentation
+
+In Rust, `///` and `//!` on what is public become pages. Everything public in `engine/mediator` MUST have documentation,
+because whoever builds a game reads only that. It says what comes back, in which order, what is left out, and what can
+go wrong. It explains Rust where Rust gets in the way. To read the pages as others do:
+
+```bash
+cargo doc --no-deps --workspace --open --manifest-path engine/Cargo.toml
+```
+
+A code block in there is a test, and `cargo test` runs it.
+
+## Our language
+
+- Short sentences and plain words, for people whose first language is not English. American spelling.
+- A sentence, an item of a list and a line that a program prints start with a capital.
+- The words for the parts are under "Names" in [AGENTS.md](AGENTS.md). "Engine" never stands alone, and the
+  `SimMediator` is "she".
+- MUST, MUST NOT and SHOULD in capitals are for real rules only. A document that uses them says so at its top.
+- This repository is public, so there is no swearing in it.

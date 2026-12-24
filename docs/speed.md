@@ -88,7 +88,7 @@ the same.
 | `lto`, `codegen-units = 1`, code for one processor | 1% or less | The time goes into one loop in one library, with many branches and lookups. These options have little to work with. | The hot loop in `sight.rs` |
 | `panic = "abort"` | 1% or less | It is also forbidden, because the `SimMediator` has to catch a panic ([ADR0007](adr/0007-rust-for-the-wave-2-engine.md)). | The hot loop in `sight.rs` |
 | No overflow checks | About 13% in a replay | A wrong number would change a battle without a word. A guided build gains more and keeps them. | The hot loop in `sight.rs`, and what we decided about wrong numbers |
-| `#[inline]` on all the small functions in that loop | Nothing | The compiler already considered them. Only `#[inline(always)]` helps, and three functions have it. | The hot loop in `sight.rs` |
+| `#[inline]` on all the small functions in that loop | Nothing | The compiler already considered them. Only `#[inline(always)]` helps, and three functions have it. Without those three, a replay takes almost 10% longer and a whole battle 8% (seeds 0 to 39, December 24, 2026). | The hot loop in `sight.rs` |
 | `#[inline(always)]` on all of them, and not just on three | Nothing more | The three are the ones that matter. | The hot loop in `sight.rs` |
 | Threads for one battle | Not built | One look takes 0.05 to 0.1 milliseconds, which is too short to hand to another thread. For many battles, run one on each processor. | `sight.rs`, and one battle being short |
 | A faster sim engine in Python | Not built | It is there to check the one in Rust, and simple code is a better witness. Once the browser game uses Rust (#74), no player waits for it. | Python being the witness ([ADR0003](adr/0003-python-engine-as-witness.md)) |
