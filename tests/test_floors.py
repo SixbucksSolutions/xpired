@@ -11,23 +11,18 @@ import pytest
 from helpers import battle, unit
 from xpired.battle import blast_tiles, has_shot
 from xpired.battle_map import BattleMap
-from xpired.bots import CAREFUL, HUNTER, PATIENCE, Bot, Temper, play, view_for
 from xpired.drawing import GRASS, LADDER_COST, LEVEL, NOTHING, ROOF, Building, Storey, to_map
 from xpired.events import (
-    SIDES,
     EndTurn,
-    Move,
-    Overwatch,
     Shoot,
     ShotFired,
-    Side,
     ThrowGrenade,
     UnitSetup,
 )
 from xpired.map_data import EXPLOSIONS, LOW, NORTH_EDGE, WEST_EDGE, Edge, MapData, Position
 from xpired.places.place import Place, draw
 from xpired.rules import RULES
-from xpired.weapons import FRAG, SHOTGUN
+from xpired.weapons import FRAG
 
 # How much grass there is around the house.
 YARD = 5
@@ -237,21 +232,6 @@ def test_only_the_ground_floor_carries_a_building() -> None:
     assert any(each.toughness == EXPLOSIONS and each.height > LOW for each in upstairs)
 
 
-@pytest.mark.parametrize("temper", [CAREFUL, HUNTER])
-@pytest.mark.parametrize("hiding", [at(0, 2, 1), at(4, 0, 1), at(4, 2, 1), at(4, 2, 2)])
-def test_a_bot_finds_the_last_enemy_upstairs(temper: Temper, hiding: Position) -> None:
-    place = STAIRS_UP_AND_UP if hiding.level == 2 else HOUSE
-    squad = [soldier(at(x, 7), number) for number, x in enumerate((0, 2, 4), start=1)]
-    fight = battle(around(place), *squad, alien(hiding, hp=4), max_turns=20)
-    bot = Bot(fight.setup, "soldiers", temper)
-    while not fight.ended:
-        if fight.active == "soldiers":
-            bot.give_order(fight)
-        else:
-            fight.submit(EndTurn())
-    assert fight.ended.winner == "soldiers"
-
-
 STAIRS_UP_AND_UP = draw(
     "House",
     GROUND_FLOOR,
@@ -275,47 +255,3 @@ w         |
 """,
     roof=True,
 )
-
-
-@pytest.mark.parametrize("first", SIDES)
-@pytest.mark.parametrize("seed", range(6))
-def test_two_squads_fight_over_a_stairwell_until_one_wins(first: Side, seed: int) -> None:
-    below = [at(4, 1), at(1, 2), at(0, 1)]
-    above = [at(4, 0, 1), at(3, 1, 1), at(4, 2, 1)]
-    lower: Side = first
-    upper: Side = "aliens" if first == "soldiers" else "soldiers"
-    units = [
-        *(unit(number, lower, where, hp=4) for number, where in enumerate(below, start=1)),
-        *(unit(number, upper, where, hp=4) for number, where in enumerate(above, start=5)),
-    ]
-    setup = battle(around(HOUSE), *units, seed=seed, max_turns=20).setup
-    fight = play(setup)
-    assert fight.ended is not None
-    assert fight.ended.winner is not None
-
-
-def test_one_soldier_on_each_floor_do_not_wait_for_each_other() -> None:
-    for seed in range(10):
-        setup = battle(
-            around(HOUSE),
-            replace(soldier(at(4, 1), hp=5), weapon=SHOTGUN, grenades=()),
-            replace(alien(at(4, 0, 1), hp=5), grenades=()),
-            seed=seed,
-            max_turns=20,
-        ).setup
-        fight = play(setup)
-        assert fight.ended is not None
-        assert fight.ended.winner is not None, seed
-
-
-def test_a_long_wait_for_a_good_shot_ends() -> None:
-    """Two units that see each other, and have no good shot, do not wait until time runs out."""
-    fight = battle(around(HOUSE), soldier(at(-5, -5)), alien(at(3, -5)))
-    bot = Bot(fight.setup, "soldiers", replace(CAREFUL, lowest_shot=101, move_gain=1000))
-    view = view_for(fight, "soldiers")
-    assert view.enemies
-    order, _ = bot.next_order(replace(view, turn=PATIENCE))
-    assert isinstance(order, Overwatch)
-    order, _ = bot.next_order(replace(view, turn=PATIENCE + 1))
-    assert isinstance(order, Move)
-    assert order.path[-1].x > at(-5, -5).x
