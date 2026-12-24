@@ -64,6 +64,9 @@ fn only_a_storey_of_height_gives_the_bonus() {
         );
         assert_eq!(shot_between(&map, at(1, 1), at(8, 1)).chance, chance);
     }
+    // It is no help when the target is as high.
+    let plateau = raise(field(12, 3, vec![]), |_| 8);
+    assert_eq!(shot_between(&plateau, at(1, 1), at(8, 1)).chance, 70);
     // The number of a level says nothing about its height.
     let mut low_roof = field(12, 3, vec![]);
     low_roof.tiles.push(floor(upstairs(1, 1, 1), 7));
@@ -320,6 +323,49 @@ fn everything_about_a_shot_happens_in_its_order() {
             ..
         })
     ));
+}
+
+#[test]
+fn firing_tells_where_the_shooter_is_and_throwing_does_not() {
+    let walk = Order::Move {
+        unit: 1,
+        path: vec![at(1, 1)],
+    };
+    let throw = Order::ThrowGrenade {
+        unit: 2,
+        at: at(2, 1),
+    };
+    let shoot = Order::Shoot { unit: 2, target: 1 };
+    let watch = Order::Overwatch { unit: 2 };
+    let miss = vec![100];
+    for (sight, orders, rolls, is_told) in [
+        (3, vec![shoot.clone()], miss.clone(), true),
+        (3, vec![watch, Order::EndTurn {}, walk], miss.clone(), true),
+        (3, vec![throw], vec![], false),
+        // Nobody is told about somebody in plain view.
+        (10, vec![shoot], miss, false),
+    ] {
+        let mut target = soldier(1, at(0, 1));
+        target.sight = sight;
+        let mut fight = Fight::new(
+            field(12, 3, vec![]),
+            vec![target, alien(2, at(8, 1))],
+            &rolls,
+        );
+        fight.end_turn();
+        let events: Vec<_> = orders
+            .into_iter()
+            .flat_map(|each| fight.give(each))
+            .collect();
+        let revealed = Event::UnitRevealed {
+            team: TeamId::Soldiers,
+            unit: 2,
+            at: at(8, 1),
+        };
+        assert_eq!(events.contains(&revealed), is_told);
+        let known = fight.0.known(TeamId::Soldiers).last_known();
+        assert_eq!(known.contains_key(&2), is_told || sight == 10);
+    }
 }
 
 #[test]
