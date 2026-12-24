@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 use crate::errors::{BadMapError, check};
 use crate::map_data::UNBREAKABLE;
 
+// These limits are far beyond any battle we want. A sum that does not fit into its type stops the
+// sim engine with a panic. With these limits, all later sums fit.
 pub(crate) const HIGHEST_COST: u32 = 1_000;
 pub(crate) const GREATEST_HEIGHT: i32 = 10_000;
 pub(crate) const HIGHEST_CHANCE: i32 = 1_000;

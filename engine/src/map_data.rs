@@ -82,6 +82,8 @@ impl Position {
     #[must_use]
     pub fn distance_squared(self, other: Self) -> u64 {
         let squared = |a: i32, b: i32| u64::from(a.abs_diff(b)).pow(2);
+        // Two squares can be too large together for 64 bits when the numbers are far outside any
+        // map. Then this returns the highest number that fits, instead of stopping the sim engine.
         squared(self.x, other.x).saturating_add(squared(self.y, other.y))
     }
 }

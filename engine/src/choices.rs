@@ -141,6 +141,8 @@ fn steps_of(view: &TeamView<'_>, unit: &Unit) -> Vec<Step> {
     paths::reach(view.grid(), unit.position(), budget, &occupied)
         .into_iter()
         .filter_map(|stop| {
+            // Only the tile where the unit stands has none before it. It is no step, so `?` skips
+            // it.
             let before = stop.previous?;
             Some(Step {
                 to: stop.tile,
@@ -152,6 +154,10 @@ fn steps_of(view: &TeamView<'_>, unit: &Unit) -> Vec<Step> {
         .collect()
 }
 
+/// Return the cover around a tile for a unit that comes from the tile `before`.
+///
+/// On the map as it is now, a closed door between the two protects. But the unit opens it on its
+/// way, and it stays open, so there is no cover on that side when the unit gets there.
 fn cover_after(view: &TeamView<'_>, before: Position, tile: Position) -> [i32; 4] {
     let mut cover = cover_around(view.grid(), tile);
     if !view.grid().closed_doors_between(before, tile).is_empty() {

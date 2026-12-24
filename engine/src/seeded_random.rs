@@ -26,6 +26,10 @@ pub enum Purpose {
 }
 
 impl Purpose {
+    /// Return the nonce, which is short for "number used once". It goes into every block of random
+    /// numbers beside the seed, and another nonce gives completely other numbers. So the rolls of a
+    /// battle have nothing to do with those that made its map, and whoever sees the map learns
+    /// nothing about them.
     const fn nonce(self) -> [u8; 12] {
         match self {
             Self::Map => *b"map\0\0\0\0\0\0\0\0\0",
@@ -37,6 +41,14 @@ impl Purpose {
 /// Return the 16 numbers of one block, for a key, a counter and a nonce as in RFC 8439.
 #[must_use]
 pub fn block(key: &[u8; 32], counter: u32, nonce: &[u8; 12]) -> [u32; 16] {
+    // ChaCha20 stirs its input until nobody can work back from the numbers to the key, which is our
+    // seed. Usually it encrypts messages. We take the numbers as they come, because somebody who
+    // knows the seed knows every roll to come. `docs/adr/0008-secret-seeds-and-chacha20.md` has the
+    // reasons, also for having it here instead of using a crate.
+    //
+    // The input is 64 bytes, or 16 numbers of 32 bits: a text that is always the same (4 numbers),
+    // the key (8), the counter (1) and the nonce (3). Think of them as a table with 4 rows of 4.
+    // Each block has another counter, and so other numbers.
     let mut start = [0; 16];
     let counter = counter.to_le_bytes();
     let parts = [b"expand 32-byte k", key.as_slice(), &counter, nonce].concat();
@@ -44,6 +56,9 @@ pub fn block(key: &[u8; 32], counter: u32, nonce: &[u8; 12]) -> [u32; 16] {
         *number = u32::from_le_bytes(*bytes);
     }
     let mut s = start;
+    // Each time around, this mixes the four columns of the table, and then its four diagonals, so
+    // that every number soon depends on all others. These are 2 of the 20 rounds that give ChaCha20
+    // its name.
     for _ in 0..10 {
         [s[0], s[4], s[8], s[12]] = mix([s[0], s[4], s[8], s[12]]);
         [s[1], s[5], s[9], s[13]] = mix([s[1], s[5], s[9], s[13]]);
@@ -54,12 +69,19 @@ pub fn block(key: &[u8; 32], counter: u32, nonce: &[u8; 12]) -> [u32; 16] {
         [s[2], s[7], s[8], s[13]] = mix([s[2], s[7], s[8], s[13]]);
         [s[3], s[4], s[9], s[14]] = mix([s[3], s[4], s[9], s[14]]);
     }
+    // Every step above could be done backwards. Adding the input to the result prevents that,
+    // because nobody knows all of the input.
     for (number, first) in s.iter_mut().zip(start) {
         *number = number.wrapping_add(first);
     }
     s
 }
 
+/// Mix four numbers. RFC 8439 calls this the quarter round, and all of it comes from there, also
+/// how far each number is rotated.
+///
+/// `wrapping_add` drops what does not fit into 32 bits. Here that is wanted. A plain `+` would stop
+/// the program, because we have overflow checks on.
 const fn mix([mut a, mut b, mut c, mut d]: [u32; 4]) -> [u32; 4] {
     a = a.wrapping_add(b);
     d = (d ^ a).rotate_left(16);
@@ -79,7 +101,10 @@ const fn mix([mut a, mut b, mut c, mut d]: [u32; 4]) -> [u32; 4] {
 pub struct SeededRandom {
     seed: Seed,
     purpose: Purpose,
+    /// What is left of the current block.
     numbers: array::IntoIter<u32, 16>,
+    /// The counter of the next block. `ChaCha20` has 32 bits for it. This has more, so that it can
+    /// also say that the last block is used up.
     next_block: u64,
     #[cfg(feature = "loaded-dice")]
     loaded: Option<VecDeque<i32>>,
@@ -152,8 +177,13 @@ impl SeededRandom {
             );
             return roll.unwrap_or(low);
         }
+        // Think of the random number as a fraction: divided by 2^32, it is from 0 to just below 1.
+        // Times the number of choices and rounded down, that picks one of them. `>> 32` divides by
+        // 2^32 and rounds down, and comes last, so there is no fraction on the way. For a roll from
+        // 1 to 100, the number 2^31, which is one half, gives 1 + 50 = 51.
         let choices = u64::from(high.max(low).abs_diff(low)) + 1;
         let chosen = (u64::from(self.next()) * choices) >> 32;
+        // It is less than the number of choices, so it always fits, and the 0 never comes up.
         low.saturating_add_unsigned(u32::try_from(chosen).unwrap_or(0))
     }
 }
@@ -168,6 +198,7 @@ mod tests {
     #[should_panic(expected = "The random numbers are used up.")]
     fn the_numbers_never_start_over() {
         let mut random = SeededRandom::new(Seed::from(1), Purpose::Battle);
+        // The first 16 numbers come from the first block, and the next 16 from the last one.
         random.next_block = u32::MAX.into();
         let numbers: Vec<u32> = repeat_with(|| random.next()).take(32).collect();
         assert_eq!(numbers.get(16), Some(&0x8EA3_8377));
