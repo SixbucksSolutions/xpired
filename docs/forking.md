@@ -163,7 +163,7 @@ in it. Then:
 **Only Rust.** Build on it as above, and leave this repository alone. The maps and squads come from Python, in
 `engine/data/game.json`. So you need Python again when you want to change those.
 
-**How we work.** [AGENTS.md](../AGENTS.md), `CLAUDE.md`, [handoff.md](handoff.md) and the folder `L7-L8 Review` are for
+**How we work.** [AGENTS.md](../AGENTS.md), [handoff.md](handoff.md) and the folder `L7-L8 Review` are for
 the people and AI agents of this project. Nothing in the game needs them. If you work with an AI agent, change
 `AGENTS.md` first, because the agent will follow it. Numbers such as #74 are cards on our own board.
 

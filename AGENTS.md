@@ -53,8 +53,9 @@ folder keeps its older name, `XSpired`.
 - `uv run check.py` runs every linter, type checker and test. It MUST pass before
   a push. [ADR0001](docs/adr/0001-strict-sane-linting.md) sets how strict the
   tools are.
-- Instructions for agents go into this file, whichever AI they use. A file that only one vendor's tool reads SHOULD hold
-  nothing but a pointer to this one. `CLAUDE.md` has only the line `@AGENTS.md`, with which Claude Code reads this file.
+- Instructions for agents go into this file, whichever AI they use, and there is no file for one vendor's tool. Claude
+  Code reads this one by itself, from version 2.1.277 on. If a tool ever needs a file of its own, that file MUST hold
+  exactly one link, to this one, and nothing else.
 - An agent MUST read [WRITING.md](WRITING.md) before it writes or changes a comment or a docstring. It says who
   reads them, and what helps that reader.
 - `./play.ps1` serves a finished build of the viewer, so that work in progress
