@@ -9,15 +9,19 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 
+use xpired_engine::battle::terrain_grid::TerrainGrid;
+use xpired_engine::cover::cover_around;
 use xpired_engine::data::{Game, GeneratorError, Storey, game};
 use xpired_engine::drawing::{Drawing, Square, WAYS, Way};
-use xpired_engine::land::{Area, cheapest_way, pick, shuffled};
-use xpired_engine::map_data::{Edge, MapData, NORTH_EDGE, Position, WEST_EDGE};
-use xpired_engine::scenario::{battle_from, new_battle, usual_rules};
+use xpired_engine::map_data::{
+    Edge, MapData, NORTH_EDGE, ObstacleData, Position, Structure, WEST_EDGE,
+};
+use xpired_engine::paths::neighbors;
+use xpired_engine::scenario::battle_from;
 use xpired_engine::seed::Seed;
-use xpired_engine::seeded_random::{Purpose, SeededRandom};
+use xpired_engine::sight::visible_from;
 use xpired_engine::terrain::{Problem, Terrain, problem_with};
-use xpired_engine::to_map::{Building, LEVEL, Plan, to_map};
+use xpired_engine::to_map::{Building, LEVEL, Plan, tiles_marked, to_map};
 
 type Outcome = Result<(), Box<dyn Error>>;
 
@@ -61,64 +65,6 @@ where
     result
         .err()
         .map_or_else(String::new, |error| error.to_string())
-}
-
-// Drawings
-
-#[test]
-fn a_drawing_turns_in_eight_ways() -> Outcome {
-    let drawing = draw(&["abc", "def"])?;
-    let expected: [&[&str]; 8] = [
-        &["abc", "def"],
-        &["cba", "fed"],
-        &["def", "abc"],
-        &["fed", "cba"],
-        &["ad", "be", "cf"],
-        &["da", "eb", "fc"],
-        &["cf", "be", "ad"],
-        &["fc", "eb", "da"],
-    ];
-    for (way, rows) in (0..WAYS).zip(expected) {
-        assert_eq!(drawing.turned(Way::numbered(way)), draw(rows)?, "Way {way}");
-    }
-    Ok(())
-}
-
-#[test]
-fn arrows_turn_with_their_relief() -> Outcome {
-    // The slope goes up to the east, from the letter 1 to the letter 2.
-    let relief = draw(&["1>2"])?;
-    let expected: [&[&str]; 8] = [
-        &["1>2"],
-        &["2<1"],
-        &["1>2"],
-        &["2<1"],
-        &["1", "v", "2"],
-        &["1", "v", "2"],
-        &["2", "^", "1"],
-        &["2", "^", "1"],
-    ];
-    for (way, rows) in (0..WAYS).zip(expected) {
-        let turned = relief.turned_relief(Way::numbered(way));
-        assert_eq!(turned, draw(rows)?, "Way {way}");
-    }
-    Ok(())
-}
-
-#[test]
-fn the_rows_of_a_drawing_are_equally_long() {
-    assert!(message(draw(&["ab", "c"])).contains("equally long"));
-}
-
-#[test]
-fn there_is_nothing_outside_a_drawing() -> Outcome {
-    let mut drawing = draw(&["ab", "cd"])?;
-    for (x, y) in [(-1, 0), (0, -1), (2, 0), (0, 2)] {
-        assert_eq!(drawing.get(x, y), ' ');
-        drawing.set(x, y, '!');
-    }
-    assert_eq!(drawing, draw(&["ab", "cd"])?);
-    Ok(())
 }
 
 // From drawings to a map
@@ -208,79 +154,6 @@ fn a_drawing_becomes_a_map() -> Outcome {
         (building.supports.as_slice(), building.needs),
         ([1, 2].as_slice(), 0)
     );
-    Ok(())
-}
-
-#[test]
-fn walls_windows_and_pillars_on_the_ground_floor_carry_a_building() -> Outcome {
-    // From the northwest: a wall, a window, paper, bars, a trellis, mud and a door. Inside are a
-    // pillar, shelves and an altar.
-    let marks = [
-        "         ",
-        "         ",
-        "   - w / ",
-        "  ]I x  :",
-        "   # - - ",
-        "  |a    |",
-        "   - ( - ",
-        "         ",
-        "         ",
-    ];
-    let mut hall = plan(&["...."; 4], &marks)?;
-    hall.buildings.push(Building {
-        name: "Hall".to_owned(),
-        roof: draw(&["    ", " ^^^", " ^^^", "    "])?,
-        upper: Vec::new(),
-    });
-    let map = to_map(game()?, &hall)?;
-    let [built] = map.structures.as_slice() else {
-        return Err("There is one building.".into());
-    };
-    let kinds = |ids: &[u32]| -> Vec<&str> {
-        let parts = map.obstacles.iter().filter(|each| ids.contains(&each.id));
-        let mut kinds: Vec<&str> = parts.map(|part| part.kind.as_str()).collect();
-        kinds.sort_unstable();
-        kinds
-    };
-    let mut expected = vec!["mud wall", "pillar"];
-    expected.extend(["wall"; 7]);
-    expected.push("window");
-    assert_eq!(kinds(&built.supports), expected);
-    assert_eq!(built.needs, 5);
-    let all = kinds(&built.obstacles);
-    for other in [
-        "altar",
-        "iron bars",
-        "paper wall",
-        "parapet",
-        "shelves",
-        "trellis",
-        "wooden door",
-    ] {
-        assert!(all.contains(&other), "{other}");
-    }
-    Ok(())
-}
-
-#[test]
-fn a_building_needs_half_of_its_supports_unless_it_has_fewer_than_four() -> Outcome {
-    for (south, expected) in [("   /   ", (3, 0)), ("   -   ", (4, 2))] {
-        let marks = [
-            "       ", "       ", "   -   ", "  | |  ", south, "       ", "       ",
-        ];
-        let mut tent = plan(&["..."; 3], &marks)?;
-        tent.buildings.push(Building {
-            name: "Tent".to_owned(),
-            roof: draw(&["   ", " ^ ", "   "])?,
-            upper: Vec::new(),
-        });
-        let map = to_map(game()?, &tent)?;
-        let needs = map
-            .structures
-            .iter()
-            .map(|each| (each.supports.len(), each.needs));
-        assert_eq!(needs.collect::<Vec<_>>(), [expected]);
-    }
     Ok(())
 }
 
@@ -382,28 +255,77 @@ fn a_roof_has_no_low_wall_where_stairs_come_up_or_a_wall_stands() -> Outcome {
 }
 
 #[test]
+fn a_ladder_leads_up_to_the_lowest_roof_beside_its_foot() -> Outcome {
+    // One leans against two storeys, and one stands on the lower roof beside them.
+    let mut house = plan(&[".___"], &["         ", " L       ", "         "])?;
+    house.buildings.push(Building {
+        name: "House".to_owned(),
+        roof: draw(&[" _^^"])?,
+        upper: vec![Storey {
+            marks: draw(&["         ", "     L   ", "         "])?,
+            relief: draw(&["++++"])?,
+            roof: draw(&[" ^  "])?,
+        }],
+    });
+    let map = to_map(game()?, &house)?;
+    let ladders = map.links.iter().map(|link| (link.a, link.b, link.cost));
+    let expected = [(at(0, 0, 0), at(1, 0, 2), 8), (at(2, 0, 1), at(1, 0, 2), 4)];
+    assert_eq!(ladders.collect::<Vec<_>>(), expected);
+    Ok(())
+}
+
+#[test]
 fn a_door_swings_into_the_smaller_room() -> Outcome {
-    // Everything but the first and the last tile is indoors.
+    // Everything between the first and the last wall is indoors.
     for (marks, expected) in [
         // Both rooms have one tile, so the door swings to the east.
-        ("  | ( |  ", Some(at(2, 0, 0))),
-        ("  ( | |  ", Some(at(1, 0, 0))),
-        ("  | | (  ", Some(at(2, 0, 0))),
-        ("  | (   |  ", Some(at(1, 0, 0))),
-        ("  |   ( |  ", Some(at(3, 0, 0))),
+        (["  | ( |  ", "         "], 2),
+        // Outdoors is larger than any room.
+        (["  ( | |  ", "         "], 1),
+        (["  | | (  ", "         "], 2),
+        (["  | (   |  ", "           "], 1),
+        (["  |   ( |  ", "           "], 3),
+        // A railing and an open door end a room too.
+        (["  |   ( i   |  ", "               "], 3),
+        (["  |   ( )   |  ", "               "], 3),
+        // Both sides belong to one room, which goes on in the second row.
+        (["  |   (     |  ", "  |         |  "], 3),
     ] {
-        let blank = " ".repeat(marks.len());
-        let indoors = "^".repeat(marks.len() / 2 - 2);
-        let mut hall = plan(&[&".".repeat(marks.len() / 2)], &[&blank, marks, &blank])?;
-        hall.buildings.push(Building {
-            name: "Hall".to_owned(),
-            roof: draw(&[&format!(" {indoors} ")])?,
-            upper: Vec::new(),
-        });
-        let map = to_map(game()?, &hall)?;
-        let door = map.obstacles.iter().find(|each| each.starts_open.is_some());
-        let swings_into = door.and_then(|door| door.swings_into);
-        assert_eq!(swings_into, expected, "{marks:?}");
+        let blank = " ".repeat(marks[0].len());
+        let mut hall = field(i32::try_from(blank.len() / 2)?, 2);
+        hall.marks = draw(&[&blank, marks[0], &blank, marks[1], &blank])?;
+        let mut roof = Drawing::blank(hall.ground.width(), 2, ' ');
+        let last = roof.width() - 1;
+        for (x, y) in roof.places() {
+            if x > 0 && x < last && (y == 0 || marks[1].contains('|')) {
+                roof.set(x, y, '^');
+            }
+        }
+        // Lying on its side, the door swings to the south instead of the east.
+        for (number, into) in [(0, at(expected, 0, 0)), (4, at(0, expected, 0))] {
+            let way = Way::numbered(number);
+            let turned = Plan {
+                name: "Hall".to_owned(),
+                ground: hall.ground.turned(way),
+                relief: hall.relief.turned(way),
+                marks: hall.marks.turned(way),
+                buildings: vec![Building {
+                    name: "Hall".to_owned(),
+                    roof: roof.turned(way),
+                    upper: Vec::new(),
+                }],
+            };
+            let map = to_map(game()?, &turned)?;
+            let door = map
+                .obstacles
+                .iter()
+                .find(|each| each.starts_open == Some(false));
+            assert_eq!(
+                door.and_then(|door| door.swings_into),
+                Some(into),
+                "{marks:?}"
+            );
+        }
     }
     Ok(())
 }
@@ -419,6 +341,261 @@ fn a_slope_shares_the_way_up_between_its_tiles() -> Outcome {
         .map(|tile| (tile.height, tile.rise))
         .collect();
     assert_eq!(surfaces, [(-4, 0), (-4, 4), (0, 4), (4, 4), (8, 0), (0, 0)]);
+    Ok(())
+}
+
+/// Put things on some of eight tiles under one roof, or north of them, and return the building.
+fn hall(letter: char, count: i32) -> Result<Structure, Box<dyn Error>> {
+    let mut hall = field(8, 2);
+    let mut roof = Drawing::blank(8, 2, ' ');
+    let row = if game()?.walls.contains_key(&letter) {
+        2
+    } else {
+        3
+    };
+    for x in 0..8 {
+        roof.set(x, 1, '^');
+        if x < count {
+            hall.marks.set(2 * x + 1, row, letter);
+        }
+    }
+    hall.buildings.push(Building {
+        name: "Hall".to_owned(),
+        roof,
+        upper: Vec::new(),
+    });
+    let mut buildings = to_map(game()?, &hall)?.structures;
+    buildings
+        .pop()
+        .ok_or_else(|| "There is one building.".into())
+}
+
+#[test]
+fn what_only_an_explosion_breaks_carries_a_building_unless_it_is_low_or_opens() -> Outcome {
+    let pillar = 'I';
+    let statue = 'M';
+    for wall in ['-', '|', 'w', 's', 'y', '#', pillar, statue] {
+        assert_eq!(hall(wall, 5)?.supports, [1, 2, 3, 4, 5], "{wall}");
+    }
+    let (hedge, paper, bars, glass, doors) = ('e', '/', ']', 'g', ['(', ')', '}', '<']);
+    let (altar, a_crate, boulder, stone) = ('a', 'c', 'k', '!');
+    let others = [hedge, paper, bars, glass, altar, a_crate, boulder, stone];
+    for other in others.into_iter().chain(doors) {
+        let building = hall(other, 5)?;
+        assert_eq!((building.supports.len(), building.needs), (0, 0), "{other}");
+        assert!(building.obstacles.contains(&5), "{other}");
+    }
+    let needs = [3, 4, 5, 6, 7].map(|count| hall('-', count).map(|hall| hall.needs).ok());
+    assert_eq!(needs, [Some(0), Some(2), Some(3), Some(3), Some(4)]);
+    Ok(())
+}
+
+#[test]
+fn a_wall_of_nothing_but_glass_gives_no_cover() -> Outcome {
+    let data = game()?;
+    let mut everything = field(100, 2);
+    for (x, &wall) in (0..).zip(data.walls.keys()) {
+        everything.marks.set(2 * x + 1, 2, wall);
+    }
+    for (x, &block) in (0..).zip(data.blocks.keys()) {
+        everything.marks.set(2 * x + 1, 1, block);
+    }
+    let map = to_map(data, &everything)?;
+    assert_eq!(map.obstacles.len(), data.walls.len() + data.blocks.len());
+    let glass = |each: &&ObstacleData| each.glass && each.height == 0;
+    let covers: Vec<i32> = map
+        .obstacles
+        .iter()
+        .filter(glass)
+        .map(|each| each.cover)
+        .collect();
+    assert!(!covers.is_empty() && covers.iter().all(|&cover| cover == 0));
+    // Everything that can be drawn is something that a battle can start with.
+    TerrainGrid::new(&map, data.rules)?;
+    Ok(())
+}
+
+#[test]
+fn buildings_that_touch_stay_apart() -> Outcome {
+    // A stable and a house with two floors share a wall. Hay and a fence are outside.
+    let mut plan = plan(
+        &["......", ".oo__.", "......"],
+        &[
+            "             ",
+            "             ",
+            "   - - - w   ",
+            " L|h  |  d|hf",
+            "   - - - -   ",
+            "             ",
+            "             ",
+        ],
+    )?;
+    let roof = |row: &str| draw(&["      ", row, "      "]);
+    let blank = Drawing::blank(6, 3, LEVEL);
+    let above = Storey {
+        marks: Drawing::blank(13, 7, ' '),
+        relief: blank,
+        roof: roof("   ^^ ")?,
+    };
+    for (name, first, upper) in [
+        ("House", "   __ ", vec![above]),
+        ("Stable", " ^^   ", Vec::new()),
+    ] {
+        plan.buildings.push(Building {
+            name: name.to_owned(),
+            roof: roof(first)?,
+            upper,
+        });
+    }
+    let map = to_map(game()?, &plan)?;
+    let [house, stable] = map.structures.as_slice() else {
+        return Err("There are two buildings.".into());
+    };
+    let kinds = |building: &Structure| -> Vec<String> {
+        let own = |each: &&ObstacleData| building.obstacles.contains(&each.id);
+        let parts = map.obstacles.iter().filter(own);
+        let mut kinds: Vec<String> = parts.map(|each| each.kind.clone()).collect();
+        kinds.sort_unstable();
+        kinds.dedup_by(|next, first| next == first && next == "parapet");
+        kinds
+    };
+    // The wall that they share belongs to the first one in the list.
+    let of_the_house = [
+        "parapet", "table", "wall", "wall", "wall", "wall", "wall", "window",
+    ];
+    assert_eq!(kinds(house), of_the_house);
+    assert_eq!(
+        kinds(stable),
+        [
+            "hay bale", "parapet", "wall", "wall", "wall", "wall", "wall"
+        ]
+    );
+    let tiles = |level| [at(3, 1, level), at(4, 1, level)];
+    assert_eq!(house.tiles, [tiles(0), tiles(1), tiles(2)].concat());
+    assert_eq!(
+        stable.tiles,
+        [at(1, 1, 0), at(2, 1, 0), at(1, 1, 1), at(2, 1, 1)]
+    );
+    assert_eq!(
+        (house.links.as_slice(), stable.links.as_slice()),
+        ([].as_slice(), [0].as_slice())
+    );
+    // The same map is always saved as the same text.
+    assert!(
+        map.tiles
+            .is_sorted_by_key(|tile| (tile.at.level, tile.at.y, tile.at.x))
+    );
+    Ok(())
+}
+
+/// Say for every tile where people get from there, what they see and what protects them.
+type Play = BTreeMap<Position, (BTreeSet<(Position, u32)>, BTreeSet<Position>, Vec<i32>)>;
+
+/// Describe how a map plays, with every position moved to another one.
+fn play_of(plan: &Plan, moved: impl Fn(Position) -> Position) -> Result<Play, Box<dyn Error>> {
+    let map = to_map(game()?, plan)?;
+    let grid = TerrainGrid::new(&map, game()?.rules)?;
+    let open = grid.spots().iter().filter(|spot| spot.is_standable());
+    let tiles = open.map(|spot| {
+        let tile = spot.position();
+        let steps = neighbors(&grid, tile);
+        let seen = visible_from(&grid, tile, 9);
+        let mut cover = cover_around(&grid, tile).to_vec();
+        cover.sort_unstable();
+        let steps = steps.into_iter().map(|(at, cost)| (moved(at), cost));
+        let seen = seen.into_iter().map(&moved);
+        (moved(tile), (steps.collect(), seen.collect(), cover))
+    });
+    Ok(tiles.collect())
+}
+
+#[test]
+fn a_map_plays_the_same_whichever_way_it_is_turned() -> Outcome {
+    // A house with two floors and a door, a hill with a cliff, a bus, water and a wire fence.
+    let mut whole = plan(
+        &["........", "._//_...", "........", "......~.", "........"],
+        &[
+            "                 ",
+            "             c   ",
+            "   - - - -   .   ",
+            "  (       w  c   ",
+            "   - -   -       ",
+            "                 ",
+            "               * ",
+            " f         b     ",
+            "         |       ",
+            "    |          i ",
+            "     -           ",
+        ],
+    )?;
+    whole.relief = draw(&["++++++++", "++>>++++", "++++++++", "+>>8+++-", "+++++++-"])?;
+    whole.buildings.push(Building {
+        name: "House".to_owned(),
+        roof: draw(&["        ", " _OO_   ", "        ", "        ", "        "])?,
+        upper: vec![Storey {
+            marks: Drawing::blank(17, 11, ' '),
+            relief: Drawing::blank(8, 5, LEVEL),
+            roof: draw(&["        ", " ^^^^   ", "        ", "        ", "        "])?,
+        }],
+    });
+    // Give every tile a letter of its own, to find it again after the turn.
+    let letters: String = ('!'..).take(40).collect();
+    let rows: Vec<String> = (0..5)
+        .map(|y| letters.chars().skip(8 * y).take(8).collect())
+        .collect();
+    let numbered = Drawing::try_from(rows)?;
+    let plain = play_of(&whole, |tile| tile)?;
+    for number in 0..WAYS {
+        let way = Way::numbered(number);
+        let buildings = whole.buildings.iter().map(|each| Building {
+            name: each.name.clone(),
+            roof: each.roof.turned(way),
+            upper: each.upper.iter().map(|storey| storey.turned(way)).collect(),
+        });
+        let turned = Plan {
+            name: whole.name.clone(),
+            ground: whole.ground.turned(way),
+            relief: whole.relief.turned_relief(way),
+            marks: whole.marks.turned(way),
+            buildings: buildings.collect(),
+        };
+        let labels: BTreeMap<Square, char> = numbered.turned(way).letters().collect();
+        let places: BTreeMap<char, Square> = numbered
+            .letters()
+            .map(|(place, letter)| (letter, place))
+            .collect();
+        let back = |tile: Position| {
+            let letter = labels.get(&(tile.x, tile.y));
+            let place = letter.and_then(|letter| places.get(letter));
+            place.map_or(tile, |&(x, y)| Position { x, y, ..tile })
+        };
+        assert!(play_of(&turned, back)? == plain, "Way {number}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_thing_on_several_tiles_plays_like_several_things_side_by_side() -> Outcome {
+    for shape in [
+        vec!["c.c.c"],
+        vec!["c  ", ".  ", "c.c"],
+        vec!["c.c.c", ".   .", "c   c", ".   .", "c.c.c"],
+    ] {
+        let mut joined = field(7, 7);
+        joined.marks.stamp(5, 5, &draw(&shape)?);
+        let mut apart = joined.clone();
+        for (x, y) in joined.marks.places() {
+            if joined.marks.get(x, y) == '.' {
+                apart.marks.set(x, y, ' ');
+            }
+        }
+        assert_eq!(to_map(game()?, &joined)?.obstacles.len(), 1);
+        assert!(to_map(game()?, &apart)?.obstacles.len() > 2);
+        assert!(
+            play_of(&joined, |tile| tile)? == play_of(&apart, |tile| tile)?,
+            "{shape:?}"
+        );
+    }
     Ok(())
 }
 
@@ -444,6 +621,8 @@ fn a_drawing_that_makes_no_sense_is_an_error() -> Outcome {
         let wrong = plan(&[".."], &["     ", marks, "     "])?;
         assert!(message(to_map(data, &wrong)).contains("does not join one thing"));
     }
+    let below = plan(&[".", "."], &["   ", " c ", " . ", " b ", "   "])?;
+    assert!(message(to_map(data, &below)).contains("does not join one thing"));
     let ladder = plan(&[".."], &["     ", " L   ", "     "])?;
     assert!(message(to_map(data, &ladder)).contains("has no roof beside it"));
     let mut unknown = field(1, 1);
@@ -489,210 +668,171 @@ fn stairs_that_lead_nowhere_are_an_error() -> Outcome {
     Ok(())
 }
 
-// Laying out a map
+// Which maps can be played
 
-#[test]
-fn the_gap_between_two_areas_counts_the_tiles_between_them() {
-    let area = Area {
-        left: 3,
-        top: 3,
-        right: 5,
-        bottom: 4,
-    };
-    let moved = |dx, dy| Area {
-        left: 3 + dx,
-        top: 3 + dy,
-        right: 5 + dx,
-        bottom: 4 + dy,
-    };
-    assert_eq!(area.gap(moved(3, 0)), 0);
-    assert_eq!(area.gap(moved(-5, 0)), 2);
-    assert_eq!(area.gap(moved(4, 5)), 3);
-    assert!(area.gap(moved(2, 1)) < 0);
-}
-
-/// Say what each tile of a rectangle costs.
-fn prices(rows: &[&[i32]]) -> BTreeMap<Square, i32> {
-    (0..)
-        .zip(rows)
-        .flat_map(|(y, row)| (0..).zip(*row).map(move |(x, &price)| ((x, y), price)))
-        .collect()
-}
-
-#[test]
-fn the_cheapest_way_goes_around_what_is_hard() {
-    let ground = prices(&[&[1, 9, 1], &[1, 9, 1], &[1, 1, 1]]);
-    let ends = BTreeSet::from([(2, 0)]);
-    let way = cheapest_way(&ground, &[(0, 0)], &ends, |_| Some(0));
-    let around = [(2, 0), (2, 1), (2, 2), (1, 2), (0, 2), (0, 1), (0, 0)];
-    assert_eq!(way, around);
-    let short = cheapest_way(&ground, &[(0, 0)], &ends, |tile| {
-        (tile != (1, 2)).then_some(0)
-    });
-    assert_eq!(short, [(2, 0), (1, 0), (0, 0)]);
-    let closed = cheapest_way(&ground, &[(0, 0)], &ends, |tile| (tile.0 != 1).then_some(0));
-    assert_eq!(closed, []);
-    let nowhere = cheapest_way(&ground, &[(0, 0)], &ends, |tile| {
-        (tile != (0, 0)).then_some(0)
-    });
-    assert_eq!(nowhere, []);
-}
-
-#[test]
-fn equally_cheap_ways_are_told_apart_by_their_tiles() {
-    let even = prices(&[&[5, 5, 5], &[5, 5, 5], &[5, 5, 5]]);
-    // Both ways to the corner cost the same. The tile before it with the lower X wins.
-    let corner = BTreeSet::from([(1, 1)]);
-    let way = cheapest_way(&even, &[(0, 0)], &corner, |_| Some(0));
-    assert_eq!(way, [(1, 1), (0, 1), (0, 0)]);
-    // Two ends are equally far. X counts before Y.
-    let ends = BTreeSet::from([(2, 1), (1, 2)]);
-    let first = cheapest_way(&even, &[(1, 1)], &ends, |_| Some(0));
-    assert_eq!(first, [(1, 2), (1, 1)]);
-    // Two starts are equally far. The one with the lower X wins, wherever it is in the list.
-    let middle = BTreeSet::from([(1, 1)]);
-    let start = cheapest_way(&even, &[(2, 1), (1, 0), (0, 1)], &middle, |_| Some(0));
-    assert_eq!(start, [(1, 1), (0, 1)]);
-}
-
-#[test]
-fn picking_and_shuffling_follow_the_dice() -> Outcome {
-    let (mut random, mut same) = (
-        SeededRandom::new(Seed::from(7), Purpose::Map),
-        SeededRandom::new(Seed::from(7), Purpose::Map),
-    );
-    let letters = ['a', 'b', 'c', 'd', 'e'];
-    let number = usize::try_from(same.roll(0, 4))?;
-    assert_eq!(pick(&mut random, &letters).ok(), letters.get(number));
-    assert!(message(pick::<char>(&mut random, &[])).contains("nothing to pick from"));
-    // Even nothing takes a roll.
-    same.roll(0, 0);
-    let mixed = shuffled(&mut random, letters.to_vec());
-    let mut expected = letters;
-    for last in [4, 3, 2, 1] {
-        expected.swap(usize::try_from(last)?, usize::try_from(same.roll(0, last))?);
-    }
-    assert_eq!(mixed, expected);
-    assert_eq!(random.roll(1, 1_000_000), same.roll(1, 1_000_000));
-    Ok(())
-}
-
-#[test]
-fn nothing_is_parked_on_a_floor_made_like_the_street() -> Outcome {
-    let mut data = game()?.clone();
-    // The second theme is a town. Its only main place is a garage with a floor of asphalt.
-    data.themes = data.themes.iter().skip(1).take(1).cloned().collect();
-    for theme in &mut data.themes {
-        theme.main = vec!["public/Fire station".to_owned()];
-        theme.parked = "9".to_owned().into();
-    }
-    for place in data.places.values_mut() {
-        for (x, y) in place.ground.places() {
-            if place.ground.get(x, y) == '_' {
-                place.ground.set(x, y, '+');
-            }
+/// Plan level ground with one letter for each tile, where `~` is water and a dot is grass.
+fn land(rows: &[&str]) -> Result<Plan, GeneratorError> {
+    let letters = draw(rows)?;
+    let mut plan = field(letters.width(), letters.height());
+    for ((x, y), letter) in letters.letters() {
+        match letter {
+            '~' => plan.ground.set(x, y, letter),
+            '.' => {}
+            _ => plan.marks.set(2 * x + 1, 2 * y + 1, letter),
         }
     }
-    for seed in 0..20 {
-        let map = battle_from(&data, Seed::from(seed))?.map;
-        let inside: BTreeSet<u32> = map
-            .structures
-            .iter()
-            .flat_map(|each| each.obstacles.iter().copied())
-            .collect();
-        let scooters = map.obstacles.iter().filter(|each| each.kind == "scooter");
-        let numbers: Vec<u32> = scooters.map(|each| each.id).collect();
-        assert!(!numbers.is_empty(), "Seed {seed}");
-        assert!(numbers.iter().all(|id| !inside.contains(id)), "Seed {seed}");
-    }
-    Ok(())
+    Ok(plan)
 }
 
-// Maps that are thrown away
-
-/// Put four soldiers at the bottom of a map and five aliens at the top.
-fn with_squads(plan: &Plan) -> Result<Terrain, GeneratorError> {
-    let bottom = plan.ground.height() - 1;
-    Ok(Terrain {
+/// Judge a plan on which S and A are the tiles where the soldiers and the aliens start.
+fn judged(plan: &Plan) -> Result<Option<Problem>, GeneratorError> {
+    let starts = |mark| tiles_marked(&plan.marks, mark).map(|(x, y)| at(x, y, 0));
+    let terrain = Terrain {
         map: to_map(game()?, plan)?,
-        soldiers: (0..4).map(|x| at(x, bottom, 0)).collect(),
-        aliens: (0..5).map(|x| at(x, 0, 0)).collect(),
-    })
-}
-
-/// Plan a field with a row of the same thing every few tiles, except in one column.
-fn rows_of(mark: char, height: i32, gaps: &[(i32, i32)]) -> Plan {
-    let mut plan = field(12, height);
-    for &(y, gap) in gaps {
-        for x in (0..12).filter(|&x| x != gap) {
-            plan.marks.set(2 * x + 1, 2 * y + 1, mark);
-        }
-    }
-    plan
+        soldiers: starts('S').collect(),
+        aliens: starts('A').collect(),
+    };
+    problem_with(game()?, &terrain)
 }
 
 #[test]
 fn a_map_is_thrown_away_when_it_would_play_badly() -> Outcome {
-    let data = game()?;
-    let bushes = [(3, 1), (7, 1), (11, 1), (14, 1)];
-    let mut without_soldier = with_squads(&rows_of('b', 17, &bushes))?;
-    without_soldier.soldiers.pop();
-    let mut without_alien = with_squads(&rows_of('b', 17, &bushes))?;
-    without_alien.aliens.pop();
-    for (name, terrain, expected) in [
-        ("Bushes", with_squads(&rows_of('b', 17, &bushes))?, None),
-        ("No soldier", without_soldier, Some(Problem::NoPlaceToStart)),
-        ("No alien", without_alien, Some(Problem::NoPlaceToStart)),
-        // The squads are 13 tiles apart, and then 12.
-        ("Far enough", with_squads(&rows_of('b', 14, &bushes))?, None),
+    let cases = [
         (
-            "Too close",
-            with_squads(&rows_of('b', 13, &bushes))?,
+            None,
+            vec![
+                // The squads are 13 tiles apart.
+                "
+SSSS............AAAAA
+....b......b......b..",
+                // 12 tiles across and 5 down are 13.
+                "
+SSSS................
+....b...............
+.........b..........
+....................
+..............b.....
+...............AAAAA",
+                // The way costs 64, and a straight one 32.
+                "
+SSSS.t....t.....AAAAA
+.....t.t..t....b.....
+.....t.t..t..........
+.....t.t..t..........
+.....t.t..t..........
+.......t.............",
+                // Cover is 6 movement points away.
+                "
+SSSS............AAAAA
+~~~~~b~~~~~~b~~~~~~b~",
+            ],
+        ),
+        (
             Some(Problem::TooClose),
+            vec![
+                // 12 tiles are too few.
+                "
+SSSS...........AAAAA
+....b......b......b.",
+                // 12 tiles across and 4 down are less.
+                "
+SSSS................
+....b...............
+.........b..........
+..............b.....
+...............AAAAA",
+            ],
         ),
-        // The row of trees has no gap.
         (
-            "Closed",
-            with_squads(&rows_of('t', 17, &[(8, -1)]))?,
+            Some(Problem::NoPlaceToStart),
+            vec![
+                // A soldier is missing.
+                "
+SSS.............AAAAA
+....b......b......b..",
+                // An alien is missing.
+                "
+SSSS............AAAA.
+....b......b......b..",
+            ],
+        ),
+        (
             Some(Problem::OutOfReach),
+            vec![
+                // The squads cannot get to each other.
+                "
+SSSS.....t......AAAAA
+....b....t.b......b..",
+                // Nobody gets to the last tile.
+                "
+SSSS............AAAAA
+....b......b......b..
+...................tt
+...................t.",
+            ],
         ),
-        // The way goes from the left to the right and back.
         (
-            "Long way",
-            with_squads(&rows_of('t', 17, &[(4, 11), (8, 0), (12, 11)]))?,
             Some(Problem::TooLong),
+            vec![
+                // The way costs 65.
+                "
+SSSS.t...t......AAAAA
+.....t.t.t.....b.....
+.....t.t.t...........
+.....t.t.t...........
+.....t.t.t...........
+.......t.............",
+            ],
         ),
         (
-            "Empty",
-            with_squads(&field(12, 17))?,
             Some(Problem::NoCover),
+            vec![
+                // In the middle, cover is 7 movement points away.
+                "
+SSSS............AAAAA
+.....b.......b......b",
+                // There is cover only near the squads.
+                "
+SSSS............AAAAA
+....b.............b..",
+            ],
         ),
-        // There is cover near both squads, and none on the way.
-        (
-            "Empty middle",
-            with_squads(&rows_of('b', 24, &[(3, 1), (20, 1)]))?,
-            Some(Problem::NoCover),
-        ),
-    ] {
-        assert_eq!(problem_with(data, &terrain)?, expected, "{name}");
+    ];
+    for (expected, drawings) in cases {
+        for drawing in drawings {
+            let rows: Vec<&str> = drawing.trim_start().lines().collect();
+            assert_eq!(judged(&land(&rows)?)?, expected, "{drawing}");
+        }
     }
     Ok(())
 }
 
-// The data of the game
-
 #[test]
-fn a_new_battle_starts_with_the_usual_rules() -> Outcome {
-    let setup = new_battle(Seed::from(1))?;
-    assert_eq!(setup.rules, usual_rules()?);
-    let starts: BTreeSet<Position> = setup.units.iter().map(|unit| unit.position).collect();
-    assert_eq!(
-        (setup.seed, setup.units.len(), starts.len()),
-        (Seed::from(1), 9, 9)
-    );
-    assert_eq!(new_battle(Seed::from(1))?, setup);
+fn a_roof_that_nobody_gets_to_is_out_of_reach() -> Outcome {
+    let mut hut = land(&["SSSS............AAAAA", "....b......b......b.."])?;
+    let mut roof = Drawing::blank(21, 2, ' ');
+    roof.set(8, 1, '^');
+    hut.buildings.push(Building {
+        name: "Hut".to_owned(),
+        roof,
+        upper: Vec::new(),
+    });
+    assert_eq!(judged(&hut)?, Some(Problem::OutOfReach));
+    // A ladder in the tile to the left of it leads up.
+    hut.marks.set(15, 3, 'L');
+    assert_eq!(judged(&hut)?, None);
     Ok(())
 }
+
+#[test]
+fn nobody_sees_as_far_as_the_squads_start_apart() -> Outcome {
+    // The map that is thrown away for less is above.
+    let mut units = game()?.units.iter();
+    assert!(units.all(|unit| unit.sight < 13));
+    Ok(())
+}
+
+// The data of the game
 
 /// Change the data of the game, and return what is wrong with a battle after that.
 fn after(change: impl FnOnce(&mut Game)) -> Result<String, GeneratorError> {

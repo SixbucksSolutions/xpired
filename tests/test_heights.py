@@ -11,7 +11,7 @@ from landscapes import with_floors, with_hills
 from slow_sight import surface
 from xpired.battle import IllegalOrderError
 from xpired.battle_map import BattleMap
-from xpired.drawing import CREEK, DITCH, GRASS, LADDER_COST, WAYS, to_map, turn, turn_relief
+from xpired.drawing import GRASS, LADDER_COST, to_map
 from xpired.events import (
     Move,
     Side,
@@ -25,12 +25,10 @@ from xpired.map_data import (
     Edge,
     MapData,
     Position,
-    Tile,
     edge_beside,
 )
-from xpired.places.countryside import HILLOCK
 from xpired.rules import RULES
-from xpired.terrain import Terrain, generate, problem_with
+from xpired.terrain import generate
 
 STEP_COST, DIAGONAL_COST, VAULT_COST = RULES.step_cost, RULES.diagonal_cost, RULES.vault_cost
 
@@ -95,70 +93,6 @@ def test_a_low_wall_on_a_step_is_too_high_to_climb() -> None:
 def test_a_ladder_leads_up_a_cliff() -> None:
     data = replace(land_data(["+8"]), links=(ladder(ground(0, 0), ground(1, 0)),))
     assert BattleMap(data).paths.step_cost(ground(0, 0), ground(1, 0)) == LADDER_COST
-
-
-def test_slopes_in_a_relief_rise_evenly() -> None:
-    assert land_data(["+>>8+"]).tiles == (
-        Tile(0, 0, 0, GRASS, 0),
-        Tile(1, 0, 0, GRASS, 0, up=1, rise=4),
-        Tile(2, 0, 0, GRASS, 4, up=1, rise=4),
-        Tile(3, 0, 0, GRASS, 8),
-        Tile(4, 0, 0, GRASS, 0),
-    )
-    assert [tile.height for tile in land_data([f"{DITCH}>+"]).tiles] == [-4, -4, 0]
-
-
-@pytest.mark.parametrize("row", ["+>+", "+<4", "+>3", "+>>>8", "+>v4", ">4", "4<", "+>"])
-def test_a_slope_that_cannot_rise_evenly_is_an_error(row: str) -> None:
-    with pytest.raises(ValueError, match="slope"):
-        land_data([row])
-
-
-@pytest.mark.parametrize("way", range(WAYS))
-def test_turning_a_hill_changes_nothing_about_how_it_plays(way: int) -> None:
-    border = "+" * (len(HILLOCK.relief[0]) + 2)
-    relief = [border, *(f"+{row}+" for row in HILLOCK.relief), border]
-    plain, turned = land(relief), land(turn_relief(relief, way))
-
-    def summary(battle_map: BattleMap) -> list[tuple[int, list[int], list[int]]]:
-        return sorted(
-            (
-                tile.middle,
-                sorted(battle_map.cover_around(at)),
-                sorted(cost for cost, _ in battle_map.paths.reach(at).values()),
-            )
-            for at, tile in battle_map.tiles.items()
-        )
-
-    assert summary(plain) == summary(turned)
-    letters = "".join(relief).translate(str.maketrans("^>v<", "////"))
-    flat = "".join(turn_relief(relief, way)).translate(str.maketrans("^>v<", "////"))
-    assert sorted(letters) == sorted(flat)
-    assert turn_relief(["+>4"], 1) == ["4<+"]
-    assert turn_relief(["+>4"], 4) == ["+", "v", "4"]
-    assert turn(["+>4"], 1) == ["4>+"]
-
-
-def test_a_pit_without_a_way_out_is_a_problem() -> None:
-    terrain = generate(1)
-    assert problem_with(terrain) is None
-    start = terrain.soldiers[0]
-    pit = with_tiles(
-        terrain.map,
-        lambda tile: tile._replace(height=-8) if tile.position == start else tile,
-    )
-    trapped = Terrain(pit, terrain.soldiers, terrain.aliens)
-    assert problem_with(trapped) == "part of the map cannot be reached"
-
-
-def test_creeks_are_dips_without_banks() -> None:
-    creeks = 0
-    for seed in range(200):
-        for tile in generate(seed).map.tiles:
-            if tile.terrain == CREEK:
-                creeks += 1
-                assert tile.height == -4, seed
-    assert creeks
 
 
 def _rise(grid: BattleMap, a: Position, dx: int, dy: int) -> int | None:

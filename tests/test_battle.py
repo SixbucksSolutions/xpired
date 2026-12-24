@@ -34,7 +34,6 @@ from xpired.map_data import (
     Edge,
     ObstacleData,
     Position,
-    Structure,
 )
 from xpired.weapons import RIFLE, SNIPER_RIFLE
 
@@ -217,24 +216,3 @@ def test_the_edge_of_the_map_is_a_place_like_any_other(x: int, y: int) -> None:
     events = fight.submit(ThrowGrenade(1, here))
     assert UnitDamaged(1, 3, 96) in events
     assert damaged(events)
-
-
-def test_a_setup_that_cannot_be_played_is_an_error() -> None:
-    with pytest.raises(ValueError, match="cannot last 0 turns"):
-        battle(field(), soldier(2, 5), alien(8, 5), max_turns=0)
-    with pytest.raises(ValueError, match="cannot have 0 as its hp"):
-        battle(field(), soldier(2, 5), alien(8, 5, hp=0))
-
-
-def test_a_building_can_only_fall_where_there_is_room_to_land() -> None:
-    places = (ground(0, 0), ground(1, 0))
-    roof = tuple(place._replace(level=1) for place in places)
-    data = field(width=2, height=1, roof=roof)
-    hut = Structure(
-        name="Hut", tiles=(*places, *roof), obstacles=(), links=(), supports=(), needs=0
-    )
-    data = replace(data, structures=(hut,))
-    units = (soldier(0, 0), alien(1, 0))
-    battle(data, *units)
-    with pytest.raises(ValueError, match="needs room for everybody"):
-        battle(data, *units, unit(3, "aliens", roof[0]))
