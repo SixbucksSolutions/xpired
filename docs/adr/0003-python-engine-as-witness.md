@@ -45,7 +45,8 @@ sim engine has it so far, the two differ on purpose.
 3. Find the root cause: what is wrong, since when, which battles and saves it touches, and why no test noticed it
    earlier. A fix MUST NOT go into `main` before that is known.
 4. Write down the plan that makes both agree again, on a card with priority P0: what changes in which sim engine, which
-   test in Rust would have noticed it, and what happens to saves.
+   test in Rust would have noticed it, and what happens to saves. The plan MUST name the class of mistakes that this
+   one belongs to, and what will stop the others.
 5. Go on with other work only when both agree again and `check.py` passes.
 
 To say what is wrong, ask [the written rules](../rules.md), and not the code. For one setup and the same orders, they
