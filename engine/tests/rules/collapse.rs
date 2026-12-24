@@ -160,10 +160,8 @@ fn a_building_broken_in_the_turn_of_the_other_team_falls_at_the_end_of_it() {
     assert_eq!((falling(&events), hurt(&events)), (vec![0], vec![(2, 3)]));
 }
 
-#[test]
-fn several_buildings_fall_one_after_the_other_in_the_order_of_the_map() {
-    // The second hut is a copy of the first, 5 rows farther south. In the copy, the IDs of the
-    // walls are 10 higher.
+/// Put a copy of the hut 5 rows farther south. The IDs of its walls are 10 higher.
+fn two_huts() -> MapData {
     let mut map = hut(14);
     let south = |tile: Position| Position {
         y: tile.y + 5,
@@ -193,13 +191,18 @@ fn several_buildings_fall_one_after_the_other_in_the_order_of_the_map() {
         map.tiles.extend(above.map(|&tile| floor(tile, 8)));
     }
     map.structures.extend(other);
+    map
+}
+
+#[test]
+fn several_buildings_fall_one_after_the_other_in_the_order_of_the_map() {
     let units = vec![
         thrower(),
         soldier(3, at(0, 9)),
         alien(2, at(5, 9)),
         alien(4, at(5, 4)),
     ];
-    let mut fight = Fight::new(map, units, &[]);
+    let mut fight = Fight::new(two_huts(), units, &[]);
     // The second one breaks first, and still falls last.
     assert_eq!(warnings(&fight.throw(3, at(3, 9))), [(1, TeamId::Aliens)]);
     assert_eq!(warnings(&fight.throw(1, at(3, 4))), [(0, TeamId::Aliens)]);
@@ -209,6 +212,30 @@ fn several_buildings_fall_one_after_the_other_in_the_order_of_the_map() {
     // Alien 4 is in the first hut and alien 2 in the second. Everything about one building happens
     // before the next one falls, so here the order is not that of the IDs.
     assert_eq!(hurt(&events), [(4, 3), (2, 3)]);
+}
+
+#[test]
+fn all_buildings_fall_before_anybody_has_won() {
+    // The first hut kills the last alien. A soldier is in the second one, which still falls.
+    let units = vec![
+        thrower(),
+        soldier(3, at(0, 9)),
+        with_hp(alien(2, at(5, 5)), 3),
+        soldier(4, at(5, 10)),
+    ];
+    let mut fight = Fight::new(two_huts(), units, &[]);
+    fight.throw(1, at(3, 4));
+    fight.throw(3, at(3, 9));
+    fight.end_turn();
+    let events = fight.end_turn();
+    assert_eq!(falling(&events), [0, 1]);
+    assert_eq!(hurt(&events), [(2, 3), (4, 3)]);
+    let end = Event::BattleEnded {
+        winner: Some(TeamId::Soldiers),
+        reason: EndReason::Eliminated,
+        turn: 1,
+    };
+    assert_eq!(events.last(), Some(&end));
 }
 
 #[test]
@@ -260,13 +287,10 @@ fn supports_become_rubble_and_the_rest_of_the_building_is_gone() {
         ..part
     });
     assert_eq!(rubble, Some(expected.collect()));
-    let left: Vec<_> = (1..11).map(|id| fight.wall_hp(id)).collect();
+    // Rubble keeps the ID of the support, and has 6 hp, like the crate outside.
+    let left = [1, 2, 3, 4, 7, 8, 9, 10].map(|id| fight.wall_hp(id));
     let (whole, gone) = (Some(6), None);
-    // These are the obstacles 1 to 10. Rubble keeps the ID of the support, and has 6 hp.
-    let expected = [
-        gone, gone, whole, whole, gone, gone, whole, gone, gone, whole,
-    ];
-    assert_eq!(left, expected);
+    assert_eq!(left, [gone, gone, whole, whole, whole, gone, gone, whole]);
     assert!(
         fight
             .0
@@ -304,12 +328,19 @@ fn people_walk_see_and_hide_where_a_building_stood() {
     assert_eq!(refusal(&fight, &cross), no_way("(6, 5, 0)", "(5, 5, 0)"));
     fight.throw(1, at(3, 4));
     assert!(!can_see(fight.0.grid(), at(8, 4), at(4, 4)));
+    // Unit 6 is right behind the eastern wall, and does not move before it falls.
+    let sees_inside = |fight: &Fight| {
+        let view = fight.0.remembered_view(6);
+        view.is_some_and(|(_, tiles)| tiles.contains(&at(5, 4)))
+    };
+    assert!(!sees_inside(&fight));
     fight.end_turn();
     let events = fight.end_turn();
     assert_eq!(names(&events)[2], "SightChanged");
     assert_eq!(refusal(&fight, &climb), no_way("(4, 6, 0)", "(4, 5, 1)"));
     assert_eq!(refusal(&fight, &cross), None);
     assert!(can_see(fight.0.grid(), at(8, 4), at(4, 4)));
+    assert!(sees_inside(&fight));
     assert_eq!(cover_around(fight.0.grid(), at(5, 4)), [0, 20, 0, 0]);
 }
 
@@ -513,6 +544,8 @@ fn a_battle_ends_after_everybody_in_the_building_was_hurt() {
             turn: 1,
         };
         assert_eq!(events.last(), Some(&end));
+        let is_end = |event: &&Event| matches!(event, Event::BattleEnded { .. });
+        assert_eq!(events.iter().filter(is_end).count(), 1);
     }
 }
 

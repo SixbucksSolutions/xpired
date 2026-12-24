@@ -125,7 +125,7 @@ fn overwatch_ends_when_the_next_turn_of_its_team_starts() {
 }
 
 #[test]
-fn nobody_fires_at_somebody_who_stays_out_of_view() {
+fn nobody_fires_at_somebody_who_steps_out_of_view() {
     // The alien starts beside the southern end of a wall, and its first step leads behind the wall.
     let ids = (1..).zip(0..5);
     let screen = ids.map(|(id, y)| wall(id, edge(6, y, WEST_EDGE), HIGH));
@@ -156,9 +156,11 @@ fn a_watcher_fires_when_a_door_opens_and_a_dead_unit_does_not_go_through() {
     let mut fight = Fight::new(field(12, 3, obstacles), units, &[1, 2]);
     fight.give(overwatch(1));
     fight.end_turn();
-    fight.walk(2, &[at(5, 1)]);
+    let events = fight.walk(2, &[at(5, 1)]);
+    // There is no step after the shot.
+    let expected = ["2 spotted", "1 spotted", "1 fires: Hit, true", "2 has 0"];
+    assert_eq!(happened(&events), expected);
     assert_eq!(fight.position(2), Some(at(6, 1)));
-    assert_eq!(fight.hp(2), 0);
 }
 
 #[test]
