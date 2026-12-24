@@ -38,7 +38,6 @@ export interface Contour {
   readonly to: Point;
 }
 
-/** List the heights of the lines between two heights. */
 function linesBetween(low: number, high: number): readonly number[] {
   const lines: number[] = [];
   for (let line = INTERVAL * Math.floor(low / INTERVAL) + 1; line < high; line += INTERVAL) {
@@ -67,7 +66,6 @@ function partAt(line: number, here: Pair, there: Pair): Pair | null {
   return inside.length === 0 ? null : [Math.min(...inside), Math.max(...inside)];
 }
 
-/** List the lines across a slope. */
 function contoursAcross(map: MapData, tile: Position): readonly Contour[] {
   const slope = slopeAt(map, tile);
   if (slope === undefined) {
@@ -144,7 +142,6 @@ function takeArea(left: Map<string, Spot>, first: Spot): readonly Spot[] {
   return area;
 }
 
-/** Return the tile closest to the middle of an area that nothing stands on. */
 function middleOf(area: readonly Spot[], taken: ReadonlySet<string>): Spot | undefined {
   const middleX = area.reduce((sum, { tile }) => sum + tile[0], 0) / area.length;
   const middleY = area.reduce((sum, { tile }) => sum + tile[1], 0) / area.length;
@@ -181,7 +178,6 @@ function colorOf(height: number): string {
   return BANDS[Math.max(0, Math.min(BANDS.length - 1, band))] ?? BANDS[0];
 }
 
-/** Color a tile by its height, in bands between the lines when it slopes. */
 function colorTile(context: CanvasRenderingContext2D, map: MapData, tile: Position): void {
   const slope = slopeAt(map, tile);
   if (slope === undefined) {
@@ -208,7 +204,6 @@ function colorTile(context: CanvasRenderingContext2D, map: MapData, tile: Positi
   context.globalAlpha = 1;
 }
 
-/** Color the ground by its height, except where nobody can stand, such as water. */
 export function colorHeights(context: CanvasRenderingContext2D, map: MapData, level: number): void {
   const passable = new Set(map.terrain.filter((kind) => kind.passable).map(({ letter }) => letter));
   for (const tile of tilesOn(map, level)) {

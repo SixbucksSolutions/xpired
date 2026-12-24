@@ -1,5 +1,3 @@
-/** Draws and describes the ground and everything that stands on it, apart from the units. */
-
 import { sameTile } from "./command.ts";
 import { colorHeights, drawContours } from "./contours.ts";
 import type { Scene } from "./draw.ts";
@@ -16,7 +14,6 @@ import { buildingAt, describeCover, describeToughness } from "./words.ts";
 /** How close to a wall somebody has to point to mean the wall, in tiles. */
 const NEAR_WALL = 0.2;
 
-/** Tint a tile for each side that can see it. */
 function tintSight(context: CanvasRenderingContext2D, { map, state }: Scene, tile: Position): void {
   for (const side of ["soldiers", "aliens"] as const) {
     if (state.sight[side].tiles.has(tileNumber(map, tile))) {
@@ -67,7 +64,6 @@ function drawTexture(context: CanvasRenderingContext2D, [x, y]: Position, ground
   }
 }
 
-/** Return the letter of what a tile is made of, or nothing where there is no tile. */
 function groundOf(map: MapData, tile: Position): string {
   return tileAt(map, tile)?.[TERRAIN] ?? "";
 }
@@ -94,7 +90,6 @@ export function drawTiles(context: CanvasRenderingContext2D, scene: Scene, level
   drawRelief(context, map, level, state.rules);
 }
 
-/** Dim what one side cannot see now, and hide most of what it has never seen. */
 export function drawFog(context: CanvasRenderingContext2D, scene: Scene, level: number): void {
   const { map, state, perspective } = scene;
   if (perspective === "everything") {
@@ -161,7 +156,6 @@ export function gapsBetween(tiles: readonly Position[], size: number): readonly 
   });
 }
 
-/** Draw something that stands on tiles as one shape. */
 function drawBlock(context: CanvasRenderingContext2D, { data }: Obstacle): void {
   const { color, round, size } = BLOCKS.get(data.kind) ?? PLAIN_BLOCK;
   const half = (TILE * size) / 2;
@@ -187,7 +181,6 @@ function capitalized(name: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
-/** Name what a tile is made of and say what is special about it, or return nothing. */
 export function terrainOf(map: MapData, tile: Position): string {
   const letter = groundOf(map, tile);
   const terrain = map.terrain.find((kind) => kind.letter === letter);
@@ -201,7 +194,6 @@ export function terrainOf(map: MapData, tile: Position): string {
   return terrain.cost > 0 ? `${name}, slow to cross` : name;
 }
 
-/** Say whether an obstacle is at a point on a level. */
 function isAt({ edge, tiles }: ObstacleData, [x, y]: Point, level: number): boolean {
   if (edge === null) {
     return has(tiles, [Math.floor(x), Math.floor(y), level]);
@@ -215,7 +207,6 @@ function describeBreaking({ glass, height, toughness }: ObstacleData): string {
   return glass && height === 0 ? "any shot through it breaks it" : describeToughness(toughness);
 }
 
-/** Say whether a door is open and which way it opens, or return nothing for everything else. */
 function describeSwing({ data, isOpen }: Obstacle): readonly string[] {
   const swing = swingOf(data);
   if (swing === null) {
@@ -224,7 +215,6 @@ function describeSwing({ data, isOpen }: Obstacle): readonly string[] {
   return isOpen ? [`open to the ${swing}`] : ["closed", `opens to the ${swing}`];
 }
 
-/** Say what is at a point, how well it protects and what breaks it, or return nothing. */
 export function nameOf(state: BattleState, point: Point, level: number): string {
   const found = [...state.obstacles.values()].filter(({ data }) => isAt(data, point, level));
   const obstacle = found.find(({ data: { edge } }) => edge !== null) ?? found[0];
@@ -241,7 +231,6 @@ export function nameOf(state: BattleState, point: Point, level: number): string 
   return parts.join(", ");
 }
 
-/** Say what is at a point, what the ground is made of, how high it is and what building it is. */
 export function describePlace(
   map: MapData,
   state: BattleState,

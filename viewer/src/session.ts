@@ -1,5 +1,3 @@
-/** The battle on screen, and what the person is doing with it. */
-
 import { showEnd, showNote, showOrders } from "./bar.ts";
 import { BlastPreview } from "./blast.ts";
 import type { SimpleOrder } from "./command.ts";
@@ -188,7 +186,7 @@ export async function openGame(update: PlayerUpdate): Promise<void> {
   await refreshSaves();
 }
 
-/** Open the full recording of a finished game. The fog stays on until the person turns it off. */
+/** The fog stays on until the person turns it off. */
 async function review(game: number): Promise<void> {
   const recording = parseRecording(await gameRecording(game));
   page.fog.checked = true;
@@ -199,7 +197,6 @@ async function review(game: number): Promise<void> {
   await refreshSaves();
 }
 
-/** Give an order. Do nothing without one, or when the person cannot give any now. */
 export function give(order: Order | null): void {
   const update = shown?.update;
   if (order === null || shown === null || !update || choices().length === 0) {
@@ -279,13 +276,11 @@ export function selectNext(): void {
   }
 }
 
-/** Give the selected soldier an order that needs no target, if it is allowed. */
 export function giveSimple(type: SimpleOrder): void {
   const picked = selection();
   give(picked && simpleOrder(picked, type));
 }
 
-/** Return the number of the game on screen, or null if no person is or was playing. */
 export function currentGame(): number | null {
   return shown?.game ?? null;
 }

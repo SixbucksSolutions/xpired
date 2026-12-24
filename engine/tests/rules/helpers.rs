@@ -1,5 +1,3 @@
-//! Small maps for testing one rule at a time.
-
 use std::thread;
 
 use xpired_engine::battle::Battle;
@@ -137,7 +135,6 @@ pub(crate) fn a_crate(id: u32, place: Position, height: i32) -> ObstacleData {
     }
 }
 
-/// Change the height of the tiles for which there is another one.
 pub(crate) fn raise(mut map: MapData, height: impl Fn(Position) -> i32) -> MapData {
     for tile in &mut map.tiles {
         tile.height += height(tile.at);
@@ -150,7 +147,7 @@ pub(crate) fn grid(map: &MapData) -> TerrainGrid {
     TerrainGrid::new(map, RULES).unwrap_or_else(|error| panic!("{error}"))
 }
 
-/// Put a door on an edge. It swings to the south or east.
+/// It swings to the south or east.
 pub(crate) fn door(id: u32, place: Edge, is_open: bool) -> ObstacleData {
     ObstacleData {
         kind: "door".to_owned(),
@@ -286,7 +283,6 @@ impl Fight {
         Self(battle, vec![start])
     }
 
-    /// Give an order that has to be legal, and return what happened.
     #[expect(clippy::panic, reason = "A test has to stop when its order is refused")]
     pub(crate) fn give(&mut self, order: Order) -> Vec<Event> {
         let outcome = self.0.submit(order);
@@ -342,7 +338,6 @@ impl Fight {
         self.0.unit(unit).map(Unit::position).or(died)
     }
 
-    /// Return what an obstacle can still take, or None when it is gone.
     pub(crate) fn wall_hp(&self, id: u32) -> Option<i32> {
         self.0.grid().obstacle(id).map(Obstacle::hp)
     }
@@ -391,7 +386,6 @@ pub(crate) fn shots(events: &[Event]) -> Vec<Shot> {
     events.iter().filter_map(shot).collect()
 }
 
-/// Name the kind of each event, to compare their order.
 pub(crate) fn names(events: &[Event]) -> Vec<String> {
     let name = |event| {
         let printed = format!("{event:?}");
@@ -423,7 +417,6 @@ pub(crate) fn damaged(events: &[Event]) -> Vec<(u32, i32)> {
     events.iter().filter_map(damage).collect()
 }
 
-/// Leave out which tiles came into view and which went out of it.
 pub(crate) fn without_tiles(events: &[Event]) -> Vec<Event> {
     let mut rest = events.to_vec();
     rest.retain(|event| !matches!(event, Event::SightChanged { .. }));

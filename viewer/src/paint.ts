@@ -72,7 +72,6 @@ function writeLabel(
   context.fillText(text, labelX, labelY);
 }
 
-/** Write a short label above a tile, or below it at the top of the map. */
 export function drawLabel(
   context: CanvasRenderingContext2D,
   text: string,

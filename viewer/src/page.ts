@@ -40,7 +40,6 @@ export function say(message: string): void {
   page.message.hidden = message === "";
 }
 
-/** Run something that may fail and show the reason on the page. */
 export async function attempt(action: () => Promise<void>): Promise<void> {
   try {
     await action();
@@ -49,7 +48,7 @@ export async function attempt(action: () => Promise<void>): Promise<void> {
   }
 }
 
-/** Return whose eyes to look through. A person who is playing always sees what the soldiers do. */
+/** A person who is playing always sees what the soldiers do. */
 export function chosenPerspective(playing: boolean): Perspective {
   if (playing) {
     return "soldiers";

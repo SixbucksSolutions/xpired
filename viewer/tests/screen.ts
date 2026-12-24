@@ -2,7 +2,6 @@
 
 import type { MapData } from "../src/events.ts";
 
-/** Return a context for drawing, and the list of everything that is done with it. */
 export function paper(map: MapData): {
   readonly context: CanvasRenderingContext2D;
   readonly drawn: readonly string[];
@@ -56,7 +55,6 @@ export class Part {
     throw new Error(`Nothing happens after a click on: ${this.text}`);
   };
 
-  /** Everything there is to read in this part of the page. */
   get text(): string {
     return [this.textContent, ...this.parts.map(({ text }) => text)].join(" ").trim();
   }
@@ -78,10 +76,7 @@ export class Part {
   }
 }
 
-/**
- * Return an empty part of a page, as the test reads it and as the viewer fills it. From then on,
- * `document` creates such parts too.
- */
+/** From then on, `document` creates such parts too. */
 export function emptyPart(): { readonly part: Part; readonly element: HTMLElement } {
   Object.assign(globalThis, { document: { createElement: (): Part => new Part() } });
   const part = new Part();

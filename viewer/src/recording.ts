@@ -32,7 +32,6 @@ function checked(setup: Recording["setup"], events: readonly Event[]): Recording
   return { events, setup };
 }
 
-/** Read a recording, which holds one event per line. */
 export function parseRecording(text: string): Recording {
   const events = text
     .trim()
@@ -54,7 +53,6 @@ export function recordingOfGame(events: readonly Event[]): Recording {
   return checked(briefing, events);
 }
 
-/** Name the map, and the seed too if the recording has it. */
 export function titleOf({ setup }: Recording): string {
   const { name } = setup.map;
   return setup.type === "battle_started" ? `${name}, seed ${setup.seed}` : name;

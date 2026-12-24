@@ -21,7 +21,6 @@ use crate::Tested;
 use crate::folder::Folder;
 use crate::helpers::{BREAK_THE_HUT, SOLDIERS, doomed_hut, kind_of, mediator, read_save};
 
-/// A battle with a save that a test can change.
 struct Case {
     folder: Folder,
     mediator: SimMediator,
@@ -97,12 +96,10 @@ impl Case {
     }
 }
 
-/// Put lines into one text, with this at the end of each.
 fn joined(lines: &[String], end: &str) -> String {
     lines.iter().flat_map(|line| [line, end]).collect()
 }
 
-/// Add the checksum that these lines should have.
 fn sealed(above: &str) -> String {
     let checksum = json!({"file_checksum": Checksum::of(above.as_bytes())});
     format!("{above}{checksum}\n")
@@ -113,7 +110,6 @@ const fn then(kind: ProblemKind) -> [Option<ProblemKind>; 2] {
     [Some(ProblemKind::File), Some(kind)]
 }
 
-/// List the way to every value that holds no others, and to every object.
 fn places(json: &Value, at: &str, leaves: &mut Vec<String>, objects: &mut Vec<String>) {
     match json {
         Value::Object(fields) => {

@@ -1,5 +1,3 @@
-//! Setups that make no sense are refused, and nothing in one makes the sim engine panic.
-
 use proptest::prelude::*;
 use xpired_engine::battle::Battle;
 use xpired_engine::bots::play;
@@ -63,7 +61,6 @@ fn a_bad_setup_is_an_error_that_says_what_is_wrong() {
 
 type MapChange = fn(&mut MapData);
 
-/// Check what is said to be wrong with a map after each of these changes.
 fn check_changes(changes: &[(MapChange, &str)]) {
     for (change, message) in changes {
         let found = map_error(change);
@@ -191,7 +188,6 @@ fn generated(seed: u32) -> BattleSetup {
     new_battle(Seed::from(seed)).unwrap_or_else(|error| unreachable!("{error}"))
 }
 
-/// Let bots play one of the maps of the game to its end, after a change to that map.
 fn played(seed: u32, change: impl Fn(&mut MapData)) -> Vec<Event> {
     let mut setup = generated(seed);
     change(&mut setup.map);
@@ -206,7 +202,6 @@ fn a_battle_reads_no_names_and_does_not_depend_on_the_order_of_the_tiles() {
     for seed in 0..3 {
         let changed = played(seed, |map| {
             map.tiles.reverse();
-            // Every letter becomes another one, and so does every name.
             let next = |letter| char::from_u32(u32::from(letter) + 1).unwrap_or(letter);
             for kind in &mut map.terrain {
                 (kind.letter, kind.name) = (next(kind.letter), "Ground".to_owned());
@@ -270,7 +265,6 @@ fn a_building_can_only_fall_where_there_is_room_to_land() {
     assert_eq!(error, Err(expected.to_owned()));
 }
 
-/// Read a set of rules in which one number, counted from the first, is another one.
 fn with_number(place: usize, number: i64) -> Option<Rules> {
     let mut rules = serde_json::to_value(plain().rules).ok()?;
     let value = rules.as_object_mut()?.values_mut().nth(place)?;

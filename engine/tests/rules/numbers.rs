@@ -41,7 +41,6 @@ fn grid(rules: Rules, map: &MapData) -> TerrainGrid {
     grid.unwrap_or_else(|error| unreachable!("{error}"))
 }
 
-/// Return the chance to hit somebody at this distance, after a change to the shooter.
 fn chance(rules: Rules, distance: i32, change: fn(&mut UnitSetup)) -> i32 {
     let mut shooter = soldier(1, at(1, 1));
     change(&mut shooter);
@@ -50,7 +49,6 @@ fn chance(rules: Rules, distance: i32, change: fn(&mut UnitSetup)) -> i32 {
     shots(&events).first().map_or(0, |shot| shot.chance)
 }
 
-/// Return the chance to hit somebody who is 8 lower.
 fn chance_downhill(rules: Rules) -> i32 {
     let hill = raise(field(9, 1, vec![]), |tile| if tile.x < 2 { 8 } else { 0 });
     let units = vec![soldier(1, at(1, 0)), alien(2, at(8, 0))];
@@ -67,7 +65,6 @@ fn chance_on_overwatch(rules: Rules) -> i32 {
     shots(&events).first().map_or(0, |shot| shot.chance)
 }
 
-/// Return the damage of a shot that rolls these numbers. The target is behind low cover or none.
 fn damage(rules: Rules, is_covered: bool, rolls: &[i32]) -> i32 {
     let fence = is_covered.then(|| wall(1, edge(8, 1, WEST_EDGE), LOW));
     let map = field(12, 3, fence.into_iter().collect());
@@ -119,7 +116,6 @@ fn cost(rules: Rules, map: &MapData, to: Position) -> i32 {
     found.map_or(-1, |(_, cost)| i32::try_from(cost).unwrap_or(-1))
 }
 
-/// Make ground that is this much higher from the third column on.
 fn a_step_of(height: i32) -> MapData {
     raise(
         field(4, 3, vec![]),
@@ -154,7 +150,6 @@ fn throws_over_a_tower(rules: Rules) -> i32 {
     can_throw(&grid(rules, &map), at(0, 0), at(6, 0)).into()
 }
 
-/// Say whether an explosion reaches the next tile, which is 4 higher.
 fn reaches_up(rules: Rules) -> i32 {
     blast_tiles(&grid(rules, &a_step_of(4)), at(1, 1), 4)
         .contains(&at(2, 1))
@@ -179,7 +174,6 @@ fn lost(rules: Rules, unit: u32) -> i32 {
     99 - after_a_collapse(rules).hp(unit)
 }
 
-/// Return the height, the cover and the toughness of what is left of a wall, and what it can take.
 fn rubble(rules: Rules) -> [i32; 4] {
     let fight = after_a_collapse(rules);
     let left = fight.0.grid().obstacle(3);
@@ -331,7 +325,6 @@ fn over_a_fence(rules: Rules) -> i32 {
     cost(rules, &map, at(2, 1))
 }
 
-/// List the names of all numbers, apart from the version.
 fn names() -> BTreeSet<String> {
     let rules = serde_json::to_value(RULES);
     let names = rules.as_ref().ok().and_then(Value::as_object);

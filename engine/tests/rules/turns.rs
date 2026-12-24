@@ -1,5 +1,3 @@
-//! Turns, moves and the end of a battle.
-
 use xpired_engine::battle::battlefield::unit::Unit;
 use xpired_engine::events::{EndReason, Event, Order, TeamId, UnitSetup};
 use xpired_engine::map_data::{Position, WEST_EDGE};
@@ -10,7 +8,6 @@ const fn moved(unit: u32, to: Position) -> Event {
     Event::UnitMoved { unit, to }
 }
 
-/// List tiles of the first row.
 fn row(columns: &[i32]) -> Vec<Position> {
     columns.iter().map(|&x| at(x, 0)).collect()
 }

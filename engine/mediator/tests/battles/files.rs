@@ -1,5 +1,3 @@
-//! The folder of the battles, its list of saves, the logs, and a disk that does not do as it should.
-
 use std::error::Error;
 use std::fs;
 use std::process::{Command, Stdio};
@@ -243,7 +241,6 @@ fn a_log_goes_on_after_half_a_line() -> Tested {
     Ok(())
 }
 
-/// The program is stopped by force in the middle of a battle, and has no time to clean up.
 #[test]
 fn the_log_is_complete_when_the_program_dies() -> Tested {
     for _ in 0..20 {

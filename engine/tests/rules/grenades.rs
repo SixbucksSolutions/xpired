@@ -1,5 +1,3 @@
-//! What an explosion breaks and whom it hurts.
-
 use xpired_engine::bots::{HUNTER, next_order};
 use xpired_engine::choices::Blast;
 use xpired_engine::events::{Event, Grenade, Order};
@@ -14,7 +12,6 @@ use crate::helpers::{
     pane, raise, soldier, upstairs, wall,
 };
 
-/// Where most of these grenades explode, and the tile to the east of it.
 const CENTER: Position = at(5, 5);
 const BESIDE: Position = at(6, 5);
 
@@ -69,7 +66,6 @@ fn explode(fight: &mut Fight, tile: Position) -> Explosion {
     found
 }
 
-/// Explode in the middle of a map with somebody on one of its tiles.
 fn explode_near(map: MapData, victim: Position) -> Explosion {
     let units = vec![soldier(1, at(5, 1)), alien(2, victim)];
     explode(&mut Fight::new(map, units, &[]), CENTER)
@@ -115,7 +111,6 @@ fn a_grenade_brings_its_own_damage() {
     assert_eq!(fight.hp(2), 3);
 }
 
-/// Break nothing but damage a lot, and return what was damaged.
 fn damaged_among(obstacles: Vec<ObstacleData>) -> Vec<u32> {
     let sturdy = obstacles.into_iter().map(|each| with_hp(each, TOUGH));
     let units = vec![soldier(1, at(0, 5)), alien(2, at(10, 10))];

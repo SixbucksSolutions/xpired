@@ -17,7 +17,6 @@ export interface Obstacle {
   isOpen: boolean;
 }
 
-/** What one side can see. */
 export interface Sight {
   /** In view right now. */
   readonly tiles: Set<number>;
@@ -49,7 +48,6 @@ export function otherSide(side: Side): Side {
   return side === "soldiers" ? "aliens" : "soldiers";
 }
 
-/** Look up something the recording has already introduced. */
 export function known<Value>(items: ReadonlyMap<number, Value>, id: number): Value {
   const item = items.get(id);
   if (item === undefined) {
@@ -125,7 +123,7 @@ function damageObstacle(state: BattleState, id: number, hp: number): void {
   }
 }
 
-/** Update the state with one event. The sim engine has already applied every rule. */
+/** The sim engine has already applied every rule. */
 export function applyEvent(state: BattleState, event: Event): void {
   switch (event.type) {
     case "turn_started": {
@@ -214,7 +212,6 @@ export function applyEvent(state: BattleState, event: Event): void {
   }
 }
 
-/** Return the state after the first `count` events. */
 export function stateAfter(recording: Recording, count: number): BattleState {
   const state = startState(recording);
   for (const event of recording.events.slice(0, count)) {

@@ -23,7 +23,6 @@ const fn at(x: i32, y: i32) -> Position {
     Position { x, y, level: 0 }
 }
 
-/// Describe flat ground with obstacles and no buildings.
 fn field(width: i32, height: i32, obstacles: &[Value]) -> Value {
     let tiles: Vec<Value> = (0..height)
         .flat_map(|y| (0..width).map(move |x| json!([x, y, 0, ".", 0, 0, 0])))

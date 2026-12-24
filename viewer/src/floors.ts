@@ -1,11 +1,8 @@
-/** Names the floors of a map, and draws its stairs. */
-
 import type { MapData } from "./events.ts";
 import { COLORS, TILE, center } from "./paint.ts";
 import { slopeAt } from "./relief.ts";
 import { TERRAIN, tileAt, tilesOn } from "./tiles.ts";
 
-/** The letter of what stairs are made of. */
 const STAIRS = "/";
 
 /** Where the steps of a stair are, counted from the middle of its tile toward the top. */
@@ -20,7 +17,7 @@ function ordinal(number: number): string {
   return `${number}${endings[number] ?? "th"}`;
 }
 
-/** Name every level of a map from the ground up. The highest one has nothing but roofs. */
+/** The highest one has nothing but roofs. */
 export function floorNames(map: MapData): readonly string[] {
   const top = Math.max(0, ...map.tiles.map((tile) => tile[2]));
   return Array.from({ length: top + 1 }, (_value, level) => {
@@ -31,7 +28,6 @@ export function floorNames(map: MapData): readonly string[] {
   });
 }
 
-/** Draw steps that get wider toward the top, and an arrow that points up. */
 export function drawStairs(context: CanvasRenderingContext2D, map: MapData, level: number): void {
   context.strokeStyle = COLORS.stairs;
   context.lineCap = "butt";

@@ -34,7 +34,6 @@ const CHOICES: UnitChoices = {
   doors: doors.slice(0, 2).map(({ id }) => id),
 };
 
-/** Show the bar, and return its buttons and what they have ordered so far. */
 function bar(choices: UnitChoices): {
   readonly buttons: readonly Part[];
   readonly given: readonly (Order | "throw")[];

@@ -34,7 +34,6 @@ const fn at(x: i32, y: i32, level: i32) -> Position {
     Position { x, y, level }
 }
 
-/// Plan a map of level ground without buildings.
 fn plan(ground: &[&str], marks: &[&str]) -> Result<Plan, GeneratorError> {
     let ground = draw(ground)?;
     Ok(Plan {
@@ -46,7 +45,6 @@ fn plan(ground: &[&str], marks: &[&str]) -> Result<Plan, GeneratorError> {
     })
 }
 
-/// Plan a map of nothing but level ground.
 fn field(width: i32, height: i32) -> Plan {
     Plan {
         name: "Field".to_owned(),
@@ -57,7 +55,6 @@ fn field(width: i32, height: i32) -> Plan {
     }
 }
 
-/// Return the message of an error, or nothing when there was none.
 fn message<T, E>(result: Result<T, E>) -> String
 where
     E: ToString,
@@ -66,8 +63,6 @@ where
         .err()
         .map_or_else(String::new, |error| error.to_string())
 }
-
-// From drawings to a map
 
 fn edges(map: &MapData, kind: &str) -> Vec<Edge> {
     let those = map.obstacles.iter().filter(|each| each.kind == kind);
@@ -670,8 +665,6 @@ fn stairs_that_lead_nowhere_are_an_error() -> Outcome {
     Ok(())
 }
 
-// Which maps can be played
-
 /// Plan level ground with one letter for each tile, where `~` is water and a dot is grass.
 fn land(rows: &[&str]) -> Result<Plan, GeneratorError> {
     let letters = draw(rows)?;
@@ -686,7 +679,6 @@ fn land(rows: &[&str]) -> Result<Plan, GeneratorError> {
     Ok(plan)
 }
 
-/// Judge a plan on which S and A are the tiles where the soldiers and the aliens start.
 fn judged(plan: &Plan) -> Result<Option<Problem>, GeneratorError> {
     let starts = |mark| tiles_marked(&plan.marks, mark).map(|(x, y)| at(x, y, 0));
     let terrain = Terrain {
@@ -834,9 +826,6 @@ fn nobody_sees_as_far_as_the_squads_start_apart() -> Outcome {
     Ok(())
 }
 
-// The data of the game
-
-/// Change the data of the game, and return what is wrong with a battle after that.
 fn after(change: impl FnOnce(&mut Game)) -> Result<String, GeneratorError> {
     let mut data = game()?.clone();
     change(&mut data);

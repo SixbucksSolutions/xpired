@@ -49,7 +49,6 @@ function drawShot(context: CanvasRenderingContext2D, state: BattleState, shot: S
   drawLabel(context, text, target, isHit(shot) ? COLORS.danger : COLORS.text);
 }
 
-/** Light up every tile of a floor where an explosion hurts people, and its middle even more. */
 function drawExplosion(
   context: CanvasRenderingContext2D,
   { at, tiles }: GrenadeExploded,
@@ -66,7 +65,6 @@ function drawExplosion(
   context.globalAlpha = 1;
 }
 
-/** Draw the attack that is still playing out. */
 export function drawAttack(
   context: CanvasRenderingContext2D,
   state: BattleState,

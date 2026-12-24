@@ -20,7 +20,6 @@ use crate::helpers::{
 
 const TEMPERS: [Temper; 2] = [CAREFUL, HUNTER];
 
-/// Ask a bot for the next order of the active team, and check that the rules allow it.
 fn ask(battle: &Battle, temper: Temper) -> Order {
     let (order, why) = next_order(&battle.view(battle.team_moving()), &temper);
     assert_eq!(battle.check(&order), Ok(()), "{why}: {order:?}");
@@ -32,7 +31,6 @@ fn unarmed(mut unit: UnitSetup) -> UnitSetup {
     unit
 }
 
-/// Give somebody a weapon that takes a whole turn to fire.
 fn sniper(mut unit: UnitSetup) -> UnitSetup {
     unit.weapon.actions = 2;
     unarmed(unit)
@@ -340,7 +338,6 @@ fn a_bot_hurts_nobody_of_its_own_squad_with_a_grenade() {
     assert_eq!(throws(at(7, 3), 4, between(8)), [false; 2]);
 }
 
-/// Let a soldier throw a grenade at the hut or far away from it, and give the turn to an alien.
 fn beside_the_hut(unit: UnitSetup, target: Position) -> Fight {
     let units = vec![soldier(1, at(0, 4)), unarmed(unit)];
     let mut fight = Fight::new(hut(12), units, &[]);

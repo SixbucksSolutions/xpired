@@ -1,5 +1,3 @@
-//! Buildings that lose their supports, and what happens to the people in them.
-
 use xpired_engine::battle::terrain_grid::{Building, PendingCollapse};
 use xpired_engine::cover::cover_around;
 use xpired_engine::events::{EndReason, Event, Order, TeamId, UnitSetup};
@@ -32,7 +30,6 @@ fn broken(map: MapData, units: Vec<UnitSetup>) -> Fight {
     fight
 }
 
-/// Break the hut, and end two turns, so that it falls.
 fn fallen(map: MapData, units: Vec<UnitSetup>) -> (Fight, Vec<Event>) {
     let mut fight = broken(map, units);
     fight.end_turn();
@@ -90,7 +87,6 @@ fn a_building_falls_at_the_end_of_the_next_turn_of_the_other_team() {
             fight.end_turn();
         }
         assert_eq!(warnings(&fight.throw(1, at(3, 4))), [(0, other)]);
-        // Both teams are told, wherever they are.
         for each in fight.0.teams() {
             assert_eq!(warnings(&fight.learned_by(each)), [(0, other)]);
             assert_eq!(fight.0.view(each).unsafe_tiles().len(), 8);
@@ -298,7 +294,6 @@ fn people_walk_see_and_hide_where_a_building_stood() {
     assert!(!can_see(fight.0.grid(), at(8, 4), at(4, 4)));
     fight.end_turn();
     let events = fight.end_turn();
-    // Everybody looks around at once.
     assert_eq!(names(&events)[2], "SightChanged");
     assert_eq!(refusal(&fight, &climb), no_way("(4, 6, 0)", "(4, 5, 1)"));
     assert_eq!(refusal(&fight, &cross), None);

@@ -1,5 +1,3 @@
-//! Nobody who plays is told the seed of their battle.
-
 use std::error::Error;
 use std::fs;
 
@@ -31,7 +29,6 @@ fn shows(seed: Seed, bytes: &[u8], text: &str) -> bool {
     written.iter().any(|seed| text.contains(seed))
 }
 
-/// Everything that a player was sent, as text.
 #[derive(Default)]
 struct Told(String);
 
@@ -45,7 +42,6 @@ impl Told {
         Ok(())
     }
 
-    /// Add something that has to be refused, with the reason for a developer.
     fn add_problem<Answer>(&mut self, answer: Result<Answer, Problem>) -> Tested {
         let problem = answer.err().ok_or("This has to be refused.")?;
         Ok(self.add(&problem)?)
@@ -105,7 +101,6 @@ fn play_and_look_for(seed: Seed, bytes: &[u8]) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// Read the line of a save that holds how the battle started.
 fn setup_in(save: &str) -> Result<Value, serde_json::Error> {
     serde_json::from_str(save.lines().nth(2).unwrap_or_default())
 }
@@ -165,7 +160,6 @@ fn a_battle_can_be_started_again_from_its_save() -> Tested {
     second.check(again.battle_id)?;
     assert_eq!((read("save.jsonl")?, read("log.jsonl")?), (save, log));
 
-    // Others can play it this time.
     assert!(second.start_again(id, only_bots())?.is_over);
     assert_eq!(second.saves()?.len(), 3);
     Ok(())

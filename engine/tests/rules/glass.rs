@@ -61,7 +61,6 @@ fn every_shot_breaks_the_glass_on_its_way_and_it_protects_nobody() {
     }
 }
 
-/// List what a shot along a row of level ground breaks.
 fn broken_by_a_shot(obstacles: Vec<ObstacleData>) -> Vec<u32> {
     let map = grid(&field(12, 3, obstacles));
     shattered_by(&map, at(1, 1), at(8, 1), Flight::Line)

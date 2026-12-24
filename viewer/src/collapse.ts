@@ -1,5 +1,3 @@
-/** Brings down buildings, and marks those that are about to go. */
-
 import type { Scene } from "./draw.ts";
 import type { BuildingCollapsed, MapData, Position } from "./events.ts";
 import { forgetEmptyTiles } from "./memory.ts";
@@ -7,13 +5,12 @@ import { COLORS, TILE } from "./paint.ts";
 import type { BattleState } from "./state.ts";
 import { positionOf } from "./tiles.ts";
 
-/** Return the tiles of a building that go when it collapses, as text to compare them by. */
 function tilesAbove(map: MapData, building: number): ReadonlySet<string> {
   const tiles = map.structures[building]?.tiles ?? [];
   return new Set(tiles.filter((tile) => tile[2] > 0).map(String));
 }
 
-/** Return a map without what a building had above the ground. Every building keeps its number. */
+/** Every building keeps its number. */
 function withoutBuilding(map: MapData, building: number, gone: ReadonlySet<string>): MapData {
   return {
     ...map,

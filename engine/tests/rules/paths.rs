@@ -1,5 +1,3 @@
-//! Where people can walk, what each step costs, and which of several paths counts.
-
 use std::collections::BTreeMap;
 
 use xpired_engine::battle::terrain_grid::Spot;
@@ -237,7 +235,6 @@ fn of_equally_cheap_paths_the_cheapest_tile_before_counts_and_then_the_first_one
     assert_eq!(open, expect(at(0, 0), 5, at(1, 1)));
 }
 
-/// Make rough ground with mud, water, walls, doors and ladders.
 fn rough(seed: u32) -> MapData {
     let mut random = SeededRandom::new(Seed::from(seed), Purpose::Map);
     let mut map = field(7, 7, vec![]);

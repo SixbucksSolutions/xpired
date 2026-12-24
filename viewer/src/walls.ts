@@ -1,5 +1,3 @@
-/** Draws walls, fences and doors, which stand on the edge between two tiles. */
-
 import type { Edge, ObstacleData, Rules } from "./events.ts";
 import { WALLS } from "./looks.ts";
 import { COLORS, TILE } from "./paint.ts";
@@ -7,7 +5,6 @@ import type { Obstacle } from "./state.ts";
 
 export const WEST_EDGE = 0;
 
-/** Return the direction a door swings to when it opens, or null for everything else. */
 export function swingOf({
   edge,
   swings_into: space,

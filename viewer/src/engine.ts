@@ -17,7 +17,6 @@ function parse(text: string): unknown {
   }
 }
 
-/** Return the server's own explanation of a refusal, if it gave one. */
 function explanation(reply: unknown): string | null {
   const explained = typeof reply === "object" && reply !== null && "error" in reply;
   return explained ? String(reply.error) : null;
@@ -64,7 +63,6 @@ export async function startGame(seed: Seed): Promise<PlayerUpdate> {
   return askForUpdate("/api/games", seed);
 }
 
-/** Start the same battle as another game, as a new one. */
 export async function startAgain(game: number): Promise<PlayerUpdate> {
   return askForUpdate("/api/games", { again: game });
 }
@@ -73,7 +71,7 @@ export async function loadGame(game: number): Promise<PlayerUpdate> {
   return askForUpdate(`/api/games/${game}`);
 }
 
-/** Give an order. The events that come back are only the new ones. */
+/** The events that come back are only the new ones. */
 export async function giveOrder(game: number, order: Order): Promise<PlayerUpdate> {
   return askForUpdate(`/api/games/${game}/orders`, order);
 }
@@ -82,7 +80,6 @@ function isBlast(reply: unknown): reply is Blast {
   return typeof reply === "object" && reply !== null && "tiles" in reply && "units" in reply;
 }
 
-/** Ask what a grenade would do, without throwing it. */
 export async function previewThrow(game: number, order: ThrowGrenade): Promise<Blast> {
   const reply = parse(await ask(`/api/games/${game}/preview`, order));
   if (!isBlast(reply)) {

@@ -1,6 +1,5 @@
 import type { Moment } from "./timeline.ts";
 
-/** Steps through the moments of a battle, on request or as time passes. */
 export class Playback {
   #moments: readonly Moment[] = [];
   #index = 0;
@@ -35,7 +34,6 @@ export class Playback {
     return this.#moments[this.#index]?.count ?? 0;
   }
 
-  /** Take new moments and stop at one of them. */
   load(moments: readonly Moment[], index: number): void {
     this.#moments = moments;
     this.goTo(index);
