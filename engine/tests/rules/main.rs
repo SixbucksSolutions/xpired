@@ -21,6 +21,7 @@ mod maps;
 mod overwatch;
 mod recordings;
 mod saved_battles;
+mod secrets;
 mod setups;
 mod shots;
 mod turns;

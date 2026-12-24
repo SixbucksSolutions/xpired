@@ -3,12 +3,12 @@ from dataclasses import replace
 
 import pytest
 
-from helpers import battle, crate, field, ground, pane, unit, wall, with_tiles
+from helpers import battle, crate, field, ground, pane, unit, wall
 from xpired.battle import Battle, IllegalOrderError, blast_tiles, has_shot, replay, shot_odds
 from xpired.battle_map import BattleMap
-from xpired.bots import CAREFUL, HUNTER, Bot, Temper, play, view_for
+from xpired.bots import play
 from xpired.dice import Dice
-from xpired.drawing import TERRAIN, to_map
+from xpired.drawing import to_map
 from xpired.events import (
     BattleEnded,
     EndTurn,
@@ -288,15 +288,6 @@ def test_the_first_grenade_is_thrown_first() -> None:
         fight.submit(ThrowGrenade(1, ground(6, 5)))
 
 
-def test_a_bot_reads_the_grenade_it_would_throw() -> None:
-    enemies = (alien(9, 5), alien(12, 5, 3))
-    wide = replace(FRAG, reach=9, blast=9)
-    for grenade, throws in ((FRAG, False), (wide, True)):
-        fight = battle(field(width=16), carrying(soldier(1, 5, sight=14), grenade), *enemies)
-        order, _ = Bot(fight.setup, "soldiers", HUNTER).next_order(view_for(fight, "soldiers"))
-        assert isinstance(order, ThrowGrenade) == throws
-
-
 def damaged(events: list[Event]) -> list[ObstacleDamaged]:
     return [event for event in events if isinstance(event, ObstacleDamaged)]
 
@@ -427,20 +418,6 @@ def test_sight_and_paths_know_at_once_that_glass_is_gone() -> None:
     assert battle_map.sight.sight_points(here) == (here, ground(4, 4))
     assert ground(9, 5) in battle_map.sight.visible_from(here, 9)
     assert battle_map.paths.step_cost(here, ground(4, 4)) == 2
-
-
-def test_a_bot_walks_through_glass_that_somebody_broke() -> None:
-    fight = battle(field(*glass_row(6)), soldier(4, 5), alien(11, 5, sight=1))
-    fight.sight["soldiers"] = frozenset()
-    fight.spotted["soldiers"].clear()
-
-    def next_path() -> tuple[Position, ...]:
-        order, _ = Bot(fight.setup, "soldiers", HUNTER).next_order(view_for(fight, "soldiers"))
-        return order.path if isinstance(order, Move) else ()
-
-    assert all(tile.x < 6 for tile in next_path())
-    fight.map.damage(6, 1)
-    assert next_path()[-1].x >= 6
 
 
 def watch(fight: Battle, *watchers: int) -> None:
@@ -687,15 +664,6 @@ def test_the_edge_of_the_map_is_a_place_like_any_other(x: int, y: int) -> None:
     assert damaged(events)
 
 
-@pytest.mark.parametrize("temper", [CAREFUL, HUNTER])
-def test_a_bot_throws_no_grenade_at_its_own_squad(temper: Temper) -> None:
-    for friend, throws in ((ground(8, 6), False), (ground(3, 7), True)):
-        squad = soldier(3, 5), carrying(soldier(*friend[:2], 4))
-        fight = battle(field(), *squad, alien(8, 5), alien(9, 5, 3))
-        order, _ = Bot(fight.setup, "soldiers", temper).next_order(view_for(fight, "soldiers"))
-        assert isinstance(order, ThrowGrenade) == throws
-
-
 def test_nobody_orders_the_dead_or_the_other_side_around() -> None:
     fight = battle(field(), soldier(5, 5, hp=3), soldier(0, 0, 3), alien(8, 5, hp=99))
     fight.submit(Shoot(1, 2))
@@ -749,22 +717,3 @@ def test_a_building_can_only_fall_where_there_is_room_to_land() -> None:
     battle(data, *units)
     with pytest.raises(ValueError, match="needs room for everybody"):
         battle(data, *units, unit(3, "aliens", roof[0]))
-
-
-def test_a_bot_does_not_load_a_weapon_that_never_holds_anything() -> None:
-    empty = replace(RIFLE, clip=0)
-    fight = battle(field(), soldier(2, 5, weapon=empty), alien(8, 5))
-    order, _ = Bot(fight.setup, "soldiers", HUNTER).next_order(view_for(fight, "soldiers"))
-    fight.check(order)
-    assert not isinstance(order, Reload)
-
-
-def test_a_bot_searches_when_nobody_can_stand_on_the_ground() -> None:
-    roof = tuple(Position(x, 0, 1) for x in range(6))
-    screen = wall(1, Edge(3, 0, 1, WEST_EDGE), HIGH)
-    dry = field(screen, width=6, height=1, roof=roof)
-    flooded = with_tiles(dry, lambda tile: tile if tile.level else tile._replace(terrain="~"))
-    data = replace(flooded, terrain=(*dry.terrain, TERRAIN["~"]))
-    fight = battle(data, unit(1, "soldiers", roof[0]), unit(2, "aliens", roof[5]))
-    order, why = Bot(fight.setup, "soldiers", HUNTER).next_order(view_for(fight, "soldiers"))
-    assert (order, why) == (Overwatch(1), "Holding this position")

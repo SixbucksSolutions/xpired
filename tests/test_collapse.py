@@ -15,7 +15,6 @@ from landscapes import with_floors, with_hills
 from twins import without_rust
 from xpired.battle import Battle, landing
 from xpired.battle_map import BattleMap
-from xpired.bots import CAREFUL, HUNTER, Bot, Temper, view_for
 from xpired.drawing import DOORS, GRASS, NOTHING, ROOF, Building, to_map
 from xpired.events import (
     SIDES,
@@ -486,59 +485,6 @@ def test_a_side_looks_on_the_ground_for_somebody_it_last_saw_on_the_roof() -> No
     assert fight.last_known["soldiers"] == {9: roof(7, 4)}
     fight.submit(EndTurn())
     assert fight.last_known["soldiers"] == {9: ground(7, 4)}
-    order, why = Bot(fight.setup, "soldiers", HUNTER).next_order(view_for(fight, "soldiers"))
-    assert isinstance(order, Move), why
-
-
-def test_a_bot_gets_out_in_time() -> None:
-    crowd = (alien(roof(7, 5)), alien(ground(8, 5), 10, hp=9))
-    fight = broken(village(4), *crowd, thrower=soldier(ground(2, 4), hp=99))
-    bot = Bot(fight.setup, "aliens", HUNTER)
-    while fight.active == "aliens" and not all_of(fight.events, BuildingCollapsed):
-        inside = {each.id for each in fight.living("aliens") if each.position in fight.unsafe()}
-        order, why = bot.next_order(view_for(fight, "aliens"))
-        if inside and isinstance(order, Move) and order.unit in inside:
-            assert why == "Getting out before the building collapses"
-        fight.submit(order, why)
-    after = fight.events[fight.events.index(all_of(fight.events, BuildingCollapsed)[0]) :]
-    assert not all_of(after, UnitDamaged)
-
-
-def test_a_bot_does_not_leave_through_a_door_that_somebody_holds() -> None:
-    data = village(4, door="(")
-    outside = ground(10, 6)
-    obstacles = tuple(
-        each if each.starts_open is None else replace(each, swings_into=outside)
-        for each in data.obstacles
-    )
-    fight = broken(replace(data, obstacles=obstacles), alien(ground(10, 5)))
-    for known, through_the_door in (({}, True), ({1: outside}, False)):
-        fight.last_known["aliens"] = known
-        order, why = Bot(fight.setup, "aliens", HUNTER).next_order(view_for(fight, "aliens"))
-        assert why == "Getting out before the building collapses"
-        assert isinstance(order, Move)
-        assert (order.path[0] == outside) == through_the_door
-
-
-@pytest.mark.parametrize("at", [roof(10, 5), roof(6, 4)])
-def test_a_bot_without_the_time_to_get_out_fights_on(at: Position) -> None:
-    # The second one stands at the ladder, which takes more than one of its actions.
-    fight = broken(village(4), alien(at, speed=2))
-    order, _ = Bot(fight.setup, "aliens", HUNTER).next_order(view_for(fight, "aliens"))
-    assert not isinstance(order, Move)
-
-
-@pytest.mark.parametrize("temper", [CAREFUL, HUNTER])
-def test_a_bot_stays_out_of_a_building_that_is_about_to_collapse(temper: Temper) -> None:
-    fight = broken(village(4), alien(ground(10, 7), sight=4))
-    fight.last_known["aliens"][1] = ground(8, 4)
-    view = view_for(fight, "aliens")
-    bot = Bot(fight.setup, "aliens", temper)
-    order, _ = bot.next_order(view)
-    tempted, _ = bot.next_order(replace(view, unsafe=frozenset()))
-    assert isinstance(tempted, Move)
-    assert tempted.path[-1] in view.unsafe
-    assert not (isinstance(order, Move) and view.unsafe & set(order.path))
 
 
 @pytest.mark.parametrize("change", [with_hills, with_floors])

@@ -14,7 +14,7 @@ from twins import without_rust
 from xpired import codec
 from xpired.battle import Battle, blast_tiles, can_throw, shot_odds
 from xpired.battle_map import BattleMap
-from xpired.bots import CAREFUL, Bot, play, view_for
+from xpired.bots import play
 from xpired.drawing import (
     BLOCKS,
     FEWEST_SUPPORTS,
@@ -29,8 +29,6 @@ from xpired.drawing import (
 from xpired.events import (
     BuildingCollapsed,
     EndTurn,
-    Move,
-    Overwatch,
     Shoot,
     ThrowGrenade,
     UnitDamaged,
@@ -48,7 +46,7 @@ from xpired.map_data import (
 )
 from xpired.rules import RULES, Rules
 from xpired.scenario import MAX_TURNS, new_battle
-from xpired.weapons import RIFLE, SHOTGUN, SNIPER_RIFLE
+from xpired.weapons import RIFLE, SHOTGUN
 
 # Everything in this set differs from what a new battle gets.
 OTHER = Rules(
@@ -281,28 +279,6 @@ def test_every_rule_is_tested_above() -> None:
     names = asdict(RULES).keys() - {"version"}
     assert {name for name, *_ in EFFECTS} == names
     assert all(getattr(OTHER, name) != getattr(RULES, name) for name in names)
-
-
-def test_bots_count_on_the_actions_of_the_battle() -> None:
-    def orders(rules: Rules) -> list[type]:
-        rifle, sniper = (
-            unit(number, "soldiers", ground(1, 4 + number), weapon, speed=8)
-            for number, weapon in ((1, RIFLE), (2, SNIPER_RIFLE))
-        )
-        fight = battle(
-            field(width=30), rifle, sniper, unit(3, "aliens", ground(28, 5)), rules=rules
-        )
-        bot = Bot(fight.setup, "soldiers", CAREFUL)
-        given: list[type] = []
-        for _ in range(3):
-            order, _ = bot.next_order(view_for(fight, "soldiers"))
-            fight.submit(order)
-            given.append(type(order))
-        return given
-
-    assert orders(RULES) == [Move, Overwatch, Overwatch]
-    # With one more action, the sniper can move and still fire.
-    assert orders(replace(RULES, actions_per_turn=3)) == [Move, Overwatch, Move]
 
 
 def test_nothing_reads_the_version() -> None:

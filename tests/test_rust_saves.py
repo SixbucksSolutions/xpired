@@ -10,9 +10,10 @@ from time import perf_counter
 
 import pytest
 
+from fight_orders import path_to
 from landscapes import with_floors, with_hills
 from rust_engine import ENGINE
-from test_games import LOAD_LIMIT_SECONDS, path_to, with_three_floors
+from test_games import LOAD_LIMIT_SECONDS, with_three_floors
 from write_saved_battles import id_for, save_of
 from xpired.battle import Battle
 from xpired.events import BattleStarted, EndTurn, Move, OrderGiven

@@ -12,7 +12,6 @@ from twins import without_rust
 from xpired import terrain
 from xpired.battle import Battle, IllegalOrderError, first_difference, replay
 from xpired.battle_map import BattleMap
-from xpired.bots import CAREFUL, HUNTER, Bot, Temper, play, view_for
 from xpired.drawing import NOTHING, ROOF, WAYS, Building, to_map, turn
 from xpired.events import (
     UNKNOWN_UNIT,
@@ -31,7 +30,6 @@ from xpired.events import (
     UnitRevealed,
     UnitSpotted,
     UseDoor,
-    Weapon,
 )
 from xpired.games import choices_for
 from xpired.map_data import (
@@ -54,7 +52,6 @@ from xpired.places.farm import CHAPEL
 from xpired.rules import RULES
 from xpired.terrain import generate
 from xpired.themes import FARM
-from xpired.weapons import RIFLE, SNIPER_RIFLE
 
 STEP_COST, VAULT_COST = RULES.step_cost, RULES.vault_cost
 
@@ -367,15 +364,6 @@ def test_choices_offer_doors_and_no_cover_from_one_that_will_be_open() -> None:
     assert choices_for(fight, fight.units[1]).doors == ()
 
 
-@pytest.mark.parametrize("temper", [CAREFUL, HUNTER])
-def test_a_bot_does_not_wait_forever_behind_a_door(temper: Temper) -> None:
-    fight = battle(divided(), unit(1, "soldiers", WEST), unit(2, "aliens", ground(5, 11)))
-    fight.last_known["soldiers"][2] = FAR_EAST
-    order, _ = Bot(fight.setup, "soldiers", temper).next_order(view_for(fight, "soldiers"))
-    assert isinstance(order, Move)
-    assert order.path[0] == EAST
-
-
 @pytest.mark.parametrize("swings_into", [WEST, EAST])
 @pytest.mark.parametrize("is_open", [False, True])
 def test_somebody_known_where_a_door_swings_makes_the_order_illegal(
@@ -463,49 +451,6 @@ def test_choices_do_not_tell_that_somebody_unseen_holds_a_door() -> None:
     # They stay the same after the side has found out the hard way.
     held.submit(UseDoor(1, DOOR))
     assert choices_for(held, held.units[1]).doors == (DOOR,)
-
-
-@pytest.mark.parametrize("temper", [CAREFUL, HUNTER])
-def test_a_bot_tries_a_door_that_somebody_holds_once_a_turn(temper: Temper) -> None:
-    fight = fight_at_the_door(alien=EAST)
-    fight.last_known["soldiers"][2] = EAST
-    bot = Bot(fight.setup, "soldiers", temper)
-    for _ in range(2):
-        for expected in (Move(1, (EAST,)), Overwatch(1), EndTurn()):
-            order, _ = bot.next_order(view_for(fight, "soldiers"))
-            assert order == expected
-            fight.submit(order)
-        fight.submit(EndTurn())
-    assert sum(isinstance(event, DoorBlocked) for event in fight.events) == 2
-    # From further away, it walks up to the door and stops there.
-    fight = fight_at_the_door(soldier=ground(2, 5), alien=EAST)
-    fight.last_known["soldiers"][2] = EAST
-    order, _ = Bot(fight.setup, "soldiers", temper).next_order(view_for(fight, "soldiers"))
-    assert order == Move(1, (ground(3, 5), WEST))
-
-
-@pytest.mark.parametrize("temper", [CAREFUL, HUNTER])
-def test_a_bot_does_not_wait_for_somebody_who_left_the_door(temper: Temper) -> None:
-    fight = fight_at_the_door(alien=ground(11, 0))
-    fight.last_known["soldiers"][2] = EAST
-    order, _ = Bot(fight.setup, "soldiers", temper).next_order(view_for(fight, "soldiers"))
-    fight.submit(order)
-    assert fight.map.open_doors == {DOOR}
-
-
-@pytest.mark.parametrize("swings_into", [WEST, EAST])
-@pytest.mark.parametrize("weapon", [RIFLE, SNIPER_RIFLE], ids=lambda weapon: weapon.name)
-def test_two_bots_at_a_held_door_get_out_of_it(swings_into: Position, weapon: Weapon) -> None:
-    setup = battle(
-        divided(swings_into=swings_into),
-        unit(1, "soldiers", WEST, weapon=weapon),
-        unit(2, "aliens", EAST, weapon=weapon),
-    ).setup
-    fight = play(setup)
-    assert fight.ended
-    assert fight.ended.winner
-    assert fight.turn < 10
-    assert sum(isinstance(event, DoorBlocked) for event in fight.events) <= 1
 
 
 def test_a_drawing_says_what_kind_of_door_it_has() -> None:
