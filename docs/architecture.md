@@ -132,7 +132,8 @@ Two things are built so that nobody can cheat, not even by accident:
 - **A page gets only what its own team knows.** If it got everything, anybody who opens the tools of the browser could read
   where the hidden aliens are.
 - **A bot chooses from a `TeamView`.** That is a type of its own, which has no field and no function for what the team does
-  not know. It says from which tile somebody unseen fired, and not who that was. So in Rust, a bot that peeks does not even compile. In Python, only the comparison with Rust would notice.
+  not know. It says from which tile somebody unseen fired, and not who that was. So in Rust, a bot that peeks does not even
+  compile. In Python, only the comparison with Rust would notice.
 
 **What if the sim engine has a mistake and panics?** Usually a panic ends the program. The `SimMediator` catches it, and
 throws the battle away, because it may be half changed. The player is told, and can load the save from before that order.
