@@ -2,7 +2,8 @@
 //!
 //! The outdoors comes from the dice and the buildings are drawn by hand. `src/xpired/terrain.py`
 //! has the same rules. Both sim engines have to roll the dice for the same questions in the same
-//! order, so a roll MUST NOT move in only one of them, even where the map would look just as good.
+//! order, so a roll MUST move in both of them or not at all, even where the map would look just as
+//! good.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -629,7 +630,7 @@ fn doorsteps(land: &Land<'_>, site: &Site<'_>) -> Vec<Square> {
 
 // What grows and stands around
 
-/// Plant a field, with a hedge, a fence or a stone wall around most of it.
+/// Plant a field, with something such as a hedge or a stone wall around most of it.
 fn add_field(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let (wide, tall) = (land.random.roll(5, 9), land.random.roll(4, 7));
     let left = land.random.roll(0, land.width() - wide);
