@@ -173,9 +173,9 @@ nobody had thought of was half of it. **Measure before changing anything.**
 
 ## AMD against Graviton5
 
-**We lease Graviton5 for everything.** It is the better one for long runs of many battles and for measuring.
-For writing code, the numbers speak for AMD, but Terry decided on December 23, 2026, to keep Graviton5 there
-too.
+**We lease Graviton5 for everything.** Terry's rule is that AMD has to be faster by more than it costs more.
+It costs 24% more, and is 5% faster in Rust and at most 21% faster in `check.py`. Only the dice alone beat
+that, and no host is leased for them.
 
 Measured on December 23, 2026, after ChaCha20 (#84), at commit `0a4583e`, with nothing else running and both
 hosts freshly started. Both ran the same script at the same time, three rounds of everything, and played
