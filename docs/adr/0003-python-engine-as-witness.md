@@ -73,7 +73,8 @@ because no save depends on it.
 - The expected events MUST come from Rust, in the [saved battles](../../engine/tests/recordings) too.
   `write_saved_battles.py` writes those, and refuses when Python plays them in another way.
 - Every run MUST play the same battles, from fixed seeds. Nobody can then call a failure bad luck, and anybody can
-  repeat it.
+  repeat it. The seeds MUST be spread over the whole range from 0 to 2^256 - 1, with both ends, and MUST also have
+  short ones among them, because we promise that any seed works.
 - A generated battle in which the two ever disagreed MUST stay in the short list for good.
 - Battles between bots are not enough, because bots seldom do what is rare. The comparison MUST also use random
   legal orders, orders that are not allowed, and maps made for rare things.
@@ -87,7 +88,7 @@ lists of battles:
 | List | Battles | On 8 processors | When |
 | --- | --- | --- | --- |
 | `compare_fights.py --short` | About 4,800 | A minute | `check.py` runs it before every push. |
-| `compare_fights.py --long` | Ten times as many | TIME | It MUST pass before a change to a sim engine is merged. |
+| `compare_fights.py --long` | About 48,000 | 9 minutes | It MUST pass before a change to a sim engine is merged. |
 
 A run MUST NOT take longer than 15 minutes on 8 processors, because nobody waits for one that does.
 

@@ -29,12 +29,13 @@ JavaScript and many other programs round large numbers. There is exactly one way
 - The key is the seed as 32 bytes, the lowest one first. Nothing hashes it.
 - The nonce says what the numbers are for: `map` or `battle`. Whoever sees the whole map learns nothing about
   the rolls.
-- Both sim engines have it by hand, in about 40 lines each. The numbers of the RFC test both.
+- Both sim engines have it by hand, in about 40 lines each. The numbers of the RFC test the one in Rust, and the
+  comparison ([ADR0003](0003-python-engine-as-witness.md)) holds the one in Python to it.
 
 **When random numbers change, six results MUST agree** before the change goes into `main`: Python and Rust,
 each on Linux/arm64, Linux/amd64 and Windows/amd64. `uv run python tests/check_fingerprints.py --python` gives
-both results of one computer: a fingerprint of 600 battles, and a hash over 200 saves of the `SimMediator`. The
-right numbers stand in that program and nowhere else. `check.py` runs it on every computer without `--python`, and
+both results of one computer: a fingerprint of 600 battles, and a hash over 200 saves of the `SimMediator`, with seeds from
+the whole range. The right numbers stand in that program and nowhere else. `check.py` runs it on every computer without `--python`, and
 then Rust plays the 600 battles too.
 
 A test that rests on a seed MUST fail when what it needs does not come up with that seed. Seven tests passed
