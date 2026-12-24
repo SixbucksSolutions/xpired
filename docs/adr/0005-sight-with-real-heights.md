@@ -10,7 +10,8 @@ the decision is enough for you.** The Rust one does it in the simple way.
 ## Question
 
 Somebody sees somebody else when nothing is in the way of a straight line between their eyes. Such a line is called a
-**line of sight**. It can pass above a low wall, below the upper floor of a house or through a window, so it matters how high it is
+**line of sight**. (People can also [lean around a corner](../rules.md#leaning). Then the line starts one tile beside them, and
+everything here is the same.) It can pass above a low wall, below the upper floor of a house or through a window, so it matters how high it is
 at every point. [The rules](../rules.md#sight) say exactly what is in the way.
 
 Whenever a unit takes a step, it looks around: there is one line to every tile near enough, which is a few hundred. When
@@ -32,7 +33,8 @@ stand for the map. So Python does that, and it is what the rest of this page is 
 
 Take a sharp knife and cut the map into thin, level slices, one for every whole height, like a cake. A line of sight that
 climbs passes through a few of them, one after the other. For each slice, one question is left: does the line run into
-anything in there?
+anything in there? A slice is thick enough for this to work: walls and floors begin and end at whole heights, so whatever is in the
+way at 5 is also in the way at 5.3.
 
 **A slice is one very large number.** Each tile has three digits in it, each of them 0 or 1:
 
@@ -42,17 +44,17 @@ anything in there?
 - Is there a floor at this height?
 
 **A line is such a number too,** with a 1 for everything that it crosses in that slice. Now `slice & line` has a 1 only
-where the line crosses something that is really there. If the result is 0, nothing is in the way. So Python asks about a
-whole line with one operation, and needs no loop.
+where the line crosses something that is really there. If the result is 0, nothing is in the way. So Python needs one such operation
+for each slice that the line passes through, and not one for each wall.
 
 In a hallway from west to east, with one digit for the west edge of each tile, it looks like this. Somebody on tile 3 looks
 at somebody on tile 7:
 
 ```text
-Tile                      0 1 2 3 4 5 6 7
-Slice, with two walls     0 0 1 0 0 1 0 0
-Line from 3 to 7          0 0 0 0 1 1 1 1
-Both (&)                  0 0 0 0 0 1 0 0     Not 0, so the wall at 5 is in the way
+Tile                                0 1 2 3 4 5 6 7
+Is there a wall?      (the slice)   0 0 1 0 0 1 0 0
+Does the line cross?  (the line)    0 0 0 0 1 1 1 1
+Both?                 (&)           0 0 0 0 0 1 0 0     Not 0, so the wall at 5 is in the way
 ```
 
 **The top of [`sight.py`](../../src/xpired/sight.py) explains this in four small steps, and starts from zero.** Read that
@@ -62,13 +64,16 @@ next. The rest of this page is only what we decided.
 
 - **Ground, walls and floors of all levels are in the same slices.** So a hill or a third floor needs no code of its own.
 - **The number for a line is worked out once and remembered.** It depends only on how far the other tile is to the east and
-  south, and on how much higher or lower the other pair of eyes is. It does not matter where on the map the line starts.
+  south, and on how much higher or lower the other pair of eyes is. It does not matter where on the map the line starts, because
+  Python moves the slice and not the line: it shifts all digits of the slice, until the tile of the unit is at the place 0. That is
+  one operation too.
 - **A grenade that is thrown in an arc works the same way.** It passes through the same tiles, and only through other
   slices, because it goes up and comes down again.
 - **Two quick questions come first,** when a unit looks around. For them, all slices between the two pairs of eyes are put
-  together into two numbers. Is nothing in the way at any of these heights? Then the line is clear. Is a wall in the way at
-  all of them? Then it is blocked. That settles 85 of 100 lines, and only the others are followed from slice to slice.
-- **A floor that slopes is at no single height,** so it does not fit into a slice. It has a check of its own, which
+  together into two numbers. One has a 1 for whatever is in the way in **at least one** of them (`|`), and the other for whatever is in
+  the way in **all** of them (`&`). If the line crosses nothing of the first number, it is clear. If it crosses something of the second
+  one, such as a high wall, it is blocked. That settles 85 of 100 lines, and only the others are followed from slice to slice.
+- **A floor that slopes,** such as a hill or some stairs, **is at no single height,** so it does not fit into a slice. It has a check of its own, which
   compares the line and the floor where the line enters the tile and where it leaves.
 - **When an obstacle breaks or a door moves, only some lines are followed again:** those that cross an edge where something
   changed. When a building collapses, everything starts over.
@@ -88,7 +93,7 @@ questions. `sight_lines` looks at one pair of tiles, without them. They MUST agr
 
 | Option | Why not |
 | --- | --- |
-| Follow every line slice by slice in Python, without the two quick questions | A little simpler, but about a tenth slower. |
+| Follow every line slice by slice in Python, without the two quick questions | A little simpler, but about a tenth slower. To follow a line is quick too, with these numbers. |
 | For each direction, remember how high up the view is blocked so far, and compare each tile farther away with that, as when you look at hills one behind the other | Not tried. It works for solid ground, but it cannot say that a line passes below a floor. |
 | Shadowcasting. Many games use it: it goes outward from the unit, and every wall throws a shadow in which nothing is seen. | Sometimes A sees B while B does not see A, and that is not fair. [One comparison](https://www.roguebasin.com/index.php/Comparative_study_of_field_of_view_algorithms_for_2D_grid_based_worlds) found this on 7 percent of the tiles outdoors. |
 | What Unreal or Unity have for this | They look at the shapes of the 3D objects, and calculate with rounded fractions. So a prettier wall could change who gets shot. |

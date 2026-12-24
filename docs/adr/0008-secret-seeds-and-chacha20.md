@@ -33,7 +33,8 @@ secrets.
 
 ## Decision
 
-**Nobody is told the seed before the battle is over.**
+**The game tells nobody the seed before the battle is over.** This is about what the game tells. It cannot stop a player from opening
+their own save.
 
 - What a team is sent MUST NOT hold it: no event, no error and no list of saves. What a team learns starts
   with the event `team_briefed`, which has everything about the start that this team may know.
@@ -63,9 +64,10 @@ document in which a standard is written down.
 
 - The key is the seed as 32 bytes, the lowest one first. The seed 3 is a byte with a 3 and then 31 bytes with a 0, and
   the seed 258 begins with a 2 and a 1, because 258 = 2 + 1 × 256. Nothing is done to the seed before that.
-- The nonce says what the numbers are for: `map` or `battle`, as letters with zeros after them up to 12 bytes. The numbers are taken
-  in their order, from the first one on, which has the counter 0 in the RFC. Another nonce gives a completely different row. So
+- The nonce says what the numbers are for: `map` or `battle`, as letters with zeros after them up to 12 bytes. Another nonce gives a completely different row. So
   whoever sees the whole map, which everybody does, learns nothing about the rolls of the battle.
+- ChaCha20 makes its row in blocks of 16 numbers, and counts the blocks. We begin with block 0 and take the numbers in their order,
+  one for each roll. [The rules](../rules.md#everywhere) say how such a number becomes a roll from 1 to 100.
 - Both sim engines have it by hand, in about 40 lines each. Usually nobody should write a cipher by hand, because a
   small mistake can open it up. Here the RFC helps: it lists what has to come out for some keys. A test compares the
   one in Rust with that list, and the comparison of both sim engines
@@ -91,8 +93,8 @@ either way. During a battle it does not matter, because there are only about 30 
 
 ## What stays open
 
-Somebody can start a copy of their battle, which is a new battle with the same seed, and lose it on purpose. Then the
-copy is over, they are told the seed, and they know everything about the original. Against bots, that is fine. A game
+A player can start the same battle a second time, with the button "Restart", and lose that second one on purpose. It is over then, so the
+game tells them its seed. The first battle has the same seed and still goes on, and now they know every roll in it. Against bots, that is fine. A game
 between two people MUST NOT allow it.
 
 ## When the random numbers change
@@ -101,7 +103,7 @@ This is for the rare day when somebody changes the code that makes them. It can 
 their own computer: a battle could come out differently on another kind of processor.
 
 So **six results MUST agree** before such a change goes into `main`: Python and Rust, each on Linux with an Arm
-processor (`arm64`), on Linux with an Intel or AMD processor (`amd64`), and on Windows with the same. On each of the
+processor (`arm64`), on Linux with an Intel or AMD processor (`amd64`), and on Windows with an Intel or AMD processor. On each of the
 three computers, run:
 
 ```bash

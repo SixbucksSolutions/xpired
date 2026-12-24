@@ -25,4 +25,4 @@ number twice.
   words of a standard.
 - **"When to reopen"** says what would have to happen before we think about the decision again. If you believe that it
   has happened, or that a decision is wrong, say so. Nobody has to be right alone, and an ADR can change.
-- **A number such as #74** is a card on our board, where we keep the work that is still to do.
+- **A number such as #74** is a card on [our board](../architecture.md#words-you-will-meet-everywhere).

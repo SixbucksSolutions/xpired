@@ -31,12 +31,14 @@ This is a map of 5 by 1 tiles, seen from the side. X grows to the east. The hut 
 are left out here.
 
 ```text
-height 8                     _____________     The roof: level 1
-                            |             |
-height 4    ______          |             |
-                  \         D             |    D is the door, on the edge between two tiles
-height 0           \________D_____________|
-         x =    0     1     2     3     4
+height 8                            _____________     The roof: level 1
+                                   D             |
+                                   D             |    D is the door. It stands on the edge
+height 4    ______                 D             |    between the tiles 2 and 3, and is as
+                  \                D             |    high as a wall.
+                    \              D             |
+height 0              \____________D_____________|
+              x=0     x=1    x=2     x=3    x=4
 ```
 
 These are its tiles, each as `[x, y, level, terrain, height, up, rise]`:
@@ -70,9 +72,30 @@ And this is the door:
  "tiles": [], "edge": [3, 0, 0, 0]}
 ```
 
+- `height` is how high up it **blocks sight**, and not how tall it is. So something that people see through has 0.
+- `cover` is what it takes off the chance to hit somebody behind it, in percent.
+- `hp` is how much damage it can take. `toughness` says what can damage it at all: 0 for anything, 1 for explosions only, and 2 for
+  nothing.
+- `tiles` is empty, because a door stands on an edge. A crate has its tiles there, and no edge.
+
 Its edge `[3, 0, 0, 0]` is the west side of the tile at X 3 and Y 0 on level 0. The last number is 0 for the west side of a
 tile, and 1 for its north side. The other two sides need no number, because the east side of one tile is the west side of the
-next.
+next. At the end of the map, there is no next tile, and we write the edge as if there were one: the wall in the east of the hut is
+at `[5, 0, 0, 0]`.
+
+The hut is a structure. The wall and door numbers in it are the IDs of the obstacles. It has five walls on the ground that carry it,
+and collapses when fewer than three are left:
+
+```json
+{"name": "Hut", "tiles": [[3, 0, 0], [4, 0, 0], [3, 0, 1], [4, 0, 1]],
+ "obstacles": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], "links": [], "supports": [1, 2, 4, 5, 6], "needs": 3}
+```
+
+A ladder from the grass to that roof would be a link, with the tiles at its two ends and what it costs:
+
+```json
+{"a": [2, 0, 0], "b": [3, 0, 1], "cost": 4}
+```
 
 ### Rules for everybody who writes a map
 
@@ -111,8 +134,8 @@ MUST get a cover of 0 from the map generator.
 
 ### Doors
 
-A door is an obstacle on an edge that opens. Its fields describe it while it is closed, and people can walk through it then:
-they open it on the way.
+A door is an obstacle on an edge that opens. Its fields describe it while it is closed. `crossable` is true then, because somebody
+who walks through a closed door opens it on the way.
 
 - `starts_open` says whether it is open when a battle starts. It is `null` for everything that is not a door. Which doors are
   open later belongs to [the state of the battle](../architecture.md#what-is-inside-a-battle) and not to the map.

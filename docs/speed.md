@@ -66,8 +66,9 @@ milliseconds:
 | 4 times as many units: 36 | 315 | 77 | 4.1 |
 | 8 times as many turns: 80 | 180 | 30 | 5.9 |
 
-**Units cost the most.** With four times as many, there are four times as many who look around, and more to see for each. A
-larger map costs Rust hardly anything, because nobody sees farther than before.
+**Units cost the most.** With four times as many, there are four times as many who look around, and more to see for each. Seven
+times the tiles cost Rust only half as much again, because nobody sees farther than before. Eight times the turns take only two
+and a half times as long. Nobody has looked into why.
 
 ## Words you need for the rest
 
@@ -84,8 +85,8 @@ larger map costs Rust hardly anything, because nobody sees farther than before.
 
 ## Where the time goes
 
-Almost all of the time goes into working out what everybody sees after every step, and most of that into following lines of
-sight in the hot loop.
+When a battle is played again, there are no bots who think. Then almost all of the time goes into working out what everybody sees
+after every step, and most of that into following lines of sight in the hot loop.
 
 The sim engine in Rust remembers what each unit saw when it last looked. When only one unit has moved, only that one has to
 look again. But when anything on the map changes, such as a door that opens, it forgets all of it and everybody looks again.
@@ -93,14 +94,22 @@ That is simple, and fast enough.
 
 **Our largest gain came from something that nobody had suspected.** After every step, the tiles that a whole team sees were put
 into one list, and that list was sorted. With many units, the sorting was half of the time! A profile showed it. Now there is
-one bit for each tile of the map, 1 for "in view" and 0 for "not in view". Putting the views of two units together is one quick
-operation for 64 tiles at once, and nothing has to be sorted, because the bits are in order already. `Tiles` in
+one bit for each tile of the map, 1 for "in view" and 0 for "not in view". Nothing has to be sorted, because the bits are in order
+already. And one operation, `|`, puts the views of two units together, for 64 tiles at once:
+
+```text
+One soldier sees         0 1 1 0 0 0
+Another one sees         0 0 1 0 1 0
+The team sees (|)        0 1 1 0 1 0
+```
+
+ `Tiles` in
 [`battlefield.rs`](../engine/src/battle/battlefield.rs) explains it. **So measure before you change anything.**
 
 **How to make a profile.** On your own Linux computer, [perf](https://perf.wiki.kernel.org/) is the usual tool. Many cloud
-computers do not allow it. There, write a small program of your own that uses the sim engine as a library, plays a recording
+computers do not allow it. There, we used a small program that has the sim engine as a library, plays a recording
 again for a few seconds, and uses the crate [pprof](https://crates.io/crates/pprof), which makes a profile of the program that
-it is in. We did that outside this repository, so there is nothing here to copy yet. Add `debug = 1` to the settings for
+it is in. It was outside this repository, and #104 is there to bring it in. Until then, use `perf`, or ask for it. Add `debug = 1` to the settings for
 `--release` in its `Cargo.toml`, or you get no names of functions. Remember that small functions may be missing in the list,
 because the compiler has inlined them. Then their time is shown in the function around them.
 
@@ -133,9 +142,9 @@ Nothing here is needed for the game as it is. Each may be worth it one day.
 
 | Idea | What it may bring | When | Rests on |
 | --- | --- | --- | --- |
-| **Look around less often (#81).** When a door opens in the west, a unit in the far east sees the same as before, and could keep its view. Python does that. | It would save 13 of 100 looks with 9 units, and 24 with 36. For more, somebody needs a new idea. | When something plays very many battles, or tries many moves ahead before it chooses, such as #50 or #68 | `battle/battlefield.rs`, `sight.rs` |
+| **Look around less often (#81).** When a door opens in the west, a unit in the far east sees the same as before, and could keep its view. Python does that. | It would save 13 of 100 looks with 9 units, and 24 with 36. For more, somebody needs a new idea. | When something plays very many battles, or tries many moves ahead before it chooses, such as #50, which looks for the most exciting battles overnight, or #68, which is about smarter bots | `battle/battlefield.rs`, `sight.rs` |
 | **Let the compiler learn from a profile.** First, build a version that counts which code runs how often, and play some battles with it. Then build again, and the compiler uses those numbers. This is called [profile-guided optimization](https://en.wikipedia.org/wiki/Profile-guided_optimization). | 19%, with the overflow checks on. But every build takes twice as long, on every kind of computer. | When there is a finished game to hand out | The hot loop in `sight.rs` |
-| **Make bots choose faster** | When we measured it, this was about a third of a battle between bots. Most of it was comparing the tiles that a unit could go to. | When bots get smarter (#68), which makes this part grow | `bots.rs` |
+| **Make bots choose faster** | About 2 of the 8.6 milliseconds in which two bots play a battle, by the first table. An older measurement said a third. Most of it is comparing the tiles that a unit could go to. | When bots get smarter, which makes this part grow | `bots.rs` |
 | **Load without playing every order again (#72),** by saving how the battle stands now and then | At most the time that loading takes, which is in the second table above | When battles get much longer, or a player notices | `Battle::submit` in `battle.rs`, and `replay.rs` in the `SimMediator` |
 
 Not measured yet: a laptop with the current code, how much memory it takes on Windows, and another memory allocator, which is
@@ -148,10 +157,10 @@ They SHOULD NOT be tried again while what they rest on is still the same.
 
 | Idea | What happened | Why | Rests on |
 | --- | --- | --- | --- |
-| **More work for the compiler.** `lto` and `codegen-units = 1` let it look at more of the program at once. Another option makes code for exactly one kind of processor. | 1% or less | These help when the time is spread over many functions, or when the same calculation is done for many numbers in a row. Our time goes into one loop that asks "is there a wall?" at every step, and the next step depends on the answer. | The hot loop in `sight.rs` |
-| **`panic = "abort"`,** with which a mistake ends the program at once | 1% or less | It is also forbidden, because the `SimMediator` has to catch a panic ([ADR0007](adr/0007-rust-for-the-wave-2-engine.md#what-follows-for-our-code)). | The hot loop in `sight.rs` |
+| **More work for the compiler.** Two settings in `Cargo.toml`, `lto` and `codegen-units = 1`, let it look at more of the program at once. Another one lets it use everything that one special kind of processor can do. | 1% or less | These help when the time is spread over many functions, or when a processor can do the same calculation for a whole row of numbers at once. Our time goes into one loop that asks "is there a wall?" at every step, and the next step depends on the answer. | The hot loop in `sight.rs` |
+| **`panic = "abort"`,** with which a mistake ends the program at once | 1% or less | It is also forbidden, because the `SimMediator` has to catch a panic ([ADR0007](adr/0007-rust-for-the-wave-2-engine.md#what-follows-for-our-code)). | The hot loop in `sight.rs`, and ADR0007 |
 | **No overflow checks** | About 13% when a battle is played again | A wrong number would change a battle without a word. Letting the compiler learn from a profile gains more, and keeps them. | The hot loop in `sight.rs`, and what we decided about wrong numbers |
-| **`#[inline]`** on all the small functions in the hot loop | Nothing | The compiler had already considered them. Only `#[inline(always)]` helps, and only on `pass_floors`, which asks whether a line goes through a floor. Without it there, playing a battle again takes about 10% longer and a whole battle 8% (seeds 0 to 39, December 24, 2026). | The hot loop in `sight.rs` |
+| **`#[inline]`** on all the small functions in the hot loop | Nothing | The compiler had already considered them. Only `#[inline(always)]` helps, which the next line is about, and it is needed only on `pass_floors`, which asks whether a line goes through a floor. Without it there, playing a battle again takes about 10% longer and a whole battle 8% (seeds 0 to 39, December 24, 2026). | The hot loop in `sight.rs` |
 | **`#[inline(always)]`** on more of them | Nothing more | On Arm with Rust 1.100, the compiler already puts the other small functions into `is_clear` by itself. Two of them have it too, `Route::next` and `gets_out`, where it changes nothing. Nobody has checked that on the processors of Intel and AMD, so it is still there. | The hot loop in `sight.rs` |
 | **Several threads for one battle,** so that several units look around at the same time | Not built | One look takes 0.05 to 0.1 milliseconds. To hand work to another thread and wait for it takes time too, and here it would eat up what we gain. To play many battles, run one on each processor. | `sight.rs`, and one battle being short |
 | **A faster sim engine in Python** | Not built | Python is there to check the one in Rust, and simple code is better at that. Once the browser game uses Rust (#74), no player waits for it. | Python being the witness ([ADR0003](adr/0003-python-engine-as-witness.md)) |

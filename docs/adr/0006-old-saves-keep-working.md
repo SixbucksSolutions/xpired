@@ -26,8 +26,8 @@ experiment along would slow down all the work after it.
 
 Everything here rests on this difference:
 
-- **A number of the rules.** An example is `overwatch`, which leaves 70 percent of the chance to hit, or how many actions a
-  unit has. All of these are together in one set of rules, [`rules.py`](../../src/xpired/rules.py). A battle saves the
+- **A number of the rules.** One is how many actions a unit has. Another is that overwatch leaves 70 percent of the chance to hit, so
+  that 50 becomes 35. All of these are together in one set of rules, [`rules.py`](../../src/xpired/rules.py). A battle saves the
   whole set, like this: `"rules":{"version":3,"actions_per_turn":2,"close_range":5, ...}`. So an old battle simply goes on
   with its own numbers, and a change costs nothing.
 - **The logic of a rule,** which is the code that uses the numbers. An example is that cover counts only on the sides that
@@ -48,22 +48,25 @@ else.
   one.
 - **When we correct a mistake in a rule,** that is a change to its logic too. It MUST NOT change a battle that started
   before the fix: that battle keeps the mistake until its end, and only new battles get the fix.
-- **When we change how bots choose,** nothing has to be kept. A save has the orders that a bot gave, and not how it chose
-  them. So that is no rule, and it can change at any time.
+- **When we change how bots choose,** nothing has to be kept. A save has the orders that a bot gave, and loading carries out those.
+  Nobody asks the bot again. So how it chooses is no rule, and it can change at any time.
 - `check.py` MUST replay a saved battle from every version since 1.0.
 
 **Two of these do not exist yet:** keeping an old sim engine, and replaying saves of old versions. Nobody has worked out how
-the `SimMediator` can talk to several sim engines. Both have to be ready before the logic of a rule changes for the first
-time after version 1.0 (#56).
+the `SimMediator` can talk to several sim engines. One part of that is `FORMAT`, which is below. Today, a save with another `FORMAT` is
+refused. After version 1.0, it must not be. It will probably say which sim engine to use, or how to read an older layout, but
+nobody has decided that. All of this has to be ready before the logic of a rule changes for the first time after version 1.0 (#56).
 
 **Before version 1.0, nothing is promised,** even for versions that other people can already play. Any change MAY make old
 saves unreadable, as long as their `FORMAT` goes up, which the next part explains.
 
 ### Three numbers that go up
 
+This is how it is today, before version 1.0:
+
 | Number | It goes up when | What it is for |
 | --- | --- | --- |
-| `version` in the set of rules | Anything about the balance of a new battle changes: a number of the rules, a weapon, cover, a ladder | A name for people, so that they can say "that was under version 3". A rule or a bot MUST NOT read it, and loading a battle MUST NOT use it to look anything up. The numbers themselves are in the save, so nothing needs the name. |
+| `version` in the set of rules | Anything about the balance of a new battle changes: a number of the rules, but also a weapon, cover or a ladder | A name for people, so that they can say "that was under version 3". A rule or a bot MUST NOT read it, and loading a battle MUST NOT use it to look anything up. The numbers themselves are in the save, so nothing needs the name. |
 | `FORMAT` of the recordings, which Python and the browser use | Old recordings can no longer be read, or no longer replay the same | A program that finds another number than its own says so and does not open the file. |
 | `FORMAT` of the saves of the `SimMediator` | The layout of a save, an event or the logic of a rule changes, a fix included | The same. The player is told that the save comes from an older or a newer version of the game. |
 

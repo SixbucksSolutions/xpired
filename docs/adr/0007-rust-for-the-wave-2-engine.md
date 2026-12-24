@@ -53,7 +53,7 @@ most complicated rules, so they were the riskiest part. It gave the same answers
 **It only calculates.**
 
 - The library MUST NOT open files, read a clock, use a network or draw anything. The `SimMediator` does that.
-- Only the setup, the orders and the seed decide how a battle goes. Everything else that could have an influence MUST be
+- Only the setup, which has the seed in it, and the orders decide how a battle goes. Everything else that could have an influence MUST be
   forbidden in [`clippy.toml`](../../engine/clippy.toml), such as the time of day. Clippy, the linter of Rust, then
   refuses code that uses it.
 - Rules MUST use whole numbers only. Fractions such as `0.1` are rounded in a computer. Two processors or compilers may
@@ -67,10 +67,9 @@ most complicated rules, so they were the riskiest part. It gave the same answers
 
 - A map or battle that breaks a limit MUST be an error, which means a `Result` that the caller can handle, and not a panic.
 - A panic of the sim engine MUST NOT end the game. A panic means that our own code has a mistake. Usually it ends the
-  program. But as it goes from one function back to the one before, it can be stopped with `catch_unwind`, and the
-  `SimMediator` does that. She throws the battle away, because it may be half changed, and the player can load the last
-  save. There is a setting with which a panic ends the program at once, and nobody can catch it: `panic = "abort"`. So no
-  build may use that.
+  program, but not at once: it leaves one function after the other, back to `main`. On that way, `catch_unwind` can stop it, and the
+  `SimMediator` does that. She throws the battle away, because it may be half changed, and the player can load the last save.
+- With the setting `panic = "abort"`, a panic does end the program at once, and nobody can catch it. So no build may use that.
 - The sim engine MUST NOT use `unsafe`. That is a word in Rust with which somebody tells the compiler "I have checked this
   myself, let me". Calls between Rust and C++ need it, because the compiler cannot see the other side. So the thin layer
   for Unreal MUST be a package of its own, and only that one may have it.
@@ -106,8 +105,8 @@ engine inside Unreal, which is the graphics test (#21):
 ## Crates
 
 You need this only when you want to add a library, or wonder why we do something ourselves. **Look at the license first:**
-Xpired is free for everybody under the MIT License, so a library must not ask for more than that. MIT and Apache-2.0 are
-fine, and "or" means that we can choose. Some others want the whole game to be open source, so ask before you take one of those.
+Xpired is under the MIT License, and people may put it into a game that they sell. The libraries have to allow that too. MIT and
+Apache-2.0 do, and "or" means that we can choose. Ask before you take one with any other license.
 The versions are those of December 2026.
 
 **We use these.** The sim engine takes serde and serde_json, which makes 11 crates with everything those need
@@ -116,12 +115,12 @@ themselves. With the `SimMediator` it is 22. Fewer are better, because each one 
 | For | Crate | License | Take it? |
 | --- | --- | --- | --- |
 | Reading and writing JSON | [serde](https://crates.io/crates/serde) 1.0.230 and [serde_json](https://crates.io/crates/serde_json) 1.0.157 | MIT or Apache-2.0 | **Yes.** They read the format of Python as it is, and refuse unknown fields. |
-| Tests with random input | [proptest](https://crates.io/crates/proptest) 1.12.0 | MIT or Apache-2.0 | **Yes**, for tests only. It makes up thousands of maps. When a test fails on one, it looks for a simpler map that fails too, so that somebody can see what is wrong. |
+| Tests with random input, which can be repeated | [proptest](https://crates.io/crates/proptest) 1.12.0 | MIT or Apache-2.0 | **Yes**, for tests only. It makes up thousands of maps. When a test fails on one, it looks for a simpler map that fails too, so that somebody can see what is wrong. |
 | SHA2-256 | [sha2](https://crates.io/crates/sha2) 0.11.3 | MIT or Apache-2.0 | **Yes**, for the `SimMediator` only. It makes the [checksums](../architecture.md#what-a-save-holds) of a save. The standard library of Rust has a hash for its hash maps only, which is another one in every run. |
 | The ID of a battle | [uuid](https://crates.io/crates/uuid) 1.30.0 | Apache-2.0 or MIT | **Yes**, for the `SimMediator` only. It takes random numbers from the system, which the sim engine must not do. |
 | The random seed of a battle | [getrandom](https://crates.io/crates/getrandom) 0.4.4 | MIT or Apache-2.0 | **Yes**, for the `SimMediator` only. It asks the system for a random number. uuid uses it for the same reason, so nothing new comes along. |
 
-**We looked at these, and do not use them.**
+**We looked at these, and do not use them now.**
 
 | For | Crate | License | Take it? |
 | --- | --- | --- | --- |

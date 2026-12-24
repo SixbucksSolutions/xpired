@@ -39,6 +39,7 @@ saves its own, and the rules MUST use those. [`rules.py`](../src/xpired/rules.py
 
 | Number | Today | What it is |
 | --- | --- | --- |
+| `max_turns` | 20 | After this many turns the battle is over. It is saved beside the rules. |
 | `actions_per_turn` | 2 | Actions that a unit gets in each turn |
 | `step_cost` | 2 | What a step to the north, east, south or west costs |
 | `diagonal_cost` | 3 | What a diagonal step costs |
@@ -53,17 +54,22 @@ saves its own, and the rules MUST use those. [`rules.py`](../src/xpired/rules.py
 | `low_cover`, `high_cover` | 20 and 40 | What cover from the ground takes off the chance to hit |
 | `cliff_height` | 8 | From this height on, the ground gives high cover. |
 | `close_range` | 5 | The distance at which a weapon gains and loses nothing |
-| `height_bonus`, `bonus_height` | 20 and 8 | Whoever shoots from at least 8 higher gets 20 more. |
+| `bonus_height` | 8 | Whoever shoots from at least this much higher hits more often: |
+| `height_bonus` | 20 | by this much. |
 | `reaction_percent` | 70 | How much of the chance is left on overwatch |
 | `lowest_chance`, `highest_chance` | 5 and 95 | No chance to hit is outside of these. |
 | `flank_critical_bonus` | 50 | Is added to the chance of a critical hit on somebody who is flanked |
 | `critical_damage` | 2 | What a critical hit adds to the damage |
 | `fall_damage`, `fall_height` | 2 and 8 | A fall of 8 costs 2 health. |
 | `collapse_damage` | 3 | What it costs when a floor or a roof comes down on somebody |
+| `rubble_height`, `rubble_hp`, `rubble_toughness` | 4, 6 and 1 | Rubble is as high as a low wall, has 6 health, and only explosions damage it. People can climb over it, and it gives low cover. |
 
 Units and weapons have numbers of their own. [`events.py`](../src/xpired/events.py) describes them, and
 [`scenario.py`](../src/xpired/scenario.py) and [`weapons.py`](../src/xpired/weapons.py) have the values. A soldier has 5
 health (`hp`), an `aim` of 70, a `sight` of 9 tiles and a `speed` of 12. An alien has 4, 65, 11 and 14.
+
+Obstacles have their own too. A **low** one, such as a hedge, a crate or the wall below a window, is 4 high and gives a cover of 20.
+A **high** one, such as a wall, is 8 high and gives 40. [ADR0004](adr/0004-map-format.md) explains their fields.
 
 ## Everywhere
 
@@ -73,7 +79,8 @@ health (`hp`), an `aim` of 70, a `sight` of 9 tiles and a `speed` of 12. An alie
   chance to hit uses the distance itself, rounded down. The nearest tile is the one with the smallest square.
 
   *Example: a soldier with a `sight` of 9 sees a tile that is 8 to the east and 4 to the south, because 8² + 4² = 80 is at
-  most 9² = 81. This way, nobody has to calculate a root, which would be a fraction.*
+  most 9² = 81. This way, nobody needs the root of 80, which is a fraction. Where a rule needs the distance itself, it is the largest
+  whole number whose square is not above `dx² + dy²`. Here that is 8.*
 - Where several units or obstacles are affected, they go in the order of their IDs, across both teams. What the
   teams see is worked out for the soldiers first and then for the aliens.
 - Positions are compared by X, then Y, then level. So of (3, 9) and (4, 1), the first one is (3, 9).
@@ -112,8 +119,10 @@ health (`hp`), an `aim` of 70, a `sight` of 9 tiles and a `speed` of 12. An alie
   | Something that people can cross, such as a low wall or a closed door | `vault_cost` | Not possible | Not possible |
   | Anything else, such as a high wall | Not possible | Not possible | Not possible |
 
-  A diagonal step costs `diagonal_cost`, and a ladder what the map says.
-- The harder ground of the two tiles is added to the cost of a step. Mud and deep snow are 1 harder than all other ground.
+  How far apart they are is measured in the middle of the side where they meet. A diagonal step costs `diagonal_cost`, and a ladder
+  what the map says.
+- The harder ground of the two tiles is added to the cost of a step, also on a ladder. Mud and deep snow add 1, and all other ground
+  adds 0.
 - Of several cheapest paths to a tile, the one counts whose tile before it is the cheapest to get to, and then the
   first by position. So it goes for every step on the way. This matters when a player or a bot names only where to go.
 
@@ -133,6 +142,7 @@ health (`hp`), an `aim` of 70, a `sight` of 9 tiles and a `speed` of 12. An alie
   ```
 
 - Nobody gets across an edge with both an obstacle and a step higher than `easy_step`, not even through a door.
+  Once the door is open, only the step is left.
 - Walking through a closed door costs `vault_cost`, like climbing a low wall, and no action of its own. The
   door stays open.
 - A path through somebody the team sees, friends included, is not allowed. Neither is one that comes back to where
@@ -140,7 +150,8 @@ health (`hp`), an `aim` of 70, a `sight` of 9 tiles and a `speed` of 12. An alie
 - Somebody the team did not see when the order was given ends the move there, and the action is gone. That has no
   event of its own, but a closed door on the way is tried first. So if somebody unseen stands right behind a door, the door
   opens and stays open, and then the unit does not go through. If the door cannot open because of them, both teams learn
-  about each other, [as with any door](#doors), and the move ends. Either way, the steps before that are done.
+  about each other, [as with any door](#doors), and the move ends. Either way, the steps before that are done. Without a door, nobody
+  learns anything: the walker just stops.
 - Somebody who spots an enemy on the way keeps walking.
 
 ## Doors
@@ -151,7 +162,10 @@ health (`hp`), an `aim` of 70, a `sight` of 9 tiles and a `speed` of 12. An alie
   the team is in the way. An enemy who is only remembered does not count.
 - If somebody unseen is in the way, trying costs the action, and both teams learn where the other one is. They remember it,
   and still do not see each other.
-- An open door blocks nothing, but it is still there. It can be closed or destroyed.
+- An open door blocks nothing, but it is still there. It can be closed or destroyed. While it is open, it gives no cover, and nobody can
+  lean around it.
+- Somebody who walks through a closed door needs the same room. The door swings either through the tile where they stand, which is no
+  problem, or through the tile where they are going. If somebody in view or an obstacle is on that one, there is no path anyway.
 
 ## Sight
 
@@ -180,18 +194,22 @@ The height of a line at some point is usually a fraction. It MUST NOT be rounded
   *Example: a tile that is 0 high lies beside one that is 5 high. Where they meet, everything below 5 is blocked. A line that is
   exactly 5 high there gets past.*
 - **Floors** above the ground are thin. A line is blocked when it goes through one, and also when it goes
-  through exactly where two surfaces of the same height meet.
+  through exactly where two surfaces of the same height meet. One of the two can be the ground. At a corner, these are the tile that the
+  line comes from and the one that it goes into. A line that only touches a floor, or runs along it at exactly its height, does not go
+  through it.
 
   *Why: two tiles of a floor lie side by side, both 8 high. A line comes from below and gets to a height of 8 just where the
   two meet. So it does not go through the one, and not through the other. Without this rule, people could see each other through
   a crack that is not there. If only one of the two tiles has a floor, the line passes right along the end of it, and is not
   blocked.*
 - A line that goes exactly through the point where a **slope** meets another surface is blocked when it is
-  above one of them and below the other. That goes for the ground too.
+  above one of them and below the other. That goes for the ground too. Right at that point, it touches both. What counts is where it
+  is just before that point, over the first surface, and just after it, over the second one.
 
   *Why: it is the same crack, where the two surfaces are not equally steep.*
 - **Obstacles** block a line from their foot up to their top. A line that touches the top exactly gets past,
   and one that touches the foot does not.
+  The next three points say where its foot is:
   - One on an edge stands on the higher of the two surfaces of its level.
   - One on tiles stands on those tiles, so a log in a ditch does not stick out of it. It blocks only at its outer
     sides: it has no lid, and nothing inside it blocks. At each side it reaches up to its `height` above its own
@@ -215,7 +233,8 @@ The height of a line at some point is usually a fraction. It MUST NOT be rounded
   tile is in view when somebody on it would be, even by leaning out from there. So a team also sees an empty tile behind a
   corner, if somebody who stood on it could look around that corner.
 - Units at the two ends of a ladder or stairs always see each other, even over the low wall around a roof.
-  Otherwise two enemies could block each other there without either one knowing why.
+  Otherwise two enemies could block each other there without either one knowing why. That counts as an open line, for shots and for
+  throws too. [An explosion](#explosions) is the one exception.
 
 ### Leaning
 
@@ -240,6 +259,8 @@ All of this has to be true:
 - Nothing is on the edge between the two tiles, not even a wire fence. An open door is fine.
 - The two tiles meet within `easy_step`, and people can stand on the second one. Somebody may be there.
 
+The eyes are then `eye_height` above the middle of the tile that the unit leans into.
+
 Only one of the two ends of a line leans, never both.
 
 ## Shots
@@ -250,7 +271,7 @@ Only one of the two ends of a line leans, never both.
 - Several lines can be open. The shooter takes the one that leaves the target the least cover, and the
   first of those that are equally good:
   1. The line between the two tiles comes first. Then the unit on the first tile by position leans out,
-     whichever of the two it is, and then the other one.
+     whichever of the two it is, and then the other one. This way, the lines have the same order whoever of them fires.
   2. A unit goes through the high obstacles around it in the order north, east, south, west. Around one in
      the north it leans west, then east. In the east it is south, then north. In the south it is east, then
      west, and in the west it is north, then south.
@@ -281,7 +302,8 @@ tiles away, behind a low wall that gives 20. That is 70 + 0 - 20 + 2 × 6 = 62. 
   side. The best one counts, and the first of equally good ones in the order north, east, south, west.
 - **An obstacle** on a side gives its `cover`. **The ground** gives cover too, when the tile on that side is higher:
   `low_cover` when it is more than `easy_step` higher, and `high_cover` from `cliff_height` on. That is the rim of a ditch, or
-  the foot of a cliff.
+  the foot of a cliff. This is about tiles on the same level, measured where they meet. Where there is no tile, there is no cover from
+  the ground.
 - On one side, the best cover counts too. Of equally good ones, the ground comes first, then what stands on tiles,
   then what is on the edge, and then the lowest ID.
 - When the tile next to the target is lower by more than `easy_step`, something that stands on it protects
@@ -304,17 +326,18 @@ tiles away, behind a low wall that gives 20. That is 70 + 0 - 20 + 2 × 6 = 62. 
    chance is critical.
 4. A hit rolls for its damage, from the weapon's `damage_low` to its `damage_high`. A critical one adds `critical_damage`.
 
-*Example: the chance is 62, and the cover is 20. A roll of 1 to 62 hits. From 63 to 82, the cover stops the shot, because it would
-have been a hit without that cover. 83 and more is a miss. Say that the shot hits. A rifle has a `critical` of 10, and the target is
+*Example: the chance is 62, and the cover is 20. A roll of 1 to 62 hits. From 63 to 82, the cover stops the shot. 83 and more is a
+miss. The idea is that the shot would have hit without that cover. That is not exact on overwatch or at the lowest and highest chance,
+and there the rule counts, and not the idea. Say that the shot hits. A rifle has a `critical` of 10, and the target is
 not flanked, so a second roll of up to 10 is critical. A third roll from 2 to 4 is the damage, and a critical hit adds 2.*
 
 - Cover that stops a shot takes the weapon's `cover_damage`. A weapon that `tears`, such as the autocannon, damages the cover
   with every shot, also with one that hits. Only the one obstacle takes damage that gave the cover. The ground takes no damage.
 - A shot damages only what can be broken by anything, such as a crate, a hedge or a paper wall. What takes an
   explosion to break, such as a plain wall or the wall below a window, does not notice it. Vehicles can be
-  destroyed, and that is part of the fun.
-- Firing tells the other team where the shooter is, and bots remember it. It does not tell who it is, unless the team
-  [sees them](#what-a-team-knows). A person sees the line of the shot
+  destroyed by shots too, and that is part of the fun.
+- Firing tells the other team where the shooter is, and bots remember that tile and may go there. It does not tell who it is, unless
+  the team [sees them](#what-a-team-knows). A person sees the line of the shot
   while it plays, and no marker stays on the map. That is on purpose: aliens see farther than soldiers, and a shot
   from the dark should stay frightening (Terry, December 24, 2026). Throwing a grenade tells nothing.
 
@@ -350,10 +373,11 @@ not flanked, so a second roll of up to 10 is critical. A third roll from 2 to 4 
   ```text
   height 24                 /\
                           /    \          So it is no real arc, but two straight lines.
-  height 16             /  ____  \        Whole numbers are enough for that.
-                      /   |    |   \
-  height 6          A     |    |     B
-  height 0     _____|_____|____|_____|___
+  height 16             /        \        Whole numbers are enough for that.
+                      /    ____    \
+  height 8          /     |    |     \    The box is a house with one floor.
+  height 6         A      |    |      B
+  height 0     ____|______|____|______|__
   ```
 
 - Glass walls on the way break before the grenade explodes, by the same rules as for a shot. The grenade takes
@@ -413,10 +437,12 @@ A bot expects the same for the people its team knows about, and so does the prev
   the map generator makes none. So on our maps, this never happens.
 - Several buildings fall in the order of the map's list. When one falls:
   1. Its upper floors, ladders and stairs go, and its other obstacles too. Supports that still stood turn
-     into rubble.
+     into rubble. The map lists what belongs to each building.
   2. Everybody upstairs lands on the next surface below, or on the nearest free tile there, or else on a
      lower level. Of equally near tiles, the first position counts. "There" means on the level of that surface. They land one after
-     the other, by their IDs. A tile is not free if somebody is on it already, also somebody who has just landed.
+     the other, by their IDs. A tile is free if people can stand on it, and nobody is on it already, also nobody who has just landed. The
+     distance counts from the place right below them. There is always room: a battle whose ground has fewer free tiles than units
+     cannot start.
   3. Everybody looks around.
   4. Whoever fell loses `fall_damage` times the height of the fall, divided by `fall_height` and rounded
      down. A fall from 12 to 0 costs 2 × 12 / 8 = 3.
@@ -457,12 +483,36 @@ unit_killed      Unit 6, by unit 4. This comes right after its damage
 sight_changed    The aliens no longer see what only unit 6 saw
 ```
 
+**An order that is not allowed has no events at all.** For everything else, this is the order. "Look" means what a team sees, which the
+next list explains. What stands in brackets happens only in some cases.
+
+| What happens | Events |
+| --- | --- |
+| The battle starts | `battle_started`, `turn_started`, look |
+| Any order | `order_given`, and then what follows for this order |
+| A step of a move | (`door_used` for each closed door on the way, look, shots on overwatch), `unit_moved`, look, (shots on overwatch) |
+| A door, used from beside it | `door_used`, look |
+| A door that cannot move | `door_blocked`, (`unit_revealed` for its user), (`unit_revealed` for the other one). A move ends here. Whom the other team sees already is not revealed. |
+| A reload | `reloaded` |
+| Going on overwatch | `overwatch_set` |
+| A shot, also on overwatch | `shot_fired`, (`unit_revealed`), (broken glass), (damaged cover), (hurt), (look) |
+| A grenade | (Broken glass), `grenade_exploded`, (other damaged obstacles), (hurt), look |
+| Obstacles are damaged | `obstacle_damaged` for each, (if one broke: look, and then `building_weakened` for each building that is about to collapse) |
+| Somebody is hurt | `unit_damaged`, (`unit_killed`) |
+| A building falls | `building_collapsed`, look, for each who falls: `unit_moved` and hurt, then for each who is hit from above: hurt. After the last building: look |
+| The end of a turn | (Buildings that fall), and then `turn_started`, or `battle_ended` after the last turn |
+| A team has nobody left | `battle_ended`, in the place of the last look |
+
 - **What a team sees:** the change in tiles, and then the enemies that it spotted or lost, by ID, all in one row. The soldiers
-  come before the aliens. This follows every step, every door that moves, every time that something breaks,
+  come before the aliens. These are the events `sight_changed`, with the numbers of the tiles from the lowest to the highest, and
+  `unit_spotted` and `unit_lost`, one for each enemy. What did not change has no event. This follows every step, every door that moves, every time that something breaks,
   and the end of an attack that hurt somebody.
 - **Damage to obstacles:** every one that was damaged. If one broke, what the teams see now, and then
   buildings that are about to collapse.
-- **A shot:** the shot, where the shooter is, broken glass, damaged cover, damage to the target.
+- **A shot:** the shot, where the shooter is, broken glass, damaged cover, damage to the target. Where the shooter is comes only if the
+  other team does not see them.
+- **Damage** is reported in full, also when it is more than somebody had left. So an alien with 4 health can lose 6, and has 0 then.
+  The same goes for obstacles.
 - **A grenade:** broken glass, the explosion, the other damaged obstacles, and then who is hurt. The explosion
   lists the tiles where it hurts people, by position, but only those with passable ground.
 - **A blocked door:** that it is blocked, where its user is, and where the other one is.
@@ -477,13 +527,14 @@ The map generator throws a map away and makes another one from the same dice, un
 next numbers then, and do not start again.
 
 - Every soldier starts at least 13 tiles from every alien, so that nobody sees an enemy before the first move.
-- Every tile that people can stand on can be reached.
+- Every tile that people can stand on can be reached from where the soldiers start.
 - The cheapest way from the middle of one squad to the middle of the other costs at most twice as much as a
-  straight walk over open ground.
+  straight walk over open ground. Such a walk counts 2 for each tile of the distance, rounded down.
 
   *What the code does today: both sim engines take the third unit of each squad for "the middle". They count units row by row, so
   this is not always the one that stands in the middle. Which of the two is right is still open (#97).*
-- From every tile of that way, a tile with cover on some side is at most 6 movement points away.
+- From every tile of that way, a tile with cover on some side is at most 6 movement points away. These are what steps cost, so that
+  is 3 steps over open ground.
 
 How it lays out land and buildings is no rule, and it can change at any time. Both sim engines still have to
 make the same map, so they roll the dice for the same questions in the same order. The comments in
@@ -499,7 +550,8 @@ ties included. The comments in [`bots.rs`](../engine/src/bots.rs) describe it be
 
 - When a wall on the ground level that has no ground on either side is destroyed, its edge still blocks sight as
   if ground were there. `tests/slow_sight.py`, a third program that only follows the rules of sight, has it right. While such a wall still stands, it blocks below its
-  foot too, for the same reason, and there `slow_sight.py` follows the sim engines. None of 1,500 generated maps
+  foot too, for the same reason, although it should only block from its foot up. There `slow_sight.py` makes the same mistake, so the
+  comparison does not report it. None of 1,500 generated maps
   has such a wall. Only a map that somebody makes by hand can have one, over a hole in the ground.
 - The preview of a grenade, and what a bot expects, leave out that a glass wall breaks on the way. Without the
   glass, somebody at the target could lean out, so the explosion can damage an obstacle on another level that the

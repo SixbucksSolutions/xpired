@@ -16,13 +16,14 @@ not played it yet, [do that first](../README.md#play). One battle is enough, and
 | **Order** | What somebody tells a unit to do: "Unit 4, shoot at unit 6" |
 | **Event** | One thing that happened then: a step, a shot, a wall that breaks, a unit that dies. One order can lead to many. |
 | **Setup** | How a battle starts: the map, the units, the rules and the seed |
-| **Seed** | One large number that all randomness comes from. The map and every roll of the dice follow from it. |
+| **Seed** | One whole number that all randomness comes from. It can be small, such as 7, or have up to 78 digits. The map and every roll of the dice follow from it. |
 | **Sim engine** | The code that knows the rules and decides what happens. "Sim" is short for simulation. We never say only "engine", because in game development that means something like Unreal or Unity. |
 | **Bot** | The part of the program that commands a team when no person does |
 | **`SimMediator`** | The part between the sim engine and everybody who wants something from it. We call her "she", so in our documents "she saves the battle" means the `SimMediator`. |
+| **Adapter** | A translator between the two: a click arrives as text over the network, and the Adapter calls the right function. |
 | **UI subsystem** | What the player sees and clicks. For now, it is a page in the browser, also called the viewer. |
 | **ADR0003** | [One of our big decisions](adr/README.md), written down with the reasons |
-| **#74** | A card on our board, where we keep the work that is still to do |
+| **#74** | A card on our board, where we keep the work that is still to do. The board is called Xpired, in the program localswim. If you work with us and cannot open it, ask Terry, who leads the project. |
 
 ## The idea
 
@@ -37,8 +38,9 @@ happened, and knows no rules. So 3D graphics can take the place of the browser p
 
 **The same setup and the same orders always give the same battle, on every computer.** A battle is played by a program that
 only calculates: with the same orders, the seed 7 gives the same map, the same rolls and the same end on your laptop and on
-everybody else's. Much of what looks strict here is there to protect this. The sim engine uses only whole numbers, reads no
-clock and never depends on the order of a hash map, because all of these can differ from one run to the next.
+everybody else's. Much of what looks strict here is there to protect this. The sim engine never reads the clock and
+never depends on the order of a hash map, because both are different in every run. It uses only whole numbers, because
+fractions such as 0.1 are rounded, and not always in the same way.
 
 We get a lot for it:
 
@@ -57,11 +59,11 @@ difference counts as a mistake. That finds a lot, because two programs written s
 | --- | --- | --- | --- |
 | Sim engine | [`engine`](../engine) | [`battle.py`](../src/xpired/battle.py) and what it uses | Decides what happened. It opens no files, reads no clock and does not know how a battle is drawn. |
 | `SimMediator` | [`engine/mediator`](../engine/mediator) | [`games.py`](../src/xpired/games.py) does her work | Runs the turns, saves, loads and, in Rust, writes logs. |
-| Adapter | Does not exist yet (#74) | [`server.py`](../src/xpired/server.py) | Translates. The page in the browser sends a text over HTTP, and the Adapter calls the right function of the part above it. |
+| Adapter | Does not exist yet (#74) | [`server.py`](../src/xpired/server.py) | Takes what the page in the browser sends over HTTP, and calls the right function of the `SimMediator`, or of `games.py`. |
 
 The page in the browser is in [`viewer`](../viewer), and is written in TypeScript. It talks to `server.py`.
 
-**Where to look for a rule.** The files have the same names in both languages, so you can compare them side by side:
+**Where to look for a rule.** Most files have the same names in both languages, so you can compare them side by side:
 
 | Question | In [`src/xpired`](../src/xpired) | In [`engine/src`](../engine/src) |
 | --- | --- | --- |
@@ -87,7 +89,11 @@ cargo run --release --manifest-path engine/Cargo.toml -p xpired-mediator --bin b
   <img alt="An order goes from the UI subsystem to the SimMediator and on to the sim engine, which checks it, carries it out and returns everything that happened. The SimMediator lets the bots play, saves the battle, and answers with what the person's team learned and can do now." src="pictures/one-order-light.svg">
 </picture>
 
-Take a real shot, from the battle with the seed 38. Unit 4, a soldier, shoots at unit 6, an alien 16 tiles away:
+This is how it is in Rust, and how it will be once the browser game runs on it. Today, the same steps happen in Python, and a
+table below has both. The picture is about any order, and calls the soldier Vega.
+
+Take a real shot, from the battle with the seed 38. The soldiers are the units 1 to 4, and the aliens 5 to 9. Unit 4 shoots at
+unit 6, an alien 16 tiles away:
 
 1. **The player clicks.** The UI subsystem sends the order `{"type":"shoot","unit":4,"target":6}` to the `SimMediator`.
 2. **She passes it to the sim engine,** to a function called `Battle::submit`.
@@ -96,24 +102,37 @@ Take a real shot, from the battle with the seed 38. Unit 4, a soldier, shoots at
 
    ```text
    shot_fired       Unit 4 at unit 6. The chance was 80, the roll was 36, so it is a hit, and a critical one
-   unit_revealed    The aliens learn that unit 4 is at (3, 2)
+   unit_revealed    The aliens learn that somebody is at (3, 2), because everybody notices where a shot comes from
    unit_damaged     Unit 6 loses 6 and has 0 left
    unit_killed      Unit 6, by unit 4
    sight_changed    The aliens lose sight of two tiles that only unit 6 saw
    ```
 
-5. **It also returns what each team learned,** which is less. No other alien sees unit 4, so for them the event says
-   "unit 0", which stands for somebody they do not know:
+5. **It also returns what each team learned,** which is less. No alien sees unit 4, not even the one that was shot. So they learn
+   where the shot came from, and not who fired it. In all of their events, unit 4 is replaced by "unit 0", which stands for
+   somebody they do not know:
 
    ```text
    For the soldiers:  shot_fired by unit 4, unit_damaged, unit_killed
-   For the aliens:    shot_fired by unit 0, unit_revealed, unit_damaged, unit_killed, sight_changed
+   For the aliens:    shot_fired by unit 0, unit_revealed for unit 0, unit_damaged, unit_killed by unit 0, sight_changed
    ```
 
    This cannot be worked out later from the full list, because it depends on what a team saw at that very moment.
-6. **She saves the battle.** If the player had ended the turn, she would let the bots play first.
+6. **She lets the bots play, if it is their turn now, and saves the battle.** After a shot it is still the player's turn, so she only
+   saves.
 7. **The player gets what their team learned,** and a list of what each unit can do now. The page draws that, and never has
    to know a rule.
+
+To follow it in the code, begin here:
+
+| Step | In Rust | In Python, as the browser game does it today |
+| --- | --- | --- |
+| 1 | No page yet (#74) | `giveOrder` in [`viewer/src/engine.ts`](../viewer/src/engine.ts) sends it, and `do_POST` in `server.py` gets it |
+| 2 | `SimMediator::order` in [`mediator.rs`](../engine/mediator/src/mediator.rs) | `Games.give` in `games.py` |
+| 3 | `Battle::submit` in [`battle.rs`](../engine/src/battle.rs), and then [`checks.rs`](../engine/src/battle/checks.rs) | `Battle.submit` and `_check_shot` in `battle.py` |
+| 4 | `fire` in [`actions.rs`](../engine/src/battle/actions.rs) | `_fire` in `battle.py` |
+| 5 | [`senses.rs`](../engine/src/battle/senses.rs) | `_as_known_to` in `battle.py` |
+| 6 | `let_bots_play` and `save` in [`open_battle.rs`](../engine/mediator/src/open_battle.rs) | `Games.give` in `games.py` |
 
 Two things are built so that nobody can cheat, not even by accident:
 
@@ -147,10 +166,11 @@ These are the names in Rust. Some things are not done in the way that you would 
     the name of that team, and not "the other one".
 - **Whether a battle is over is worked out whenever somebody asks,** from who is still alive and which turn it is. There is no field `is_over` in
   a battle, because it could say "no" when the last alien is dead already.
-- **When something happens to several units, it goes by their IDs, across all teams.** Say that a grenade hurts the soldiers 1
-  and 3 and the aliens 2 and 5. Then the order is 1, 2, 3, 5. It is easy to write one loop over the soldiers and then one over
-  the aliens, which gives 1, 3, 2, 5. Mostly nobody notices, but the events are in another order then, and
-  [the rules](rules.md#everywhere) say which one is right. Only what the teams see is worked out for one team after the other.
+- **When something happens to several units, it goes by their IDs, across all teams.** Say that a grenade hurts two
+  soldiers with the IDs 1 and 3, and two aliens with the IDs 2 and 5. Then the order is 1, 2, 3, 5. It is easy to write one loop
+  over the soldiers and then one over the aliens, which gives 1, 3, 2, 5. In our battles, the soldiers always have the lowest IDs,
+  so nobody would notice until somebody makes another kind of battle. [The rules](rules.md#everywhere) say which
+  order is right. One thing goes team by team, what they see, because that belongs to a team and not to a unit.
 
 ## What a save holds
 
@@ -189,7 +209,8 @@ Loading asks five questions, in this order. At the first "no", it stops and tell
 3. **Does the setup make sense?** Two units on the same tile would not, for example.
 4. **Is every order allowed?** Nobody can move after they died, for example.
 5. **Did it come out the same?** `replay_checksum` covers all events, which are not in the file. We have just played the battle
-   again, so we have its events, and can work the checksum out once more. The file is fine, because of question 1. So if this
+   again, so we have its events, and can work the checksum out once more. (When she saves, she has the events too, because the battle
+   was just played.) The file is fine, because of question 1. So if this
    one is wrong, the rules have changed since the battle was saved.
 
 **Beside each save is a log.** No battle needs it to load. It has what playing the orders again cannot tell: which build of
@@ -205,7 +226,7 @@ format has a number of its own.
 
 ## How it is tested
 
-This runs everything, and takes about a minute and a half:
+This runs everything. It takes about a minute and a half on a computer with 8 processors, and longer on a smaller one:
 
 ```bash
 uv run check.py

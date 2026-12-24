@@ -16,7 +16,8 @@ game. What happens to the one in Python?
 engines play the same battles, and every battle has to come out exactly the same. When it does not, something is wrong.
 
 Terry, December 24, 2026: "Rust is authoritative and what we will ship to customers. Python is an excellent
-witness."
+witness." So Rust is the one that has to be right in the end. It does not mean that Rust is always right: when the two disagree, the
+[written rules](../rules.md) decide.
 
 ## Why
 
@@ -94,10 +95,11 @@ Three programs in [`tests`](../../tests) do it:
 - **It MUST count what came up.** The comparison has a list of things that have to happen in it, such as "a door closes", and
   fails when one never did. That once showed that no door had ever been closed in any battle. So nobody had checked
   that rule at all, and everything had looked fine.
-- **A battle in which the two ever disagreed MUST be played in every run from then on,** if it came from the map generator.
+- **A battle in which the two ever disagreed MUST be played in every run from then on,** if it came from the map generator. For
+  that, add its seed to `KEPT` in `compare_fights.py`.
 - **What is expected MUST come from Rust,** in the [saved battles](../../engine/tests/recordings) too.
   `write_saved_battles.py` writes those, and stops without writing anything when Python plays them in another way.
-- **A test SHOULD be able to say what the dice roll.** It then gives a list, such as 50 for "it hits" and 3 for the damage,
+- **A written test SHOULD be able to say what the dice roll.** It then gives a list, such as 50 for "it hits" and 3 for the damage,
   and MUST fail when a roll is left over at the end. If the 3 was never used, the rule forgot to roll for damage.
 
 There are two lists of battles, a short one for every day and a long one:
@@ -131,7 +133,8 @@ believed Rust, we would hide the mistakes in Rust.
 2. **Save the smallest case that shows it,** with the orders and both results. `compare_fights.py` does that for you: it
    leaves out orders, people and parts of the map for as long as the two still disagree, and saves what is left in
    `engine/target/disagreements`. Once it has the right answer in it, the file moves to
-   [`engine/tests/saved`](../../engine/tests/saved), and is a test from then on.
+   [`engine/tests/saved`](../../engine/tests/saved), and is a test from then on. (That folder has questions with their answers. The
+   whole battles that notice a changed rule are in `engine/tests/recordings`.)
 3. **Find the root cause:** what is wrong, since when, which battles and saves it touches, and why no test noticed it
    earlier. A fix MUST NOT go into `main` before that is known.
 4. **Write down the plan** that makes both agree again, on a card with priority P0, which is the highest: what changes in
@@ -149,15 +152,16 @@ MUST allow exactly one result:
 | More than one result, or they say nothing | The mistake is in the rules. Somebody MUST decide, and write it down so that only one result is left, before any code changes. |
 | Exactly one result, and it makes the game unfair to play | Terry changes the rule, and then both sim engines follow. |
 
-It MUST NOT matter which of the two is easier to change. Once people play with Rust, that will always be Python: a save is
-played again by the sim engine in Rust, so a change there can break somebody's battle, and a change in Python cannot.
+It MUST NOT matter which of the two is easier to change. Python will be the easier one as soon as people play with Rust. A save is
+played again by the sim engine in Rust, so a change there can break somebody's battle, and a change in Python cannot. That is no
+reason to say that Python is wrong.
 
 ## Who decides when the rules say nothing
 
-- Terry decides whatever a player could notice, also about maps and bots. The architect decides the rest, such as which of
-  two equally good tiles a bot takes.
-- **For now,** the architect MAY decide what a player could notice too. Terry is fine with any reasonable decision, as
+- **Today,** the architect MAY decide everything. Terry is fine with any reasonable decision, as
   long as it is written down and consistent (December 24, 2026).
+- **Later,** Terry decides whatever a player could notice, also about maps and bots. The architect decides the rest, such as which
+  of two equally good tiles a bot takes.
 - Nobody has to be afraid of deciding wrong. From version 1.0 on, a change is for new battles only, and a battle that has
   started keeps the rules it started with, the mistake included
   ([ADR0006](0006-old-saves-keep-working.md)). So we can always correct it later.

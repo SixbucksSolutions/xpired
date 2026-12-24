@@ -11,8 +11,8 @@ formatter puts the code into one style. All of them have hundreds of rules that 
 
 ## Decision
 
-**Every rule is on. We turn one off only when it reports things in our code, and not one of them is a mistake.** That is what
-"strict but sane" means.
+**Every finished rule is on. We turn one off only when it reports things in our code, and not one of them is a mistake.** That is
+what "strict but sane" means.
 
 | Language | Linter | Formatter | Type checker |
 | --- | --- | --- | --- |
@@ -34,13 +34,14 @@ When a rule reports something, ask one question: **is it a real mistake?**
 | What the rule reports in all of our code | What happens to the rule |
 | --- | --- |
 | Nothing | It MUST stay on. It costs nothing, and may find something tomorrow. |
-| At least one real mistake | It MUST stay on. Correct the mistake. |
+| At least one real mistake | It MUST stay on. Correct the mistake, and make exemptions for the reports that are none, as below. |
 | Only what is no mistake | It SHOULD be turned off. |
 
 Code MUST NOT be made harder to read only to satisfy a rule. When a rule is good and wrong in one place, make an exemption
 for that place:
 
-- It MUST say why, right beside it. In Python and Rust, that looks like this:
+- It MUST say why, right beside it. In Python and Rust, that looks like this. `S603` and `print_stdout` are the names of the rules.
+  The first one warns that a program is started with something that a stranger may have typed.
 
   ```python
   done = subprocess.run(  # noqa: S603  Nothing here comes from outside
