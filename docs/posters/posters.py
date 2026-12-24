@@ -137,7 +137,7 @@ def legend(y: float, *entries: tuple[str, str]) -> float:
 def for_people(x: float, y: float = 571.5) -> None:
     text(x, y, "Italics", 11, ITALIC, "l")
     after = x + width_of("Italics", ITALIC, 11) + 5
-    text(after, y, "Only for people. Loading does not need it", 11, REGULAR, "l")
+    text(after, y, "Only for people. No rule reads it", 11, REGULAR, "l")
 
 
 def header(title: str, note: str = "The sim engine and the SimMediator in Rust") -> None:
@@ -366,20 +366,19 @@ labelled(
     172,
     124,
     "state",
-    "Battle::replay",
-    "Calls Battle::new, then",
-    "gives every order again",
+    "Battle::submit",
+    "Carries out one order,",
+    "just as in play",
     size=14,
     sub=12,
     gap=18,
 )
 call(154, 310, 128, "Seed")
 call(310, 154, 182, "BattleSetup")
-call(154, 310, 288, "That BattleSetup")
+call(154, 310, 288, "A BattleSetup, new or saved")
 call(310, 154, 342, "Battle, on turn 1")
-call(154, 310, 448, "Setup and orders of a save")
+call(154, 310, 448, "For a save: each order")
 call(310, 154, 502, "Battle, where it was saved")
-arrow(396, 410, 396, 374)
 box(514, 56, 466, 492)
 text(528, 70, "Every order", 15, BOLD, "l")
 labelled(
@@ -408,9 +407,9 @@ labelled(
     162,
     104,
     "computed",
-    "view",
-    "The public part, plus",
-    "that team's own",
+    "view, choices",
+    "A TeamView for a bot,",
+    "choices for a person",
     size=14,
     sub=12,
     gap=18,
@@ -429,8 +428,8 @@ labelled(
     sub=12,
     gap=18,
 )
-call(640, 794, 148, "What does my team see?", 711)
-call(794, 640, 196, "TeamView", 711)
+call(640, 794, 148, "What can this team do?", 711)
+call(794, 640, 196, "Only what it knows", 711)
 call(640, 794, 286, "Order", 711)
 call(794, 640, 334, "Refused, no change", 711)
 arrow(875, 360, 875, 416)
@@ -492,7 +491,7 @@ labelled(
     "computed",
     "Label",
     "Battle ID (UUIDv4), turn, is it over, who won, when it was saved",
-    "Names the battle and fills the list of saves. No battle depends on it",
+    "Names the battle and fills the list of saves. No rule reads it",
     size=14,
     sub=11,
     gap=15,
@@ -782,7 +781,7 @@ y = column(
 box(796, y, 184, 552 - y)
 for i, line in enumerate(
     [
-        'The JSON calls team "side".',
+        'A save calls team "side".',
         "A Seed is a whole number below",
         "2^256. In the JSON, it is text.",
         "battle_id is a UUIDv4. saved_at is",
@@ -827,8 +826,8 @@ put(238, 107, "Log (1)", 15, BOLD)
 for i, (when, what) in enumerate(
     [
         ("At the top", "battle ID, SHA2-256 of the setup"),
-        ("On every load", "the build, and how many orders the save has"),
-        ("Before an order", "its number, and the order itself"),
+        ("On every start", "or load: the time, the build, how many orders"),
+        ("Before an order", "its number and team, and the order itself"),
         ("After it", "its events, or why it was refused"),
         ("From a bot", "why it gave the order"),
         ("Any time", "errors, crashes, failed loads"),
@@ -878,8 +877,8 @@ put(
     42,
     410,
     (
-        "The checksum of the setup has to match. Then read the log from the top and "
-        "keep a list of orders: an order adds one, and a load cuts the"
+        "The battle ID and the checksum of the setup have to match. Then read the log from "
+        "the top and keep a list: an order adds one, and a load cuts the"
     ),
     11.5,
     REGULAR,
@@ -1011,7 +1010,7 @@ text(28, 571.5, "The arrow shows what file_checksum covers", 11, REGULAR, "l")
 c.showPage()
 
 # Page 7
-header("Xpired: who is who", "Built in Rust, apart from the Adapters (#74)")
+header("Xpired: who is who", "Built in Rust, apart from the Adapters. The browser waits for #74")
 box(28, 58, 400, 230)
 text(42, 74, "UI subsystem, can be swapped", 14, BOLD, "l")
 for y, name, wire in [
@@ -1043,7 +1042,7 @@ labelled(
     52,
     "holds",
     "Bots",
-    "Pick orders from a TeamView",
+    "She asks them for each order",
     "Ship inside SimEngine",
     size=13,
     sub=11,
@@ -1096,11 +1095,11 @@ for y, answer in [(126, "Team's events"), (222, "Team's events"), (346, "TeamVie
     call(414, 530, y, "Orders", 479)
     call(530, 414, y + 24, answer, 479)
 for y in (150, 246):
-    text(479, y + 11, "and TeamView")
+    text(479, y + 11, "and choices")
 call(702, 806, 206, "Orders")
 call(806, 702, 230, "All events,")
 text(754, 241, "each team's,")
-text(754, 254, "TeamViews")
+text(754, 254, "choices, TeamView")
 labelled(530, 434, 172, 60, "grows", "Disk", "Saves and logs", size=14, sub=12, gap=18)
 arrow(616, 390, 616, 434)
 box(28, 406, 478, 142)

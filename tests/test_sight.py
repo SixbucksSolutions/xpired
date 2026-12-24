@@ -1,4 +1,4 @@
-"""Who sees whom. The rules are in ADR0005, and `slow_sight.py` is the witness for them."""
+"""Who sees whom. The rules are in docs/rules.md, and `slow_sight.py` is the witness for them."""
 
 import json
 from collections import Counter

@@ -21,17 +21,22 @@ They keep working, from version 1.0 on.
 - The version is a name for people. It MUST go up when anything about the balance of a new battle
   changes, weapons, cover and ladders included. A rule or a bot MUST NOT read it, and loading a
   battle MUST NOT use it to look anything up.
-- When the logic of a rule changes, the engine of the last release MUST be kept, and the game
+- When the logic of a rule changes, the sim engine of the last release MUST be kept, and the game
   MUST use it for the battles that started with it.
 - A fix for a mistake in a rule is a change to its logic too. It MUST NOT change a battle that started
   before the fix: that battle keeps the mistake until its end, and only new battles get the fix.
 - `check.py` MUST replay a saved battle from every version since 1.0.
 
 Before version 1.0 nothing is promised, even for versions that other people can already play.
-Any change MAY make old saves unreadable, as long as `FORMAT` goes up.
+Any change MAY make old saves unreadable, as long as their format goes up. There are two numbers for
+that, both called `FORMAT`: one for the recordings of Python and the browser, and one for the saves of the
+`SimMediator`. [AGENTS.md](../../AGENTS.md) says where they are.
 
-[`rules.py`](../../src/xpired/rules.py) describes the set of rules, which is `rules` in the first
-event of a battle. What belongs to one weapon, grenade, unit, obstacle, link or kind of ground is
+Keeping an old sim engine and replaying saves of old versions do not exist yet. Both have to be ready
+before the first change to a rule after version 1.0 (#56 on the board).
+
+[`rules.py`](../../src/xpired/rules.py) describes the set of rules, which is part of the setup of a
+battle. What belongs to one weapon, grenade, unit, obstacle, link or kind of ground is
 saved there instead. A battle whose rules make no sense, such as a turn without actions, MUST NOT
 be opened. What only a bot uses to choose an order is not a rule and is not saved.
 
@@ -48,17 +53,18 @@ The promise starts at version 1.0 because the game has to be free to change dire
 is being built. Carrying every experiment along would slow down all the work after it.
 
 Most changes to the balance only change a value in the set of rules, and those cost nothing once
-the set is in the save. Keeping an old engine is cheap too. It draws nothing and only exchanges
-messages with the viewer, so an old version is one more file to ship. Bots can change at any time,
-because a save holds the orders they gave and not how they chose them.
+the set is in the save. A change to the logic costs more: each one after version 1.0 can mean one more old sim
+engine to ship. Such an engine draws nothing and opens no files, so it is small. But the `SimMediator` then has
+to talk to several versions of it, and nobody has worked out how. Bots can change at any time, because a
+save holds the orders they gave and not how they chose them.
 
 | Option | Why not |
 | --- | --- |
 | Refuse old saves | The players would lose their battles. |
 | Let a fix reach old battles too | The orders after it would lead to another battle, or would not be allowed any more. |
 | Save the state of the battle and continue under the new rules | The history could not be played again, and the numbers somebody planned with would change in the middle of a battle. |
-| Keep every version of a rule in one engine | Both engines would fill up with old rules, and every new rule would have to work with all of them. |
+| Keep every version of a rule in one sim engine | Both sim engines would fill up with old rules, and every new rule would have to work with all of them. |
 
 ## When to reopen
 
-Look at this again if the kept engines take up more room or work than the saves are worth.
+Look at this again if the old sim engines take up more room or work than the saves are worth.

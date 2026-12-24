@@ -47,6 +47,12 @@ ignore = [
     "PLR0917", # Same as PLR0913
     "PLR2004", # Places on a page are plain numbers
 ]
+"docs/pictures/pictures.py" = [
+    "PLR0913", # Same as the posters
+    "PLR0917", # Same as the posters
+    "PLR2004", # Same as the posters
+    "T201",    # A command line prints
+]
 "src/xpired/cli.py" = ["T201"]     # A command line prints
 "tests/compare_engines.py" = ["T201"]  # Same as the command line
 "tests/compare_fights.py" = ["T201"]  # Same as the command line

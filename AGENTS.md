@@ -2,8 +2,8 @@
 
 > The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in [BCP 14](https://www.rfc-editor.org/bcp/bcp14) [[RFC2119](https://www.rfc-editor.org/info/rfc2119/)] [[RFC8174](https://www.rfc-editor.org/info/rfc8174/)] when, and only when, they appear in all capitals, as shown here.
 
-Read the [README](README.md) for the plan and the design. Decisions are
-recorded in [docs/adr](docs/adr).
+Read the [README](README.md) first, then [how Xpired is built](docs/architecture.md). [docs/rules.md](docs/rules.md)
+has the rules of a battle, and [docs/adr](docs/adr) the decisions.
 
 ## This repository is public
 
@@ -74,8 +74,8 @@ folder keeps its older name, `XSpired`.
   from the name of the product.
 - **`SimMediator`** is the part between the sim engine and everybody who wants something from it: a UI
   subsystem, bots or tests. It also runs the turns and looks after saves and logs. For people who know
-  design patterns, it is a Mediator.
-- Texts from before these rules, this file included, change with #76.
+  design patterns, it is a Mediator. The browser game still runs on Python, where `games.py` does her work.
+- Say "versioned set of rules", and not "rule numbers".
 - The hash is written `SHA2-256` and never without the 2, because SHA3-256 is a different one.
 
 ## Keeper and architect
@@ -84,45 +84,88 @@ folder keeps its older name, `XSpired`.
   architect's host. It exists to protect the architect: it MUST NOT archive or
   delete the architect's session. The agentspace host MAY come and go.
 
-## Engine rules
+## Rules for the sim engines
 
-- The engine MUST NOT depend on the viewer or know how a battle is drawn.
+- A sim engine MUST NOT depend on the viewer or know how a battle is drawn.
 - A battle MUST have exactly one seed. The same setup and orders MUST produce
   the same events.
 - Rules MUST use whole numbers. Another language has to be able to reproduce
   every result exactly.
-- The Python engine MUST stay up to date after the faster wave 2 engine arrives, as
-  a witness. Both engines MUST produce the same events from the same setup and
-  orders. A change to the rules MUST reach both in the same commit, and
-  `check.py` MUST fail when they disagree
+- The sim engine in Python MUST stay up to date, as a witness for the one in Rust. Both MUST produce the
+  same events from the same setup and orders. A change to the rules MUST reach both in the same commit,
+  and `check.py` MUST fail when they disagree
   ([ADR0003](docs/adr/0003-python-engine-as-witness.md)).
 - A computer-controlled squad MUST use only what its own side knows.
-- What a person is sent MUST come from `Battle.known`, which holds only what
-  their side has learned.
+- What a person is sent MUST hold only what their side has learned. In Python the events come from
+  `Battle.known`, and in Rust from `Outcome::learned`.
 - A bot MUST NOT remember anything between orders. Whatever it needs belongs in
   the battle, so that a loaded battle continues exactly as it would have.
 - Loading, starting or restarting a battle MUST take less than half a second,
-  even for the longest battle the rules allow. `tests/test_games.py` enforces it.
-  The limit also applies to the wave 2 engine and the wave 3 graphics.
-- Before trying to make an engine faster, an agent MUST read [docs/speed.md](docs/speed.md). It lists
+  even for the longest battle the rules allow. `tests/test_games.py` enforces it for Python.
+  The limit also applies to Rust and to the 3D graphics.
+- Before trying to make a sim engine faster, an agent MUST read [docs/speed.md](docs/speed.md). It lists
   what is worth another look, and what was tried and led nowhere. Whoever rewrites a large part of
   the code that an entry names MUST check whether the entry still holds.
 - After changing `map_data.py`, `rules.py`, `events.py` or `games.py` in `src/xpired`, run
   `uv run xpired types`.
 - After changing a place, a theme, a squad, a weapon, `RULES` or what a letter means, run
-  `uv run xpired data`. The Rust engine reads all of these from the file that it writes.
+  `uv run xpired data`. The sim engine in Rust reads all of these from the file that it writes.
 - When a change means that old recordings can no longer be read, or no longer
   replay the same, `FORMAT` MUST be raised in `events.py`, in `viewer/src/recording.ts` and in
   `engine/src/recordings.rs`. Then save `viewer/tests/battle.jsonl` again.
 - The save files of the `SimMediator` have a number of their own, `FORMAT` in
   `engine/mediator/src/save_file.rs`. It MUST go up when the layout of a save, an event or the logic of
-  a rule changes, a fix included.
+  a rule changes, a fix included. `tests/test_rust_saves.py` has the number too.
 - From version 1.0 on, a new version MUST open every battle saved by version 1.0 or later
   and continue it under the rules it started with. Before that, any change MAY break old
   saves ([ADR0006](docs/adr/0006-old-saves-keep-working.md)).
-- A new place for the map generator goes in a file in `src/xpired/places` and in a
-  theme in `src/xpired/themes.py`. `tests/test_places.py` checks every drawing.
+- A new place for the map generator goes in a file in `src/xpired/places` and in a theme, which is in the same
+  folder or in `src/xpired/themes.py`. `tests/test_places.py` checks every drawing.
 - Rules MUST read a weapon's numbers and MUST NOT check its name.
 - What a rule needs MUST come from the set of rules that the battle saves, described in
   `src/xpired/rules.py`, or from what its map and units say. Its `version` MUST go up when anything
   about the balance changes, weapons and obstacles included. `tests/test_rules.py` enforces it.
+
+## How work gets done
+
+The architect plans, reviews and merges, and other agents build.
+
+1. Give each card its own worktree and branch, and an agent at Opus/medium. Two agents SHOULD NOT change the same
+   part of a sim engine at the same time.
+2. Give the agent the card, what the card leaves open, the files that matter, and the rules below.
+3. When it reports, read every changed line yourself. A report says what an agent believes, and the code says
+   what is true.
+4. Merge `main` into the branch, run `uv run check.py` there, and look at the change in a browser when it can be
+   seen. Try something the agent did not try.
+5. Merge into `main` with `--no-ff`, check the language of the changes, and push.
+6. Move the card to Ready For Review, and write on it what the next reader needs to know. Only Terry moves a
+   card to Completed.
+
+- To see whether a test notices mistakes, make some on purpose in a copy. Each one MUST still compile and MUST
+  change what the code does, and an unchanged copy has to pass.
+- A change to the rules or to bots also needs `tests/compare_battles.py`, before and after. No battle may end
+  without a winner, and soldiers should win between half and two thirds of them.
+- A change that is only about speed or structure MUST NOT change a single battle. One that is meant to make
+  something faster SHOULD be measured before and after with `tests/compare_speed.py`, on the same computer
+  with nothing else running.
+
+### What every agent is told
+
+- Stay in your worktree. Commit in small steps to your own branch, and do not push, merge or rebase unless you
+  are asked to.
+- Do not use `git stash`. All worktrees share one list of stashes, so one agent can get the changes of another.
+  Commit unfinished work to your branch instead.
+- Write a test for every rule, and see it fail before the rule exists. Do not weaken a test to make it pass. If a
+  rule changed on purpose, say which tests had to change and why.
+- Prefer the simplest code that does the job, and delete what your change makes unnecessary.
+- A change to the map format or to the events is as small as it can be, and the report explains it.
+- Do not start other agents, touch the board, or stop programs that you did not start.
+- Report what you built, what you decided where the card was silent, what could clash with other work, what you
+  measured, and what does not work. Say it plainly.
+
+### Clean room
+
+- An agent that reads the code or the tests of another game MUST NOT write ours. It describes a situation in
+  plain words, and an agent that has seen only that description writes the test.
+- Maps come from photos and descriptions of real places, and real bases are never copied. Images from map
+  services MUST NOT be traced.

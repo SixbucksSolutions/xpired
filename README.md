@@ -1,208 +1,143 @@
 # Xpired
 
-Xpired is an open-source, turn-based squad tactics game inspired by the
-X-COM series, from the 1994 original through the modern Firaxis games.
-You lead a small squad against an alien force on maps where cover, line of
-sight and the next roll of the dice decide who goes home.
+Xpired is a turn-based squad tactics game for one player, free and open source. You lead four soldiers
+against five aliens. Good cover, a clear view and a little luck decide who goes home.
 
-**Status: early in wave 1.** You can lead four soldiers against five aliens on
-a map that is different every time, or watch two computer-controlled squads fight
-it out. There is one kind of alien so far.
+It is inspired by the X-COM series, from the 1994 original through the modern Firaxis games.
 
-## Features
+![The player's turn in a battle around a courtyard house, seen from above. A dotted line shows where a soldier could go, and two aliens show the chance to hit them.](docs/pictures/battle.png)
 
-- A new map for every battle, in 20 kinds of places from a Dutch polder to a secret submarine base
-- Fights on roofs, on stairs and through windows, in buildings that come down when their walls do
-- Computer-controlled squads that never cheat, because they know only what their own side has seen or
-  heard
-- The same battle from the same seed and orders, every time and on every computer
-- Two rules engines, in Python and in Rust, that check each other down to the last byte
-- Load times under half a second
-  - Yes, even when you load a game ten turns earlier in the mission you are already in.
-    **Especially** then. IYKYK.
+*Your turn. Kowalski, the K, can walk to any of the blue tiles, or shoot one of the two green aliens. A cross
+marks where somebody died, and the dark ground is out of sight.*
 
-## Maps
+**You can play it today.** It runs on your own computer and opens in your browser, with simple 2D graphics.
+For now it is single battles against one kind of alien. 3D graphics come later.
 
-Every battle gets a new map, and the same seed always gives the same one. The
-buildings are drawn by hand and the land around them comes from the dice, so a
-farmhouse may stand by a creek in one battle and in the woods in the next. A map on
-which one squad could not reach the other, or would have to cross open ground for too
-long, is thrown away before anybody sees it.
+## What is special about it
 
-| Kind of map | What a fight there is like |
-| --- | --- |
-| Farm | Stone walls, hedges and trees, with water that forces squads to a crossing |
-| Town | Shops and homes along straight streets, with parked cars for cover |
-| Industrial park | Lanes between containers and warehouses with few windows |
-| Alaskan antenna field | Long lanes between the masts, and dense spruce forest around them |
-| Andean village | Stone terraces up the slope, so a push crosses wall after wall |
-| Antarctic station | Everybody sees far across the snow, and warm rooms have two or three doors |
-| Australian outback | Rails to vault everywhere near the sheds, and bare red dirt between them |
-| Chinese courtyard lanes | High blank walls, so a court stays a secret until a squad is inside it |
-| Desert highway | Motels and diners with thin walls, and cactus that falls after one hit |
-| Desert test range | Huge hangars, canvas that tears open, and a cold laboratory with four ways in |
-| Dutch polder | Canals and ditches stop feet but not bullets, so bridges and locks decide the fight |
-| East African savanna | Cover comes in islands of rocks and trees, with long dashes between them |
-| Greek island village | Few small windows, so squads use doors, passages and the flat roofs |
-| Honolulu neighborhood | Wooden houses that fall apart, open carports and low lava rock walls |
-| Italian lagoon city | Canals nobody can walk, and small bridges everybody wants to hold |
-| Japanese old town | Paper and bamboo that hide a squad until the first hit |
-| Moroccan old city | Thick mud walls and short views, with flat roofs that look down into the courts |
-| Secret submarine base | A black channel through the rock, crossed on bridges or over the submarine |
-| Singapore housing estate | Open ground floors under the buildings, and canals under the streets |
-| Thai river village | Wooden houses on posts, reached by narrow boardwalks over the water |
-
-A place is a small text drawing, so adding one takes minutes.
-[`farm.py`](src/xpired/places/farm.py) has examples, and
-[`drawing.py`](src/xpired/drawing.py) explains the letters.
+- **A new map for every battle,** in 20 kinds of places, from a Greek island village to a secret submarine base.
+- **Buildings you can fight in, on and through.** Shoot through windows, climb onto the roof, or blow away the
+  walls until the house comes down.
+- **Opponents that never cheat.** The computer knows only what its own side has seen or heard.
+- **Every battle can be replayed exactly,** down to the shot that missed at point-blank range.
+- **Loading takes less than half a second.** If you remember the loading screens, you know why that matters.
 
 ## Play
 
-You need [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/) 26
-or newer. On Windows, with PowerShell 7:
+You need [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/) 26 or newer. Then get the game, and
+open a terminal in its folder:
+
+```bash
+git clone https://github.com/SixbucksSolutions/xpired && cd xpired
+```
+
+**On Windows,** with PowerShell 7, this starts everything and opens a battle in your browser. Press Ctrl+C to
+stop.
 
 ```powershell
 ./play.ps1
 ```
 
-This starts the engine and the viewer, then opens a battle in your browser.
-Press Ctrl+C to stop both. On other systems, run `uv run xpired serve` in one terminal, and
-`npm ci` followed by `npm run dev` in the `viewer` folder in another.
+**On Linux or macOS,** start the game in one terminal:
 
-Each soldier has two actions a turn. Point at a highlighted tile to see the path
-there and the cover it gives, and click to move. Each alien the soldier can shoot
-shows the chance to hit, and a click fires.
+```bash
+uv run xpired serve
+```
 
-Point at a wall, a car or a crate to see how well it protects and what can break it.
-Bullets chew through a crate or a car, but only an explosion brings down a wall, and
-nothing breaks a boulder. Glass walls protect nobody, and any shot through one breaks it and
-opens a way in.
+And start its page in a second one:
 
-A closed door hides what is behind it, unless its top half is glass. Walking through one
-opens it, and it stays open. A soldier beside a door can also open or close it for one
-action, to look inside first or to shut it behind the squad. Every door swings to one side,
-which the text shows when you point at it. It cannot move while somebody or something is in the
-way there, and whoever uses it never is. If that is an enemy the squad has not seen, the soldier
-finds out by trying, which takes an action and tells both squads where the other one is. A steel
-door only breaks in an explosion, and anything breaks the others.
+```bash
+cd viewer && npm ci && npm run dev
+```
 
-Blow away more than half of the outer and inner walls of a building's ground floor, and it is
-about to collapse. Both sides are told, and the map marks it in red. It comes down when the other
-side ends its next turn, so everybody has a chance to get out. Whoever is still inside loses 3
-health, and whoever is higher up falls and loses 2 for every floor. The walls that were left become
-rubble that people can climb over and hide behind.
+Now open <http://127.0.0.1:8771>.
 
-Some buildings have two or three floors, and stairs that people see, shoot and throw
-grenades through. The floor beside them stops all of that. **Floor** lists every level, and
-the view follows whoever acts. A soldier or alien on another floor is faint, with an arrow
-that points up or down for each floor between. A flat roof can be reached by stairs or a
-ladder, and nobody can stand on a steep one or on a tent.
+Point at a highlighted tile to see the way there, and click to move. Click an alien to shoot. Each soldier has
+two actions a turn, and a shot ends the soldier's turn, so move first. [How to play](docs/playing.md) has the
+rest: weapons, grenades, doors, overwatch and all keys.
 
-The ground has heights too. Somebody in a ditch is in low cover on every side and can still
-shoot over the rim, and the foot of a cliff is high cover. Soldiers climb a small step like a low
-wall, but need a slope or a ladder to get up a cliff. A shot from at least one storey
-above its target hits more often. Point at a tile to see how high it is,
-or press T to turn the ground into a walking map with contour lines.
+## Where you fight
 
-A grenade can land wherever somebody in the squad can see, as long as it has a way to get there. It
-flies past a corner that the soldier can lean around, or over a wall or a low house, but not through
-a wall or a ceiling. If glass is in the way, it breaks.
+Every building is designed by hand, and the land around it is random. So the same farmhouse may stand by a creek
+in one battle and in the woods in the next.
 
-The explosion breaks walls first. After that, a high wall or a floor that still stands protects
-whoever is behind it. A low wall does not.
+<details>
+<summary><b>All 20 kinds of places, and what a fight there is like</b></summary>
 
-While you aim, the map marks every tile where people would be hurt once the walls have broken, and
-circles everybody you know of who stands there. A warning names your own soldiers among them. If the
-blast also reaches another floor, a note says how many tiles it hits there.
-
-Every soldier carries a different weapon:
-
-| Weapon | Best at | Drawback |
-| --- | --- | --- |
-| Rifle | Shooting at any range, even after a move | Does the least damage |
-| Shotgun | Finishing an alien up close | Rarely hits from far away |
-| Sniper rifle | Hitting anything the squad can see | Needs both actions, and is poor up close |
-| Autocannon | Breaking cover, even with a miss | Misses more often |
-
-| Key | What it does |
+| Place | What a fight there is like |
 | --- | --- |
-| N | Pick the next soldier who can still act |
-| G | Aim a grenade, or put it away |
-| O | Go on overwatch, and fire at an alien that moves into view |
-| R | Reload |
-| D | Open or close a door beside the soldier |
-| E | End the turn |
-| F and V | Look one floor up, or one floor down |
-| T | Color the ground by its height, with a line for every 2 of it |
-| Space | Skip ahead to your next decision |
-| Left and right arrows | Step back and forward through what happened |
+| Farm | Stone walls, hedges and trees, and sometimes a stream with only a few crossings |
+| Town | Shops and homes along straight streets, with parked cars for cover |
+| Industrial park | Lanes between containers and warehouses with few windows |
+| Alaskan antenna field | Long lanes between the masts, and dense spruce forest around them |
+| Andean village | Low stone walls everywhere, so whoever attacks always has one more to climb |
+| Antarctic station | Open snow without cover, and warm buildings with two or three doors |
+| Australian outback | Fences to climb around the sheds, and bare red dirt between them |
+| Chinese courtyard lanes | High blank walls, so a court stays a secret until a squad is inside it |
+| Desert highway | Motels and diners along the road, and open desert between them |
+| Desert test range | Huge hangars, canvas that tears open, and a cold laboratory with four ways in |
+| Dutch polder | Canals stop feet but not bullets, so bridges and locks decide the fight |
+| East African savanna | Cover comes in islands of rocks and trees, with long dashes between them |
+| Greek island village | Few small windows, so squads use doors, passages and the flat roofs |
+| Honolulu neighborhood | Wooden houses, open carports and low walls of lava rock |
+| Italian lagoon city | Canals nobody can walk, and small bridges everybody wants to hold |
+| Japanese old town | Paper walls that hide a squad until the first hit |
+| Moroccan old city | Thick mud walls and short views, with flat roofs that look down into the courts |
+| Secret submarine base | A black channel through the rock, crossed on bridges or over the submarine |
+| Singapore housing estate | Open ground floors under the buildings, and canals under the streets |
+| Thai river village | Wooden houses on posts, reached by narrow boardwalks over the water |
 
-Every order is saved as you give it. Opening the page again continues your last
-unfinished battle, and **Saves** lists the others.
+</details>
 
-**Watch bots** plays a battle without you. **Fog of war** shows only what one side
-can see, so aliens appear and vanish as your soldiers move. Turn it off to see
-everything, in a bot battle or once your own battle is over. Click a line in the
-log to jump to it.
+A place is a small text drawing, so you can add your own. [`farm.py`](src/xpired/places/farm.py) has examples,
+and [`drawing.py`](src/xpired/drawing.py) explains the letters.
 
-Soldiers see 9 tiles and aliens see 11, unless something stands in the way.
-Ground out of sight is dim, and ground nobody on your side has seen yet is
-nearly black.
+## How it works
 
-The engine also works without the viewer:
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/who-is-who-dark.svg">
+  <img alt="The screen and the bots send orders to the SimMediator, which passes them on to the sim engine. The sim engine decides what happens. The SimMediator tells each side only what it learned." src="docs/pictures/who-is-who-light.svg">
+</picture>
+
+The sim engine decides what happens, and does not know how a battle looks. The screen shows what happened, and
+knows no rules. So 3D graphics can take the place of the browser page without touching a rule. The SimMediator
+stands between them, and makes sure that nobody learns more than their side has seen.
+
+Every battle grows from one number, its seed. The same seed and the same orders always give the same battle, on
+every computer. So the start and the orders are enough to bring back a whole battle.
+
+**There are two sim engines, and they check each other.** The game you play today uses the first one. It is in
+Python, where a new rule is quick to try. The second one is in Rust, about 16 times as fast, and will take over
+later. Every test run plays the same battles on both, and the smallest difference counts as an error.
+
+## Where it is going
+
+| Step | Goal | Where it stands |
+| --- | --- | --- |
+| 1 | All rules in Python, and a simple page to play them | You can play it |
+| 2 | The same rules in Rust, fast and made to last | Done, but the game does not use it yet |
+| 3 | 3D graphics, probably with Unreal Engine 5 | Not started |
+
+## For developers
+
+- [How Xpired is built](docs/architecture.md): the parts, a battle from the inside, and what a save holds
+- [The rules](docs/rules.md), exactly as both sim engines follow them
+- [Decisions](docs/adr), with the reasons and what we did not choose
+- [Speed](docs/speed.md): what we measured, and what did not help
+- [AGENTS.md](AGENTS.md): how people and AI agents work on this project
+
+These work without the browser:
 
 | Command | What it does |
 | --- | --- |
-| `uv run xpired battle --seed 7` | Fights one battle and saves its recording |
-| `uv run xpired verify FILE` | Runs a recording again and compares every event |
-| `uv run xpired batch --count 200` | Fights many battles and reports who won |
-
-## How it is being built
-
-The project is planned in waves. Each one settles the biggest open question
-before the next one starts.
-
-| Wave | Goal | Question it answers |
-| --- | --- | --- |
-| 1 | A working game engine in Python, with a simple 2D viewer | Are the rules fun, and is the design sound? |
-| 2 | A cleanroom rewrite of the engine in Rust, made for the long term | Can it be fast and well structured? |
-| 3 | A full graphics engine on top | Can it look and feel like a finished game? |
-
-Wave 1 favors speed of change over speed of execution. Its code is meant to be
-replaced. What carries forward is what it teaches us, along with the recorded
-battles that the next engine is tested against.
-
-Wave 2 is a rules engine in Rust
-([ADR0007](docs/adr/0007-rust-for-the-wave-2-engine.md)). The proposal for wave 3
-is to draw the battle with Unreal Engine 5. Unreal would only send orders and show events, as
-the browser viewer does now, and the browser viewer stays. The Rust engine in
-`engine` makes the same maps, plays by the same rules and has the same
-computer-controlled squads as the Python engine. `check.py` compares them, and
-`uv run python tests/compare_speed.py` measures how fast both are.
-
-## Design
-
-**The engine and the viewer are separate programs.** The engine owns every
-rule and knows nothing about how a battle is drawn. The viewer is a small web
-page written in HTML, CSS and TypeScript that talks to the engine over a local
-network port. Either one can be replaced without rewriting the other.
-
-**Every battle is recorded.** The engine turns orders into a list of events,
-such as a soldier moving, an alien being spotted or a wall being destroyed.
-That list is saved as JSON, so a battle can be watched as it happens or
-reviewed afterward as an after-action report.
-
-**Every battle can be replayed exactly.** Each one has a single random seed.
-The same seed, setup and orders always produce the same result, including the
-shot that missed at point-blank range.
-
-**The first aliens are simple.** Early computer-controlled units follow fixed,
-predictable rules. Smarter opponents come after the game itself works.
+| `uv run xpired battle --seed 7` | Lets the computer play both sides of a battle, and saves a recording |
+| `uv run xpired verify FILE` | Plays a recording again and compares every event |
+| `uv run xpired batch --count 200` | Lets the computer play many battles, and says who won |
+| `uv run check.py` | Runs every check and every test. It also needs [Rust](https://rustup.rs/) |
 
 ## License
 
 Xpired is available under the [MIT License](LICENSE).
 
-Xpired is an independent project with its own code, art, story and characters.
-It is not affiliated with or endorsed by the makers of the X-COM or XCOM games.
-Those names are trademarks of their respective owners.
+Xpired is an independent project with its own code, art and characters. It is not affiliated with or
+endorsed by the makers of the X-COM or XCOM games. Those names are trademarks of their respective owners.

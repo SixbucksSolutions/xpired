@@ -1,7 +1,8 @@
 """Line of sight: what a unit on one tile can see.
 
 Sight is mutual, because a line is always followed from the same one of its two ends. See
-docs/adr/0005-sight-with-real-heights.md for the rules and for how a whole view is worked out.
+docs/rules.md for the rules, and docs/adr/0005-sight-with-real-heights.md for how a whole view is
+worked out.
 """
 
 from collections.abc import Iterable

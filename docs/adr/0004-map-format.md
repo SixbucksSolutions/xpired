@@ -15,7 +15,7 @@ ground fit into it without a new trick for each?
 
 - **Tiles** are places to stand on or look at. They are all in one table, and each has a position,
   the letter of its terrain, a height and a slope.
-- **Obstacles** stand on one or more tiles, or on the edge between two. The engine works out
+- **Obstacles** stand on one or more tiles, or on the edge between two. The sim engine works out
   which edges they block.
 - **Links** are ladders and stairs, each with its own cost.
 - **Structures** list the tiles, obstacles and links that belong to a building, and say which
@@ -31,7 +31,7 @@ levels a map has follows from its tiles.
 These rules go with it:
 
 - Two tiles MUST NOT have the same position. A tile MUST be inside the map, and its letter MUST be
-  in the map's list of terrain types. The engine refuses a map that breaks this.
+  in the map's list of terrain types. Both sim engines refuse a map that breaks this.
 - The map generator MUST list tiles by level, then Y, then X, so that the same map is always saved
   as the same text. Rules MUST NOT depend on that order.
 - A tile MUST NOT know which obstacles, links or structures it belongs to. They know their
@@ -40,10 +40,10 @@ These rules go with it:
   name or letter.
 - Movement, sight and cover MUST NOT read structures. A building that collapses changes the tiles,
   obstacles and links, and they read those.
-- A level MUST NOT be used to work out how high a tile is.
+- A rule MUST NOT use a level to work out how high a tile is. Only the map generator may.
 - `glass` says that an obstacle has glass in it, as a window has above its low wall. With a height
-  of 0, there is nothing but glass. Then the cover MUST be 0, and every shot that goes through it
-  breaks it, whatever the shot's result. A wire fence also has a height of 0, but bullets pass
+  of 0, there is nothing but glass. Then the map generator MUST set its cover to 0, and every shot that goes
+  through it breaks it, whatever the shot's result. A wire fence also has a height of 0, but bullets pass
   through it, so the rules need a field that tells the two apart.
 
 A door is an obstacle on an edge that opens. `starts_open` says whether it is open when a
@@ -53,24 +53,29 @@ door blocks nothing, but it is still there, so it can be closed again or destroy
 doors are open during a battle belongs to the state of the battle and not to the map.
 
 A door swings through one of the two tiles beside it, and `swings_into` says which. It is null for
-everything that is not a door. A door MUST NOT open or close while somebody other than its user,
-or anything that keeps people off the tile, is there. In drawings, a door swings into the smaller
-of the two rooms it is between, counting the tiles under a roof that people can reach without going
-through a wall or a door. Outdoors counts as larger than any room, so a door in an outer wall swings
-into the building. When both sides are equally large, or belong to the same room, it swings to the
-south or east. A door MUST NOT be a support of its building.
+everything that is not a door. [The rules](../rules.md#doors) say what can be in its way. In drawings, a
+door swings into the smaller of the two rooms it is between. A room is all tiles under a roof that
+connect without anything on the edges between them, so a railing or an open door ends it too. Outdoors
+counts as larger than any room, so a door in an outer wall swings into the building. When both sides
+are equally large, or belong to the same room, it swings to the south or east. A door MUST NOT be a
+support of its building.
 
-The engine and the viewer look tiles up by position in the same table. Drawings of places stay
-drawings, because people read and change them, and `drawing.py` turns them into tiles.
-`grid.py` keeps the current state of a map and works out what is on each edge.
-`paths.py` answers questions about movement and `sight.py` about sight.
+The sim engines and the viewer look tiles up by position in the same table. Drawings of places stay
+drawings, because people read and change them.
+
+| What | Python | Rust |
+| --- | --- | --- |
+| Turns drawings into tiles | `drawing.py` | `to_map.rs` |
+| Keeps the current state of a map, and works out what is on each edge | `grid.py` | `battle/terrain_grid.rs` |
+| Answers questions about movement | `paths.py` | `paths.rs` |
+| Answers questions about sight | `sight.py` | `sight.rs` |
 
 ## Why
 
 The first maps left things out instead of describing them. Water was a tile that did not
 exist, a creek was flat ground between low walls, every map had exactly two levels, and every
-indoor tile had a roof over it. That was enough to start with, but the wave 2 engine should
-not have to copy it.
+indoor tile had a roof over it. That was enough to start with, but every new kind of ground needed
+a trick of its own, and a second sim engine would have had to copy them all.
 
 A new kind of ground or obstacle is now a new row in a table. The price is a longer
 recording: the tiles of a map take about 11 KB of its 43 KB.

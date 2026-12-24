@@ -9,7 +9,7 @@ A seed stands for a generated map, the same map with hills or more floors, and a
 after doors were used, obstacles were destroyed and a building fell. The rough maps are small and
 random. The comparison fails when something that matters never came up.
 
-The written rules in docs/adr decide which engine is wrong. Each disagreement is saved in
+The written rules in docs/rules.md decide which engine is wrong. Each disagreement is saved in
 engine/target/disagreements. Once "expected" has the right answer in it, the file can move to
 engine/tests/saved, where `cargo test` asks the same questions again.
 """

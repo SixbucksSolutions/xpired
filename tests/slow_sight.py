@@ -1,4 +1,4 @@
-"""The rules of ADR0005 followed step by step, as a witness for the fast way in `sight.py`.
+"""The rules in docs/rules.md followed step by step, as a witness for the fast way in `sight.py`.
 
 This shares nothing with it but the grid. It uses fractions, so that nothing has to be rounded.
 """

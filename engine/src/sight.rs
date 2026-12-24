@@ -1,4 +1,4 @@
-//! Line of sight: what a unit on one tile can see. The rules are in ADR0005.
+//! Line of sight: what a unit on one tile can see. The rules are in `docs/rules.md`.
 //!
 //! Every line is followed from tile to tile, and nothing is remembered. A grenade can fly in an arc,
 //! which passes through the same tiles as a straight line and differs only in its heights.

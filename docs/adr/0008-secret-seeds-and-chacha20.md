@@ -14,7 +14,7 @@ let a battle be played again exactly?
 
 **Nobody is told the seed before the battle is over.**
 
-- Nothing that a team is sent MUST hold it: no event, no error and no list of saves. What a team learns starts
+- What a team is sent MUST NOT hold it: no event, no error and no list of saves. What a team learns starts
   with `team_briefed`, which has everything about the start that this team may know.
 - The text of a crash MUST NOT show it, because that can reach a player. In Rust, `Debug` hides it.
 - Recordings and saves hold it, because a replay needs it.
@@ -54,7 +54,7 @@ about 1. A battle rolls only about 30 times, and loading one makes no map.
 | A longer seed for SplitMix64 | It takes 64 bits at the most, and is not made for secrets. |
 | SHA2-256 over the seed, the purpose and a counter | It would work too. ChaCha20 is made for exactly this. |
 | Any text as a seed, with its hash as the key | Hardly anybody will ever type one, and a number needs no hash. |
-| The crate `chacha20` for Rust | It brings 9 more crates, runs other instructions on each processor, and took two to three times as long for a roll, because we need one block at a time. |
+| The crate `chacha20` for Rust | It would nearly double the crates of the sim engine, runs other instructions on each processor, and took two to three times as long for a roll, because we need one block at a time. |
 
 ## What stays open
 
