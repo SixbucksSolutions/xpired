@@ -24,7 +24,7 @@
 //!
 //! It is plain data that can be written as JSON. Nothing in it refers to the inside of a battle,
 //! because a program in another language may be the one that asks. A team gets only what it knows, so
-//! a game can show all of it.
+//! a game can show all of it. The files on the disk are different: a save and a log have everything.
 //!
 //! # What can go wrong
 //!
@@ -40,6 +40,8 @@
 //! - `Uuid` is the ID of a battle, such as `0b5e2f6c-8a41-4a1d-9d0e-3c7b6f1a2e94`.
 //! - `u32`, `i64` and `usize` are whole numbers. Those that start with `u` are never negative.
 //! - `&mut self` stands in front of what can change her, and `&self` in front of what only looks.
+//!
+//! MUST and MUST NOT in these pages are meant as in [BCP 14](https://www.rfc-editor.org/bcp/bcp14).
 
 pub mod checksum;
 mod crash;

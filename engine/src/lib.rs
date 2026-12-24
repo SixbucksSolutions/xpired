@@ -20,6 +20,8 @@
 //!
 //! # What has to stay true
 //!
+//! MUST and MUST NOT in these pages are meant as in [BCP 14](https://www.rfc-editor.org/bcp/bcp14).
+//!
 //! The same setup and orders MUST give the same events on every computer. So everything uses whole
 //! numbers, and nothing but the setup, its seed and the orders may decide how a battle goes.
 //! `clippy.toml` lists what that rules out, such as files, clocks and hash maps (ADR0007). Only this
