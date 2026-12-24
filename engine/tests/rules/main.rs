@@ -1,4 +1,7 @@
 //! Every rule of a battle, on small maps that a person can check.
+//!
+//! Each file has one part of `docs/rules.md`, and the name of a test says which rule it shows. Read
+//! `helpers.rs` first. It says how the maps, the units and the dice of these tests work.
 
 #![expect(
     clippy::indexing_slicing,

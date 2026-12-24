@@ -1,4 +1,8 @@
 //! `ChaCha20` and its seeds. The facts come from RFC 8439 and from OpenSSL.
+//!
+//! `ChaCha20` turns a seed into a long row of numbers that look random and are the same on every
+//! computer. Whether they are the right ones cannot be seen by looking at them. So `dice.json` has
+//! numbers that others worked out, and the tests compare ours with them.
 
 use std::array;
 use std::iter::repeat_with;
@@ -19,6 +23,7 @@ struct Facts {
     bad_seeds: Vec<String>,
 }
 
+/// One block as RFC 8439 shows it. A block is 16 numbers, and `counter` says which block it is.
 #[derive(Deserialize)]
 struct Published {
     key: String,
@@ -27,6 +32,7 @@ struct Published {
     block: String,
 }
 
+/// The numbers that OpenSSL makes from a seed, beginning with the block `first_block`.
 #[derive(Deserialize)]
 struct Stream {
     seed: Seed,
@@ -46,6 +52,8 @@ fn bytes<const COUNT: usize>(digits: &str) -> [u8; COUNT] {
     })
 }
 
+/// Read numbers of 4 bytes that are written with their lowest byte first, as in RFC 8439.
+/// `10f1e7e4` is 0xE4E7F110.
 fn numbers(digits: &str) -> Vec<u32> {
     let number = |at| {
         let four: [u8; 4] = bytes(digits.get(at..).unwrap_or_default());
@@ -56,6 +64,8 @@ fn numbers(digits: &str) -> Vec<u32> {
     (0..digits.len()).step_by(8).map(number).collect()
 }
 
+/// Return the next number of 32 bits as it is. A roll over every `i32` has 2^32 choices, one for
+/// each number, so nothing of it is lost.
 fn whole_number(random: &mut SeededRandom) -> u32 {
     random.roll(i32::MIN, i32::MAX).abs_diff(i32::MIN)
 }
@@ -73,6 +83,8 @@ fn blocks_match_the_published_ones() {
 #[test]
 fn seeds_give_the_numbers_of_openssl() {
     for stream in facts().streams {
+        // One of the streams begins at the last block there is. The dice always start at the first
+        // one, and only the test in `seeded_random.rs` can move them there.
         if stream.first_block > 0 {
             continue;
         }
@@ -91,6 +103,9 @@ fn a_roll_takes_one_number_and_gives_every_choice_an_equal_part_of_it() {
     let start = || SeededRandom::new(Seed::from(7), Purpose::Battle);
     let (mut random, mut plain) = (start(), start());
     for _ in 0..40 {
+        // This is the rule for a roll from `docs/rules.md`, worked out again. A number of 32 bits,
+        // divided by 2^32, is a part between 0 and 1. That part of the number of choices, rounded
+        // down, is the roll. With 100 choices, 2^31 gives 50. Shifting by 32 bits is the division.
         for (low, high) in [(1_i32, 100_i32), (-20, 79), (7, 7), (0, 2)] {
             let choices = u64::from(high.abs_diff(low)) + 1;
             let part = (u64::from(whole_number(&mut plain)) * choices) >> 32;
@@ -100,6 +115,7 @@ fn a_roll_takes_one_number_and_gives_every_choice_an_equal_part_of_it() {
             );
         }
     }
+    // When the second number is lower, the answer is the first one.
     assert_eq!(random.roll(3, -5), 3);
     assert_eq!(random.roll(i32::MAX, i32::MIN), i32::MAX);
 }
@@ -112,11 +128,14 @@ fn a_bad_text_is_not_a_seed() {
         assert_eq!(text.parse::<Seed>(), Err(BadSeedError), "{text:?}");
         assert_eq!(serde_json::from_value::<Seed>(text.into()).ok(), None);
     }
+    // In JSON, a seed is a text and never a number.
     assert_eq!(serde_json::from_str::<Seed>("1").ok(), None);
 }
 
 #[test]
 fn debug_does_not_show_the_seed() {
+    // Whoever knows the seed knows every roll to come. The text of a crash can reach a player, and
+    // it can have in it what `Debug` prints.
     let bytes = *b"Nobody who plays may know this.\xFF";
     let seed = Seed::from(bytes);
     assert_eq!(format!("{seed:?}"), "Seed(hidden)");
@@ -133,12 +152,15 @@ fn debug_does_not_show_the_seed() {
     assert!(battle.is_ok());
     let text = format!("{battle:?}");
     assert!(text.contains("Seed(hidden)") && text.contains("SeededRandom(hidden)"));
+    // This is how `Debug` would show the bytes if nobody hid them: `78, 111, 98, ...`.
     let as_a_list = format!("{bytes:?}");
     assert!(
         !text.contains(&seed.to_string()) && !text.contains(as_a_list.trim_matches(['[', ']']))
     );
 }
 
+// Proptest makes random input. `maps.rs` says how it works. A seed has 256 bits, so 77 digits
+// always fit and some numbers with 78 do not.
 proptest! {
     #[test]
     fn every_seed_has_one_text(text in "0|[1-9][0-9]{0,76}", small: u32) {

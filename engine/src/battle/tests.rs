@@ -14,6 +14,8 @@ use crate::seed::Seed;
 
 type Outcome = Result<(), Box<dyn Error>>;
 
+/// Make a battle in which two of the five aliens are a team of their own. No battle of the game has
+/// three teams yet, but nothing in the sim engine may count on there being two.
 fn three_teams(seed: u32) -> Result<Battle, Box<dyn Error>> {
     let mut setup = new_battle(Seed::from(seed))?;
     let mut aliens: Vec<_> = setup.units.iter_mut().collect();
@@ -66,6 +68,7 @@ fn a_third_team_has_its_turn_and_its_enemies_like_the_others() -> Outcome {
         let expected = (1..).flat_map(|turn| all.map(|team| (turn, team)));
         let expected: Vec<_> = expected.take(turns.len()).collect();
         assert_eq!(turns, expected);
+        // A battle ends when fewer than two teams are left, or when time runs out.
         let left = battle.teams_left();
         assert!(left.len() < 2 || battle.turn() > battle.setup().max_turns);
         for team in all {

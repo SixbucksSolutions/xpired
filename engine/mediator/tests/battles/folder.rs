@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use uuid::Uuid;
 
+/// A folder that does not exist yet, and that is gone after the test.
 pub(crate) struct Folder(PathBuf);
 
 impl Folder {
@@ -22,6 +23,7 @@ impl Folder {
 
 impl Drop for Folder {
     fn drop(&mut self) {
+        // It does not matter if some test never made the folder.
         fs::remove_dir_all(&self.0).unwrap_or_default();
     }
 }

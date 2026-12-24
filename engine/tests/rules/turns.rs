@@ -91,6 +91,7 @@ fn nobody_wins_when_the_last_of_both_teams_die_together() {
 fn moves_reloads_and_doors_cost_one_action_and_everything_else_costs_all() {
     let way_out = door(1, edge(1, 0, WEST_EDGE), false);
     let units = vec![soldier(1, at(1, 0)), tough(alien(2, at(7, 0)))];
+    // The only shot is a miss.
     let mut fight = Fight::new(field(8, 1, vec![way_out]), units, &[100]);
     let walk = |x| Order::Move {
         unit: 1,
@@ -104,6 +105,7 @@ fn moves_reloads_and_doors_cost_one_action_and_everything_else_costs_all() {
     };
     let reload = || Order::Reload { unit: 1 };
     assert_eq!(fight.refusal(reload()), "Unit 1 is already loaded.");
+    // One line for each turn: the orders, each with how many actions are left after it.
     let turns = [
         vec![(shoot(), 0)],
         vec![(reload(), 1), (walk(2), 0)],
@@ -125,6 +127,7 @@ fn moves_reloads_and_doors_cost_one_action_and_everything_else_costs_all() {
         fight.end_turn();
         assert_eq!((actions(&fight), theirs(&fight)), (Some(2), Some(0)));
     }
+    // The clip is full again after the reload.
     assert_eq!(fight.0.unit(1).map(Unit::ammo), Some(4));
 }
 
@@ -148,6 +151,11 @@ fn a_weapon_can_need_more_actions_than_are_left() {
 
 #[test]
 fn a_path_has_to_be_open_free_and_short_enough() {
+    // S is the soldier who walks, F a friend and A an alien in view:
+    //
+    //   . S . . .
+    //   . F . . .
+    //   . . . A .
     let crossroads = || {
         let units = vec![
             soldier(1, at(1, 0)),
@@ -164,6 +172,7 @@ fn a_path_has_to_be_open_free_and_short_enough() {
         ),
         (row(&[2, 4]), "There is no way from (2, 0, 0) to (4, 0, 0)."),
         (row(&[1]), "There is no way from (1, 0, 0) to (1, 0, 0)."),
+        // Nobody comes back to where they started, not even on the way to somewhere else.
         (row(&[2, 1]), "Somebody is standing at (1, 0, 0)."),
         (row(&[2, 1, 0]), "Somebody is standing at (1, 0, 0)."),
         (
@@ -178,6 +187,8 @@ fn a_path_has_to_be_open_free_and_short_enough() {
     for (path, why) in refused {
         assert_eq!(crossroads().refusal(Order::Move { unit: 1, path }), why);
     }
+    // All of the speed can be used up, and any other tile can be crossed twice. The diagonal step
+    // leads past the friend.
     for path in [
         row(&[2, 3, 4, 5, 6, 7]),
         row(&[2, 3, 2, 3, 2, 3]),
@@ -202,6 +213,7 @@ fn somebody_unseen_ends_a_move_and_nobody_is_told_why() {
     let expected = [given(row(&[1, 2, 3])), moved(1, at(1, 0))];
     assert_eq!(without_tiles(&events), expected);
     assert_eq!(actions(&fight), Some(1));
+    // When not even the first step is possible, the action is gone all the same.
     assert_eq!(fight.give(order(row(&[2]))), [given(row(&[2]))]);
     assert_eq!(actions(&fight), Some(0));
     let told = fight.1.iter().skip(1);
@@ -216,6 +228,7 @@ fn an_enemy_who_is_only_remembered_makes_no_path_illegal() {
     let units = vec![blind(soldier(1, at(0, 0))), alien(2, at(3, 0))];
     let mut fight = Fight::new(field(8, 1, vec![]), units, &[100]);
     fight.end_turn();
+    // The shot tells the soldiers where the alien is, although nobody sees it.
     fight.shoot(2, 1);
     fight.end_turn();
     let known = fight.0.known(TeamId::Soldiers).last_known();
@@ -241,6 +254,8 @@ fn the_dead_are_in_nobodys_way() {
 fn whoever_spots_an_enemy_on_the_way_keeps_walking() {
     let mut walker = soldier(1, at(0, 0));
     walker.sight = 3;
+    // The soldier sees 3 tiles far. After the first step the alien is 3 away, and after the second
+    // a little more.
     let units = vec![walker, blind(alien(2, at(4, 0)))];
     let mut fight = Fight::new(field(8, 4, vec![]), units, &[]);
     let path = [at(1, 0), at(1, 1), at(1, 2), at(1, 3)];

@@ -32,6 +32,9 @@ fn saved_questions_have_their_answers() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Start the program `answers`, write one question to it per line, and read the last answer. A
+/// question can need the ones before it: first a map is loaded, and then something is asked about
+/// it.
 fn last_answer(questions: &[Value]) -> Result<Value, Box<dyn Error>> {
     let mut program = Command::new(env!("CARGO_BIN_EXE_answers"))
         .stdin(Stdio::piped())
@@ -41,6 +44,7 @@ fn last_answer(questions: &[Value]) -> Result<Value, Box<dyn Error>> {
     for question in questions {
         writeln!(input, "{question}")?;
     }
+    // The program stops when its input ends. Without this, both programs would wait for each other.
     drop(input);
     let output = String::from_utf8(program.wait_with_output()?.stdout)?;
     let last = output.lines().last().ok_or("There was no answer.")?;

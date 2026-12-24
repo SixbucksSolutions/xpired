@@ -14,6 +14,7 @@ use xpired_engine::sight::visible_from;
 
 use crate::helpers::{alien, at, door, edge, frag, hut, pane, setup, soldier, upstairs, wall};
 
+/// Put doors, glass and walls around the hut, and people who can take a lot.
 fn crowded() -> BattleSetup {
     let mut map = hut(12);
     map.obstacles.extend([
@@ -39,6 +40,7 @@ fn crowded() -> BattleSetup {
     setup(map, units)
 }
 
+/// Pick a kind of order that the choices of the active team allow, and then one of that kind.
 fn pick(battle: &Battle, random: &mut SeededRandom) -> Order {
     let [mut moves, mut shots, mut throws, mut doors] = [const { Vec::new() }; 4];
     for choices in battle.choices() {
@@ -69,6 +71,9 @@ fn pick(battle: &Battle, random: &mut SeededRandom) -> Order {
 
 #[test]
 fn every_remembered_view_is_what_a_fresh_look_shows() {
+    // The sim engine remembers what each unit saw from where, and forgets that when the map
+    // changes. If it forgot too little, a unit would go on seeing what is no longer true. So after
+    // every order, this works out each view from nothing and compares.
     let (mut compared, mut changes) = (0, 0);
     for seed in 0..6 {
         let mut random = SeededRandom::new(Seed::from(seed), Purpose::Map);
@@ -109,6 +114,7 @@ fn every_remembered_view_is_what_a_fresh_look_shows() {
     );
 }
 
+/// Who a team is told about, worked out from nothing but what it was told.
 struct Reader {
     team: TeamId,
     squad: BTreeSet<u32>,
@@ -116,6 +122,7 @@ struct Reader {
     tiles: BTreeSet<u32>,
 }
 
+/// List the numbers of all units that an event names, whatever kind of event it is.
 fn named_in(event: &Value) -> Vec<u32> {
     match event {
         Value::Object(fields) => {
@@ -143,6 +150,7 @@ impl Reader {
         }
     }
 
+    /// Read what the team was told, and stop at anything that it cannot know.
     fn read(&mut self, news: &[Event], size: (i32, i32)) {
         for (event, next) in news.iter().zip(news.iter().skip(1).map(Some).chain([None])) {
             if let Event::TeamBriefed(briefing) = event {
@@ -174,6 +182,8 @@ impl Reader {
             if let &Event::UnitMoved { unit, to } = event
                 && self.in_view.contains(&unit)
             {
+                // They also watch the step that takes somebody out of view, and none after it. The
+                // number is the one that `SightChanged` has for a tile.
                 let number = to.x + size.0 * (to.y + size.1 * to.level);
                 let is_seen = u32::try_from(number).is_ok_and(|tile| self.tiles.contains(&tile));
                 let team = self.team;
@@ -192,6 +202,7 @@ fn no_news_name_somebody_out_of_view() {
     for seed in 0..12 {
         let mut random = SeededRandom::new(Seed::from(seed), Purpose::Map);
         let mut setup = crowded();
+        // Aliens see 10 tiles far, and soldiers only 4, so that much happens out of their view.
         for unit in &mut setup.units {
             if unit.team == TeamId::Soldiers {
                 unit.sight = 4;
@@ -230,6 +241,8 @@ fn no_news_name_somebody_out_of_view() {
             outcome = next;
         }
     }
+    // All of these came up with somebody unseen in them. The exact news about doors are in
+    // `knowledge.rs` and `doors.rs`.
     let expected = [
         "grenade_exploded",
         "shot_fired",
@@ -258,6 +271,7 @@ fn the_order_in_which_a_setup_lists_things_changes_nothing() {
         let Ok((mut battle, _)) = Battle::new(setup) else {
             unreachable!("The setup is fine.");
         };
+        // This makes the hut fall. After it, the bots break glass and destroy a door.
         let throw = Order::ThrowGrenade {
             unit: 1,
             at: at(3, 4),

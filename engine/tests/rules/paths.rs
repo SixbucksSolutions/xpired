@@ -12,6 +12,8 @@ use crate::helpers::{a_crate, at, door, edge, field, floor, grid, pane, raise, u
 
 const DIAGONALS: [(i32, i32); 4] = [(1, -1), (1, 1), (-1, 1), (-1, -1)];
 
+/// Return what a step costs, or None if there is no way. That has to be the same in both
+/// directions.
 fn cost(map: &MapData, start: Position, end: Position) -> Option<u32> {
     let ground = grid(map);
     let step = |a, b| {
@@ -41,6 +43,7 @@ fn with_ladder(a: Position, b: Position, mut map: MapData) -> MapData {
     map
 }
 
+/// Lay out one row of tiles that rise toward the east, each with its height and how much it rises.
 fn slopes(tiles: &[(i32, i32)]) -> MapData {
     let mut map = field(4, 1, vec![]);
     let places = (0..).zip(tiles);
@@ -56,6 +59,8 @@ fn slopes(tiles: &[(i32, i32)]) -> MapData {
 #[test]
 fn what_is_between_two_tiles_and_how_high_they_are_decide_the_cost_of_a_step() {
     let west = edge(1, 0, WEST_EDGE);
+    // For each of them, what a step costs when one tile is 0, 2, 3, 4 or 5 higher than the other
+    // one.
     let cases = [
         (
             "Nothing",
@@ -88,6 +93,7 @@ fn what_is_between_two_tiles_and_how_high_they_are_decide_the_cost_of_a_step() {
     for (what, things, expected) in cases {
         for (height, expected) in [0, 2, 3, 4, 5].into_iter().zip(expected) {
             let flat = field(2, 1, things.clone());
+            // Raise or lower the first tile or the second one.
             for (x, sign) in [(0, 1), (1, 1), (0, -1), (1, -1)] {
                 let step = raise(
                     flat.clone(),
@@ -108,6 +114,8 @@ fn a_slope_leads_up_to_what_is_too_high_to_climb() {
     for x in 0..3 {
         assert_eq!(cost(&hill, at(x, 0), at(x + 1, 0)), Some(2));
     }
+    // Only the two sides that meet count. Here the top of a slope meets the ground, which is a step
+    // of 4 down. In `steep` it is one of 8.
     let ramp = slopes(&[(0, 0), (0, 4), (0, 0)]);
     assert_eq!(cost(&ramp, at(1, 0), at(2, 0)), Some(3));
     let steep = slopes(&[(0, 0), (0, 8), (0, 0)]);
@@ -147,6 +155,7 @@ fn nobody_walks_into_water_or_an_obstacle_or_off_a_floor() {
     assert_eq!(neighbors(&grid(&pond), at(0, 0)), []);
     let crates = field(2, 1, vec![a_crate(1, at(1, 0), LOW)]);
     assert_eq!(neighbors(&grid(&crates), at(0, 0)), []);
+    // This roof is as high as the ground beside it, and still on another level.
     let mut roof = field(2, 1, vec![]);
     roof.tiles.push(floor(upstairs(0, 0, 1), 0));
     assert_eq!(neighbors(&grid(&roof), upstairs(0, 0, 1)), []);
@@ -162,7 +171,12 @@ fn a_ladder_leads_up_a_cliff_and_only_to_a_tile_that_is_free() {
     assert_eq!(neighbors(&grid(&blocked), at(0, 0)), []);
 }
 
+/// List the tiles around the corner of a diagonal step from (1, 1), in a circle.
 fn around_the_corner(dx: i32, dy: i32) -> [Position; 4] {
+    // For a step to the southeast:
+    //
+    //   0 1     0: the start, 2: the end
+    //   3 2     1 and 3: the two tiles beside the step
     [at(1, 1), at(1 + dx, 1), at(1 + dx, 1 + dy), at(1, 1 + dy)]
 }
 
@@ -190,6 +204,9 @@ fn a_diagonal_step_needs_both_tiles_beside_it_and_all_four_edges() {
             let pond = made_of('~', &[tile], field(3, 3, vec![]));
             assert_eq!(step(&pond), None);
         }
+        // The four heights go around the corner, beginning at each of the tiles in turn. With 0, 1,
+        // 2 and 3, each is only 1 higher than the last one, and the only step that is too high is
+        // that from 3 back to 0. So this shows that none of the four edges is left out.
         for first in 0..4 {
             let spiral = |heights: [i32; 4]| {
                 let place = |tile| circle.iter().position(|&each| each == tile);
@@ -218,17 +235,24 @@ fn of_equally_cheap_paths_the_cheapest_tile_before_counts_and_then_the_first_one
             previous,
         })
     };
+    // There is a way around the pond on each side, and both tiles before the last one cost 6.
     let pond = made_of('~', &[at(1, 1)], field(3, 3, vec![]));
     let around = stop_at(&pond, at(0, 0), at(2, 2));
     assert_eq!(around, expect(at(2, 2), 8, at(1, 2)));
+    // A straight step (2) and a diagonal one (3) cost 5 in any order. The tile after the straight
+    // one is cheaper to get to. So it counts, although the other one, (1, 0), comes first by
+    // position.
     let open = stop_at(&field(3, 3, vec![]), at(2, 1), at(0, 0));
     assert_eq!(open, expect(at(0, 0), 5, at(1, 1)));
 }
 
+/// Make a map at random. The same seed always gives the same one, so a test that fails will fail
+/// again.
 fn rough(seed: u32) -> MapData {
     let mut random = SeededRandom::new(Seed::from(seed), Purpose::Map);
     let mut map = field(7, 7, vec![]);
     for tile in &mut map.tiles {
+        // Half of the ground is level, and the rest is 2, 3, 4 or 8 high.
         tile.height = match random.roll(0, 7) {
             0..=3 => 0,
             4 => 2,
@@ -260,11 +284,18 @@ fn rough(seed: u32) -> MapData {
 
 #[test]
 fn every_path_is_the_cheapest_one_there_is() {
+    // `reach` uses Dijkstra's algorithm. This checks its answers without a second search, because
+    // right ones can be told from how they fit together. Whoever gets to a tile comes from a tile
+    // beside it. So the cheapest way to a tile costs as much as the best of these: the cheapest way
+    // to a tile beside it, plus one step.
     let (mut compared, mut ties) = (0, 0);
     for seed in 0..12 {
         let ground = grid(&rough(seed));
         for start in ground.spots().iter().map(Spot::position) {
             let stops = reach(&ground, start, None, &[]);
+            // For each tile, every last step to it: what the whole way costs, what the way to the
+            // tile before costs, and which tile that is. Sorting these puts the one first that
+            // counts, ties included.
             let mut ways: BTreeMap<Position, Vec<(u32, u32, Position)>> = BTreeMap::new();
             for stop in &stops {
                 for (tile, step) in neighbors(&ground, stop.tile) {
@@ -289,6 +320,7 @@ fn every_path_is_the_cheapest_one_there_is() {
             assert_eq!(found.collect::<Vec<_>>(), expected);
         }
     }
+    // If hardly any tile had two equally cheap ways, this would not show much about ties.
     assert!(compared > 5_000 && ties > 500, "{compared} and {ties}");
 }
 

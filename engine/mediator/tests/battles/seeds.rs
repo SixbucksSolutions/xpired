@@ -14,9 +14,12 @@ use crate::Tested;
 use crate::folder::Folder;
 use crate::helpers::{SOLDIERS, events_of, kind_of, mediator, play_on, read_save};
 
+/// The digits of this one cannot be in an answer by accident.
 const SMALL: u32 = 3_141_592_653;
+/// This one has all 256 bits.
 const LARGE: [u8; 32] = *b"Nobody who plays may know this.\xFF";
 
+/// Look for a seed in decimal digits, and in hexadecimal ones from both ends.
 fn shows(seed: Seed, bytes: &[u8], text: &str) -> bool {
     let text = text.to_lowercase();
     let hex = |byte: &u8| format!("{byte:02x}");
@@ -26,6 +29,7 @@ fn shows(seed: Seed, bytes: &[u8], text: &str) -> bool {
     written.iter().any(|seed| text.contains(seed))
 }
 
+/// Everything that a person was told, as one long text.
 #[derive(Default)]
 struct Told(String);
 
@@ -59,6 +63,7 @@ fn play_and_look_for(seed: Seed, bytes: &[u8]) -> Result<(), Box<dyn Error>> {
     told.add(&opened)?;
     let id = opened.battle_id;
     told.add(&mediator.start_again(id, person_against_bot())?)?;
+    // The save has the seed. So this shows that it would be found if an answer had it too.
     assert!(shows(seed, bytes, &read_save(&folder, id)), "{seed}");
 
     let mut dice = SeededRandom::new(Seed::from(1), Purpose::Map);
@@ -69,6 +74,8 @@ fn play_and_look_for(seed: Seed, bytes: &[u8]) -> Result<(), Box<dyn Error>> {
             for choice in &update.choices {
                 if let Some(&at) = choice.throws.first() {
                     let blast = mediator.preview(id, SOLDIERS, choice.unit, at);
+                    // The first of the two updates is from before the order, so its throws may not
+                    // be possible any more.
                     if let Ok(blast) = blast {
                         told.add(&blast)?;
                         throws += 1;
@@ -80,6 +87,7 @@ fn play_and_look_for(seed: Seed, bytes: &[u8]) -> Result<(), Box<dyn Error>> {
         told.add_problem(mediator.order(id, SOLDIERS, Order::Overwatch { unit: 9 }))?;
         told.add(&mediator.saves()?)?;
         orders += 1;
+        // To load a battle after every order would take long.
         if orders % 10 == 1 {
             told.add(&mediator.check(id)?)?;
             told.add(&mediator.load(id, person_against_bot(), None)?)?;
@@ -137,6 +145,7 @@ fn a_battle_can_be_started_again_from_its_save() -> Tested {
     let read = |name| fs::read(folder.file(id, name));
     let (save, log) = (read("save.jsonl")?, read("log.jsonl")?);
 
+    // The save is enough, and nobody has to open it before.
     let mut second = mediator(&folder);
     let again = second.start_again(id, person_against_bot())?;
     assert_ne!(again.battle_id, id);

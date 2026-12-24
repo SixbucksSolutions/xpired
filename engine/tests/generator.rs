@@ -25,6 +25,18 @@ use xpired_engine::to_map::{Building, LEVEL, Plan, tiles_marked, to_map};
 
 type Outcome = Result<(), Box<dyn Error>>;
 
+// How to read a drawing: `ground`, `relief` and `roof` have one letter for each tile. `marks` also
+// has the edges between the tiles, so there is a row and a column before and after each tile. This
+// is one tile with a wall in the north (`-`), a window in the west (`w`) and a hay bale on it
+// (`h`):
+//
+//   " - "
+//   "wh "
+//   "   "
+//
+// `src/xpired/drawing.py` says what every letter means.
+//
+// A `//` after the first row of a drawing keeps `rustfmt` from putting all of it on one line.
 fn draw(rows: &[&str]) -> Result<Drawing, GeneratorError> {
     let rows: Vec<String> = rows.iter().map(|&row| row.to_owned()).collect();
     rows.try_into()
@@ -34,6 +46,7 @@ const fn at(x: i32, y: i32, level: i32) -> Position {
     Position { x, y, level }
 }
 
+/// Plan a map without buildings, on level ground.
 fn plan(ground: &[&str], marks: &[&str]) -> Result<Plan, GeneratorError> {
     let ground = draw(ground)?;
     Ok(Plan {
@@ -113,6 +126,7 @@ fn a_drawing_becomes_a_map() -> Outcome {
     };
     assert_eq!(edges(&map, "wall"), [wall]);
     assert_eq!(edges(&map, "window"), [window]);
+    // The roof has no neighbors, so there is a low wall on each side: north, east, south and west.
     let tile = at(1, 0, 1);
     let sides = [(0, -1), (1, 0), (0, 1), (-1, 0)].map(|(dx, dy)| Edge::beside(tile, dx, dy));
     assert_eq!(edges(&map, "parapet"), sides);
@@ -144,6 +158,7 @@ fn a_drawing_becomes_a_map() -> Outcome {
     assert_eq!(building.obstacles, [1, 2, 4, 5, 6, 7]);
     assert_eq!(building.links, [0]);
     assert_eq!(
+        // Two supports are too few for a building that can collapse, so it needs 0.
         (building.supports.as_slice(), building.needs),
         ([1, 2].as_slice(), 0)
     );
@@ -152,6 +167,7 @@ fn a_drawing_becomes_a_map() -> Outcome {
 
 #[test]
 fn a_joined_thing_gets_its_number_at_its_first_tile() -> Outcome {
+    // A dot between two crates makes them one thing. This crate is on three tiles, in both rows.
     let marks = [
         "       ", //
         " b c b ", "   .   ", " c.c b ", "       ",
@@ -177,6 +193,9 @@ fn a_joined_thing_gets_its_number_at_its_first_tile() -> Outcome {
     Ok(())
 }
 
+/// Plan a house with two floors on a row of 4 tiles. In `ground`, `/` is a stair, and the arrows in
+/// `relief` say that the stairs rise to the east. In `roof`, which is what is above the ground
+/// floor, `O` is the hole that the stairs come up through.
 fn house() -> Result<Plan, GeneratorError> {
     let mut house = plan(
         &["_//_"],
@@ -213,6 +232,8 @@ fn stairs_climb_to_the_floor_above() -> Outcome {
         .map(|link| (link.a, link.b, link.cost))
         .collect();
     assert_eq!(links, [(at(2, 0, 0), at(3, 0, 1), 2)]);
+    // Ten walls on the ground carry it. It falls when fewer than half of them are left, and takes
+    // the walls upstairs along.
     let [built] = map.structures.as_slice() else {
         return Err("There is one building.".into());
     };
@@ -226,6 +247,7 @@ fn stairs_climb_to_the_floor_above() -> Outcome {
 fn a_roof_has_no_low_wall_where_stairs_come_up_or_a_wall_stands() -> Outcome {
     let mut terrace = house()?;
     for building in &mut terrace.buildings {
+        // The stairs lead out to a roof, which has a railing to the east.
         building.roof = draw(&["_OO^"])?;
         for storey in &mut building.upper {
             storey.marks = draw(&["         ", "        i", "         "])?;
@@ -245,6 +267,7 @@ fn a_roof_has_no_low_wall_where_stairs_come_up_or_a_wall_stands() -> Outcome {
 
 #[test]
 fn a_ladder_leads_up_to_the_lowest_roof_beside_its_foot() -> Outcome {
+    // One leans against two storeys, and one stands on the lower roof beside them.
     let mut house = plan(&[".___"], &["         ", " L       ", "         "])?;
     house.buildings.push(Building {
         name: "House".to_owned(),
@@ -264,14 +287,22 @@ fn a_ladder_leads_up_to_the_lowest_roof_beside_its_foot() -> Outcome {
 
 #[test]
 fn a_door_swings_into_the_smaller_room() -> Outcome {
+    // `(` is a closed door, and `|` a wall. Each case has two rows of tiles and the column of the
+    // tile that the door has to swing into. Everything between the first and the last wall is
+    // indoors. In the first case, tile 0 is outdoors, tiles 1 and 2 are rooms, and tile 3 is
+    // outdoors again.
     for (marks, expected) in [
+        // Both rooms have one tile, so the door swings to the east.
         (["  | ( |  ", "         "], 2),
+        // Outdoors is larger than any room.
         (["  ( | |  ", "         "], 1),
         (["  | | (  ", "         "], 2),
         (["  | (   |  ", "           "], 1),
         (["  |   ( |  ", "           "], 3),
+        // A railing and an open door end a room too.
         (["  |   ( i   |  ", "               "], 3),
         (["  |   ( )   |  ", "               "], 3),
+        // Both sides belong to one room, which goes on in the second row.
         (["  |   (     |  ", "  |         |  "], 3),
     ] {
         let blank = " ".repeat(marks[0].len());
@@ -284,6 +315,7 @@ fn a_door_swings_into_the_smaller_room() -> Outcome {
                 roof.set(x, y, '^');
             }
         }
+        // Way 0 leaves the drawing as it is. Way 4 swaps X and Y, so east becomes south.
         for (number, into) in [(0, at(expected, 0, 0)), (4, at(0, expected, 0))] {
             let way = Way::numbered(number);
             let turned = Plan {
@@ -315,6 +347,7 @@ fn a_door_swings_into_the_smaller_room() -> Outcome {
 #[test]
 fn a_slope_shares_the_way_up_between_its_tiles() -> Outcome {
     let mut hill = field(6, 1);
+    // The three slopes lead from a ditch (`-`), which is 4 deep, up to a tile that is 8 high.
     hill.relief = draw(&["->>>8+"])?;
     let map = to_map(game()?, &hill)?;
     let surfaces: Vec<_> = map
@@ -326,6 +359,8 @@ fn a_slope_shares_the_way_up_between_its_tiles() -> Outcome {
     Ok(())
 }
 
+/// Put `count` things under one roof of eight tiles, and return the building. Walls go on the
+/// northern edges of the tiles, and everything else on the tiles.
 fn hall(letter: char, count: i32) -> Result<Structure, Box<dyn Error>> {
     let mut hall = field(8, 2);
     let mut roof = Drawing::blank(8, 2, ' ');
@@ -391,12 +426,14 @@ fn a_wall_of_nothing_but_glass_gives_no_cover() -> Outcome {
         .map(|each| each.cover)
         .collect();
     assert!(!covers.is_empty() && covers.iter().all(|&cover| cover == 0));
+    // Everything that can be drawn is something that a battle can start with.
     TerrainGrid::new(&map, data.rules)?;
     Ok(())
 }
 
 #[test]
 fn buildings_that_touch_stay_apart() -> Outcome {
+    // A stable and a house with two floors share a wall. Hay and a fence are outside.
     let mut plan = plan(
         &["......", ".oo__.", "......"],
         &[
@@ -438,6 +475,7 @@ fn buildings_that_touch_stay_apart() -> Outcome {
         kinds.dedup_by(|next, first| next == first && next == "parapet");
         kinds
     };
+    // The wall that they share belongs to the first one in the list.
     let of_the_house = [
         "parapet", "table", "wall", "wall", "wall", "wall", "wall", "window",
     ];
@@ -465,8 +503,12 @@ fn buildings_that_touch_stay_apart() -> Outcome {
     Ok(())
 }
 
+/// For every tile that people can stand on: where one step leads and what it costs, which tiles are
+/// in view, and the cover on its four sides, the lowest first.
 type Play = BTreeMap<Position, (BTreeSet<(Position, u32)>, BTreeSet<Position>, Vec<i32>)>;
 
+/// Describe how a map plays. `moved` says where each position belongs in the map to compare it
+/// with.
 fn play_of(plan: &Plan, moved: impl Fn(Position) -> Position) -> Result<Play, Box<dyn Error>> {
     let map = to_map(game()?, plan)?;
     let grid = TerrainGrid::new(&map, game()?.rules)?;
@@ -476,6 +518,7 @@ fn play_of(plan: &Plan, moved: impl Fn(Position) -> Position) -> Result<Play, Bo
         let steps = neighbors(&grid, tile);
         let seen = visible_from(&grid, tile, 9);
         let mut cover = cover_around(&grid, tile).to_vec();
+        // North can be another side after a turn, so only the four amounts count.
         cover.sort_unstable();
         let steps = steps.into_iter().map(|(at, cost)| (moved(at), cost));
         let seen = seen.into_iter().map(&moved);
@@ -486,6 +529,8 @@ fn play_of(plan: &Plan, moved: impl Fn(Position) -> Position) -> Result<Play, Bo
 
 #[test]
 fn a_map_plays_the_same_whichever_way_it_is_turned() -> Outcome {
+    // A house with two floors and a door, a hill with a cliff, a crate on two tiles, water, a bush,
+    // walls and fences.
     let mut whole = plan(
         &["........", "._//_...", "........", "......~.", "........"],
         &[
@@ -512,6 +557,9 @@ fn a_map_plays_the_same_whichever_way_it_is_turned() -> Outcome {
             roof: draw(&["        ", " ^^^^   ", "        ", "        ", "        "])?,
         }],
     });
+    // To compare a turned map with the plain one, every tile has to be found again. So this gives
+    // each of the 40 tiles a letter of its own, from `!` on, and turns that drawing in the same
+    // way. Where a letter ends up is where its tile has gone. `back` looks that up.
     let letters: String = ('!'..).take(40).collect();
     let rows: Vec<String> = (0..5)
         .map(|y| letters.chars().skip(8 * y).take(8).collect())
@@ -616,6 +664,7 @@ fn stairs_that_lead_nowhere_are_an_error() -> Outcome {
     for (above, expected) in [
         ("___^", "have no hole above"),
         ("_OOO", "lead nowhere"),
+        // Nobody can stand on a steep roof.
         ("_OOA", "lead nowhere"),
         ("_OO^", ""),
     ] {
@@ -640,6 +689,9 @@ fn stairs_that_lead_nowhere_are_an_error() -> Outcome {
     Ok(())
 }
 
+/// Plan level ground with one letter for each tile, where `~` is water and a dot is grass. The rest
+/// is what stands there: `b` is a bush, `t` a tree, `L` the foot of a ladder, and `S` and `A` are
+/// where soldiers and aliens start.
 fn land(rows: &[&str]) -> Result<Plan, GeneratorError> {
     let letters = draw(rows)?;
     let mut plan = field(letters.width(), letters.height());
@@ -665,13 +717,17 @@ fn judged(plan: &Plan) -> Result<Option<Problem>, GeneratorError> {
 
 #[test]
 fn a_map_is_thrown_away_when_it_would_play_badly() -> Outcome {
+    // The limits are in `docs/rules.md`, under "Maps". A straight step costs 2, and a squad has 4
+    // soldiers or 5 aliens. Its middle is the third one in the list.
     let cases = [
         (
             None,
             vec![
+                // The squads are 13 tiles apart.
                 "
 SSSS............AAAAA
 ....b......b......b..",
+                // 12 tiles across and 5 down are 13, because 12 × 12 + 5 × 5 = 13 × 13.
                 "
 SSSS................
 ....b...............
@@ -679,6 +735,7 @@ SSSS................
 ....................
 ..............b.....
 ...............AAAAA",
+                // The trees make a way that costs 64, and a straight one costs 32.
                 "
 SSSS.t....t.....AAAAA
 .....t.t..t....b.....
@@ -686,6 +743,7 @@ SSSS.t....t.....AAAAA
 .....t.t..t..........
 .....t.t..t..........
 .......t.............",
+                // In the middle between two bushes, cover is 6 movement points away.
                 "
 SSSS............AAAAA
 ~~~~~b~~~~~~b~~~~~~b~",
@@ -694,9 +752,11 @@ SSSS............AAAAA
         (
             Some(Problem::TooClose),
             vec![
+                // 12 tiles are too few.
                 "
 SSSS...........AAAAA
 ....b......b......b.",
+                // 12 tiles across and 4 down are less than 13.
                 "
 SSSS................
 ....b...............
@@ -708,9 +768,11 @@ SSSS................
         (
             Some(Problem::NoPlaceToStart),
             vec![
+                // A soldier is missing.
                 "
 SSS.............AAAAA
 ....b......b......b..",
+                // An alien is missing.
                 "
 SSSS............AAAA.
 ....b......b......b..",
@@ -719,9 +781,11 @@ SSSS............AAAA.
         (
             Some(Problem::OutOfReach),
             vec![
+                // A row of trees is between the squads, so they cannot get to each other.
                 "
 SSSS.....t......AAAAA
 ....b....t.b......b..",
+                // Nobody gets to the last tile.
                 "
 SSSS............AAAAA
 ....b......b......b..
@@ -732,6 +796,7 @@ SSSS............AAAAA
         (
             Some(Problem::TooLong),
             vec![
+                // The way costs 65.
                 "
 SSSS.t...t......AAAAA
 .....t.t.t.....b.....
@@ -744,9 +809,11 @@ SSSS.t...t......AAAAA
         (
             Some(Problem::NoCover),
             vec![
+                // In the middle, cover is 7 movement points away.
                 "
 SSSS............AAAAA
 .....b.......b......b",
+                // There is cover only near the squads.
                 "
 SSSS............AAAAA
 ....b.............b..",
@@ -773,6 +840,7 @@ fn a_roof_that_nobody_gets_to_is_out_of_reach() -> Outcome {
         upper: Vec::new(),
     });
     assert_eq!(judged(&hut)?, Some(Problem::OutOfReach));
+    // A ladder in the tile to the left of it leads up.
     hut.marks.set(15, 3, 'L');
     assert_eq!(judged(&hut)?, None);
     Ok(())
@@ -780,11 +848,14 @@ fn a_roof_that_nobody_gets_to_is_out_of_reach() -> Outcome {
 
 #[test]
 fn nobody_sees_as_far_as_the_squads_start_apart() -> Outcome {
+    // Every soldier starts at least 13 tiles from every alien. The test above throws a map away
+    // where they do not.
     let mut units = game()?.units.iter();
     assert!(units.all(|unit| unit.sight < 13));
     Ok(())
 }
 
+/// Change the data of the game, and return what is wrong with a battle made from that.
 fn after(change: impl FnOnce(&mut Game)) -> Result<String, GeneratorError> {
     let mut data = game()?.clone();
     change(&mut data);
@@ -817,11 +888,13 @@ fn a_mistake_in_the_data_is_an_error() -> Outcome {
 #[test]
 fn a_theme_without_a_map_that_can_be_played_is_an_error() -> Outcome {
     let nothing_protects = |data: &mut Game| {
+        // The second theme is a town, which has no ditches. The ground gives no cover there.
         data.themes = data.themes.iter().skip(1).take(1).cloned().collect();
         for kind in data.walls.values_mut().chain(data.blocks.values_mut()) {
             kind.cover = 0;
         }
     };
+    // It does not name the seed, because a player can get to see this.
     let expected = "There is no map that can be played: there is no cover along the way.";
     assert_eq!(after(nothing_protects)?, expected);
     let flooded = |data: &mut Game| {
