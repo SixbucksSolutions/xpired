@@ -25,11 +25,10 @@ Paused.
 
 ## What comes next
 
-Two cards wait for Terry's review: #84, which hides the seed of a battle and makes it impossible to guess,
-and #85, the benchmark of AMD against Graviton5 in [speed.md](speed.md#amd-against-graviton5). Terry
-decided to keep Graviton5 for everything, so the table of hosts in [AGENTS.md](../AGENTS.md) stays. After them
-come documents (#76), tests (#77), comments (#78), tech debt (#79) and planning (#80), in the triage
-order. Nothing else starts until Terry says so. Moving the browser game to Rust (#74) is Terry's favorite for the planning.
+Nothing is In Progress. Terry approved #84, which hides the seed of a battle and makes it impossible to
+guess, and #85, the benchmark of AMD against Graviton5 in [speed.md](speed.md#amd-against-graviton5). Next
+in the triage order are documents (#76), tests (#77), comments (#78), tech debt (#79) and planning (#80).
+Nothing starts until Terry says so. Moving the browser game to Rust (#74) is Terry's favorite for the planning.
 
 ### What #84 decided
 
