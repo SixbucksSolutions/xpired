@@ -5,7 +5,7 @@ import { FULL_CIRCLE, TILE, center, fillTile } from "./paint.ts";
 import { heightToward, slopeAt } from "./relief.ts";
 import { TERRAIN, tileAt, tilesOn } from "./tiles.ts";
 
-/** The distance between lines. They are at odd heights, because most level ground is at even ones. */
+/** The distance between lines. They are at odd heights, and most level ground is at even ones. */
 const INTERVAL = 2;
 const LINE = "#33230f";
 const STRENGTH = 0.8;
