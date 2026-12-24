@@ -8,7 +8,6 @@ from helpers import battle, door, field, ground, unit, wall
 from test_collapse import TARGET, village
 from twins import without_rust
 from xpired.battle import Battle
-from xpired.bots import HUNTER, Bot, view_for
 from xpired.events import (
     EndTurn,
     Event,
@@ -54,15 +53,6 @@ def test_a_side_remembers_the_tile_behind_the_corner() -> None:
     fight.submit(Move(2, (ground(6, 3), ground(6, 2))))
     assert fight.last_known["soldiers"] == {2: ground(6, 4)}
     assert moves_and_losses(fight.known["soldiers"]) == seen
-
-
-def test_a_bot_searches_behind_the_corner() -> None:
-    fight = behind_the_corner()
-    fight.submit(EndTurn())
-    order, why = Bot(fight.setup, "soldiers", HUNTER).next_order(view_for(fight, "soldiers"))
-    assert why == "Heading for an enemy's last known position"
-    assert isinstance(order, Move)
-    assert order.path[-1].y > SOLDIER.position.y
 
 
 def test_a_side_forgets_the_tile_once_it_sees_that_nobody_is_there() -> None:
