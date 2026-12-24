@@ -102,6 +102,7 @@ void test("A click moves, shoots or does nothing, depending on the tile", () => 
     type: "move",
     unit: 1,
   });
+  // The enemy is on the level above, and a click on the ground below them counts too.
   assert.deepEqual(orderAt(choices, state, [5, 0, 0], false), {
     target: 5,
     type: "shoot",
