@@ -136,7 +136,7 @@ impl Unit {
         self.thrown += 1;
     }
 
-    /// `Battlefield::hurt` takes away whoever has none.
+    /// `Battlefield::hurt` takes away whoever has no health left.
     pub(super) fn lose_hp(&mut self, amount: i32) {
         self.hp = (self.hp - amount).max(0);
     }

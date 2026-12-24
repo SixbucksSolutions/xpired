@@ -424,6 +424,7 @@ fn add_bridges(land: &mut Land<'_>, canal: Area, others: &[Area]) -> Result<(), 
     Ok(())
 }
 
+/// Give both squads starting tiles, on opposite sides of the map.
 fn place_squads(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     for (mark, count, spread) in [(SOLDIER, 4, 2), (ALIEN, 5, 3)] {
         let room = land.width() - 2 - spread * (count - 1);
@@ -496,6 +497,7 @@ fn winding_way(land: &mut Land<'_>) -> Vec<Square> {
     }
 }
 
+/// Run a creek over the land, and say whether there was room for it.
 fn add_creek(land: &mut Land<'_>) -> bool {
     let way = winding_way(land);
     for &tile in &way {
@@ -506,6 +508,7 @@ fn add_creek(land: &mut Land<'_>) -> bool {
     !way.is_empty()
 }
 
+/// Run a stream that nobody can wade through, with places to cross it.
 fn add_stream(land: &mut Land<'_>) -> bool {
     let way = winding_way(land);
     let mut wet = BTreeSet::new();
@@ -568,6 +571,8 @@ fn add_roads(land: &mut Land<'_>) {
     }
 }
 
+/// Lay a road or a path around the buildings. It winds unless the map has streets.
+///
 /// A way that winds rolls for its prices even when there is nowhere to start, such as for a place
 /// without a roof.
 fn lead_way(land: &mut Land<'_>, starts: &[Square], ends: &BTreeSet<Square>, surface: char) {
@@ -612,6 +617,7 @@ fn doorsteps(land: &Land<'_>, site: &Site<'_>) -> Vec<Square> {
     steps
 }
 
+/// Plant a field, with something such as a hedge or a stone wall around most of it.
 fn add_field(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let (wide, tall) = (land.random.roll(5, 9), land.random.roll(4, 7));
     let left = land.random.roll(0, land.width() - wide);
@@ -645,6 +651,7 @@ fn add_field(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     Ok(())
 }
 
+/// Grow trees that stand closer together near the middle of the woods.
 fn add_woods(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let x = land.random.roll(1, land.width() - 2);
     let y = land.random.roll(3, land.height() - 4);
@@ -659,6 +666,7 @@ fn add_woods(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     Ok(())
 }
 
+/// Leave cars and other things on the streets, never next to something else, not even diagonally.
 fn park(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let theme = land.theme;
     if theme.parked.0.is_empty() {
@@ -692,6 +700,7 @@ fn park(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     Ok(())
 }
 
+/// Put something to hide behind wherever there is nothing nearby.
 fn scatter(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let theme = land.theme;
     let spacing = land.random.roll(theme.spacing.0, theme.spacing.1);

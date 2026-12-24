@@ -79,6 +79,7 @@ impl Referee<'_> {
         self.battle.state.event_count += 1;
     }
 
+    /// Return what a team learns from an event, or None if it learns nothing.
     fn as_known_to(&self, me: TeamId, event: &Event) -> Option<Event> {
         // Orders and what a team sees are its own business.
         if let Event::OrderGiven { team, .. }
