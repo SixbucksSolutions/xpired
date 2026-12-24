@@ -285,7 +285,7 @@ export function giveSimple(type: SimpleOrder): void {
   give(picked && simpleOrder(picked, type));
 }
 
-/** Return the seed on screen and whether a person played it, or null before the first battle. */
-export function current(): { readonly seed: number; readonly played: boolean } | null {
-  return shown && { played: shown.game !== null, seed: shown.recording.setup.seed };
+/** Return the number of the game on screen, or null if no person is or was playing. */
+export function currentGame(): number | null {
+  return shown?.game ?? null;
 }

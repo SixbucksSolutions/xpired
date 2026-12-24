@@ -200,12 +200,13 @@ def test_save_from_different_rules_is_refused(tmp_path: Path) -> None:
 
 
 def test_saves_are_listed_with_new_numbers(tmp_path: Path) -> None:
+    assert new_battle(5).map.name != new_battle(6).map.name
     Games(tmp_path).start(5)
     games = Games(tmp_path)
     assert games.start(6).game == 2
-    assert {(save.game, save.seed, save.over) for save in games.list()} == {
-        (1, 5, False),
-        (2, 6, False),
+    assert {(save.game, save.map, save.over) for save in games.list()} == {
+        (1, new_battle(5).map.name, False),
+        (2, new_battle(6).map.name, False),
     }
 
 

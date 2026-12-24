@@ -1,22 +1,28 @@
 """The engine's local network port.
 
 GET  /api/battles              List the battles fought since the engine started
-POST /api/battles {"seed": 7}  Fight a battle and return its summary
+POST /api/battles {"seed": 7}  Fight a battle and return its summary. Without a seed, send {}
 GET  /api/battles/ID/events    Return a battle's recording, one event per line
 
 Two bots fight those battles. A person plays a game, one order at a time:
 
 GET  /api/games                List the saved games, newest first
-POST /api/games {"seed": 7}    Start a game and return what the soldiers know and can do
+POST /api/games {}             Start a game and return what the soldiers know and can do
+POST /api/games {"seed": 7}    Do the same with a seed that the person chose
+POST /api/games {"again": 5}   Start the same battle as game 5 again, as a new game
 GET  /api/games/ID             Load a game and return the same for where it left off
 POST /api/games/ID/orders      Give an order and return what the soldiers learned from it
 POST /api/games/ID/preview     Return what a grenade would do. Send the order that would throw it
 GET  /api/games/ID/events      Return the full recording, once the battle is over
 
+Without a seed, the engine chooses one at random. It tells the seed only of a battle that is over,
+because whoever knows it knows where the aliens start and what every die will roll.
+
 The engine listens on this computer only.
 """
 
 import json
+import secrets
 from collections.abc import Callable
 from functools import partial
 from http import HTTPStatus
@@ -31,7 +37,7 @@ from xpired.battle import Battle, IllegalOrderError
 from xpired.bots import play
 from xpired.dice import MAX_SEED
 from xpired.events import Order, ThrowGrenade
-from xpired.games import GameError, Games
+from xpired.games import GameError, Games, PlayerUpdate
 from xpired.scenario import new_battle
 
 HOST = "127.0.0.1"
@@ -138,7 +144,7 @@ class Handler(BaseHTTPRequestHandler):
             case ["api", "battles"]:
                 self._send_json(HTTPStatus.CREATED, self._engine.fight(self._read_seed()))
             case ["api", "games"]:
-                self._send_json(HTTPStatus.CREATED, codec.encode(games.start(self._read_seed())))
+                self._send_json(HTTPStatus.CREATED, codec.encode(self._start_game()))
             case ["api", "games", number, "orders"] if number.isdecimal():
                 order = codec.decode(Order, self._read_json())
                 self._send_json(HTTPStatus.OK, codec.encode(games.give(int(number), order)))
@@ -165,13 +171,17 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError as error:
             raise codec.BadRecordingError("That is not JSON.") from error
 
-    def _read_seed(self) -> int:
-        match self._read_json():
-            case {"seed": int(seed)} if not isinstance(seed, bool) and 0 <= seed <= MAX_SEED:
-                return seed
+    def _start_game(self) -> PlayerUpdate:
+        games = self._engine.games
+        body = self._read_json()
+        match body:
+            case {"again": int(number)} if type(number) is int and body == {"again": number}:
+                return games.start_again(number)
             case _:
-                message = f"Send a whole-number seed from 0 to {MAX_SEED}."
-                raise codec.BadRecordingError(message)
+                return games.start(_seed_in(body, ' or the number of a game to start "again"'))
+
+    def _read_seed(self) -> int:
+        return _seed_in(self._read_json())
 
     def _send_recording(self, recording: str) -> None:
         self._send(HTTPStatus.OK, "application/x-ndjson", recording)
@@ -189,6 +199,21 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
+
+
+def _seed_in(body: object, or_else: str = "") -> int:
+    """Return the seed that a request asks for, or a random one if it is empty."""
+    if body == {}:
+        return secrets.randbelow(MAX_SEED + 1)
+    match body:
+        # True and False are whole numbers in Python, but not in JSON.
+        case {"seed": int(seed)} if (
+            type(seed) is int and 0 <= seed <= MAX_SEED and body == {"seed": seed}
+        ):
+            return seed
+        case _:
+            message = f'Send {{}}, or only a whole-number "seed" from 0 to {MAX_SEED}{or_else}.'
+            raise codec.BadRecordingError(message)
 
 
 def make_server(port: int, saves: Path) -> ThreadingHTTPServer:

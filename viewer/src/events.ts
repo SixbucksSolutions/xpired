@@ -361,7 +361,6 @@ export interface Blast {
 export interface GameSummary {
   readonly game: number;
   readonly map: string;
-  readonly seed: number;
   readonly turn: number;
   readonly over: boolean;
   readonly winner: Side | null;
