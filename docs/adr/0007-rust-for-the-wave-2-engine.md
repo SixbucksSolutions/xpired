@@ -21,8 +21,8 @@ to it, is the only way to it from a game. [How Xpired is built](../architecture.
   away, because it may be half changed. So no build may use `panic = "abort"`.
 - The sim engine MUST NOT use `unsafe`. Unreal will need a thin layer in C++ that calls Rust, and that needs
   some, so it MUST be a package of its own.
-- Rules MUST use whole numbers only, and a bad map or battle MUST be an error and not a crash.
-- An answer MUST NOT depend on the order of a hash map. Where two choices are equally good, the
+- Rules MUST use whole numbers only. A map or battle that breaks a limit MUST be an error and not a crash.
+- An answer MUST NOT depend on the order of a hash map. Where two choices have the same score, the
   documentation of the function MUST say which one wins.
 - One battle MUST run on one thread, because every order and every roll of the dice depends on those
   before it. Separate battles MAY run at the same time, and threads MAY share work that only reads a
@@ -97,5 +97,9 @@ The sim engine uses 2 crates directly, and 11 with everything those need. With t
 
 ## When to reopen
 
-Look at this again if the graphics test (#21 on the board) shows that Unreal and Rust do not work well together,
-or if the 3D graphics use something other than Unreal.
+Look at this again if the 3D graphics use something other than Unreal, or if the graphics test (#21 on the board)
+shows one of these inside Unreal:
+
+- A battle comes out differently than it does outside.
+- Loading a battle takes half a second or more.
+- A panic of the sim engine ends the game.

@@ -38,8 +38,7 @@ struct Stream {
 }
 
 fn facts() -> Facts {
-    serde_json::from_str(include_str!("../../../tests/dice.json"))
-        .unwrap_or_else(|error| unreachable!("{error}"))
+    serde_json::from_str(include_str!("dice.json")).unwrap_or_else(|error| unreachable!("{error}"))
 }
 
 fn bytes<const COUNT: usize>(digits: &str) -> [u8; COUNT] {

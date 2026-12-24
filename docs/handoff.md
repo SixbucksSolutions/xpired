@@ -34,7 +34,7 @@ Delete what is done or has moved to a better place, and the whole file when noth
 
 ## A new host
 
-1. Run `uv run check.py`. It takes about 2 minutes with 4 processors.
+1. Run `uv run check.py`. It takes about a minute and a half with 8 processors.
 2. Run `uv run python tests/check_fingerprints.py --python`. If a result is not the right one, stop and find out
    why, because replays, saves and the second sim engine depend on it. When random numbers change,
    [ADR0008](adr/0008-secret-seeds-and-chacha20.md) says which results have to agree. The keeper makes those

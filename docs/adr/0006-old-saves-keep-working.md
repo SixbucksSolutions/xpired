@@ -30,16 +30,18 @@ They keep working, from version 1.0 on.
 Before version 1.0 nothing is promised, even for versions that other people can already play.
 Any change MAY make old saves unreadable, as long as their format goes up. There are two numbers for
 that, both called `FORMAT`: one for the recordings of Python and the browser, and one for the saves of the
-`SimMediator`. [AGENTS.md](../../AGENTS.md) says where they are. A small set of saved battles, with everything that
-is rare, makes `check.py` fail when a rule changes and a `FORMAT` does not.
+`SimMediator`. [AGENTS.md](../../AGENTS.md) says where they are. A small set of saved battles has
+everything on the list in [`saved_battles.rs`](../../engine/tests/rules/saved_battles.rs), and makes `check.py` fail
+when a rule for any of it changes and a `FORMAT` does not.
 
 Keeping an old sim engine and replaying saves of old versions do not exist yet. Both have to be ready
 before the first change to a rule after version 1.0 (#56 on the board).
 
 [`rules.py`](../../src/xpired/rules.py) describes the set of rules, which is part of the setup of a
 battle. What belongs to one weapon, grenade, unit, obstacle, link or kind of ground is
-saved there instead. A battle whose rules make no sense, such as a turn without actions, MUST NOT
-be opened. What only a bot uses to choose an order is not a rule and is not saved.
+saved there instead. A battle with a number outside its limits, such as a turn without actions, MUST NOT
+be opened. The limits are in `rules.py` and [`checks.py`](../../src/xpired/checks.py), and both sim engines have
+to refuse the same battles. What only a bot uses to choose an order is not a rule and is not saved.
 
 ## Why
 
@@ -68,4 +70,5 @@ save holds the orders they gave and not how they chose them.
 
 ## When to reopen
 
-Look at this again if the old sim engines take up more room or work than the saves are worth.
+Look at this again before a release that would have more than 5 old sim engines in it. The number is a reason to
+look, and does not decide anything.

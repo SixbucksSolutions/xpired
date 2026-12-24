@@ -30,3 +30,4 @@ mod sight;
 mod throws;
 mod turns;
 mod views;
+mod weapons;

@@ -52,7 +52,7 @@ CHECKS = (
     Check(
         "Same battles in Python and Rust",
         ROOT,
-        "uv run python tests/compare_fights.py --seeds 2 --rough 100 --whole 8",
+        "uv run python tests/compare_fights.py --short",
     ),
     # Some places and some reasons to throw a layout away take thousands of seeds to come up. This
     # short run asks only for what is common.
