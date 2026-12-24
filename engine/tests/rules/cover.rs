@@ -129,6 +129,21 @@ fn the_height_of_a_step_decides_the_cover_below_it() {
 }
 
 #[test]
+fn a_slope_protects_with_the_side_where_it_meets_the_target() {
+    // It rises by 8 toward the target or away from it, and in between it is 4 high.
+    let (target, all) = (at(2, 2), [at(2, 1), at(3, 2), at(2, 3), at(1, 2)]);
+    for (side, slope) in all.into_iter().enumerate() {
+        for (up, amount) in [(side, 0), (side + 1, 20), (side + 2, 40), (side + 3, 20)] {
+            let mut land = field(5, 5, vec![]);
+            for tile in land.tiles.iter_mut().filter(|tile| tile.at == slope) {
+                (tile.up, tile.rise) = (up % 4, 8);
+            }
+            assert_eq!(cover_around(&grid(&land), target)[side], amount);
+        }
+    }
+}
+
+#[test]
 fn something_down_in_a_ditch_protects_only_with_what_sticks_out() {
     for (depth, height, amount) in [
         // Down to an easy step, all of it counts.
