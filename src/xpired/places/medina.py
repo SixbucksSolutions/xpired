@@ -286,6 +286,7 @@ THEME = Theme(
     fields=(0, 1),
     crops="0tDb",
     borders="##:",
+    # These woods are stalls and carts that stand close together, as if it is market day.
     woods=(1, 2),
     trees="33cR0",
     in_woods="on market day",

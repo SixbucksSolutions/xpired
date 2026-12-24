@@ -229,6 +229,8 @@ fP     v     Xf
     roof=False,
 )
 
+# The slope at the top of the drawing rises to a cliff, 8 high. The two tiles at its left end are a
+# ledge only 4 high, so people can climb down there.
 QUARRY_EDGE = draw(
     "Quarry edge",
     """

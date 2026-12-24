@@ -4,6 +4,8 @@ from xpired.drawing import PAVEMENT, STREET, WATER
 from xpired.places.place import draw
 from xpired.places.theme import Theme
 
+# The submarine is the open part in the middle of the water. A gangway at each end leads onto it,
+# and the only other way across is around the whole dock.
 SUBMARINE_DOCK = draw(
     "Submarine dock",
     """
@@ -29,6 +31,8 @@ SUBMARINE_DOCK = draw(
     yard=STREET,
 )
 
+# The wall in the middle of the water is the gate of a lock. The way across runs right beside it,
+# and the only other one is around the whole place.
 SEA_GATE = draw(
     "Sea gate",
     """
@@ -301,6 +305,7 @@ THEME = Theme(
     streets=True,
     parked="N",
     woods=(1, 4),
+    # These woods are rock pillars that were left standing.
     trees="!!!!kr",
     more_places=(2, 4),
 )
