@@ -18,17 +18,19 @@ in the review (#75), which the [posters](posters) show. Next to it is the packag
 the `SimMediator`: she runs the turns, saves, loads and writes the logs. `battles`, a small program in
 there, lets anybody try it.
 
-The browser game still runs on Python. It moves to Rust with #74, which needs only an Adapter now. New
-saves of the `SimMediator` have format 16. The recordings of Python and the browser are in format 15, and
-new battles start with version 3 of the rules. The only other branch is `p2/shards`, described under
-Paused.
+The browser game still runs on Python. It moves to Rust with #74, which needs only an Adapter now. New saves
+of the `SimMediator` have format 16. The recordings of Python and the browser are in format 15, and new
+battles start with version 3 of the rules. Two other branches exist: `p2/shards`, described under Paused,
+and `p3/pepsi` with the programs of #85. Those are attached to the card too, so the branch can go when Terry
+says so.
 
 ## What comes next
 
 Nothing is In Progress. Terry approved #84, which hides the seed of a battle and makes it impossible to
-guess, and #85, the benchmark of AMD against Graviton5 in [speed.md](speed.md#amd-against-graviton5). Next
-in the triage order are documents (#76), tests (#77), comments (#78), tech debt (#79) and planning (#80).
-Nothing starts until Terry says so. Moving the browser game to Rust (#74) is Terry's favorite for the planning.
+guess, and #85, the benchmark of AMD against Graviton5 in [speed.md](speed.md#amd-against-graviton5). **Next
+are the documents (#76), which have a [handoff of their own](handoff-0076.md).** After them come tests
+(#77), comments (#78), tech debt (#79) and planning (#80), in the triage order. Nothing starts until Terry
+says so. Moving the browser game to Rust (#74) is Terry's favorite for the planning.
 
 ### What #84 decided
 
@@ -56,32 +58,6 @@ This needs a better place when the documents are cleaned up (#76).
 
 - `battles`, the program to try out the `SimMediator`, calls its build `0.1.0` in the log. A real game has to
   say exactly which build it is.
-
-### What we know about #76
-
-Terry asks to purge aggressively, to update what we need, and to add only where a gap hurts. Show Terry
-what you would delete, keep and rewrite before you change anything. Comments in the code belong to #78,
-and the names in the code are done.
-
-- **Names.** The section "Names" in AGENTS.md is new, and most texts are older. "Engine" stands without
-  "sim" about 120 times in the documents. README.md has "game engine", "rules engine" and "graphics
-  engine" in one section.
-- **README.md** says "early in wave 1", although wave 2 plays whole battles. It says that the code of
-  wave 1 is meant to be replaced, while ADR0003 keeps it for good. It has no picture.
-- **The diagram.** `docs/posters/posters.py` has what it should show: who creates a battle, what is
-  inside it, and what happens on every order.
-- **ADR0002** is replaced by ADR0005 and describes nothing that still exists.
-- **ADR0005** has two halves. "The rules" goes for both sim engines, and comments in the code point to
-  it, so it has to survive somewhere. "Decision" describes only how Python does it, and so does the
-  title. Rust follows each line directly.
-- **ADR0007** is the longest one with about 2,700 words, and most of it is a report on a test. Its times
-  are older than [speed.md](speed.md). It says that each place on a map takes 24 bytes, but `Grid` has
-  five tables with 8 bytes for each place now, which makes 40. Its count of 236 mistakes may be wrong,
-  as a comment on #79 explains. What still matters are the rules under "Decision", the reasons for Rust
-  and perhaps the table of crates.
-- **This file** loses every part that is done or has moved.
-- Before an ADR goes or gets another number, search the code for it: ADR0001, 0004, 0005 and 0007 are
-  mentioned there.
 
 ### Working with Terry and Mara
 
