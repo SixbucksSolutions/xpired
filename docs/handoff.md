@@ -11,8 +11,9 @@ Delete what is done or has moved to a better place, and the whole file when noth
 
 - The sim engine in Rust makes every map, plays by every rule and has the bots. The `SimMediator` runs the
   turns, saves, loads and writes logs. The browser game still runs on Python.
-- **Next** are comments (#78), tech debt (#79) and planning (#80), in the triage order. Nothing starts until Terry
-  says so. Terry's favorite for the planning is moving the browser game to Rust (#74).
+- **Next** are comments (#78, with [a handoff of its own](handoff-0078.md)), tech debt (#79) and planning (#80), in
+  the triage order. Nothing starts until Terry says so. Terry's favorite for the planning is moving the browser game
+  to Rust (#74).
 - [How Xpired is built](architecture.md#how-it-is-tested) says what the tests are for. The programs that make
   mistakes on purpose, in hundreds of copies, are on #77.
 - #74 needs an Adapter, and probably a little more: the browser asks for all events once a battle is over, and
