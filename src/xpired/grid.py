@@ -56,8 +56,8 @@ class Grid:
         self.blocked: set[Position] = set()
         self.barriers: dict[Edge, Barrier] = {}
         self.floors: frozenset[Position] = frozenset()
-        # Where two surfaces meet at heights too far apart to walk across: how much higher the one
-        # to the east or south of the edge is.
+        # Where two surfaces meet more than `easy_step` apart: how much higher the one to the east
+        # or south of the edge is.
         self.steps: dict[Edge, int] = {}
         self._heights: dict[int, tuple[int, ...]] = {}
         # How high the walls beside a hole in a floor stand, where neither side has a tile.
@@ -87,7 +87,11 @@ class Grid:
                         yield edge_beside(tile, dx, dy), step
 
     def _find_walls_beside_holes(self) -> Iterable[tuple[Edge, int]]:
-        """List the walls without a tile beside them, each as high as the nearest level tile."""
+        """List the edges with something on them and no tile beside them, and how high it stands.
+
+        That is the height of the nearest tile of the same level that does not slope. Of equally
+        near ones, the first position counts.
+        """
         for obstacle in self.obstacles.values():
             edge = obstacle.edge
             if edge and not any(True for _ in self._surfaces_at(edge)):
@@ -199,7 +203,7 @@ class Grid:
         return tile in self.floors and tile not in self.blocked
 
     def edge_height(self, edge: Edge) -> int:
-        """Return how far up an edge blocks sight."""
+        """Return how far up something blocks sight, above the higher surface at an edge."""
         barrier = self.barriers.get(edge)
         return barrier.height if barrier else 0
 
@@ -231,7 +235,8 @@ class Grid:
     def cover(self, tile: Position, attacker: Position) -> tuple[int, int | None]:
         """Return the best cover between a tile and an attacker, and the ID of what gives it.
 
-        The ground has no ID, so there is none when somebody stands below a step or a cliff.
+        Of equally good ones, the first in the order north, east, south, west counts. The ground has
+        no ID, so that is None when somebody stands below a step or a cliff.
         """
         best: tuple[int, int | None] = (0, None)
         for dx, dy in DIRECTIONS:
@@ -269,7 +274,7 @@ class Grid:
     def _cover_of(self, obstacle: ObstacleData, step: int) -> int:
         """Return the cover for somebody whose neighbor tile is higher by `step`.
 
-        Down in a ditch, an obstacle protects only with the part that sticks out.
+        An obstacle down in a ditch protects only with the part that sticks out.
         """
         if step < 0 and obstacle.tiles:
             return min(obstacle.cover, self._cover_below(obstacle.height + step))
