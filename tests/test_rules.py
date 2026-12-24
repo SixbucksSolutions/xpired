@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 
 from helpers import battle, crate, field, ground, pane, unit, wall
-from test_collapse import TARGET, village
 from twins import without_rust
+from villages import TARGET, village
 from xpired import codec
 from xpired.battle import Battle, blast_tiles, can_throw, first_difference, replay, shot_odds
 from xpired.battle_map import BattleMap
