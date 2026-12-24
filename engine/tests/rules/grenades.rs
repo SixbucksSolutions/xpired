@@ -211,10 +211,17 @@ fn an_obstacle_on_another_level_needs_a_line_of_sight_from_before_the_explosion(
 /// This changes with #87. Then what still stands protects the obstacles behind it too.
 #[test]
 fn a_wall_does_not_protect_the_obstacles_behind_it_on_the_same_level() {
-    let solid = with_toughness(wall(1, edge(6, 5, WEST_EDGE), HIGH), UNBREAKABLE);
-    let behind = a_crate(2, at(7, 5), LOW);
-    let found = explode_near(field(11, 11, vec![solid, behind]), BESIDE);
-    assert_eq!((found.damaged, found.hurt), (vec![(2, 0)], vec![]));
+    // From the middle, nobody could see the tile that the crate touches, not even by leaning out.
+    let front = (1..4).zip(4..7);
+    let front = front.map(|(id, y)| wall(id, edge(6, y, WEST_EDGE), HIGH));
+    let mut obstacles: Vec<_> = front
+        .map(|solid| with_toughness(solid, UNBREAKABLE))
+        .collect();
+    obstacles.push(a_crate(9, at(7, 5), LOW));
+    let map = field(11, 11, obstacles);
+    assert!(!can_see(&grid(&map), CENTER, BESIDE));
+    let found = explode_near(map, BESIDE);
+    assert_eq!((found.damaged, found.hurt), (vec![(9, 0)], vec![]));
 }
 
 #[test]

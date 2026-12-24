@@ -206,13 +206,14 @@ fn a_throw_is_refused_with_the_first_reason_against_it() {
 fn a_grenade_takes_the_first_way_without_glass_or_else_the_first_of_all() {
     // A wall behind the thrower lets them lean out to the north and to the south. The panes are
     // right in front of them, with the IDs 10, 11 and 12 from north to south.
-    let with_panes = |rows: &[i32], solid: Option<ObstacleData>| {
+    let with_panes = |rows: &[i32], more: Option<ObstacleData>| {
         let glass = rows.iter().zip([10, 11, 12]);
         let glass = glass.map(|(&y, id)| pane(id, edge(4, y, WEST_EDGE)));
         let behind = wall(1, edge(3, 1, WEST_EDGE), HIGH);
-        field(12, 3, glass.chain([behind]).chain(solid).collect())
+        field(12, 3, glass.chain([behind]).chain(more).collect())
     };
     let everywhere = [0, 1, 2];
+    let second = Some(pane(13, edge(5, 1, WEST_EDGE)));
     let in_the_middle = Some(wall(2, edge(6, 1, WEST_EDGE), HIGH));
     // On ground that is 2 higher, the panes reach up into the arc.
     let raised = raise(with_panes(&everywhere, in_the_middle), |tile| {
@@ -221,11 +222,11 @@ fn a_grenade_takes_the_first_way_without_glass_or_else_the_first_of_all() {
     for (name, map, expected) in [
         ("Over it", with_panes(&everywhere, None), vec![]),
         ("Around it", with_ceiling(with_panes(&[0, 1], None)), vec![]),
-        // The straight line comes first.
+        // The straight line comes first, whatever is on it.
         (
             "No way",
-            with_ceiling(with_panes(&everywhere, None)),
-            vec![11],
+            with_ceiling(with_panes(&everywhere, second)),
+            vec![11, 13],
         ),
         // Then somebody leans out, and the arc comes last.
         ("Not straight", raised, vec![10]),

@@ -367,8 +367,16 @@ fn every_floor_counts_for_a_fall_and_whoever_had_one_above_them_is_buried_too() 
         with_hp(alien(4, at(4, 5)), 12),
         // The fall kills this one, and the dead are not hurt again.
         with_hp(alien(5, upstairs(4, 5, 1)), 2),
+        // There is a hole above this one.
+        with_hp(alien(6, at(4, 4)), 12),
     ];
-    let (fight, events) = fallen(tower(), units);
+    let mut map = tower();
+    let is_whole = |tile: Position| (tile.x, tile.y) != (4, 4) || tile.level == 0;
+    map.tiles.retain(|tile| is_whole(tile.at));
+    for building in &mut map.structures {
+        building.tiles.retain(|&tile| is_whole(tile));
+    }
+    let (fight, events) = fallen(map, units);
     assert_eq!(hurt(&events), [(2, 4), (3, 2), (5, 2), (3, 3), (4, 3)]);
     assert!(events.contains(&Event::UnitKilled { unit: 5, by: 1 }));
     assert_eq!([2, 3, 4].map(|unit| fight.hp(unit)), [5, 4, 6]);
@@ -376,13 +384,26 @@ fn every_floor_counts_for_a_fall_and_whoever_had_one_above_them_is_buried_too() 
 
 #[test]
 fn a_fall_hurts_by_its_height_rounded_down() {
-    for (height, amount) in [(3, 0), (4, 1), (7, 1), (8, 2), (11, 2), (12, 3)] {
-        let map = raise(hut(12), |tile| if tile.level == 1 { height - 8 } else { 0 });
+    for (height, ground, amount) in [
+        (3, 0, 0),
+        (4, 0, 1),
+        (7, 0, 1),
+        (8, 0, 2),
+        (11, 0, 2),
+        (12, 0, 3),
+        // Only the way down counts.
+        (12, 4, 2),
+        (6, -2, 2),
+    ] {
+        let map = raise(
+            hut(12),
+            |tile| if tile.level == 1 { height - 8 } else { ground },
+        );
         let units = vec![thrower(), bystander(), alien(3, upstairs(5, 5, 1))];
         let (fight, events) = fallen(map, units);
         assert_eq!(fight.position(3), Some(at(5, 5)));
         let expected: Vec<_> = (amount > 0).then_some((3, amount)).into_iter().collect();
-        assert_eq!(hurt(&events), expected, "From a height of {height}");
+        assert_eq!(hurt(&events), expected, "From {height} to {ground}");
     }
 }
 
@@ -449,29 +470,28 @@ fn nobody_lands_in_water_or_on_an_obstacle() {
 }
 
 #[test]
-fn both_teams_look_below_for_somebody_they_last_saw_on_the_roof() {
-    let units = vec![thrower(), alien(3, upstairs(5, 4, 1)), alien(2, at(11, 11))];
-    let mut map = hut(12);
-    map.obstacles
-        .retain(|wall| wall.id != 4 || !wall.tiles.is_empty());
-    if let Some(building) = map.structures.first_mut() {
-        building.obstacles.retain(|&id| id != 4);
-        building.supports.retain(|&id| id != 4);
-        building.needs = 2;
-    }
-    let mut fight = broken(map, units);
+fn a_team_looks_on_the_ground_for_somebody_it_last_saw_on_the_roof() {
+    // One soldier sees the alien on the roof and walks away. The other one sees neither the roof
+    // nor what is below it, and so nobody can tell that the alien lands on another tile.
+    let limited = |unit, sight| UnitSetup { sight, ..unit };
+    let units = vec![
+        limited(thrower(), 4),
+        limited(soldier(4, at(10, 5)), 5),
+        alien(3, upstairs(5, 5, 1)),
+        alien(2, at(5, 5)),
+    ];
+    let mut fight = Fight::new(hut(12), units, &[]);
+    fight.walk(4, &[at(11, 5)]);
+    fight.throw(1, at(3, 4));
     let known = |fight: &Fight| {
-        fight
-            .0
-            .known(TeamId::Soldiers)
-            .last_known()
-            .get(&3)
-            .copied()
+        let known = fight.0.known(TeamId::Soldiers);
+        (known.spotted().len(), known.last_known().get(&3).copied())
     };
-    assert_eq!(known(&fight), Some(upstairs(5, 4, 1)));
+    assert_eq!(known(&fight), (0, Some(upstairs(5, 5, 1))));
     fight.end_turn();
     fight.end_turn();
-    assert_eq!(known(&fight), Some(at(5, 4)));
+    assert_eq!(known(&fight), (0, Some(at(5, 5))));
+    assert_eq!(fight.position(3), Some(at(4, 5)));
 }
 
 #[test]
