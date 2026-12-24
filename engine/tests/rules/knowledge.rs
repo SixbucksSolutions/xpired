@@ -414,7 +414,6 @@ fn a_tile_out_of_view_keeps_the_time_when_it_was_seen_last() {
     let units = vec![short, alien(2, at(11, 0))];
     let mut fight = Fight::new(field(12, 1, vec![]), units, &[]);
     assert!(fight.0.known(TeamId::Soldiers).last_seen().is_empty());
-    let events_before = fight.events().len();
     fight.walk(1, &[at(1, 0), at(2, 0), at(3, 0)]);
     let seen: Vec<_> = fight.0.known(TeamId::Soldiers).last_seen().iter().collect();
     // The time is a number of events. Everything up to the last step has happened before the tile
@@ -423,15 +422,27 @@ fn a_tile_out_of_view_keeps_the_time_when_it_was_seen_last() {
         .events()
         .iter()
         .rposition(|event| matches!(event, Event::UnitMoved { .. }));
-    assert_eq!(seen, [(&at(0, 0), &last_step.map_or(0, |step| step + 1))]);
-    assert!(events_before < fight.events().len());
+    let time = last_step.map_or(0, |step| step + 1);
+    assert_eq!(seen, [(&at(0, 0), &time)]);
+    // Later steps change nothing about that, while the tile stays out of view or when it comes back
+    // into view.
+    fight.walk(1, &[at(4, 0)]);
+    let last_seen = |fight: &Fight| {
+        let known = fight.0.known(TeamId::Soldiers).last_seen();
+        known.get(&at(0, 0)).copied()
+    };
+    assert_eq!(last_seen(&fight), Some(time));
+    fight.end_turn();
+    fight.end_turn();
+    fight.walk(1, &[at(3, 0), at(2, 0)]);
+    assert!(fight.0.known(TeamId::Soldiers).sees(at(0, 0)));
+    assert_eq!(last_seen(&fight), Some(time));
 }
 
 #[test]
 fn printing_what_a_team_sees_gives_no_secret_of_an_enemy_away() {
     let mut enemy = alien(2, at(7, 0));
     enemy.name = "Secret name".to_owned();
-    enemy.weapon.clip = 777;
     if let Some(grenade) = enemy.grenades.first_mut() {
         grenade.name = "Secret grenade".to_owned();
     }
@@ -443,11 +454,17 @@ fn printing_what_a_team_sees_gives_no_secret_of_an_enemy_away() {
     };
     assert_eq!((enemy.id(), enemy.hp()), (2, 5));
     assert!(!enemy.is_on_overwatch());
-    for printed in [format!("{enemy:?}"), format!("{view:?}")] {
-        assert!(printed.contains("Enemy { id: 2"), "{printed}");
-        assert!(!printed.contains("Secret"), "{printed}");
-        assert!(!printed.contains("888"), "{printed}");
+    // This is everything that may be printed of an enemy. How many shots and grenades it has left is
+    // not in it, so whoever adds a field has to decide here whether a team may know it.
+    let (position, shooter) = (enemy.position(), enemy.shooter());
+    let expected = format!(
+        "Enemy {{ id: 2, position: {position:?}, hp: 5, is_on_overwatch: false, \
+         shooter: {shooter:?}, .. }}"
+    );
+    assert_eq!(format!("{enemy:?}"), expected);
+    let printed = format!("{view:?}");
+    assert!(printed.contains(&expected), "{printed}");
+    for secret in ["Secret", "888"] {
+        assert!(!printed.contains(secret), "{printed}");
     }
-    let printed = format!("{enemy:?}");
-    assert!(!printed.contains("ammo") && !printed.contains("thrown"));
 }
