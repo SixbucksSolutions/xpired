@@ -322,6 +322,8 @@ OFTEN = (
     *(f"A door swung to the {side}" for side in COMPASS),
     "A building can collapse",
     "A building never collapses",
+    # One of the special seeds has it. When that is no longer so, look for another.
+    "A layout was thrown away because the way to the enemy is too long",
 )
 # What takes more seeds than a short run has.
 SELDOM = (
@@ -348,7 +350,6 @@ SELDOM = (
     # The other two reasons cannot happen, because every layout has room for both squads at opposite
     # ends. `engine/tests/generator.rs` checks them.
     "A layout was thrown away because part of the map cannot be reached",
-    "A layout was thrown away because the way to the enemy is too long",
     "A layout was thrown away because there is no cover along the way",
 )
 

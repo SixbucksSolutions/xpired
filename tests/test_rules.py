@@ -173,7 +173,7 @@ def is_flanked(rules: Rules) -> bool:
 
 
 def critical_damage(rules: Rules) -> int:
-    fight = duel(rules, aim=200)
+    fight = duel(replace(rules, highest_chance=100), aim=200)
     sure = replace(RIFLE, critical=100, damage_low=3, damage_high=3)
     fight.units[1].setup = replace(fight.units[1].setup, weapon=sure)
     return next(e.amount for e in fight.submit(Shoot(1, 2)) if isinstance(e, UnitDamaged))

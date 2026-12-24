@@ -284,7 +284,9 @@ def test_preview_a_grenade_through_the_port(port: int) -> None:
     update = json.loads(request(port, "POST", "/api/games", '{"seed": "1"}', JSON)[1])
     path = f"/api/games/{update['game']}/preview"
     choices = update["choices"][0]
-    throw = {"type": "throw_grenade", "unit": choices["unit"], "at": choices["throws"][0]}
+    # Nobody can stand on water, so it is not among the tiles in an answer.
+    at = next(step["to"] for step in choices["steps"] if step["to"] in choices["throws"])
+    throw = {"type": "throw_grenade", "unit": choices["unit"], "at": at}
     status, body = request(port, "POST", path, json.dumps(throw), JSON)
     assert status == 200
     assert throw["at"] in json.loads(body)["tiles"]

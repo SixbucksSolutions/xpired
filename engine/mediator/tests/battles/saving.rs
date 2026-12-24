@@ -133,11 +133,24 @@ fn a_battle_that_runs_out_of_turns_comes_back() -> Tested {
 fn going_back_plays_on_from_an_earlier_order_of_the_same_battle() -> Tested {
     let folder = Folder::new();
     let mut mediator = mediator(&folder);
-    let id = mediator
-        .start(Seed::from(4), person_against_bot())?
-        .battle_id;
-    let mut dice = SeededRandom::new(Seed::from(4), Purpose::Map);
-    let updates = play_on(&mut mediator, &mut dice, id, 4)?;
+    // Everybody is far apart, so nothing depends on the dice.
+    let soldiers = [
+        soldier(1, at(0, 1)),
+        soldier(2, at(0, 3)),
+        soldier(3, at(0, 5)),
+    ];
+    let units = [&soldiers[..], &[alien(4, at(29, 29))]].concat();
+    let start = setup(field(30, 30, Vec::new()), units);
+    let id = mediator.start_from(start, person_against_bot())?.battle_id;
+    let mut updates = vec![mediator.update(id, SOLDIERS, 0)?];
+    for order in [
+        Order::Overwatch { unit: 1 },
+        Order::Overwatch { unit: 2 },
+        Order::Overwatch { unit: 3 },
+        Order::EndTurn {},
+    ] {
+        updates.push(mediator.order(id, SOLDIERS, order)?);
+    }
     let after_two = events_of(updates.get(..3).unwrap_or_default());
     let save = read_save(&folder, id);
     let orders = mediator.check(id)?.orders;
@@ -150,7 +163,8 @@ fn going_back_plays_on_from_an_earlier_order_of_the_same_battle() -> Tested {
     let too_many = mediator.load(id, person_against_bot(), Some(orders + 1));
     assert_eq!(kind_of(too_many), Some(ProblemKind::Missing));
     // The battle that was open still is.
-    mediator.order(id, SOLDIERS, Order::Overwatch { unit: 3 })?;
+    let path = vec![at(1, 5)];
+    mediator.order(id, SOLDIERS, Order::Move { unit: 3, path })?;
     assert_eq!(mediator.check(id)?.orders, 3);
     assert_eq!(mediator.saves()?.len(), 1);
     Ok(())
@@ -162,7 +176,8 @@ fn bots_finish_a_battle_that_goes_back() -> Tested {
     let mut mediator = mediator(&folder);
     let id = mediator.start(Seed::from(3), only_bots())?.battle_id;
     let save = read_save(&folder, id);
-    for orders in [0, 7, 30] {
+    let last = mediator.check(id)?.orders;
+    for orders in [0, last / 4, last / 2] {
         assert!(mediator.load(id, only_bots(), Some(orders))?.is_over);
         // They decide the same again.
         assert_eq!(without_time(&read_save(&folder, id)), without_time(&save));

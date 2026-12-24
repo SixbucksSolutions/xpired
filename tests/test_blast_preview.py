@@ -10,7 +10,7 @@ from xpired import codec
 from xpired.battle import Battle, IllegalOrderError
 from xpired.bots import CAREFUL, HUNTER, Bot, view_for
 from xpired.dice import Dice
-from xpired.events import EndTurn, Event, GrenadeExploded, ThrowGrenade, UnitDamaged
+from xpired.events import EndTurn, Event, GrenadeExploded, ShotFired, ThrowGrenade, UnitDamaged
 from xpired.games import Games, blast_of, choices_for
 from xpired.map_data import HIGH, LOW, WEST_EDGE, Edge, ObstacleData, distance_squared
 from xpired.scenario import new_battle
@@ -107,8 +107,14 @@ def test_asking_for_a_preview_changes_nothing(tmp_path: Path) -> None:
     assert asked.load(1) == before
     assert save.read_bytes() == saved
     # The dice have not moved either.
-    for order in (throws[0], EndTurn(), EndTurn()):
-        assert asked.give(1, order) == quiet.give(1, order)
+    fired = 0
+    for order in (throws[0], *[EndTurn()] * 6):
+        update = asked.give(1, order)
+        assert update == quiet.give(1, order)
+        fired += sum(isinstance(event, ShotFired) for event in update.events)
+        if update.over:
+            break
+    assert fired
 
 
 def test_previews_hold_in_whole_battles() -> None:

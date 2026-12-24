@@ -112,8 +112,8 @@ fn what_a_team_remembers_on_a_roof_comes_down_with_it() -> Outcome {
 #[test]
 fn a_third_team_has_its_turn_and_its_enemies_like_the_others() -> Outcome {
     let all = [TeamId::Soldiers, TeamId::Aliens, TeamId::Others];
-    let mut kills = 0;
-    for seed in 0..4 {
+    let (mut kills, mut kills_by_others) = (0, 0);
+    for seed in 0..12 {
         let mut battle = three_teams(seed)?;
         let battlefield = &battle.state.battlefield;
         assert_eq!(battlefield.teams(), all);
@@ -145,6 +145,7 @@ fn a_third_team_has_its_turn_and_its_enemies_like_the_others() -> Outcome {
             if let Event::UnitKilled { unit, by } = *event {
                 assert_ne!(battle.team_of(unit), battle.team_of(by));
                 kills += 1;
+                kills_by_others += i32::from(battle.team_of(by) == Some(TeamId::Others));
             }
         }
         let expected = (1..).flat_map(|turn| all.map(|team| (turn, team)));
@@ -161,6 +162,9 @@ fn a_third_team_has_its_turn_and_its_enemies_like_the_others() -> Outcome {
             assert_eq!(learned.filter(|event| is_secret(event)).count(), 0);
         }
     }
-    assert!(kills > 0);
+    assert!(
+        kills_by_others > 0 && kills > kills_by_others,
+        "{kills}, {kills_by_others}"
+    );
     Ok(())
 }

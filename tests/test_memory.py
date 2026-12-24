@@ -1,5 +1,7 @@
 """What a side remembers about an enemy it can no longer see."""
 
+from dataclasses import replace
+
 import pytest
 
 from helpers import battle, door, field, ground, unit, wall
@@ -18,6 +20,7 @@ from xpired.events import (
     UseDoor,
 )
 from xpired.map_data import HIGH, WEST_EDGE, Edge, Position
+from xpired.rules import RULES
 
 # A high wall runs south from the northern end of the map and stops after row 5.
 WALL = [wall(y + 1, Edge(6, y, 0, WEST_EDGE), HIGH) for y in range(6)]
@@ -96,7 +99,7 @@ def test_an_enemy_is_where_it_was_when_its_last_witness_dies() -> None:
         unit(1, "soldiers", ground(7, 6), hp=1),
         unit(2, "aliens", ground(7, 4), aim=200),
         unit(3, "soldiers", ground(2, 3)),
-        seed=3,
+        rules=replace(RULES, highest_chance=100),
     )
     fight.submit(EndTurn())
     events = fight.submit(Shoot(2, 1))

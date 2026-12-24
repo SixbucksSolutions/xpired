@@ -340,7 +340,8 @@ def test_unit_leans_only_where_it_could_walk(height: int, *, leans: bool) -> Non
 
 
 def test_flat_map_does_not_depend_on_its_height() -> None:
-    data = generate(3).map
+    data = generate(19).map
+    assert {tile.height for tile in data.tiles if not tile.level} == {0}
     raised = with_tiles(data, lambda tile: tile._replace(height=tile.height + 5))
     low, high = BattleMap(data), BattleMap(raised)
     for tile in sorted(low.floors)[::40]:
@@ -445,12 +446,14 @@ def test_whole_maps_agree_with_the_witness(seed: int) -> None:
 
 def test_a_line_between_two_slopes_on_a_whole_map_agrees_with_the_witness() -> None:
     # On these hills, a line from here gets to a corner between two slopes at exactly their height.
-    battle_map = BattleMap(with_hills(generate(1).map, 1))
-    tile = ground(10, 8)
+    # Hardly any map has such a line, so this one is saved.
+    file = Path(__file__).with_name("hills_with_slopes.json")
+    battle_map = BattleMap(codec.decode(MapData, json.loads(file.read_text(encoding="utf-8"))))
+    tile = ground(9, 7)
     near = {at for at in battle_map.tiles if distance_squared(tile, at) <= 121}
     sees = {at for at in near if slow_sight.sees(battle_map, tile, at)}
     assert battle_map.sight.visible_from(tile, 11) == sees
-    assert ground(1, 3) not in sees
+    assert ground(0, 13) not in sees
 
 
 @pytest.mark.parametrize("apart", [0, 1, 2])
