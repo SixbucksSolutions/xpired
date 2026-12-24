@@ -54,12 +54,14 @@ ignore = [
     "T201",    # A command line prints
 ]
 "src/xpired/cli.py" = ["T201"]     # A command line prints
+"tests/check_fingerprints.py" = ["T201"]  # Same as the command line
 "tests/compare_engines.py" = ["T201"]  # Same as the command line
 "tests/compare_fights.py" = ["T201"]  # Same as the command line
 "tests/compare_maps.py" = ["T201"]  # Same as the command line
 "tests/compare_speed.py" = ["T201"]  # Same as the command line
 "src/xpired/server.py" = ["T201"]  # Same as the command line
 "tests/compare_battles.py" = ["T201"]  # Same as the command line
+"tests/write_saved_battles.py" = ["T201"]  # Same as the command line
 "src/xpired/codec.py" = ["ANN401"]      # Parsed JSON can be anything
 "src/xpired/typescript.py" = ["ANN401"] # Type hints can be anything
 

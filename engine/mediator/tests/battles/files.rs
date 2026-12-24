@@ -3,12 +3,14 @@
 use std::error::Error;
 use std::fs;
 use std::process::{Command, Stdio};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use uuid::Uuid;
 use xpired_engine::events::Order;
 use xpired_mediator::log::{Belonging, Entry};
 use xpired_mediator::players::{only_bots, person_against_bot};
 use xpired_mediator::problem::ProblemKind;
+use xpired_mediator::save_file::FORMAT;
 
 use crate::Tested;
 use crate::folder::Folder;
@@ -28,6 +30,10 @@ fn one_bad_save_does_not_hide_the_others() -> Tested {
     let folder = Folder::new();
     let mut mediator = mediator(&folder);
     assert_eq!(mediator.saves()?, []);
+    // A folder that cannot be read is not the same as one without saves.
+    fs::write(folder.path(), "")?;
+    assert_eq!(kind_of(mediator.saves()), Some(ProblemKind::Disk));
+    fs::remove_file(folder.path())?;
     let mut start = || mediator.start_from(doomed_hut(), person_against_bot());
     let mut ids = Vec::new();
     for _ in 0..7 {
@@ -40,9 +46,10 @@ fn one_bad_save_does_not_hide_the_others() -> Tested {
     fs::write(save(empty), "")?;
     fs::remove_file(save(missing))?;
     let text = read_save(&folder, older);
+    let right = format!("{{\"format\":{FORMAT}}}");
     fs::write(
         save(older),
-        text.replace("{\"format\":16}", "{\"format\":15}"),
+        text.replacen(&right, &format!("{{\"format\":{}}}", FORMAT - 1), 1),
     )?;
     fs::copy(save(good), save(moved))?;
     fs::write(save(long), "x".repeat(1_000_000))?;
@@ -77,10 +84,17 @@ fn the_newest_save_is_the_first() -> Tested {
     let folder = Folder::new();
     let mut mediator = mediator(&folder);
     let mut ids = Vec::new();
+    let now = || {
+        let since = SystemTime::now().duration_since(UNIX_EPOCH);
+        since.map_or(0, |since| since.as_millis())
+    };
     for time in [20, 30, 10] {
+        let before = now();
         let id = mediator
             .start_from(doomed_hut(), person_against_bot())?
             .battle_id;
+        let saved_at = u128::try_from(mediator.check(id)?.label.saved_at)?;
+        assert!((before..=now()).contains(&saved_at));
         // The list does not check the file, so it can be changed for this.
         let text = read_save(&folder, id);
         let (before, after) = text.split_once("\"saved_at\":").ok_or("No time")?;

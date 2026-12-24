@@ -1,0 +1,23 @@
+{"type":"battle_started","format":15,"seed":"1","max_turns":6,"rules":{"version":3,"actions_per_turn":2,"close_range":5,"height_bonus":20,"bonus_height":8,"reaction_percent":70,"lowest_chance":5,"highest_chance":95,"flank_critical_bonus":50,"critical_damage":2,"low_cover":20,"high_cover":40,"cliff_height":8,"step_cost":2,"diagonal_cost":3,"vault_cost":3,"easy_step":2,"highest_step":4,"eye_height":6,"lean_height":8,"glass_height":8,"throw_height":24,"blast_height":8,"fall_damage":2,"fall_height":8,"collapse_damage":3,"rubble_height":4,"rubble_hp":6,"rubble_toughness":1},"map":{"name":"Land","width":12,"height":3,"terrain":[{"letter":".","name":"grass","passable":true,"cost":0}],"tiles":[[0,0,0,".",0,0,0],[1,0,0,".",0,0,0],[2,0,0,".",0,0,0],[3,0,0,".",0,0,0],[4,0,0,".",-4,0,0],[5,0,0,".",0,0,0],[6,0,0,".",4,0,0],[7,0,0,".",8,0,0],[8,0,0,".",0,0,0],[9,0,0,".",0,0,0],[10,0,0,".",0,1,4],[11,0,0,".",4,0,0],[0,1,0,".",0,0,0],[1,1,0,".",0,0,0],[2,1,0,".",0,0,0],[3,1,0,".",0,0,0],[4,1,0,".",-4,0,0],[5,1,0,".",0,0,0],[6,1,0,".",4,0,0],[7,1,0,".",8,0,0],[8,1,0,".",0,0,0],[9,1,0,".",0,0,0],[10,1,0,".",0,1,4],[11,1,0,".",4,0,0],[0,2,0,".",0,0,0],[1,2,0,".",0,0,0],[2,2,0,".",0,0,0],[3,2,0,".",0,0,0],[4,2,0,".",-4,0,0],[5,2,0,".",0,0,0],[6,2,0,".",4,0,0],[7,2,0,".",8,0,0],[8,2,0,".",0,0,0],[9,2,0,".",0,0,0],[10,2,0,".",0,1,4],[11,2,0,".",4,0,0]],"obstacles":[],"links":[],"structures":[]},"units":[{"id":1,"name":"Unit 1","side":"soldiers","position":[0,1,0],"hp":30,"aim":70,"sight":10,"speed":12,"weapon":{"name":"Autocannon","aim":-15,"near":6,"far":0,"damage_low":3,"damage_high":5,"critical":0,"clip":3,"actions":1,"reach":0,"cover_damage":6,"tears":true},"grenades":[{"name":"frag grenade","reach":7,"blast":4,"damage":3,"wall_blast":2,"wall_damage":8}]},{"id":9,"name":"Unit 9","side":"aliens","position":[4,1,0],"hp":30,"aim":70,"sight":10,"speed":12,"weapon":{"name":"Rifle","aim":0,"near":6,"far":0,"damage_low":2,"damage_high":4,"critical":10,"clip":4,"actions":1,"reach":0,"cover_damage":2,"tears":false},"grenades":[{"name":"frag grenade","reach":7,"blast":4,"damage":3,"wall_blast":2,"wall_damage":8}]},{"id":8,"name":"Unit 8","side":"aliens","position":[7,1,0],"hp":30,"aim":70,"sight":10,"speed":12,"weapon":{"name":"Rifle","aim":0,"near":6,"far":0,"damage_low":2,"damage_high":4,"critical":10,"clip":4,"actions":1,"reach":0,"cover_damage":2,"tears":false},"grenades":[{"name":"frag grenade","reach":7,"blast":4,"damage":3,"wall_blast":2,"wall_damage":8}]}]}
+{"type":"turn_started","turn":1,"side":"soldiers"}
+{"type":"sight_changed","side":"soldiers","gained":[0,1,2,3,4,5,6,7,12,13,14,15,16,17,18,19,24,25,26,27,28,29,30,31],"lost":[]}
+{"type":"unit_spotted","side":"soldiers","unit":8}
+{"type":"unit_spotted","side":"soldiers","unit":9}
+{"type":"sight_changed","side":"aliens","gained":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35],"lost":[]}
+{"type":"unit_spotted","side":"aliens","unit":1}
+{"type":"order_given","side":"soldiers","order":{"type":"shoot","unit":1,"target":9},"why":""}
+{"type":"shot_fired","unit":1,"target":9,"start":[0,1,0],"end":[4,1,0],"reaction":false,"chance":41,"cover":20,"flanked":false,"roll":54,"result":"cover"}
+{"type":"order_given","side":"soldiers","order":{"type":"end_turn"},"why":""}
+{"type":"turn_started","turn":1,"side":"aliens"}
+{"type":"order_given","side":"aliens","order":{"type":"shoot","unit":8,"target":1},"why":""}
+{"type":"shot_fired","unit":8,"target":1,"start":[7,1,0],"end":[0,1,0],"reaction":false,"chance":90,"cover":0,"flanked":true,"roll":62,"result":"critical"}
+{"type":"unit_damaged","unit":1,"amount":4,"hp":26}
+{"type":"order_given","side":"aliens","order":{"type":"shoot","unit":9,"target":1},"why":""}
+{"type":"shot_fired","unit":9,"target":1,"start":[4,1,0],"end":[0,1,0],"reaction":false,"chance":76,"cover":0,"flanked":true,"roll":10,"result":"hit"}
+{"type":"unit_damaged","unit":1,"amount":4,"hp":22}
+{"type":"order_given","side":"aliens","order":{"type":"end_turn"},"why":""}
+{"type":"turn_started","turn":2,"side":"soldiers"}
+{"type":"order_given","side":"soldiers","order":{"type":"reload","unit":1},"why":""}
+{"type":"reloaded","unit":1}
+{"type":"order_given","side":"soldiers","order":{"type":"shoot","unit":1,"target":9},"why":""}
+{"type":"shot_fired","unit":1,"target":9,"start":[0,1,0],"end":[4,1,0],"reaction":false,"chance":41,"cover":20,"flanked":false,"roll":52,"result":"cover"}

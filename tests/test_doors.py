@@ -1,7 +1,6 @@
 """Doors: what they block, how they open and close, and who learns about it."""
 
 from dataclasses import replace
-from pathlib import Path
 
 import pytest
 from hypothesis import given
@@ -10,7 +9,7 @@ from hypothesis import strategies as st
 import slow_sight
 from helpers import battle, crate, door, field, ground, pane, unit, wall, with_tiles
 from twins import without_rust
-from xpired import codec, terrain
+from xpired import terrain
 from xpired.battle import Battle, IllegalOrderError, first_difference, replay
 from xpired.battle_map import BattleMap
 from xpired.bots import CAREFUL, HUNTER, Bot, Temper, play, view_for
@@ -53,7 +52,6 @@ from xpired.map_data import (
 )
 from xpired.places.farm import CHAPEL
 from xpired.rules import RULES
-from xpired.scenario import new_battle
 from xpired.terrain import generate
 from xpired.themes import FARM
 from xpired.weapons import RIFLE, SNIPER_RIFLE
@@ -563,16 +561,6 @@ def test_a_path_leads_to_a_door(monkeypatch: pytest.MonkeyPatch) -> None:
         ((outside_x, outside_y),) = sides - inside
         outside = BattleMap(data).tiles[ground(outside_x, outside_y)]
         assert outside.terrain in {FARM.path, FARM.road}, seed
-
-
-def test_a_saved_battle_with_doors_replays_exactly(tmp_path: Path) -> None:
-    fights = [play(new_battle(seed)).events for seed in range(30)]
-    used = [events for events in fights if door_events(events)]
-    assert len(used) >= 3
-    for events in used:
-        codec.save(tmp_path / "battle.jsonl", events)
-        loaded = codec.load(tmp_path / "battle.jsonl")
-        assert first_difference(events, replay(loaded).events) is None
 
 
 def test_a_door_opens_when_whoever_stood_in_its_way_is_dead() -> None:

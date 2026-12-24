@@ -12,7 +12,7 @@ from helpers import battle, crate, field, ground, pane, unit, wall
 from test_collapse import TARGET, village
 from twins import without_rust
 from xpired import codec
-from xpired.battle import Battle, blast_tiles, can_throw, first_difference, replay, shot_odds
+from xpired.battle import Battle, blast_tiles, can_throw, shot_odds
 from xpired.battle_map import BattleMap
 from xpired.bots import CAREFUL, Bot, play, view_for
 from xpired.drawing import (
@@ -27,14 +27,11 @@ from xpired.drawing import (
     to_map,
 )
 from xpired.events import (
-    SIDES,
-    BattleStarted,
     BuildingCollapsed,
     EndTurn,
     Move,
     Overwatch,
     Shoot,
-    TeamBriefed,
     ThrowGrenade,
     UnitDamaged,
 )
@@ -284,23 +281,6 @@ def test_every_rule_is_tested_above() -> None:
     names = asdict(RULES).keys() - {"version"}
     assert {name for name, *_ in EFFECTS} == names
     assert all(getattr(OTHER, name) != getattr(RULES, name) for name in names)
-
-
-@pytest.mark.parametrize("seed", range(6))
-def test_a_battle_with_other_rules_continues_under_them(tmp_path: Path, seed: int) -> None:
-    setup = new_battle(seed)
-    usual, other = play(setup), play(replace(setup, rules=OTHER))
-    assert other.events[1:] != usual.events[1:]
-    codec.save(tmp_path / "1.jsonl", other.events)
-    loaded = codec.load(tmp_path / "1.jsonl")
-    assert isinstance(loaded[0], BattleStarted)
-    assert loaded[0].rules == OTHER
-    assert first_difference(loaded, replay(loaded).events) is None
-    for side in SIDES:
-        start = other.known[side][0]
-        assert isinstance(start, TeamBriefed)
-        assert start.rules == OTHER
-    assert Games(tmp_path).load(1).over
 
 
 def test_bots_count_on_the_actions_of_the_battle() -> None:

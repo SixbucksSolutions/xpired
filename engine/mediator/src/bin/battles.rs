@@ -14,13 +14,13 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::str::FromStr;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use uuid::Uuid;
 use xpired_engine::events::TeamId;
 use xpired_mediator::log::Belonging;
 use xpired_mediator::mediator::{ListedSave, Opened, SimMediator};
-use xpired_mediator::players::only_bots;
+use xpired_mediator::players::{only_bots, person_against_bot};
 use xpired_mediator::problem::Problem;
 use xpired_mediator::save_file::Label;
 
@@ -30,6 +30,7 @@ Usage: battles [--folder FOLDER] COMMAND
   play [SEED]        Let bots play a battle to its end, and save it
   list               List the saves, the newest first
   check ID           Ask the five questions about a save
+  time ID            Say how long it takes to load a save, and to start its battle again
   back ID ORDERS     Go back to where a battle was after so many orders, and let bots play on
   flip ID BYTE       Change one byte of a save, counted from 1. Do it again to change it back
 
@@ -54,6 +55,7 @@ fn main() -> ExitCode {
         ["play", seed] => play(mediator, seed),
         ["list"] => list(&mediator),
         ["check", id] => battle(id).and_then(|id| check(&mediator, id)),
+        ["time", id] => battle(id).and_then(|id| time(mediator, id)),
         ["back", id, orders] => battle(id).and_then(|id| back(mediator, id, number(orders)?)),
         ["flip", id, byte] => battle(id).and_then(|id| flip(&mediator, id, number(byte)?)),
         _ => {
@@ -100,6 +102,17 @@ fn back(mut mediator: SimMediator, id: Uuid, orders: usize) -> Answer {
     show_notices(&opened);
     println!("Went back from order {before} to order {orders}, and bots played on from there.");
     check(&mediator, id)
+}
+
+/// Measure what a player waits for. The battle that starts again is a new one, with its own save.
+fn time(mut mediator: SimMediator, id: Uuid) -> Answer {
+    let start = Instant::now();
+    mediator.load(id, person_against_bot(), None)?;
+    println!("Load: {} ms", start.elapsed().as_millis());
+    let restart = Instant::now();
+    mediator.start_again(id, person_against_bot())?;
+    println!("Start again: {} ms", restart.elapsed().as_millis());
+    Ok(())
 }
 
 fn show_notices(opened: &Opened) {
