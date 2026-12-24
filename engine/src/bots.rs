@@ -442,8 +442,9 @@ impl Mind<'_> {
         let grid = self.view.grid();
         let cover = cover_against(grid, tile, goal);
         let owner = cover.owner.and_then(|owner| grid.obstacle(owner));
-        // A closed door gives high cover, and people can cross it. Whoever hides behind it still
-        // has to go through. If it counted as much as a wall, the bot would wait there forever.
+        // Most closed doors give high cover, and people can cross them. Whoever hides behind one
+        // still has to go through. If it counted as much as a wall, the bot would wait there
+        // forever.
         let is_lasting = owner.is_none_or(|owner| !owner.data().crossable);
         if cover.amount >= grid.rules().high_cover && is_lasting {
             3

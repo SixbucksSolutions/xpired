@@ -19,7 +19,8 @@ use crate::map_data::{DIRECTIONS, Edge, Position};
 // That calls for fractions, and rules use whole numbers only, so that every computer gets the same
 // result. So we pick units in which everything that matters comes out whole. Think of somebody who
 // walks along the line at a steady speed. The whole walk takes `length`, which is twice the number
-// of columns times the number of rows. To a tile 3 to the east and 2 to the south, it is 12:
+// of columns times the number of rows, each counted as at least 1. To a tile 3 to the east and 2 to
+// the south, it is 12:
 //
 // - It gets to the next column every 4 units of time, and the first time after half of that,
 //   because it starts in the middle of a tile: at 2, 6 and 10.
