@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { heldDoors, nextUnit, orderAt, pathTo, sideOf, simpleOrder } from "../src/command.ts";
+import {
+  heldDoors,
+  nextUnit,
+  orderAt,
+  pathTo,
+  readyUnit,
+  sideOf,
+  simpleOrder,
+} from "../src/command.ts";
 import type {
   Edge,
   ObstacleData,
@@ -190,6 +198,15 @@ void test("The next unit is the next one that can act", () => {
   assert.equal(nextUnit(squad, 2), 4);
   assert.equal(nextUnit(squad, 4), 2);
   assert.equal(nextUnit([choicesFor(1, 0)], 1), null);
+});
+
+void test("The selected unit stays selected as long as it can act", () => {
+  const squad = [choicesFor(1, 0), choicesFor(2), choicesFor(4)];
+  assert.equal(readyUnit(squad, 4), 4);
+  assert.equal(readyUnit(squad, 1), 2);
+  assert.equal(readyUnit(squad, null), 2);
+  assert.equal(readyUnit([choicesFor(1, 0), choicesFor(2, 0)], 2), 1);
+  assert.equal(readyUnit([], 2), null);
 });
 
 void test("Of two enemies one above the other, a click picks the one on that floor", () => {

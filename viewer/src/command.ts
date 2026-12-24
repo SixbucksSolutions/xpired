@@ -102,3 +102,12 @@ export function nextUnit(choices: readonly UnitChoices[], current: number | null
   const order = [...choices.slice(start), ...choices.slice(0, start)];
   return order.find(({ actions }) => actions > 0)?.unit ?? null;
 }
+
+/** Keep the current unit while it can act, and move on to the next one when it cannot. */
+export function readyUnit(choices: readonly UnitChoices[], current: number | null): number | null {
+  const kept = choices.find(({ unit }) => unit === current);
+  if (kept !== undefined && kept.actions > 0) {
+    return kept.unit;
+  }
+  return nextUnit(choices, current) ?? choices[0]?.unit ?? null;
+}

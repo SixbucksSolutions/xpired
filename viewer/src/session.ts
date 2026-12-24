@@ -3,7 +3,7 @@
 import { showEnd, showNote, showOrders } from "./bar.ts";
 import { BlastPreview } from "./blast.ts";
 import type { SimpleOrder } from "./command.ts";
-import { nextUnit, orderAt, sameTile, simpleOrder, throwAt } from "./command.ts";
+import { nextUnit, orderAt, readyUnit, sameTile, simpleOrder, throwAt } from "./command.ts";
 import type { Perspective } from "./draw.ts";
 import { canSee, draw, pointUnder, prepareCanvas } from "./draw.ts";
 import { gameRecording, giveOrder, listGames, previewThrow } from "./engine.ts";
@@ -152,14 +152,6 @@ export function select(unit: number): void {
   show();
 }
 
-/** Keep the selected unit while it can act, and move on to the next one when it cannot. */
-function selectReady(update: PlayerUpdate): void {
-  const kept = update.choices.find(({ unit }) => unit === selected);
-  if (kept === undefined || kept.actions === 0) {
-    selected = nextUnit(update.choices, selected) ?? update.choices[0]?.unit ?? null;
-  }
-}
-
 function open(recording: Recording, game: number | null, update: PlayerUpdate | null): void {
   const { map, seed } = recording.setup;
   // What a grenade would do in the battle that was on screen means nothing in this one.
@@ -190,8 +182,7 @@ export async function refreshSaves(): Promise<void> {
 export async function openGame(update: PlayerUpdate): Promise<void> {
   const recording = recordingOf(update.events);
   open(recording, update.game, update);
-  selected = null;
-  selectReady(update);
+  selected = readyUnit(update.choices, null);
   const moments = findMoments(recording);
   playback.load(moments, moments.length - 1);
   await refreshSaves();
@@ -224,7 +215,7 @@ export function give(order: Order | null): void {
       const longer = recordingOf([...recording.events, ...next.events]);
       const moments = findMoments(longer);
       open(longer, game, next);
-      selectReady(next);
+      selected = readyUnit(next.choices, selected);
       waiting = false;
       // Start with what is new, because everything before it has been shown.
       const first = moments.findIndex(({ count }) => count > recording.events.length);
