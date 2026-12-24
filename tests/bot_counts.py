@@ -21,6 +21,7 @@ from xpired.map_data import Position, distance_squared
 
 _COVERING = "Covering the others"
 _WAITING = "Waiting for whoever holds the door"
+# What a bot says about its orders, up to the first comma.
 _REASONS = (
     "Getting out before the building collapses",
     "Out of ammunition",
@@ -44,6 +45,8 @@ _NAMES = (
         f"A {temper} bot said: {why}"
         for temper in TEMPERS
         for why in _REASONS
+        # Hunters never stop to cover the others. A careful unit does that once it has moved or
+        # tried a door, so it never waits at the door.
         if (temper, why) not in {("hunter", _COVERING), ("careful", _WAITING)}
     ),
     *(f"A bot gave an order to the {side}" for side in SIDES),
@@ -105,13 +108,22 @@ _NAMES = (
     "A bot saw every place it could search",
 )
 
+# `compare_fights.py` fails when one of these stays at 0 too.
 COVERED.update(dict.fromkeys(_NAMES, 0))
 
 
 class CountingBot(Bot):
+    """A bot that gives the same orders as any other, and counts how it chooses them.
+
+    It is made like `CountingBattle` in fight_counts.py: it lets `super()` choose, and looks at
+    that. A bot tells only what it chose, and not what else was possible. So much of its thinking is
+    done again here, to see whether two choices were equally good, or what it decided against.
+    """
+
     @override
     def __init__(self, setup: BattleStarted, side: Side, temper: Temper) -> None:
         super().__init__(setup, side, temper)
+        # What the tiles were worth and where the goal was, for the unit that is thought about now.
         self._values: dict[Position, tuple[int, int]] = {}
         self._goal_at: Position | None = None
 
@@ -140,6 +152,8 @@ class CountingBot(Bot):
             count("A bot had nothing useful left to do for somebody with actions")
             return None
         order, why = choice
+        # A weapon that needs all actions of a turn, such as a sniper rifle. Nobody can move
+        # and fire it in the same turn.
         slow = unit.setup.weapon.actions == view.map.rules.actions_per_turn
         if slow and self._values:
             count("A bot let a sniper look for a better tile")
@@ -195,6 +209,7 @@ class CountingBot(Bot):
             count("A bot needed more than one action to get out of a building", costs[0] > speed)
             count("A bot chose between ways out that cost the same", costs.count(costs[0]) > 1)
         if view.held:
+            # What would it do if it had not known about anybody at a door?
             other = super()._leave(unit, replace(view, last_known=()))
             count("A bot took another way out, because somebody held a door", choice != other)
         return choice
@@ -307,6 +322,7 @@ class CountingBot(Bot):
 
     @staticmethod
     def _count_next_tiles(unit: Unit, view: View, goal: Position) -> Position:
+        """Count what the tiles that somebody could move on to are worth, and return the best."""
         rules, grid = view.map.rules, view.map
         to_goal = grid.paths.reach(goal)
         reach = grid.paths.reach(unit.position, unit.setup.speed, view.avoid)
@@ -356,6 +372,7 @@ class CountingBot(Bot):
         count("A bot had no place to search, because nobody can stand on the ground", no_ground)
         index = next((index for index, tile in enumerate(places) if tile not in seen), None)
         if index is not None:
+            # A bot searches six places in this order: these two, and then the four corners.
             names = ("straight across the map", "the middle of the map")
             count(f"A bot searched {(*names, *['a corner of the map'] * 4)[index]}")
             beside = places[index] != self._search[index]

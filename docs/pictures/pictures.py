@@ -50,6 +50,16 @@ class Font:
         self._units: int = self._glyphs["head"].unitsPerEm
 
     def outline(self, words: str, x: float, y: float, size: float, anchor: str) -> str:
+        """Return the outline of a line of text that stands on y.
+
+        It takes two steps. HarfBuzz, the library `uharfbuzz`, chooses a shape for each letter and
+        says how far the next one is away, which depends on both: "AV" is closer together than "AH".
+        fontTools then draws each shape as lines and curves, in the language of an SVG `path`.
+
+        A font has a grid of its own, with `_units` to the size of a letter, and its y grows upward.
+        In an SVG it grows downward, so `place` makes the shapes smaller, turns them over and moves
+        them.
+        """
         buffer = hb.Buffer()
         buffer.add_str(words)
         buffer.guess_segment_properties()

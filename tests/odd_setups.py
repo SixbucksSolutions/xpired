@@ -44,10 +44,14 @@ _SIZE = 8
 _CRATE, _DOOR, _WEST_WALL, _EAST_WALL = 1, 2, 3, 4
 _TOP = Position(6, 6, 1)
 
+# Texts that are no seed. The tests in Rust use the same ones.
 _BAD_SEEDS: list[str] = json.loads(
     (ENGINE / "tests" / "rules" / "dice.json").read_text(encoding="utf-8")
 )["bad_seeds"]
 
+# Mistakes with limits are nearly always off by one, such as `<` instead of `<=`. So these are the
+# limits themselves, the numbers right after them, and a few around 0. 1 << 31 is the first number
+# that does not fit into an `i32`, and `LARGEST_NUMBER` the last one that fits into a `u32`.
 _NUMBERS = (
     *(
         -GREATEST_HEIGHT - 1,
@@ -68,6 +72,7 @@ _NUMBERS = (
 
 
 def _good() -> BattleStarted:
+    """Return a setup with nothing wrong, whose map has a crate, a door, a ladder and a building."""
     supports = (_WEST_WALL, _EAST_WALL)
     data = field(
         crate(_CRATE, 3, 3, LOW),
@@ -129,6 +134,7 @@ def bad_setups() -> Iterator[tuple[str, BattleStarted]]:
 
 
 def _flooded(data: MapData, only: Position) -> MapData:
+    """Put all of the ground under water, apart from one tile."""
 
     def flood(tile: Tile) -> Tile:
         dry = tile.level or tile.position == only
@@ -204,6 +210,10 @@ type _Path = tuple[str | int, ...]
 
 
 def setups_with_odd_numbers() -> Iterator[tuple[str, Json]]:
+    """Put odd numbers in the place of others, one at a time. Most of these make no sense.
+
+    Setups are plain JSON here, as a sim engine gets them.
+    """
     good: Json = codec.encode(_good())
     for path, number in product(_places_of_numbers(good), _NUMBERS):
         name = ".".join(map(str, path))
@@ -211,6 +221,12 @@ def setups_with_odd_numbers() -> Iterator[tuple[str, Json]]:
 
 
 def _places_of_numbers(value: Json) -> Iterator[_Path]:
+    """List the ways to all numbers. Of a list of larger things, the first and last are enough.
+
+    A way is what to look up, one after the other: ("units", 0, "hp") is the health of the first
+    unit.
+    """
+    # `isinstance` would take `True` for a number too, because `bool` is a kind of `int`.
     if type(value) is int:
         yield ()
     elif isinstance(value, dict):
@@ -238,9 +254,15 @@ def _with_number(value: Json, path: _Path, number: int) -> Json:
 
 
 def extreme_setups() -> Iterator[tuple[str, BattleStarted]]:
+    """Make battles whose rules and people have the largest or the smallest numbers allowed.
+
+    No sum may get too large for a sim engine when they are played. Python has no largest number,
+    and Rust stops at once when one does not fit (docs/speed.md).
+    """
     good = _good()
     most = Rules(
         version=LARGEST_NUMBER,
+        # With as many as the limit allows, a turn would take very long.
         actions_per_turn=4,
         close_range=HIGHEST_CHANCE,
         height_bonus=HIGHEST_CHANCE,
@@ -285,6 +307,7 @@ def extreme_setups() -> Iterator[tuple[str, BattleStarted]]:
     )
     for name, rules in (("the most", most), ("the least", least)):
         for sign in (1, -1):
+            # Only with a lot of damage does the battle end soon.
             damage = HIGHEST_HP if sign > 0 else 0
             people = tuple(_extreme(each, sign * HIGHEST_CHANCE, damage) for each in good.units)
             land = with_tiles(good.map, lambda tile, sign=sign: _on_a_cliff(tile, sign))
@@ -296,6 +319,10 @@ def extreme_setups() -> Iterator[tuple[str, BattleStarted]]:
 
 
 def _on_a_cliff(tile: Tile, sign: int) -> Tile:
+    """Put one half of the land very high, and the other half very low.
+
+    As high as the limit allows, a battle that goes on takes long in Python.
+    """
     height = GREATEST_HEIGHT if sign > 0 else GREATEST_HEIGHT // 10
     side = sign if tile.x < _SIZE // 2 else -sign
     return tile._replace(height=side * height, rise=height if tile.x == 2 else 0)

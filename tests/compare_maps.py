@@ -42,12 +42,14 @@ from xpired.themes import THEMES
 
 SPECIAL = (
     *WHERE_BYTES_END,
+    # The way to the enemy was too long in its first layout. That happens once in 10,000 seeds.
     9583,
 )
 REFUSED = (-1, MAX_SEED + 1, 2**512)
 
 COMPASS = ("north", "east", "south", "west")
 
+# The generator keeps the type of its unfinished maps to itself.
 type Land = Any
 
 
@@ -57,6 +59,8 @@ class Before(NamedTuple):
 
 
 class Result(NamedTuple):
+    """Times are in seconds."""
+
     differences: list[str]
     came_up: Counter[str]
     python: float
@@ -65,6 +69,7 @@ class Result(NamedTuple):
 
 
 def difference(python: object, rust: object, where: str = "Setup") -> str | None:
+    """Say where two setups differ first, or return None if they are the same."""
     if isinstance(python, dict) and isinstance(rust, dict):
         ours, theirs = cast("dict[str, object]", python), cast("dict[str, object]", rust)
         if list(ours) != list(theirs):
@@ -73,6 +78,7 @@ def difference(python: object, rust: object, where: str = "Setup") -> str | None
         return next(filter(None, found), None)
     if isinstance(python, list) and isinstance(rust, list):
         left, right = cast("list[object]", python), cast("list[object]", rust)
+        # Positions and tiles are short lists that say more as a whole.
         if not any(isinstance(item, list | dict) for item in (*left, *right)):
             return None if left == right else f"{where}: Python {left}, Rust {right}"
         pairs = enumerate(zip(left, right, strict=False))
@@ -82,14 +88,24 @@ def difference(python: object, rust: object, where: str = "Setup") -> str | None
     return None if python == rust else f"{where}: Python {python!r}, Rust {rust!r}"
 
 
+# What came up in this process. The names of what has to are in `OFTEN` and `SELDOM`.
 CAME_UP: Counter[str] = Counter()
 
 
 def count(what: str, *, when: bool = True) -> None:
+    """Count something if `when` is true. `True` counts as 1, and `False` as 0."""
     CAME_UP[what] += when
 
 
 def watch(name: str, after: Callable[[Land, Before, Any], None]) -> None:
+    """Call `after` with the map, how it was before and the answer each time a step ends.
+
+    A finished map does not tell how it came to be, such as which places did not fit. The steps of
+    the generator know, but they should not have to count anything only for a test. So this puts
+    another function in the place of a step while the program runs, which is called monkey patching.
+    When the generator calls `_add_creek`, Python looks that name up in the module `terrain`, and
+    finds `watched`.
+    """
     step = cast("Callable[..., Any]", vars(terrain)[name])
 
     def watched(land: Land, *rest: object) -> object:
@@ -102,10 +118,15 @@ def watch(name: str, after: Callable[[Land, Before, Any], None]) -> None:
 
 
 def _snapshot(land: Land) -> Before:
+    """Put all rows of a map behind one another into one text.
+
+    The generator goes on to change its lists, and a text stays as it is.
+    """
     return Before(*("".join(map("".join, part)) for part in (land.ground, land.marks)))
 
 
 def _changed(land: Land, before: Before) -> bool:
+    """Say whether anything new stands on the map."""
     return before.marks != _snapshot(land).marks
 
 
@@ -121,6 +142,7 @@ def after_squads(land: Land, _: Before, __: object) -> None:
     soldiers = sorted(
         column for row in land.marks for column, mark in enumerate(row) if mark == "S"
     )
+    # They stand 2 tiles apart, and a tile takes two columns.
     even = [soldiers[0] + 4 * number for number in range(len(soldiers))]
     count("Somebody had to start beside the water", when=soldiers != even)
 
@@ -165,6 +187,8 @@ def after_parking(land: Land, before: Before, _: object) -> None:
 def after_scatter(land: Land, before: Before, _: object) -> None:
     columns = 2 * land.width + 1
     new = zip(before.marks, _snapshot(land).marks, strict=True)
+    # A snapshot is one long text. Divided by the length of a row, a place in it gives the row and
+    # the column. Two of each make a tile.
     for place in (place for place, (old, mark) in enumerate(new) if old != mark):
         planted = land.ground[place // columns // 2][place % columns // 2] == CROPS
         count("Something stood in a field" if planted else "Something stood on open ground")
@@ -175,6 +199,8 @@ def after_pockets(land: Land, before: Before, _: object) -> None:
 
 
 class Places:
+    """Counts the places that did not fit, one after the other."""
+
     def __init__(self) -> None:
         self.missed = 0
 
@@ -187,6 +213,7 @@ class Places:
         self.missed = 0
         site = land.sites[-1]
         count(_built(site.place))
+        # The generator does not tell which way it turned a drawing, so this tries all of them.
         way = next(way for way in range(WAYS) if turn(site.place.rows, way) == site.rows)
         count(_faced(way, upstairs=bool(site.place.upper)))
         others = land.streets or [other.box for other in land.sites[:-1]]
@@ -197,6 +224,7 @@ class Places:
 
 
 def _built(place: Place) -> str:
+    # Two places can have the same name. Their first rows then say which is which.
     return f"{place.name} was built ({'/'.join(place.rows[:3]).replace(' ', '')})"
 
 
@@ -268,12 +296,14 @@ def count_map(data: MapData) -> None:
         count("A slope led out of a ditch", when=tile.height == -LOW)
 
 
+# Only maps with at least two woods are named after them, and some themes never have that many.
 SPECIAL_NAMES = sorted(
     {theme.by_stream for theme in THEMES if theme.by_stream}
     | {theme.by_creek for theme in THEMES if theme.by_creek}
     | {theme.in_woods for theme in THEMES if theme.in_woods and theme.woods[1] > 1}
 )
 
+# What has to come up in every run.
 OFTEN = (
     *(f"The theme was {theme.where!r}" for theme in THEMES),
     *(f"The map was turned way {way}" for way in range(WAYS)),
@@ -304,8 +334,10 @@ OFTEN = (
     *(f"A door swung to the {side}" for side in COMPASS),
     "A building can collapse",
     "A building never collapses",
+    # One of the special seeds has it. When that is no longer so, look for another.
     "A layout was thrown away because the way to the enemy is too long",
 )
+# What takes more seeds than a short run has.
 SELDOM = (
     *(f"A map was {name}" for name in SPECIAL_NAMES),
     *sorted({_built(place) for theme in THEMES for place in (*theme.main, *theme.others)}),
@@ -326,12 +358,15 @@ SELDOM = (
     "Way up from upstairs: ladder",
     "Way up from upstairs: stairs",
     "A ladder was two storeys high",
+    # The other two reasons cannot happen, because every layout has room for both squads at opposite
+    # ends. `engine/tests/generator.rs` checks them.
     "A layout was thrown away because part of the map cannot be reached",
     "A layout was thrown away because there is no cover along the way",
 )
 
 
 def compare_seeds(seeds: list[int]) -> Result:
+    # This is a process of its own, so nothing has to undo it.
     watch_the_generator()
     rust = RustEngine()
     differences: list[str] = []
@@ -354,6 +389,7 @@ def compare_seeds(seeds: list[int]) -> Result:
 
 
 def compare_refused() -> list[str]:
+    """List the seeds that are out of range and yet not refused by both sim engines."""
     rust = RustEngine()
     wrong: list[str] = []
     for seed in REFUSED:
