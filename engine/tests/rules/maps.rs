@@ -13,7 +13,7 @@ use xpired_engine::battle::terrain_grid::{Spot, TerrainGrid};
 use xpired_engine::errors::BadMapError;
 use xpired_engine::map_data::{Edge, HIGH, LOW, MapData, NORTH_EDGE, Position, WEST_EDGE};
 use xpired_engine::paths::{Stop, neighbors, reach};
-use xpired_engine::sight::{Flight, is_open, sight_lines, visible_from};
+use xpired_engine::sight::{sight_lines, visible_from};
 
 use crate::helpers::RULES;
 
@@ -153,38 +153,6 @@ fn a_path_stays_within_its_budget_and_off_tiles_to_avoid() {
 }
 
 #[test]
-fn a_closed_door_and_a_wall_block_sight_until_they_are_gone() {
-    let mut door = wall(1, HIGH, 1, 0, WEST_EDGE);
-    door["starts_open"] = json!(false);
-    door["swings_into"] = json!([1, 0, 0]);
-    let mut row = grid(field(3, 1, &[door, wall(2, HIGH, 2, 0, WEST_EDGE)]));
-    assert!(!sees(&row, at(0, 0), at(1, 0)));
-    assert_eq!(row.use_door(1), Some(true));
-    assert!(sees(&row, at(0, 0), at(1, 0)));
-    assert!(!sees(&row, at(0, 0), at(2, 0)));
-    assert!(row.destroy(2));
-    assert!(sees(&row, at(0, 0), at(2, 0)));
-    assert_eq!(row.use_door(1), Some(false));
-    assert!(!sees(&row, at(0, 0), at(2, 0)));
-    assert_eq!(row.use_door(2), None);
-    assert!(!row.destroy(2));
-}
-
-#[test]
-fn people_lean_around_high_cover() {
-    let crates = [obstacle(1, HIGH, ("tiles", json!([[2, 2, 0]])))];
-    let open = grid(field(5, 5, &crates));
-    // Facing the crate to the east, right comes before left.
-    let lines = [(at(1, 3), at(4, 2)), (at(1, 1), at(4, 2))];
-    assert_eq!(sight_lines(&open, at(1, 2), at(4, 2)), lines);
-    assert_eq!(
-        sight_lines(&open, at(4, 2), at(1, 2)),
-        lines.map(|(from, to)| (to, from))
-    );
-    assert!(!sees(&open, at(0, 2), at(4, 2)));
-}
-
-#[test]
 fn a_building_that_falls_takes_its_roof_and_its_ladder_along() {
     let walls = [
         wall(1, HIGH, 1, 0, WEST_EDGE),
@@ -216,34 +184,6 @@ fn a_building_that_falls_takes_its_roof_and_its_ladder_along() {
     // The walls are rubble now, which people can climb and look over.
     assert_eq!(cost(&hut, at(0, 0), at(1, 0)), Some(3));
     assert!(sees(&hut, at(0, 0), at(2, 0)));
-}
-
-#[test]
-fn a_wall_beside_a_hole_is_as_high_as_the_nearest_level_tile() {
-    // The wall is on the edge between two holes. The nearest tile slopes, and the next two are
-    // equally near, so the first one of those counts.
-    let high_wall = obstacle(1, HIGH, ("edge", json!([3, 0, 1, WEST_EDGE])));
-    let mut map = field(7, 1, &[high_wall]);
-    if let Some(tiles) = map["tiles"].as_array_mut() {
-        tiles.push(json!([0, 0, 1, ".", 12, 0, 0]));
-        tiles.push(json!([1, 0, 1, ".", 8, 1, 4]));
-        tiles.push(json!([6, 0, 1, ".", 10, 0, 0]));
-    }
-    let edge = Edge {
-        x: 3,
-        y: 0,
-        level: 1,
-        axis: WEST_EDGE,
-    };
-    let mut house = grid(map);
-    let surface = |built: &TerrainGrid| built.side(edge).map(|side| side.surface);
-    assert_eq!(surface(&house), Some(12));
-    let upstairs = |x| Position { x, y: 0, level: 1 };
-    // The wall is in the way upstairs, and not for people below it.
-    assert!(!sees(&house, upstairs(0), upstairs(6)));
-    assert!(sees(&house, at(0, 0), at(6, 0)));
-    assert!(house.destroy(1));
-    assert!(sees(&house, upstairs(0), upstairs(6)));
 }
 
 #[test]
@@ -342,32 +282,6 @@ fn spoil(value: &mut Value, skip: &mut usize, number: i64) {
 }
 
 proptest! {
-    #[test]
-    fn sight_is_mutual(map in rough_maps(), start in 0..SIZE, row in 0..SIZE) {
-        let rough = grid(map);
-        let tile = at(start, row);
-        let seen = visible_from(&rough, tile, 4);
-        for spot in rough.spots() {
-            let other = spot.position();
-            let (dx, dy) = (other.x - tile.x, other.y - tile.y);
-            prop_assert_eq!(seen.contains(&other), sees(&rough, tile, other) && dx * dx + dy * dy <= 16);
-            prop_assert_eq!(seen.contains(&other), visible_from(&rough, other, 4).contains(&tile));
-        }
-    }
-
-    #[test]
-    fn an_arc_is_as_good_in_the_other_direction(map in rough_maps(), start in 0..SIZE, row in 0..SIZE) {
-        let rough = grid(map);
-        let tile = at(start, row);
-        for spot in rough.spots() {
-            let other = spot.position();
-            prop_assert_eq!(
-                is_open(&rough, tile, other, Flight::Arc),
-                is_open(&rough, other, tile, Flight::Arc)
-            );
-        }
-    }
-
     #[test]
     fn no_number_in_a_map_makes_the_engine_panic(
         map in rough_maps(),

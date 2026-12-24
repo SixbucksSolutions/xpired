@@ -22,5 +22,6 @@ mod overwatch;
 mod recordings;
 mod setups;
 mod shots;
+mod sight;
 mod turns;
 mod views;
