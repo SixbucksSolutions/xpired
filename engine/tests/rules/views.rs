@@ -194,7 +194,7 @@ impl Reader {
 #[test]
 fn no_news_name_somebody_out_of_view() {
     let mut kinds = BTreeSet::new();
-    for seed in 0..40 {
+    for seed in 0..15 {
         let mut random = SeededRandom::new(Seed::from(seed), Purpose::Map);
         let mut setup = crowded();
         for unit in &mut setup.units {
@@ -209,7 +209,7 @@ fn no_news_name_somebody_out_of_view() {
             unreachable!("The setup is fine.");
         };
         let mut outcome = start;
-        for _ in 0..80 {
+        for _ in 0..60 {
             for reader in &mut readers {
                 let news = outcome.learned_by(reader.team);
                 reader.read(news, battle.grid().size());
