@@ -98,6 +98,10 @@ fn going_back_plays_on_from_an_earlier_order_of_the_same_battle() -> Tested {
     let save = read_save(&folder, id);
     let orders = mediator.check(id)?.orders;
 
+    // After the end of a turn, the bot plays on at once. That is not saved before the person does.
+    assert!(orders > 4);
+    mediator.load(id, person_against_bot(), Some(4))?;
+    assert_eq!(read_save(&folder, id), save);
     let back = mediator.load(id, person_against_bot(), Some(2))?;
     assert_eq!(back.battle_id, id);
     assert_eq!(mediator.update(id, SOLDIERS, 0)?.events, after_two);
