@@ -25,11 +25,11 @@ Paused.
 
 ## What comes next
 
-**Pick up here: #85, the benchmark of AMD against Graviton5. It is In Progress and has a
-[handoff of its own](handoff-0085.md).** #84, which hides the seed of a battle and makes it impossible to
-guess, is built and waits for Terry's review. After them come documents (#76),
-tests (#77), comments (#78), tech debt (#79) and planning (#80), in the triage order. Nothing else
-starts until Terry says so. Moving the browser game to Rust (#74) is Terry's favorite for the planning.
+Two cards wait for Terry's review: #84, which hides the seed of a battle and makes it impossible to guess,
+and #85, the benchmark of AMD against Graviton5 in [speed.md](speed.md#amd-against-graviton5). The table of
+hosts in [AGENTS.md](../AGENTS.md) still has Graviton5 for everything, until Terry decides. After them
+come documents (#76), tests (#77), comments (#78), tech debt (#79) and planning (#80), in the triage
+order. Nothing else starts until Terry says so. Moving the browser game to Rust (#74) is Terry's favorite for the planning.
 
 ### What #84 decided
 

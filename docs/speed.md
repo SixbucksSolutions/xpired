@@ -107,7 +107,8 @@ played by two bots:
 | --- | --- | --- | --- |
 | `opt-level = 2` instead of 3 | 3% slower | 8% slower | No |
 | `lto = "fat"` with `codegen-units = 1` | 1% faster | No difference | No, it only makes builds slower |
-| `lto = "thin"`, `panic = "abort"`, or code for this processor only | At most 1% | Not measured | No |
+| `lto = "thin"` or `panic = "abort"` | At most 1% | Not measured | No |
+| Code for this processor only | At most 1% | 0.3% faster, and nothing [on AMD](#amd-against-graviton5) | No |
 | `overflow-checks = false` | 26% faster | About 13% faster in a replay | No, see below |
 | A build guided by a profile | Not measured | 19% faster | Not yet |
 
@@ -169,6 +170,66 @@ the same.
 One wrong idea is worth remembering too. Rust was slow with many units, and the obvious reason was
 that it works out views again that Python remembers. That was a third of the time. The sorting that
 nobody had thought of was half of it. **Measure before changing anything.**
+
+## AMD against Graviton5
+
+**We SHOULD lease AMD for writing code, and Graviton5 for long runs of many battles and for measuring.**
+
+Measured on December 23, 2026, after ChaCha20 (#84), at commit `0a4583e`, with nothing else running and both
+hosts freshly started. Both ran the same script at the same time, three rounds of everything, and played
+the same battles.
+
+| | Graviton5 | AMD |
+| --- | --- | --- |
+| Host | m9g.xlarge | m8a.xlarge |
+| Price of an hour | $0.1957 | $0.2434, which is 24% more |
+| Processor | Arm Neoverse-V3, 3.3 GHz | EPYC 9R45, up to 4.5 GHz |
+| Processors | 4 whole cores | 4 whole cores |
+| L2 and L3 cache | 8 and 48 MB | 4 and 16 MB |
+| Memory | 16 GB | 16 GB |
+
+Both have Linux 7.0.0-1021-aws, Rust 1.100.1 and Python 3.15.3. The prices and the clocks are from the
+price list of AWS that day, on demand, for Linux in us-east-2, without the disk.
+
+Averages of three runs. After ± is how far the highest and the lowest of them are apart. "20% faster"
+means 20% more work in the same time. A lead that is not larger than both spreads counts as none.
+
+| Work | Graviton5 | AMD | Who is faster |
+| --- | --- | --- | --- |
+| `check.py` | 138 s ± 1.8% | 114 s ± 1.7% | AMD by 21% |
+| `check.py` after a change to the engine | 147 s ± 2.6% | 124 s ± 5.1% | AMD by 18% |
+| Rust, one battle at a time | 101.1 a second ± 0.1% | 106.2 a second ± 0.5% | AMD by 5% |
+| Rust, four at a time | 403 a second ± 0.1% | 424 a second ± 0.5% | AMD by 5% |
+| **Rust, battles for a dollar** | 7.4 million ± 0.1% | 6.3 million ± 0.5% | **Graviton5 by 18%** |
+| Python, a whole battle | 161 ms ± 1.0% | 137 ms ± 0.6% | AMD by 18% |
+| Rust, make the map | 1.05 ms ± 4.1% | 1.07 ms ± 1.8% | Nobody |
+| Rust, two bots play it to the end | 8.28 ms ± 0.9% | 7.80 ms ± 0.7% | AMD by 6% |
+| Rust, load a battle before its last order | 7.59 ms ± 2.4% | 7.05 ms ± 0.7% | AMD by 8% |
+| Rust, an order and the choices after it | 0.173 ms ± 0.7% | 0.163 ms ± 0.4% | AMD by 6% |
+| Rust, bots play on 4,826 tiles | 46.3 ms ± 1.1% | 41.4 ms ± 0.5% | AMD by 12% |
+| Rust, bots play with 36 units | 131.8 ms ± 0.1% | 126.3 ms ± 0.5% | AMD by 4% |
+| Rust, bots play 80 turns | 69.6 ms ± 1.9% | 65.5 ms ± 0.7% | AMD by 6% |
+| One roll of the dice, which is ChaCha20 | 9.39 ns ± 1.8% | 6.82 ns ± 0.5% | AMD by 38% |
+
+- **Writing code:** AMD saves 24 seconds in every `check.py`. An hour costs 5 cents more, but one check
+  costs about 0.8 cents on either host.
+- **Long runs:** AMD would have to be 24% faster to make up for its price, and is 5% faster.
+- **Measuring:** the spread does not decide. Graviton5 varies less in long runs of Rust alone, and AMD in
+  most of the Rust times of `compare_speed.py`. Graviton5 stays because the older numbers here come from it.
+- **Code for one processor only** (`target-cpu=native`) plays no faster on AMD and 0.3% faster on Graviton5.
+  A roll of the dice even gets 48% slower with it on AMD. Nobody has looked into why.
+- **The caches** seem to matter little. AMD has the smaller ones and leads most on the largest map.
+
+What this does not show:
+
+- It was one host of each kind. Another one may differ by more than three runs on the same one do.
+- `check.py` and the Python times also compare how Python, Rust and the other tools were built for each
+  processor.
+- It says nothing about larger hosts, or about several agents who build at the same time.
+- A c9g.xlarge has the processor of the m9g.xlarge with half the memory, for $0.1733. At the same speed, it
+  would play 8.4 million battles for a dollar. Nobody has measured it.
+
+The script and the small programs behind this are attached to #85.
 
 ## On a laptop
 
