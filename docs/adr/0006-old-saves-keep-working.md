@@ -70,4 +70,5 @@ save holds the orders they gave and not how they chose them.
 
 ## When to reopen
 
-Look at this again if the old sim engines take up more room or work than the saves are worth.
+Look at this again before a release that would have more than 5 old sim engines in it. The number is a reason to
+look, and does not decide anything.

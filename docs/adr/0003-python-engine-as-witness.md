@@ -123,4 +123,5 @@ decides.
 
 ## When to reopen
 
-Look at this again if writing rules twice slows the project down more than the bugs it catches would.
+Look at this again after 20 changes to the rules in a row in which the comparison found nothing that `cargo test`
+had missed. The number is a reason to look, and does not decide anything.

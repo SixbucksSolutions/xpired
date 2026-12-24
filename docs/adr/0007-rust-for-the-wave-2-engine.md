@@ -97,5 +97,9 @@ The sim engine uses 2 crates directly, and 11 with everything those need. With t
 
 ## When to reopen
 
-Look at this again if the graphics test (#21 on the board) shows that Unreal and Rust do not work well together,
-or if the 3D graphics use something other than Unreal.
+Look at this again if the 3D graphics use something other than Unreal, or if the graphics test (#21 on the board)
+shows one of these inside Unreal:
+
+- A battle comes out differently than it does outside.
+- Loading a battle takes half a second or more.
+- A panic of the sim engine ends the game.
