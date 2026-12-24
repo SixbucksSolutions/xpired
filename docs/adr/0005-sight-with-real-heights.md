@@ -29,6 +29,11 @@ fast enough for that.
 version, one look around took 3.1 milliseconds when it followed each line, and 0.7 when it used large numbers whose digits
 stand for the map. So Python does that, and it is what the rest of this page is about.
 
+**It stays that way when the web page is gone,** although no player waits for Python then. There are two reasons. Python
+[changes only when its job as a witness requires it](0003-python-engine-as-witness.md#decision), and this does not. And the
+comparison of the two sim engines is quicker with it: when we tried to follow each line in Python, a battle between bots took
+about 8 times as long.
+
 ### The idea
 
 Take a sharp knife and cut the map into thin, level slices, one for every whole height, like a cake. A line of sight that
@@ -100,6 +105,7 @@ questions. `sight_lines` looks at one pair of tiles, without them. They MUST agr
 
 ## When to reopen
 
-- If farther sight or higher maps make the longest battle take half a second to load. `check.py` notices that.
+- If farther sight or higher maps make the longest battle take half a second to load. `check.py` notices that. For Python, this
+  matters only as long as the browser game runs on it.
 - If something new can change a map, apart from a door, an obstacle that is destroyed and a building that collapses.
   Python follows only some lines again after a change, and knows only about these three.

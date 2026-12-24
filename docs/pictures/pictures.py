@@ -150,12 +150,14 @@ class Picture:
 
 
 def who_is_who(picture: Picture) -> str:
-    picture.box((1, 1, 214, 134), "The screen", ("A page in your browser,", "later 3D graphics"))
+    picture.box(
+        (1, 1, 214, 134), "The screen", ("A page in your browser,", "later Unreal Engine 5")
+    )
     picture.box((1, 175, 214, 134), "Bots", ("Command the aliens",))
     picture.box(
         (345, 1, 190, 308),
         "SimMediator",
-        ("Runs the turns", "Saves and loads", "Tells each side only", "what it knows"),
+        ("Runs the turns", "Saves and loads", "Tells each team only", "what it knows"),
     )
     picture.box(
         (660, 1, 199, 308),
@@ -163,15 +165,15 @@ def who_is_who(picture: Picture) -> str:
         ("Knows every rule", "Decides what happens", "Draws nothing"),
         accent=True,
     )
-    for y, side in ((48, "your side"), (222, "the aliens")):
+    for y, team in ((48, "your team"), (222, "the aliens")):
         picture.arrow(219, 341, y, above="Orders")
-        picture.arrow(341, 219, y + 24, below=(f"What {side}", "learned"))
+        picture.arrow(341, 219, y + 24, below=(f"What {team}", "learned"))
     picture.arrow(539, 656, 142, above="Every order")
     picture.arrow(656, 539, 166, below=("Everything", "that happened"))
     return picture.svg(
         310,
         "The screen and the bots send orders to the SimMediator, which passes them to the sim"
-        " engine and tells each side only what it learned.",
+        " engine and tells each team only what it learned.",
     )
 
 

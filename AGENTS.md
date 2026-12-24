@@ -49,6 +49,7 @@ folder keeps its older name, `XSpired`.
   | None | Medium, m9g.xlarge | 4 | 16 GB | Most work on code |
   | `#agentspacelarge` | Large, m9g.2xlarge | 8 | 32 GB | Several agents who build and test |
   | `#agentspacexlarge` | XL, m9g.4xlarge | 16 | 64 GB | Long runs of many battles |
+  | `#agentspace2xl` | 2XL, m9g.8xlarge | 32 | 128 GB | A turn in which about five agents build and test at once |
 
 - `uv run check.py` runs every linter, type checker and test. It MUST pass before
   a push. A lint rule is on if it adds more value than work, and
@@ -73,7 +74,8 @@ folder keeps its older name, `XSpired`.
 - A PDF made for Terry MUST be committed and pushed, in `docs/posters`. Its name has the time in UTC
   when it was made, as in `xpired-posters_2026-12-23_2021Z.pdf`. Its pages have only the day, in
   US/Eastern, as in `2026-12-23`. A new version takes the place of the old one, which stays in the
-  history.
+  history. The posters are a snapshot, and nobody promises that they are right in every detail. They are brought up
+  to date in the pass over the documents of a sprint, and SHOULD NOT be updated in between.
 - When Terry writes "XCOM" or "XC", he means either Firaxis game. Where they disagree,
   XCOM 2 wins, for now.
 - Numbers from the XCOM games are a good starting point for balance. Names,
