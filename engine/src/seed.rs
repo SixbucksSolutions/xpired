@@ -120,8 +120,10 @@ impl<'de> Deserialize<'de> for Seed {
     where
         D: Deserializer<'de>,
     {
-        String::deserialize(deserializer)?
-            .parse()
-            .map_err(D::Error::custom)
+        // Usually, an error of the JSON library says what it found. A seed without its quotes is a
+        // number, and then the error would name it. So this drops that error and has its own.
+        let text = String::deserialize(deserializer).ok();
+        let seed = text.and_then(|text| text.parse().ok());
+        seed.ok_or_else(|| D::Error::custom(BadSeedError))
     }
 }
