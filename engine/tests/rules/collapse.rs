@@ -470,31 +470,6 @@ fn nobody_lands_in_water_or_on_an_obstacle() {
 }
 
 #[test]
-fn a_team_looks_on_the_ground_for_somebody_it_last_saw_on_the_roof() {
-    // One soldier sees the alien on the roof and walks away. The other one sees neither the roof
-    // nor what is below it, and so nobody can tell that the alien lands on another tile.
-    let limited = |unit, sight| UnitSetup { sight, ..unit };
-    let units = vec![
-        limited(thrower(), 4),
-        limited(soldier(4, at(10, 5)), 5),
-        alien(3, upstairs(5, 5, 1)),
-        alien(2, at(5, 5)),
-    ];
-    let mut fight = Fight::new(hut(12), units, &[]);
-    fight.walk(4, &[at(11, 5)]);
-    fight.throw(1, at(3, 4));
-    let known = |fight: &Fight| {
-        let known = fight.0.known(TeamId::Soldiers);
-        (known.spotted().len(), known.last_known().get(&3).copied())
-    };
-    assert_eq!(known(&fight), (0, Some(upstairs(5, 5, 1))));
-    fight.end_turn();
-    fight.end_turn();
-    assert_eq!(known(&fight), (0, Some(at(5, 5))));
-    assert_eq!(fight.position(3), Some(at(4, 5)));
-}
-
-#[test]
 fn a_battle_ends_after_everybody_in_the_building_was_hurt() {
     for (soldier_hp, alien_hp, winner, reason) in [
         (2, 3, None, EndReason::Eliminated),

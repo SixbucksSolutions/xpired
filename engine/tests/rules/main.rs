@@ -20,6 +20,7 @@ mod knowledge;
 mod maps;
 mod numbers;
 mod overwatch;
+mod paths;
 mod recordings;
 mod saved_battles;
 mod secrets;

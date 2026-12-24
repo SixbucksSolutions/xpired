@@ -41,6 +41,8 @@ those of version 3 of the rules.
 - People walk to any of the eight tiles around them on the same level, or use a ladder or stairs. Nobody can
   stand on a tile that an obstacle is on, or whose ground is not passable.
 - All steps of a move together cost at most the unit's `speed`.
+- Of several cheapest paths to a tile, the one counts whose tile before it is the cheapest to get to, and then the
+  first by position. So it goes for every step on the way.
 - A diagonal step needs both tiles beside it to be ones people can stand on, and somebody may be there. None
   of the four edges around that corner may have an obstacle or a step higher than `easy_step`.
 - Nobody gets across an edge with both an obstacle and a step higher than `easy_step`, not even through a door.

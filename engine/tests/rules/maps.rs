@@ -11,8 +11,8 @@ use proptest::prelude::*;
 use serde_json::{Value, json};
 use xpired_engine::battle::terrain_grid::TerrainGrid;
 use xpired_engine::errors::BadMapError;
-use xpired_engine::map_data::{Edge, HIGH, LOW, MapData, Position, WEST_EDGE};
-use xpired_engine::paths::{Stop, neighbors, reach};
+use xpired_engine::map_data::{Edge, HIGH, MapData, Position, WEST_EDGE};
+use xpired_engine::paths::reach;
 use xpired_engine::sight::{Flight, is_open, sight_lines, visible_from};
 
 use crate::helpers::RULES;
@@ -78,78 +78,8 @@ fn grid(map: Value) -> TerrainGrid {
     load(map).unwrap_or_else(|error| panic!("{error}"))
 }
 
-fn cost(grid: &TerrainGrid, start: Position, end: Position) -> Option<u32> {
-    neighbors(grid, start)
-        .into_iter()
-        .find_map(|(tile, cost)| (tile == end).then_some(cost))
-}
-
 fn sees(grid: &TerrainGrid, a: Position, b: Position) -> bool {
     !sight_lines(grid, a, b).is_empty()
-}
-
-#[test]
-fn steps_cost_more_through_mud_and_over_low_walls() {
-    let mut map = field(
-        4,
-        1,
-        &[
-            wall(1, LOW, 2, 0, WEST_EDGE),
-            wall(2, HIGH, 3, 0, WEST_EDGE),
-        ],
-    );
-    map["tiles"][0][3] = json!("m");
-    let row = grid(map);
-    assert_eq!(cost(&row, at(0, 0), at(1, 0)), Some(3));
-    assert_eq!(cost(&row, at(1, 0), at(2, 0)), Some(3));
-    assert_eq!(cost(&row, at(2, 0), at(3, 0)), None);
-}
-
-#[test]
-fn the_height_of_a_step_decides_who_gets_across() {
-    for (height, expected) in [(2, Some(2)), (3, Some(3)), (4, Some(3)), (5, None)] {
-        let mut map = field(2, 1, &[]);
-        map["tiles"][1][4] = json!(height);
-        let step = grid(map);
-        assert_eq!(cost(&step, at(0, 0), at(1, 0)), expected);
-        assert_eq!(cost(&step, at(1, 0), at(0, 0)), expected);
-    }
-}
-
-#[test]
-fn a_low_wall_on_a_ledge_is_too_high_to_climb() {
-    for (height, expected) in [(2, Some(3)), (4, None)] {
-        let mut map = field(2, 1, &[wall(1, LOW, 1, 0, WEST_EDGE)]);
-        map["tiles"][1][4] = json!(height);
-        assert_eq!(cost(&grid(map), at(0, 0), at(1, 0)), expected);
-    }
-}
-
-#[test]
-fn the_first_of_two_equal_paths_comes_from_the_lower_position() {
-    // The middle is water, so there is a way around it on each side.
-    let mut map = field(3, 3, &[]);
-    map["tiles"][4][3] = json!("~");
-    let stops = reach(&grid(map), at(0, 0), None, &[]);
-    let last = Stop {
-        tile: at(2, 2),
-        cost: 8,
-        previous: Some(at(1, 2)),
-    };
-    assert_eq!(stops.last(), Some(&last));
-    assert_eq!(stops.len(), 8);
-}
-
-#[test]
-fn a_path_stays_within_its_budget_and_off_tiles_to_avoid() {
-    let row = grid(field(5, 1, &[]));
-    let last = |budget, avoid: &[Position]| {
-        let stops = reach(&row, at(0, 0), budget, avoid);
-        stops.last().map(|stop| stop.tile)
-    };
-    assert_eq!(last(None, &[]), Some(at(4, 0)));
-    assert_eq!(last(Some(5), &[]), Some(at(2, 0)));
-    assert_eq!(last(None, &[at(2, 0)]), Some(at(1, 0)));
 }
 
 #[test]
