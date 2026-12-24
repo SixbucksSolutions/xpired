@@ -188,7 +188,7 @@ fn a_unit_is_offered_exactly_what_it_may_do() {
 }
 
 #[test]
-fn every_choice_is_a_legal_order_and_every_path_is_offered() {
+fn a_step_is_offered_to_every_tile_that_the_speed_allows_and_to_no_other() {
     let units = vec![
         soldier(1, at(3, 1)),
         soldier(4, at(2, 2)),
@@ -196,15 +196,10 @@ fn every_choice_is_a_legal_order_and_every_path_is_offered() {
         alien(3, at(0, 0)),
     ];
     let fight = Fight::new(field(12, 3, closed_front()), units, &[]);
-    for unit in fight.0.choices() {
+    let choices = fight.0.choices();
+    assert_eq!(choices.len(), 2);
+    for unit in choices {
         let id = unit.unit;
-        for tile in unit.throws {
-            let order = Order::ThrowGrenade { unit: id, at: tile };
-            assert_eq!(fight.0.check(&order), Ok(()));
-        }
-        for door in unit.doors {
-            assert_eq!(fight.0.check(&Order::UseDoor { unit: id, door }), Ok(()));
-        }
         for step in &unit.steps {
             let mut path = vec![step.to];
             let mut last = step;
@@ -224,7 +219,11 @@ fn every_choice_is_a_legal_order_and_every_path_is_offered() {
                 assert!(is_offered(tile) || known.contains(&tile) || step.cost + cost > 12);
             }
         }
+        // The steps from the start are not in the list above.
+        let start = fight.position(id).unwrap_or(at(0, 0));
+        for (tile, _) in neighbors(fight.0.grid(), start) {
+            assert!(is_offered(tile) || known.contains(&tile));
+        }
         assert!(!known.into_iter().any(is_offered));
-        assert!(unit.overwatch && !unit.reload);
     }
 }

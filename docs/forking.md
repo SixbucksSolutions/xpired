@@ -48,7 +48,7 @@ These work without the browser:
 
 | Command | What it does |
 | --- | --- |
-| `uv run xpired battle --seed 7` | Lets the computer play both sides of a battle, and saves a recording |
+| `uv run xpired battle --seed 7` | Lets the computer play both teams of a battle, and saves a recording |
 | `uv run xpired verify FILE` | Plays a recording again and compares every event |
 | `uv run xpired batch --count 200` | Lets the computer play many battles, and says who won |
 

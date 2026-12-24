@@ -14,7 +14,7 @@ use xpired_engine::events::Order;
 use xpired_mediator::checksum::Checksum;
 use xpired_mediator::mediator::SimMediator;
 use xpired_mediator::players::person_against_bot;
-use xpired_mediator::problem::ProblemKind;
+use xpired_mediator::problem::{Problem, ProblemKind};
 use xpired_mediator::save_file::FORMAT;
 
 use crate::Tested;
@@ -102,7 +102,7 @@ fn joined(lines: &[String], end: &str) -> String {
 }
 
 /// Add the last line of a save, with the right checksum of the lines above it.
-fn sealed(above: &str) -> String {
+pub(crate) fn sealed(above: &str) -> String {
     let checksum = json!({"file_checksum": Checksum::of(above.as_bytes())});
     format!("{above}{checksum}\n")
 }
@@ -140,6 +140,9 @@ fn other(value: &Value) -> Value {
     match value {
         Value::Bool(is_true) => json!(!is_true),
         Value::Number(number) => json!(number.as_i64().unwrap_or_default() + 1),
+        // The seed has to stay a seed. Otherwise this would show only that it cannot be read, and not
+        // that another one is noticed.
+        Value::String(text) if text.parse::<u32>().is_ok() => json!(format!("{text}1")),
         // A letter of the map has to stay one letter, or it could not be read.
         Value::String(text) if text.chars().count() == 1 => json!("?"),
         Value::String(text) => json!(format!("{text}s")),
@@ -160,13 +163,19 @@ fn the_right_save_can_be_loaded() -> Tested {
 fn every_byte_counts() -> Tested {
     let case = Case::new()?;
     let save = joined(&case.lines, "\n").into_bytes();
+    let last_line = joined(&case.lines[..case.lines.len() - 1], "\n").len();
     for place in 0..save.len() {
-        let mut changed = save.clone();
-        // This flips the last bit of one byte, which always gives another byte.
-        changed[place] ^= 1;
-        fs::write(case.folder.file(case.id, "save.jsonl"), changed)?;
-        let blamed = kind_of(case.mediator.check(case.id));
-        assert_eq!(blamed, Some(ProblemKind::File), "Byte {place}");
+        // The checksum notices whatever happens to the bytes that it covers, so one other value is
+        // enough for each of those. It does not cover the last line. There, this tries eight: one
+        // of them turns a small letter into a capital.
+        let bits = if place < last_line { 0..1 } else { 0..8 };
+        for bit in bits {
+            let mut changed = save.clone();
+            changed[place] ^= 1 << bit;
+            fs::write(case.folder.file(case.id, "save.jsonl"), changed)?;
+            let blamed = kind_of(case.mediator.check(case.id));
+            assert_eq!(blamed, Some(ProblemKind::File), "Byte {place}, bit {bit}");
+        }
     }
     Ok(())
 }
@@ -215,9 +224,18 @@ fn every_field_of_the_setup_counts() -> Tested {
 #[test]
 fn every_order_counts() -> Tested {
     let mut case = Case::new()?;
-    let not_allowed = json!({"order": {"type": "reload", "unit": 1}});
-    let result = case.change_json(FIRST_ORDER, |json| *json = not_allowed)?;
-    assert_eq!(result, then(ProblemKind::Replay));
+    // The last two lines are the checksums. Before them, there is one line for each order, also for
+    // those of the bot.
+    for line in FIRST_ORDER..case.lines.len() - 2 {
+        // Nobody has the ID 9.
+        let not_allowed = json!({"order": {"type": "overwatch", "unit": 9}});
+        let result = case.change_json(line, |json| *json = not_allowed)?;
+        assert_eq!(result, then(ProblemKind::Replay), "Line {line}");
+        let result = case.change_json(line, |json| json["order"]["more"] = json!(1))?;
+        assert_eq!(result, then(ProblemKind::Replay), "Line {line}");
+        let result = case.change_json(line, |json| json["more"] = json!(1))?;
+        assert_eq!(result, then(ProblemKind::Replay), "Line {line}");
+    }
     // This is allowed, but nobody did it. So only the checksum of the events can notice.
     let other = json!({"order": {"type": "end_turn"}});
     let result = case.change(|lines| {
@@ -225,10 +243,6 @@ fn every_order_counts() -> Tested {
         lines.insert(end, other.to_string());
     })?;
     assert_eq!(result, then(ProblemKind::ReplayChecksum));
-    let result = case.change_json(FIRST_ORDER, |json| json["order"]["more"] = json!(1))?;
-    assert_eq!(result, then(ProblemKind::Replay));
-    let result = case.change_json(FIRST_ORDER, |json| json["more"] = json!(1))?;
-    assert_eq!(result, then(ProblemKind::Replay));
     // The last order is missing.
     let result = case.change(|lines| {
         lines.remove(lines.len() - 2);
@@ -240,6 +254,12 @@ fn every_order_counts() -> Tested {
 #[test]
 fn no_battle_depends_on_its_label() -> Tested {
     let mut case = Case::new()?;
+    let load = |case: &mut Case| {
+        let opened = case.mediator.load(case.id, person_against_bot(), None)?;
+        let update = case.mediator.update(case.id, SOLDIERS, 0)?;
+        Ok::<_, Problem>((opened, update))
+    };
+    let right = load(&mut case)?;
     for (field, value) in [
         ("turn", json!(9)),
         ("is_over", json!(true)),
@@ -248,6 +268,8 @@ fn no_battle_depends_on_its_label() -> Tested {
     ] {
         let result = case.change_json(LABEL, |json| json["label"][field] = value)?;
         assert_eq!(result, [Some(ProblemKind::File), None], "{field}");
+        // The changed save is still there, and the battle in it is the same.
+        assert_eq!(load(&mut case)?, right, "{field}");
     }
     for (field, value) in [
         ("more", json!(1)),
@@ -352,12 +374,15 @@ fn only_a_whole_file_with_the_right_ends_of_lines_is_accepted() -> Tested {
 fn every_other_algorithm_is_refused() -> Tested {
     let mut case = Case::new()?;
     let checksum = case.lines.len() - 2;
-    let rename = |line: &mut String| *line = line.replace("sha2-256", "sha3-256");
-    let result = case.change(|lines| rename(&mut lines[checksum]))?;
-    assert_eq!(result, then(ProblemKind::File));
-    let mut lines = case.lines.clone();
-    rename(&mut lines[checksum + 1]);
-    assert_eq!(case.blame(joined(&lines, "\n"))?, Some(ProblemKind::File));
+    for name in ["sha3-256", "sha2-512", "sha256", "SHA2-256", "md5", ""] {
+        let rename = |line: &mut String| *line = line.replace("sha2-256", name);
+        let result = case.change(|lines| rename(&mut lines[checksum]))?;
+        assert_eq!(result, then(ProblemKind::File), "{name}");
+        let mut lines = case.lines.clone();
+        rename(&mut lines[checksum + 1]);
+        let blamed = case.blame(joined(&lines, "\n"))?;
+        assert_eq!(blamed, Some(ProblemKind::File), "{name}");
+    }
     // This one has the right algorithm, and is the checksum of something else.
     let wrong = json!({"replay_checksum": Checksum::of(b"")}).to_string();
     let result = case.change(|lines| lines[checksum] = wrong)?;

@@ -26,6 +26,9 @@ type EndReason = Literal["eliminated", "turn_limit"]
 SIDES: tuple[Side, Side] = ("soldiers", "aliens")
 
 
+# This counts on two teams, and that is right today. It will almost certainly have to change when
+# battles can have a third one, such as animals: the rules and the sim engine in Rust change then,
+# and a witness has to follow (docs/adr/0003-python-engine-as-witness.md#decision).
 def other_side(side: Side) -> Side:
     return "aliens" if side == "soldiers" else "soldiers"
 

@@ -19,14 +19,30 @@ Terry, December 24, 2026: "Rust is authoritative and what we will ship to custom
 witness." So Rust is the one that has to be right in the end. It does not mean that Rust is always right: when the two disagree, the
 [written rules](../rules.md) decide.
 
+**Rust gets everything first, and Python follows.** Terry, the same day: "Python is a fast follower to Rust." So nobody tries
+out a new rule in Python because it is easier to change, and brings Rust along later. Python follows in the same commit. So
+`main` never has a witness who disagrees.
+
+**Python changes only when its job as a witness requires it.** These are the only reasons:
+
+- [The rules](../rules.md) have changed.
+- Something else that the comparison covers has changed in Rust. Today that includes the bots and the map generator.
+- Python gives another result than it should.
+
+You MUST NOT make it simpler or faster for its own sake. Comments, and what a linter or a new version of Python demands, do not
+change what it does, and MAY change.
+
+**When the web page is gone, Python checks only the rules of a battle,** and no longer the bots and the map generator. A change to
+the rules can break a save. A change to those two cannot, because a save has the finished map and every order. Until then, the
+page needs both of them in Python, and the comparison covers them.
+
 ## Why
 
 Two programs written separately rarely make the same mistake. So a mistake in one of them shows up as a battle that
 ends differently, and we even see the first event that went wrong. The first one that we found this way was in Python: two
 people could see each other through the ground, exactly where two slopes meet.
 
-This works only because the same setup and the same orders always give the same battle. Python also stays the quickest place
-to try out a new rule.
+This works only because the same setup and the same orders always give the same battle.
 
 **What it cannot do:** when both agree, that is no proof that they are right. Both can be wrong in the same way.
 [The rules](../rules.md#where-both-sim-engines-are-wrong) list what we know of. For sight, which has the most complicated
@@ -45,7 +61,7 @@ nobody can push until somebody has decided.
 
 1. Write it down in [rules.md](../rules.md) first. That document decides who is right.
 2. Write a test for it in Rust, in [`engine/tests/rules`](../../engine/tests/rules), and see it fail.
-3. Write the rule in Rust and in Python. Both MUST be in the same commit.
+3. Write the rule in Rust first, until that test passes. Then write it in Python. Both MUST be in the same commit.
 4. Run all checks. They also compare the two sim engines, and MUST fail when those disagree:
 
    ```bash
@@ -57,6 +73,10 @@ nobody can push until somebody has decided.
    ```bash
    uv run python tests/compare_fights.py --long
    ```
+
+6. Report what the comparison found once both languages had the rule, and `cargo test` had missed. If that is nothing, report
+   "nothing". This goes for a fix too. The architect writes it on the card, with the number of such cards in a row that found
+   nothing, this one included. That number says [when to look at this decision again](#when-to-reopen).
 
 [AGENTS.md](../../AGENTS.md) has more steps, for example which numbers have to go up.
 
@@ -171,4 +191,6 @@ reason to say that Python is wrong.
 ## When to reopen
 
 Look at this again after 20 changes to the rules in a row in which the comparison found nothing that `cargo test`
-had missed. The number is a reason to look, and does not decide anything.
+had missed. The number is a reason to look, and does not decide anything. The cards have the count, from
+[step 6](#when-you-change-a-rule). It begins with the first rule that changes after December 24, 2026, because nobody counted
+before.

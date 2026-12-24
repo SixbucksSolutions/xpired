@@ -49,11 +49,14 @@ fn only_cover_that_faces_the_attacker_counts_and_the_best_of_it() {
         vec![
             wall(1, edge(2, 2, NORTH_EDGE), HIGH),
             wall(2, edge(3, 2, WEST_EDGE), LOW),
+            wall(3, edge(2, 3, NORTH_EDGE), HIGH),
         ],
     ));
     assert_eq!(cover_against(&map, at(2, 2), at(4, 2)), by(2, 20));
+    // The best one can be the first or the last of the two, in the order from the north.
     assert_eq!(cover_against(&map, at(2, 2), at(4, 0)), by(1, 40));
-    assert_eq!(cover_against(&map, at(2, 2), at(0, 4)), Cover::default());
+    assert_eq!(cover_against(&map, at(2, 2), at(4, 4)), by(3, 40));
+    assert_eq!(cover_against(&map, at(2, 2), at(0, 2)), Cover::default());
     assert_eq!(cover_against(&map, at(2, 2), at(2, 2)), Cover::default());
 }
 

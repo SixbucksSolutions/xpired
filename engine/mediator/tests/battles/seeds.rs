@@ -11,6 +11,7 @@ use xpired_mediator::players::{Players, only_bots, person_against_bot};
 use xpired_mediator::problem::{Problem, ProblemKind};
 
 use crate::Tested;
+use crate::changed_saves::sealed;
 use crate::folder::Folder;
 use crate::helpers::{SOLDIERS, events_of, kind_of, mediator, play_on, read_save};
 
@@ -100,6 +101,9 @@ fn play_and_look_for(seed: Seed, bytes: &[u8]) -> Result<(), Box<dyn Error>> {
     told.add_problem(mediator.start_again(Uuid::new_v4(), person_against_bot()))?;
     told.add_problem(mediator.start_again(id, Players::new()))?;
     assert!(!shows(seed, bytes, &told.0), "Somebody was told {seed}.");
+    // The log is not for a player who still plays, and even so the seed MUST NOT be in it.
+    let log = fs::read_to_string(folder.file(id, "log.jsonl"))?;
+    assert!(!shows(seed, bytes, &log), "The log has {seed}.");
     Ok(())
 }
 
@@ -113,16 +117,19 @@ fn a_battle_with_a_random_seed_does_not_tell_it() -> Tested {
     let mut mediator = mediator(&folder);
     let mut seeds = Vec::new();
     for _ in 0..2 {
-        let id = mediator.start_random(person_against_bot())?.battle_id;
-        let update = serde_json::to_string(&mediator.update(id, SOLDIERS, 0)?)?;
-        assert!(!update.contains("\"seed\""));
+        let opened = mediator.start_random(person_against_bot())?;
+        let id = opened.battle_id;
+        let mut told = Told::default();
+        told.add(&opened)?;
+        told.add(&mediator.update(id, SOLDIERS, 0)?)?;
         let setup = setup_in(&read_save(&folder, id))?;
-        seeds.push(
-            setup["battle_setup"]["seed"]
-                .as_str()
-                .ok_or("No seed")?
-                .to_owned(),
-        );
+        let seed = setup["battle_setup"]["seed"].as_str().ok_or("No seed")?;
+        assert!(!told.0.contains(seed), "{seed}");
+        assert!(!told.0.contains("\"seed\""));
+        // All 256 bits are random. A seed with fewer than 60 digits comes up less than once in
+        // 10^17 times, so a shorter one means that somebody could try them all.
+        assert!(seed.len() >= 60, "{seed}");
+        seeds.push(seed.to_owned());
     }
     assert_ne!(seeds[0], seeds[1]);
     Ok(())
@@ -174,14 +181,30 @@ fn a_save_that_cannot_be_loaded_cannot_be_started_again() -> Tested {
     let id = mediator
         .start(Seed::from(1), person_against_bot())?
         .battle_id;
-    fs::write(folder.file(id, "save.jsonl"), "Nonsense")?;
-    for (id, kind) in [
-        (id, ProblemKind::File),
-        (Uuid::new_v4(), ProblemKind::Missing),
+    mediator.order(id, SOLDIERS, Order::EndTurn {})?;
+    let save = read_save(&folder, id);
+    let mut lines: Vec<&str> = save.lines().collect();
+    lines.pop();
+    let above = |lines: &[&str]| format!("{}\n", lines.join("\n"));
+    // Its start is fine, and only what comes later is wrong: an order that nobody can give, or one
+    // order less than there was.
+    let mut not_allowed = lines.clone();
+    not_allowed[3] = "{\"order\":{\"type\":\"overwatch\",\"unit\":99}}";
+    let mut one_less = lines.clone();
+    one_less.remove(lines.len() - 2);
+    for (text, kind) in [
+        ("Nonsense".to_owned(), ProblemKind::File),
+        (sealed(&above(&not_allowed)), ProblemKind::Replay),
+        (sealed(&above(&one_less)), ProblemKind::ReplayChecksum),
     ] {
+        fs::write(folder.file(id, "save.jsonl"), text)?;
         let again = mediator.start_again(id, person_against_bot());
         assert_eq!(kind_of(again), Some(kind));
+        let load = mediator.load(id, person_against_bot(), None);
+        assert_eq!(kind_of(load), Some(kind));
     }
+    let nothing = mediator.start_again(Uuid::new_v4(), person_against_bot());
+    assert_eq!(kind_of(nothing), Some(ProblemKind::Missing));
     assert_eq!(mediator.saves()?.len(), 1);
     Ok(())
 }
