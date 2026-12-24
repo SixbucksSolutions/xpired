@@ -8,8 +8,20 @@ use xpired_engine::map_data::{
 };
 
 use crate::helpers::{
-    Fight, Shot, a_crate, alien, at, door, edge, field, pane, raise, shots, soldier, wall,
+    Fight, Shot, a_crate, alien, at, door, edge, field, floor, pane, raise, shots, soldier,
+    upstairs, wall,
 };
+
+/// Let a soldier fire from one tile at an alien on another. The shot misses.
+fn shot_between(map: &MapData, start: Position, target: Position) -> Shot {
+    let units = vec![soldier(1, start), alien(2, target)];
+    let mut fight = Fight::new(map.clone(), units, &[100]);
+    let events = fight.shoot(1, 2);
+    let [shot] = shots(&events)[..] else {
+        unreachable!("There is one shot.");
+    };
+    shot
+}
 
 /// Let a soldier at (1, 1) fire at an alien on this tile, and return the chance to hit.
 fn chance_at(target: Position, change: impl Fn(&mut UnitSetup)) -> i32 {
@@ -50,11 +62,13 @@ fn only_a_storey_of_height_gives_the_bonus() {
             field(12, 3, vec![]),
             |tile| if tile.x < rim { height } else { 0 },
         );
-        let units = vec![soldier(1, at(1, 1)), alien(2, at(8, 1))];
-        let mut fight = Fight::new(map, units, &[100]);
-        let events = fight.shoot(1, 2);
-        assert_eq!(shots(&events).first().map(|shot| shot.chance), Some(chance));
+        assert_eq!(shot_between(&map, at(1, 1), at(8, 1)).chance, chance);
     }
+    // The number of a level says nothing about its height.
+    let mut low_roof = field(12, 3, vec![]);
+    low_roof.tiles.push(floor(upstairs(1, 1, 1), 7));
+    let roof = upstairs(1, 1, 1);
+    assert_eq!(shot_between(&low_roof, roof, at(8, 1)).chance, 70);
 }
 
 #[test]
@@ -165,13 +179,10 @@ fn the_ground_that_stops_a_shot_takes_no_damage_and_neither_does_a_wall_on_it() 
     assert_eq!(fight.wall_hp(1), Some(6));
 }
 
-/// Fire from one tile at another, and return the two ends of the line and the cover it leaves.
+/// Return the two ends of the line that a shot takes, and the cover it leaves.
 fn line_of(map: &MapData, start: Position, target: Position) -> ((Position, Position), i32) {
-    let units = vec![soldier(1, start), alien(2, target)];
-    let mut fight = Fight::new(map.clone(), units, &[100]);
-    let fired = shots(&fight.shoot(1, 2));
-    let shot = fired.first().map(|shot| (shot.line, shot.cover));
-    shot.unwrap_or(((start, target), -1))
+    let shot = shot_between(map, start, target);
+    (shot.line, shot.cover)
 }
 
 #[test]
@@ -241,11 +252,8 @@ fn distance_and_height_count_from_where_the_shooter_stands() {
             (5, 4) => (height - 2).max(0),
             _ => 0,
         });
-        let units = vec![soldier(1, at(5, 5)), alien(2, at(9, 2))];
-        let mut fight = Fight::new(hill, units, &[100]);
-        let fired = shots(&fight.shoot(1, 2));
-        let shot = fired.first().map(|shot| (shot.line.0, shot.chance));
-        assert_eq!(shot, Some((at(5, 4), chance)));
+        let shot = shot_between(&hill, at(5, 5), at(9, 2));
+        assert_eq!((shot.line.0, shot.chance), (at(5, 4), chance));
     }
 }
 
