@@ -7,6 +7,11 @@
 //!
 //! Everything uses whole numbers. A map is checked when it is loaded, and the limits in
 //! [`battle::terrain_grid`] and [`rules`] keep every later sum far from overflowing.
+//!
+//! ADR0007 allows no files, clocks or network in here. `clippy.toml` lists what that rules out, and
+//! only this library turns these two lints on.
+
+#![deny(clippy::disallowed_methods, clippy::disallowed_types)]
 
 pub mod battle;
 pub mod bots;
