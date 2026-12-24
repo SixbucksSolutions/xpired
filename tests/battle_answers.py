@@ -1,4 +1,4 @@
-"""The questions about a battle that `engine/src/bin/answers.rs` answers, for the Python engine.
+"""What `engine/src/bin/answers.rs` does for a battle, with the sim engine in Python.
 
 As a program, this takes the place of the Rust one. `python_program` starts it with a rule that is
 wrong on purpose, to show that a comparison finds the mistake.
@@ -39,7 +39,7 @@ class _Marks(NamedTuple):
 
 
 class BattleAnswers:
-    """One battle in the Python engine, and the answers to every question about it."""
+    """One battle in the sim engine in Python, and the answers to every question about it."""
 
     def __init__(self, engine: type[Battle] = Battle, bot: type[Bot] = Bot) -> None:
         self._engine = engine
@@ -123,7 +123,10 @@ class BattleAnswers:
         return self._learned_since(_Marks(0, (0, 0)))
 
     def state(self) -> dict[str, object]:
-        """Return everything that a battle remembers and that can be compared at any time."""
+        """Return what is true in the battle now. Rust calls the same thing `State`.
+
+        The dice are not in it, and neither is who caused a building to collapse.
+        """
         battle, grid = self.battle, self.battle.map
         return {
             "turn": battle.turn,
@@ -166,12 +169,12 @@ def answer_line(answers: BattleAnswers, question: dict[str, Any]) -> str:
 
 
 def python_program(module: str, right: str, wrong: str, program: Path = Path(__file__)) -> Program:
-    """Start a copy of the Python engine in which one piece of code is replaced by another."""
+    """Start a copy of the sim engine in Python with one piece of its code replaced by another."""
     code = (SOURCE / module).read_text(encoding="utf-8")
     if code.count(right) != 1:
         raise ValueError(f"{module} has this {code.count(right)} times and not once: {right}")
     changed = code.replace(right, wrong)
-    # An engine that cannot even start would look like one with a mistake that was found.
+    # A copy that cannot even start would look like one with a mistake that was found.
     compile(changed, module, "exec")
     folder = Path(mkdtemp(prefix="xpired-mistake-"))
     shutil.copytree(SOURCE, folder / SOURCE.name)

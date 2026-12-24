@@ -1,4 +1,4 @@
-"""Setups for battles that compare engines: changed generated ones, small random ones, bad ones."""
+"""Setups for battles that compare the sim engines: generated, changed and small random ones."""
 
 from collections.abc import Iterator, Sequence
 from dataclasses import replace
@@ -54,7 +54,7 @@ _WEAPONS = (AUTOCANNON, RIFLE, SHARD_GUN, SHOTGUN, SNIPER_RIFLE)
 
 
 def any_rules(dice: Dice) -> Rules:
-    """Change every number, because an engine that ignores the saved ones would pass otherwise."""
+    """Change every number. A sim engine that ignores the saved ones would pass otherwise."""
     lowest, low_cover = dice.roll(0, 20), dice.roll(1, 30)
     easy_step, eye_height = dice.roll(0, 3), dice.roll(3, 9)
     rules = Rules(
@@ -261,7 +261,7 @@ class _Site:
         return self.add(WALLS[pick(self.dice, letters)], edge)
 
     def build(self) -> None:
-        """Put up a building of one to three floors with a roof, unless something is there."""
+        """Put up a building of one to three floors with a roof, unless another one is there."""
         dice = self.dice
         width, height = dice.roll(2, 4), dice.roll(2, 3)
         left, top = dice.roll(0, self.width - width), dice.roll(0, self.height - height)

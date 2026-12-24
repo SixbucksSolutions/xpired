@@ -1,4 +1,4 @@
-"""The Rust engine as a program that answers questions, and what to do when it disagrees."""
+"""The sim engine in Rust as a program that answers questions, and what to do when it disagrees."""
 
 import json
 import shutil
@@ -15,7 +15,7 @@ DISAGREEMENTS = ENGINE / "target" / "disagreements"
 
 
 class DisagreementError(AssertionError):
-    """The two engines gave different answers."""
+    """The two sim engines gave different answers."""
 
 
 # What `Program.ask` returns when the program stopped instead of answering.
@@ -101,7 +101,7 @@ class RustEngine(Program):
 
 
 def text(value: object) -> str:
-    """Write a value as JSON, exactly like `codec.encode` and much faster for a long one."""
+    """Write a value as JSON, exactly like `codec.to_lines` writes an event, and faster."""
     return json.dumps(value, separators=(",", ":"), ensure_ascii=False, default=_fields_of)
 
 
@@ -131,7 +131,7 @@ def save(name: str, questions: Sequence[object], python: object, rust: object) -
 
 
 def verdict(failed: int) -> str:
-    """Return the last line of a comparison. If the engines disagree, it says what to do now."""
+    """Return the last line of a comparison. If the sim engines disagree, it says what to do."""
     if not failed:
         return "The engines agree."
     return (

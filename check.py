@@ -5,7 +5,7 @@
 
     uv run check.py
 
-It works on every system. It needs no packages, because it sets up the project itself.
+It works on Linux and on Windows. It needs no packages, because it sets up the project itself.
 """
 
 import os

@@ -1,4 +1,4 @@
-"""Count what the bots decide, and why. Every decision has to come up in a comparison of engines."""
+"""Count what the bots decide, and why. A comparison fails when one of these never came up."""
 
 from collections import Counter
 from dataclasses import replace
@@ -21,7 +21,7 @@ from xpired.map_data import Position, distance_squared
 
 _COVERING = "Covering the others"
 _WAITING = "Waiting for whoever holds the door"
-# What a bot says about its orders, without the numbers.
+# What a bot says about its orders, up to the first comma.
 _REASONS = (
     "Getting out before the building collapses",
     "Out of ammunition",
@@ -45,8 +45,8 @@ _NAMES = (
         f"A {temper} bot said: {why}"
         for temper in TEMPERS
         for why in _REASONS
-        # A squad of hunters never waits for each other, and a careful one that has moved or tried a
-        # door covers the others.
+        # Hunters never stop to cover the others. A careful unit does that once it has moved or
+        # tried a door, so it never waits at the door.
         if (temper, why) not in {("hunter", _COVERING), ("careful", _WAITING)}
     ),
     *(f"A bot gave an order to the {side}" for side in SIDES),

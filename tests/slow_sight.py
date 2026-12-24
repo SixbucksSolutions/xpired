@@ -1,7 +1,8 @@
 """The rules in docs/rules.md followed step by step, to judge what both sim engines say about sight.
 
-This takes nothing from the grid but what the map is made of right now: its tiles, its obstacles and
-which doors are open. It uses fractions, so that nothing has to be rounded.
+This takes nothing from the grid but the rules and what the map is made of right now: its tiles, its
+obstacles, its ladders and stairs, and which doors are open. It uses fractions, so
+that nothing has to be rounded.
 """
 
 from collections import Counter
@@ -112,7 +113,7 @@ def _ways(x: int, y: int, out: _Point) -> list[list[Edge]]:
 
 
 def _half(aside: Fraction) -> int:
-    """Say if a point is half a tile from the middle, which is a side, and on which one."""
+    """Return 1 or -1 for a point half a tile from the middle, which is on a side, and else 0."""
     return int(2 * aside) if abs(2 * aside) == 1 else 0
 
 

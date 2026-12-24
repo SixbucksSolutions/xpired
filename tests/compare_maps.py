@@ -1,9 +1,9 @@
-"""Make the same battles in the Python engine and the Rust engine, and print what differs.
+"""Make the setups of the same battles in both sim engines, and print what differs.
 
     uv run python tests/compare_maps.py --seeds 5000 --processes 3
 
 A seed takes 0.02 to 0.1 seconds, and nearly all of that is Python. Seeds of every length in bytes
-are always part of it, and so are some that both engines have to refuse.
+are always part of it, and so are some that both have to refuse.
 
 The comparison counts what came up, and fails when something that matters never did. Everything
 takes about 3,000 seeds. `--partly` asks for less, for a short run.
@@ -255,7 +255,6 @@ def watch_the_generator() -> None:
 
 
 def count_map(data: MapData) -> None:
-    """Count what a finished map has."""
     for kind in data.terrain:
         count(f"Ground: {kind.name}")
     for name in {obstacle.kind for obstacle in data.obstacles}:
@@ -378,7 +377,7 @@ def compare_seeds(seeds: list[int]) -> Result:
 
 
 def compare_refused() -> list[str]:
-    """Return the seeds that are out of range and yet make a battle in one of the engines."""
+    """List the seeds that are out of range and yet not refused by both sim engines."""
     rust = RustEngine()
     wrong: list[str] = []
     for seed in REFUSED:

@@ -1,4 +1,4 @@
-"""How long the SimMediator in Rust takes to load the longest battles there are."""
+"""How long the SimMediator takes to load the longest battles there are, and to start a new one."""
 
 import re
 import subprocess

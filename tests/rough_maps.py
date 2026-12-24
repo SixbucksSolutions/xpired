@@ -76,7 +76,7 @@ def _on_edge(number: int, edge: Edge, kind: str, places: set[Position]) -> Obsta
 
 @st.composite
 def _lands(draw: st.DrawFn) -> list[Tile]:
-    """Make up to four levels, each above whatever is below it, even where that slopes."""
+    """Make up to four levels, each above the one below it. A slope can reach up through one."""
     size = range(SIZE)
     # On steep ground, hardly any wall is ever in the way of a line.
     steep = [0, 0, 0, 0, 2, 4, 8, -4, 1, 11]

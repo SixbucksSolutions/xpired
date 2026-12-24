@@ -61,7 +61,7 @@ def test_the_viewer_shows_what_is_true() -> None:
 
 
 def _battles() -> Iterator[tuple[Battle, Iterator[Order]]]:
-    """List battles with everything rare in them, and the orders to give in each."""
+    """List the battles written by hand and some random ones, with the orders to give in each."""
     for _, setup, orders in rare_fights():
         battle = Battle(setup)
         yield battle, (order for order in orders if not isinstance(order, Refused))

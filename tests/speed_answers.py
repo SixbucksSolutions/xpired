@@ -1,7 +1,7 @@
-"""The program that measures the Python engine, as `engine/src/bin/speed_answers.rs` does for Rust.
+"""Measures the sim engine in Python, as `engine/src/bin/speed_answers.rs` does for Rust.
 
-`compare_speed.py` asks both the same questions. The clock runs only while the engine works, and
-not while a question or an answer is on its way.
+`compare_speed.py` asks both the same questions. The clock runs only while the sim engine works,
+and not while a question or an answer is on its way.
 """
 
 import json

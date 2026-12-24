@@ -71,7 +71,8 @@ ORDERS: dict[type[Order], str] = {
     UseDoor: "a door",
 }
 
-# Every kind of event, and those that leave out who did it when a side did not see that.
+# Every kind of event. Then those that leave out who did it when a side did not see that, and those
+# that a side does not learn of at all when it did not see them.
 _EVENTS: dict[type[Event], str] = {
     BattleStarted: "The battle started",
     TeamBriefed: "A side learned how the battle starts",
@@ -122,8 +123,8 @@ _CAUSES = (
     "a falling roof",
 )
 
-# Part of what the engine says when it refuses an order, and what that means. The first three share
-# a message, and so they are told apart by looking at the unit.
+# Part of what the sim engine says when it refuses an order, and what that means. Three more reasons
+# share one message, and `count_refusal` tells them apart by looking at the unit.
 _REFUSALS = {
     "has no actions left": "the unit had no actions left",
     "actions to fire": "the unit had too few actions to fire",
@@ -715,7 +716,6 @@ def _meet(edge: Edge, other: Edge) -> bool:
 
 
 def count_refusal(battle: Battle, order: Order, message: str) -> None:
-    """Count why an order was refused."""
     if battle.ended:
         count("Refused because the battle was over")
         return

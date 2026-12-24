@@ -57,7 +57,7 @@ LOAD_LIMIT_SECONDS = 0.5
 
 
 def pick(dice: Dice, update: PlayerUpdate) -> Order:
-    """Choose any order that is offered. Most of them would be moves, so a kind comes first."""
+    """Choose one of the orders that are offered. Most of them are moves, so a kind comes first."""
     kinds: dict[str, list[Order]] = {}
 
     def offer(*orders: Order) -> None:

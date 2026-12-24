@@ -1,18 +1,18 @@
-"""Ask the Python engine and the Rust engine the same questions, and print where they disagree.
+"""Ask both sim engines the same questions about maps and dice, and print where they disagree.
 
     uv run python tests/compare_engines.py --first 0 --seeds 1000 --rough 1000 --strip
 
 A seed takes about 10 seconds, so run a few parts with different first seeds at the same time.
-`--every 9` asks about every ninth tile only, and `--speed` measures both engines instead.
+`--every 9` asks about every ninth tile only, and `--speed` measures both sim engines instead.
 
 A seed stands for a generated map, the same map with hills or more floors, and all of them again
 after doors were used, obstacles were destroyed and a building fell. The rough maps are small and
 random. The comparison fails when something that matters never came up.
 
 That both agree is no proof that they are right. So `slow_sight.py`, which only follows the written
-rules, judges what they say about sight: on every rough map, and in a few places of the others.
+rules, judges what they say about sight from one or two tiles of each map, apart from the strip.
 
-The written rules in docs/rules.md decide which engine is wrong. Each disagreement is saved in
+The written rules in docs/rules.md decide which sim engine is wrong. Each disagreement is saved in
 engine/target/disagreements. Once "expected" has the right answer in it, the file can move to
 engine/tests/saved, where `cargo test` asks the same questions again.
 """
@@ -61,13 +61,13 @@ MAPS_IN_STRIP = 10
 
 
 class Judge:
-    """Puts the same questions about one map to both engines."""
+    """Puts the same questions about one map to both sim engines."""
 
     def __init__(self, rust: RustEngine, name: str, data: MapData, rules: Rules = RULES) -> None:
         self.name = name
         self.map = BattleMap(data, rules)
         self._rust = rust
-        # What it takes to get both engines to where they are now.
+        # The questions that changed the map. They go into a saved disagreement.
         self._so_far: list[dict[str, Any]] = []
         self._change("load", answer=True, map=codec.encode(data), rules=codec.encode(rules))
 
@@ -76,7 +76,7 @@ class Judge:
         ask: str,
         expected: object,
         by: str = "Python",
-        **details: Any,  # noqa: ANN401
+        **details: Any,  # noqa: ANN401  Each question has other details
     ) -> None:
         question = {"ask": ask, **details}
         found = self._rust.ask(question)
@@ -91,7 +91,7 @@ class Judge:
             f"  Only Rust: {text(only_in(rust, python)):.2000}\n  Saved in {file}"
         )
 
-    def _change(self, ask: str, *, answer: bool, **details: Any) -> None:  # noqa: ANN401
+    def _change(self, ask: str, *, answer: bool, **details: Any) -> None:  # noqa: ANN401  Same here
         self.compare(ask, answer, **details)
         self._so_far.append({"ask": ask, **details})
 
@@ -150,7 +150,7 @@ class Judge:
             near = [at for at in sorted(self.map.tiles) if _is_near(start, at, radius)]
             pairs = [(start, at) for at in near]
             lines = [witness.lines(*pair) for pair in pairs]
-            # Python answers first, so that a mistake in one engine is not taken for one in both.
+            # Python comes first. If Rust agrees with it and not with the rules, both are wrong.
             for by, found in (
                 ("Python", [sight.sight_lines(*pair) for pair in pairs]),
                 ("the written rules", lines),
@@ -304,7 +304,7 @@ def compare_seed(rust: RustEngine, seed: int, every: int) -> None:
         ("both", with_hills(more, seed)),
     )
     # Each of these takes as long as the map itself, so every seed gets one of them. It also gets
-    # rules of its own, because an engine that ignores the saved ones would pass without them.
+    # rules of its own, because a sim engine that ignores the saved ones would pass otherwise.
     name, data = changed[seed % len(changed)]
     judge = Judge(rust, f"Seed {seed} with {name}", data, other_rules(dice))
     _compare_battle(judge, dice, every)
@@ -414,8 +414,8 @@ def compare_rough_maps(rust: RustEngine, count: int) -> None:
         for obstacle in list(grid.obstacles.values()):
             if obstacle.starts_open is not None:
                 judge.use_door(obstacle.id)
-        # Both engines get it wrong when a wall on the ground level without any ground is destroyed.
-        # The rules say so at their end.
+        # Both sim engines get it wrong when a wall on the ground level without any ground is
+        # destroyed. See "Where both sim engines are wrong" in docs/rules.md.
         unlucky = [
             obstacle.id
             for obstacle in grid.obstacles.values()
@@ -450,7 +450,7 @@ def _has_ground(judge: Judge, edge: Edge) -> bool:
 def strip(seed: int = 1, count: int = MAPS_IN_STRIP) -> MapData:
     """Join maps from west to east along a bending river, so that the whole is no rectangle."""
     parts = [generate(seed + number).map for number in range(count)]
-    # How far south each map is moved: down, up again and down once more.
+    # How many tiles south each map is moved. The river runs north, south and north again.
     bends = [abs((number * 7) % 48 - 24) for number in range(count)]
     joined: list[MapData] = []
     x = first_id = first_link = 0
@@ -513,7 +513,7 @@ def compare_strip(rust: RustEngine) -> None:
 
 
 def measure_speed() -> None:
-    """Print how long both engines take on one map, and on one that is ten times as large."""
+    """Print how long both sim engines take on a map, on a taller one and on one as long as ten."""
     one = generate(1).map
     _measure_map("One map", one)
     _measure_map("Hills and floors", with_hills(with_floors(one)))
@@ -538,7 +538,7 @@ def _measure_map(name: str, data: MapData) -> None:
 
 
 def _measure[T](name: str, work: Callable[[], T]) -> T:
-    """Print how long the first time takes. After that, the Python engine remembers a lot."""
+    """Print how long the first time takes. After that, Python remembers a lot."""
     start = time.perf_counter()
     result = work()
     print(f"    {name}: {(time.perf_counter() - start) * 1_000_000:.0f} microseconds")
