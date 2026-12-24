@@ -115,8 +115,17 @@ fn rough_maps() -> impl Strategy<Value = Value> {
     })
 }
 
-/// Replace one number in a map, wherever it is. `skip` says how many numbers to leave as they are
-/// before it. When that is more than the map has, nothing changes.
+/// Count the numbers in a map, wherever they are.
+fn numbers_in(value: &Value) -> usize {
+    match value {
+        Value::Number(_) => 1,
+        Value::Array(items) => items.iter().map(numbers_in).sum(),
+        Value::Object(fields) => fields.values().map(numbers_in).sum(),
+        Value::Null | Value::Bool(_) | Value::String(_) => 0,
+    }
+}
+
+/// Replace one number in a map. `skip` says how many numbers to leave as they are before it.
 fn spoil(value: &mut Value, skip: &mut usize, number: i64) {
     match value {
         Value::Number(_) => {
@@ -137,21 +146,32 @@ fn spoil(value: &mut Value, skip: &mut usize, number: i64) {
     }
 }
 
-// Proptest calls the test 256 times unless told otherwise, each time with other random input. When
-// one of them fails, it looks for a simpler input that fails too, and prints that.
+// Proptest calls the test 1,024 times, each time with other random input. When one of them fails, it
+// looks for a simpler input that fails too, and prints that.
 // `prop_assert_eq!` tells it that a call failed.
 //
 // Nobody knows what the right answers are for such maps. So this asks only for what is always true:
 // a bad number gives an error or a map that works, and never a panic.
+//
+// Most numbers in a map have 32 bits. A larger one is refused while the map is read, before any of
+// our own checks. So most numbers here fit, and the ends of what fits come up often, because a sum
+// goes wrong there first.
 proptest! {
+    #![proptest_config(ProptestConfig::with_cases(1_024))]
     #[test]
-    fn no_number_in_a_map_makes_the_engine_panic(
+    fn no_number_in_a_map_makes_the_sim_engine_panic(
         map in rough_maps(),
-        place in 0..700_usize,
-        number in prop_oneof![any::<i64>(), -20_000..20_000_i64, -3..12_i64],
+        place in any::<prop::sample::Index>(),
+        number in prop_oneof![
+            any::<i64>(),
+            any::<i32>().prop_map(i64::from),
+            -20_000..20_000_i64,
+            -3..12_i64,
+            prop_oneof![Just(i32::MIN.into()), Just(i32::MAX.into()), Just(u32::MAX.into())],
+        ],
     ) {
         let mut spoiled = map;
-        let mut skip = place;
+        let mut skip = place.index(numbers_in(&spoiled));
         spoil(&mut spoiled, &mut skip, number);
         if let Ok(rough) = load(spoiled) {
             for x in 0..SIZE {

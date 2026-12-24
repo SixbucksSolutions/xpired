@@ -49,7 +49,7 @@ def test_a_recording_in_another_format_is_refused_before_its_fields_are_read() -
 
 
 @pytest.mark.parametrize("side", SIDES)
-def test_what_a_side_learned_is_no_recording(side: Side) -> None:
+def test_what_a_team_learned_is_no_recording(side: Side) -> None:
     fight = battle(field(), unit(1, "soldiers", ground(1, 1)), unit(2, "aliens", ground(9, 9)))
     start, briefing = fight.events[0], fight.known[side][0]
     assert isinstance(start, BattleStarted)
@@ -68,7 +68,10 @@ def test_what_a_side_learned_is_no_recording(side: Side) -> None:
         "[]",
         '{"type":"unknown"}',
         '{"type":"unit_moved","unit":1}',
+        '{"type":"unit_moved","unit":1,"to":[1,2,0],"from":[1,1,0]}',
         '{"type":"unit_moved","unit":"one","to":[1,2,0]}',
+        # For Python, `True` is a kind of 1.
+        '{"type":"unit_moved","unit":true,"to":[1,2,0]}',
         '{"type":"unit_moved","unit":1,"to":[1,2]}',
     ],
 )
