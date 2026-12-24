@@ -121,7 +121,7 @@ impl<'battle> TeamView<'battle> {
         let in_view = knowledge.spotted().iter();
         let mut own: Vec<&UnitSetup> = setup.units.iter().collect();
         own.retain(|unit| unit.team == team);
-        own.sort_unstable_by_key(|unit| unit.id);
+        own.sort_by_key(|unit| unit.id);
         Self {
             team,
             turn,

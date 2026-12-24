@@ -1,6 +1,9 @@
-# What the library of the sim engine must not do (ADR0007). Clippy cannot forbid a whole module, so this lists what is
-# in it. Only `src/lib.rs` turns these two lints on: programs, tests and the SimMediator may do all of this.
-# Lints of their own already forbid printing with `println!`, and going through a hash map in its order.
+# What the library of the sim engine must not use (ADR0007). The same setup, orders and seed have to give the same battle
+# on every system and with every compiler, so nothing else may come in. Clippy cannot forbid a whole module, so this
+# lists what is in it. Only `src/lib.rs` turns these two lints on: programs, tests and the SimMediator may use all of this.
+#
+# Lints that are always on forbid `println!`, arithmetic with fractions, loops over a hash map, text and numbers made
+# from an address in memory, and bytes in the order of the computer.
 
 disallowed-types = [
   { path = "std::fs::DirBuilder", reason = "It opens files" },
@@ -17,6 +20,11 @@ disallowed-types = [
   { path = "std::io::Stdout", reason = "It prints or reads what somebody types" },
   { path = "std::thread::Builder", reason = "It starts a thread" },
   { path = "std::hash::RandomState", reason = "It takes random numbers from the system" },
+  { path = "std::collections::HashMap", reason = "Its order is random" },
+  { path = "std::collections::HashSet", reason = "Its order is random" },
+  { path = "std::hash::DefaultHasher", reason = "Another version of Rust may give other numbers" },
+  { path = "f32", reason = "Rules use whole numbers only" },
+  { path = "f64", reason = "Rules use whole numbers only" },
 ]
 
 disallowed-methods = [
@@ -73,4 +81,14 @@ disallowed-methods = [
   { path = "std::thread::sleep", reason = "It starts a thread or waits" },
   { path = "std::thread::spawn", reason = "It starts a thread or waits" },
   { path = "std::thread::yield_now", reason = "It starts a thread or waits" },
+  { path = "std::ptr::from_mut", reason = "An address in memory is never the same" },
+  { path = "std::ptr::from_ref", reason = "An address in memory is never the same" },
+  { path = "std::rc::Rc::as_ptr", reason = "An address in memory is never the same" },
+  { path = "std::sync::Arc::as_ptr", reason = "An address in memory is never the same" },
+  { path = "std::any::type_name", reason = "Another version of Rust may give another name" },
+  { path = "std::any::type_name_of_val", reason = "Another version of Rust may give another name" },
+  { path = "slice::select_nth_unstable_by", reason = "Another version of Rust may order equal ones differently" },
+  { path = "slice::select_nth_unstable_by_key", reason = "Another version of Rust may order equal ones differently" },
+  { path = "slice::sort_unstable_by", reason = "Another version of Rust may order equal ones differently" },
+  { path = "slice::sort_unstable_by_key", reason = "Another version of Rust may order equal ones differently" },
 ]
