@@ -11,9 +11,16 @@ Delete what is done or has moved to a better place, and the whole file when noth
 
 - The sim engine in Rust makes every map, plays by every rule and has the bots. The `SimMediator` runs the
   turns, saves, loads and writes logs. The browser game still runs on Python.
-- **Next** are tech debt (#79) and planning (#80), in the triage order. Nothing starts until Terry says so. Terry's
-  favorite for the planning is moving the browser game to Rust (#74). #79 has a list of what #78 found and could not
-  change, because #78 was about comments only.
+- **Next is tech debt (#79),** and then planning (#80). They wait in Ready For Work, and nothing starts until Terry says so.
+- **How #79 goes:** Terry, a second opinion at L7, whom the card calls Anne, and the architect each read the code first. Then they
+  meet, and **the architect goes first**: which parts to work on, and a rough plan for each. So read the whole code before that, and
+  not only the comments on the card. Those have a long list from #75, #78 and #102. The meeting ends with a set of cards.
+- **#78 and #102 wait for Terry's review.** They wrote all comments and all engineering documents again, for
+  [an intern](../WRITING.md#the-intern). #102 has a list of 12 rules that are in [rules.md](rules.md) for the first time.
+- **Cards in Backlog that came out of that:** three small mistakes (#94, #95, #96), questions about rules and numbers (#97 to #100),
+  odd spots in the code (#101), and a package for standard algorithms (#103). Terry said on December 24 that nobody needs to start
+  one of them now.
+- Terry's favorite for the planning is moving the browser game to Rust (#74).
 - [How Xpired is built](architecture.md#how-it-is-tested) says what the tests are for. The programs that make
   mistakes on purpose, in hundreds of copies, are on #77.
 - #74 needs an Adapter, and probably a little more: the browser asks for all events once a battle is over, and
@@ -26,6 +33,12 @@ Delete what is done or has moved to a better place, and the whole file when noth
 - A question from Terry is a real question and not a hint. Terry wants opinions, and also what speaks against
   them.
 - A name has to make sense to an intern on the first day. Terry checks every name that way.
+- **When you do not know why something is as it is, ask.** Terry would much rather hear "nobody knows" than read a guess.
+- **Say when a request turns out differently than expected.** Terry first asked to purge comments, and there are more of them now. The
+  last comments on #78 say so, and why.
+- Terry often writes from a phone, in a few words, while you work. File the card or answer first, and then go on.
+- Terry allowed up to 16 agents at a time and two levels deep for #78, with 8 processors. [AGENTS.md](../AGENTS.md) says 8 and one level, so
+  ask again.
 - Mara is a second opinion at Opus/xhigh, in a session of its own that Terry asks for. A new one starts with
   [her last notes](<L7-L8 Review/L7 - 2026-12-23.md>), and ends by writing new ones there with the day in the
   name. Ask her without giving your own answer first, and settle a disagreement with her before you write
