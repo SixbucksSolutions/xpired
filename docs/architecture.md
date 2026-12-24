@@ -15,12 +15,12 @@ bot, UI subsystem and Adapter. [The glossary](glossary.md#the-basics) explains t
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/who-is-who-dark.svg">
-  <img alt="The screen and the bots send orders to the SimMediator, which passes them on to the sim engine. The sim engine decides what happens. The SimMediator tells each side only what it learned." src="pictures/who-is-who-light.svg">
+  <img alt="The screen and the bots send orders to the SimMediator, which passes them on to the sim engine. The sim engine decides what happens. The SimMediator tells each team only what it learned." src="pictures/who-is-who-light.svg">
 </picture>
 
 **The sim engine decides, and the screen shows.** The sim engine does not know how a battle looks. The screen shows what
-happened, and knows no rules. So 3D graphics can take the place of the browser page, and nobody has to touch a rule. The
-`SimMediator` stands between them, and makes sure that nobody learns more than their team has seen.
+happened, and knows no rules. So [Unreal Engine 5 can take the place of the browser page](#from-the-browser-page-to-unreal-engine-5),
+and nobody has to touch a rule. The `SimMediator` stands between them, and makes sure that nobody learns more than their team has seen.
 
 **The same setup and the same orders always give the same battle, on every computer.** A battle is played by a program that
 only calculates: with the same orders, the seed 7 gives the same map, the same rolls and the same end on your laptop and on
@@ -34,8 +34,8 @@ We get a lot for it:
 - When a player reports a mistake, we can see it happen again.
 - Two programs can check each other, and that is the next point.
 
-**There are two sim engines.** The browser game uses the one in Python for now. The one in Rust is
-[about 16 times as fast](speed.md), and will take over later. Every test run plays the same battles on both, and the smallest
+**There are two sim engines.** The one in Rust is [about 16 times as fast](speed.md), and is the one that goes into
+the finished game. The browser game uses the one in Python for now. Every test run plays the same battles on both, and the smallest
 difference counts as a mistake. That finds a lot, because two programs written separately rarely go wrong in the same way
 ([ADR0003](adr/0003-python-engine-as-witness.md)).
 
@@ -61,12 +61,19 @@ The page in the browser is in [`viewer`](../viewer), and is written in TypeScrip
 | What does a bot do? | `bots.py` | `bots.rs` |
 | How is a map made? | `terrain.py`, and the folder `places` | `terrain.rs`, `land.rs` |
 
-**The browser game still runs on Python.** Moving it to Rust is #74. In Rust, `battles` is a small program without a page.
-This lets two bots play a battle and saves it:
+**The browser game still runs on Python.** In Rust, `battles` is a small program without a page. This lets two bots play a battle and
+saves it:
 
 ```bash
 cargo run --release --manifest-path engine/Cargo.toml -p xpired-mediator --bin battles play
 ```
+
+### From the browser page to Unreal Engine 5
+
+The page is the UI subsystem today, and Unreal Engine 5 will take its place. Nothing of that exists yet. As soon as Unreal can do the
+same, the page is deleted, together with its server in Python, and it MUST NOT come back. So the page MUST NOT get new features, only what it
+needs to keep working. Until then, a small server in Rust MAY take the place of the one in Python, if the page itself does not change
+(#74).
 
 ## What happens on every order
 
@@ -75,7 +82,7 @@ cargo run --release --manifest-path engine/Cargo.toml -p xpired-mediator --bin b
   <img alt="An order goes from the UI subsystem to the SimMediator and on to the sim engine, which checks it, carries it out and returns everything that happened. The SimMediator lets the bots play, saves the battle, and answers with what the person's team learned and can do now." src="pictures/one-order-light.svg">
 </picture>
 
-This is how it is in Rust, and how it will be once the browser game runs on it. Today, the same steps happen in Python, and a
+This is how it is in Rust, and how it will be with Unreal. In the browser game, the same steps happen in Python today, and a
 table below has both. The picture is about any order, and calls the soldier Vega.
 
 Take a real shot, from the battle with the seed 38. The soldiers are the units 1 to 4, and the aliens 5 to 9. Unit 4 shoots at
