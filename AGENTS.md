@@ -81,6 +81,9 @@ folder keeps its older name, `XSpired`.
   TypeScript 7.x, Rust, the Microsoft C++ compiler and the rest. Update them
   before starting work that needs them. `typescript-eslint` does not support TypeScript 7
   yet, so the viewer uses Oxlint with `oxlint-tsgolint`, plus Prettier.
+- The version of Rust is pinned in [rust-toolchain.toml](rust-toolchain.toml), as Python's is in
+  `.python-version`. Moving to a new version MUST be a commit of its own. Before it is merged,
+  `check.py`, `tests/check_fingerprints.py --python` and `tests/compare_fights.py --long` MUST pass.
 
 ## Names
 
@@ -105,8 +108,8 @@ folder keeps its older name, `XSpired`.
 
 - A sim engine MUST NOT depend on the viewer or know how a battle is drawn.
 - A battle MUST have exactly one seed, and that is its only source of randomness. The same setup and orders MUST
-  produce the same events, bit for bit, on Linux/arm64, Linux/amd64 and Windows/amd64, with the newest stable Rust
-  and Python. There are no exceptions.
+  produce the same events, bit for bit, on Linux/arm64, Linux/amd64 and Windows/amd64, with the pinned version of
+  Rust and the newest stable Python. There are no exceptions.
 - Rules MUST use whole numbers. Another language has to be able to reproduce
   every result exactly.
 - The sim engine in Python MUST stay up to date, as a witness for the one in Rust. Both MUST produce the

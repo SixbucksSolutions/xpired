@@ -1,0 +1,9 @@
+# The version of Rust that everybody uses. `rustup` reads this file and installs what is missing.
+#
+# Without it, a new version of Rust could stop every push from one day to the next. And from version 1.0 on, saves
+# have to keep working, so we have to know which compiler made each version of the sim engine. The newest stable
+# version is still the right one: move to it soon, in a commit of its own, as AGENTS.md says.
+[toolchain]
+channel = "1.101.0"
+profile = "minimal"
+components = ["clippy", "rustfmt"]

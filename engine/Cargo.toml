@@ -85,6 +85,7 @@ arbitrary_source_item_ordering = "allow"  # What belongs together is not in alph
 min_ident_chars = "allow"           # X, Y, A and B are good names on a map
 missing_docs_in_private_items = "allow"  # A clear name often says enough
 multiple_inherent_impl = "allow"    # The rules of a battle are too many for one file
+must_use_without_reason = "allow"   # It wants 140 texts, and none of them would say anything new
 pattern_type_mismatch = "allow"     # It asks for a `&` or `ref` that the compiler does not need
 rest_pattern_accessible_field = "allow"  # Ten ignored names hide the one that matters
 shadow_reuse = "allow"              # A new name for the same thing says less
