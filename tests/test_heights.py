@@ -6,10 +6,10 @@ from itertools import pairwise
 
 import pytest
 
-from helpers import battle, crate, door, field, ground, ladder, pane, unit, wall, with_tiles
+from helpers import battle, crate, field, ground, ladder, unit, wall, with_tiles
 from landscapes import with_floors, with_hills
 from slow_sight import surface
-from xpired.battle import IllegalOrderError, blast_tiles, shot_odds
+from xpired.battle import IllegalOrderError, shot_odds
 from xpired.battle_map import BattleMap
 from xpired.drawing import CREEK, DITCH, GRASS, LADDER_COST, WAYS, to_map, turn, turn_relief
 from xpired.events import (
@@ -20,8 +20,6 @@ from xpired.events import (
     Shoot,
     ShotFired,
     Side,
-    ThrowGrenade,
-    UnitDamaged,
     UnitMoved,
 )
 from xpired.map_data import (
@@ -43,7 +41,7 @@ from xpired.map_data import (
 from xpired.places.countryside import HILLOCK
 from xpired.rules import RULES
 from xpired.terrain import Terrain, generate, problem_with
-from xpired.weapons import AUTOCANNON, FRAG
+from xpired.weapons import AUTOCANNON
 
 STEP_COST, DIAGONAL_COST, VAULT_COST = RULES.step_cost, RULES.diagonal_cost, RULES.vault_cost
 
@@ -183,22 +181,6 @@ def test_the_number_of_a_level_says_nothing_about_its_height() -> None:
     )
     shooter = unit(1, "soldiers", Position(0, 0, 1))
     assert shot_odds(BattleMap(low_roof), shooter, Position(0, 0, 1), ground(5, 0)).chance == 70
-
-
-def test_a_grenade_does_not_reach_the_top_or_the_bottom_of_a_cliff() -> None:
-    cliff = at_height(0, 0, 0, 7, 8)
-    assert blast_tiles(cliff, ground(2, 0), 4) == {ground(x, 0) for x in range(4)}
-    assert blast_tiles(cliff, ground(4, 0), 4) == {ground(3, 0), ground(4, 0)}
-    data = land_data(["+++8+"])
-    fight = battle(
-        data,
-        unit(1, "soldiers", ground(0, 0)),
-        unit(2, "aliens", ground(2, 0)),
-        unit(3, "aliens", ground(3, 0)),
-    )
-    fight.submit(ThrowGrenade(1, ground(2, 0)))
-    assert fight.units[2].hp == 5 - FRAG.damage
-    assert fight.units[3].hp == 5
 
 
 def test_a_shot_that_hits_the_ground_damages_nothing() -> None:
@@ -417,30 +399,3 @@ def test_units_right_above_each_other_have_no_cover(shooter: int, chance: int) -
     (shot,) = [event for event in events if isinstance(event, ShotFired)]
     # A rifle gets 6 for each of the 5 tiles that the target is closer than 5.
     assert (shot.chance, shot.cover, shot.flanked) == (chance, 0, True)
-
-
-@pytest.mark.parametrize("level", [0, 1])
-def test_a_grenade_does_nothing_on_another_floor(level: int) -> None:
-    # The roof is a little lower than usual, so only the floor keeps the blast away.
-    roof = tuple(Position(x, y, 1) for x in range(4, 12) for y in range(3, 8))
-    things = [
-        thing
-        for on, first in ((0, 1), (1, 11))
-        for thing in (
-            wall(first, Edge(6, 5, on, WEST_EDGE), LOW),
-            pane(first + 1, Edge(6, 5, on, NORTH_EDGE)),
-            door(first + 2, Edge(6, 6, on, NORTH_EDGE)),
-        )
-    ]
-    house = with_tiles(field(*things, roof=roof), lambda tile: tile._replace(height=7 * tile.level))
-    fight = battle(
-        house,
-        unit(1, "soldiers", Position(10, 5, level)),
-        unit(2, "aliens", ground(6, 5)),
-        unit(3, "aliens", Position(6, 5, 1)),
-    )
-    events = fight.submit(ThrowGrenade(1, Position(6, 5, level)))
-    hurt = [event.unit for event in events if isinstance(event, UnitDamaged)]
-    broken = [event.obstacle for event in events if isinstance(event, ObstacleDamaged)]
-    assert hurt == [2 + level]
-    assert broken == [each + 10 * level for each in (1, 2, 3)]

@@ -348,13 +348,14 @@ fn stairs_climb_to_the_floor_above() -> Outcome {
         .map(|link| (link.a, link.b, link.cost))
         .collect();
     assert_eq!(links, [(at(2, 0, 0), at(3, 0, 1), 2)]);
-    // Ten walls on the ground carry it. It falls when fewer than half of them are left.
-    let needs: Vec<_> = map
-        .structures
-        .iter()
-        .map(|each| (each.supports.len(), each.needs))
-        .collect();
-    assert_eq!(needs, [(10, 5)]);
+    // Ten walls on the ground carry it. It falls when fewer than half of them are left, and takes the
+    // walls upstairs along.
+    let [built] = map.structures.as_slice() else {
+        return Err("There is one building.".into());
+    };
+    assert_eq!((built.supports.len(), built.needs), (10, 5));
+    let parts: Vec<u32> = map.obstacles.iter().map(|part| part.id).collect();
+    assert_eq!(built.obstacles, parts);
     Ok(())
 }
 
