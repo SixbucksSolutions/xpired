@@ -76,6 +76,14 @@ pub enum Entry {
         /// Where it panicked. A bot that broke the rules did not panic, so it has none.
         location: Option<CodeLocation>,
     },
+    /// Somebody asked for another battle while this one was open. Nothing came of it. The program that
+    /// calls the `SimMediator` has mixed up its battles.
+    WrongBattle {
+        /// When that was.
+        at: i64,
+        /// The ID that it asked for.
+        battle_id: Uuid,
+    },
     /// Loading or saving did not work.
     Failed {
         /// When that was.
@@ -268,6 +276,7 @@ pub fn do_they_belong(save: &[u8], log: &[u8]) -> Result<Belonging, Problem> {
             | Entry::Events { .. }
             | Entry::Refused { .. }
             | Entry::Crashed { .. }
+            | Entry::WrongBattle { .. }
             | Entry::Failed { .. } => continue,
         }
         if list.len() == wanted.len() {

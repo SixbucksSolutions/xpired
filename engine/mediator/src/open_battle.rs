@@ -1,4 +1,5 @@
-//! One battle that is being played: its players, its orders, its save and its log.
+//! The battle that is being played: its players, its orders, its save and its log. And the
+//! [`Candidate`] that it was just before.
 
 use std::fs::{self, File};
 use std::io::{self, Write as _};
@@ -26,34 +27,127 @@ const UNFINISHED_SAVE: &str = "save.tmp";
 pub(crate) enum Stop {
     /// The rules do not allow it. Nothing has changed.
     Refused(String),
-    /// The battle was thrown away just now.
+    /// There is a mistake in the game. The battle can take no more questions, and whoever gets this
+    /// MUST close it.
     Crashed(Crash),
-    /// The battle was thrown away earlier, and somebody still asks for it.
-    Gone,
 }
 
+/// A battle that is about to start, or one from a save that is being loaded.
+///
+/// Nobody knows yet whether it will be played. So nothing can happen to it, and it leaves no trace on
+/// the disk: it takes no orders, lets no bot play, and writes no save and no log. Only
+/// [`OpenBattle::new`] can do something with it, and makes the open battle out of it.
+///
+/// So this does not compile, because a candidate has no such method:
+///
+/// ```compile_fail,E0599
+/// # #![allow(dead_code)]
+/// # #[path = "checksum.rs"] mod checksum;
+/// # #[path = "crash.rs"] mod crash;
+/// # #[path = "log.rs"] mod log;
+/// # #[path = "../src/open_battle.rs"] mod open_battle;
+/// # #[path = "players.rs"] mod players;
+/// # #[path = "problem.rs"] mod problem;
+/// # #[path = "replay.rs"] mod replay;
+/// # #[path = "save_file.rs"] mod save_file;
+/// # use open_battle::Candidate;
+/// # fn main() {}
+/// fn play(mut candidate: Candidate) {
+///     candidate.let_bots_play();
+/// }
+/// ```
+///
+/// Going around that to the battle inside of it does not compile either, because `battle` is private:
+///
+/// ```compile_fail,E0616
+/// # #![allow(dead_code)]
+/// # #[path = "checksum.rs"] mod checksum;
+/// # #[path = "crash.rs"] mod crash;
+/// # #[path = "log.rs"] mod log;
+/// # #[path = "../src/open_battle.rs"] mod open_battle;
+/// # #[path = "players.rs"] mod players;
+/// # #[path = "problem.rs"] mod problem;
+/// # #[path = "replay.rs"] mod replay;
+/// # #[path = "save_file.rs"] mod save_file;
+/// # use open_battle::Candidate;
+/// # fn main() {}
+/// fn end_turn(mut candidate: Candidate) {
+///     candidate.battle.submit(xpired_engine::events::Order::EndTurn {});
+/// }
+/// ```
+///
+/// This only looks, and it does compile:
+///
+/// ```
+/// # #![allow(dead_code)]
+/// # #[path = "checksum.rs"] mod checksum;
+/// # #[path = "crash.rs"] mod crash;
+/// # #[path = "log.rs"] mod log;
+/// # #[path = "../src/open_battle.rs"] mod open_battle;
+/// # #[path = "players.rs"] mod players;
+/// # #[path = "problem.rs"] mod problem;
+/// # #[path = "replay.rs"] mod replay;
+/// # #[path = "save_file.rs"] mod save_file;
+/// # use open_battle::Candidate;
+/// # fn main() {}
+/// fn look(candidate: Candidate) -> usize {
+///     candidate.orders()
+/// }
+/// ```
+// An example is a program of its own, and could not import anything private. So lines that the
+// documentation hides compile these files once more, as a part of the example. For the compiler, that
+// program is in this file, and a file cannot be a part of itself. The detour through `../src` hides
+// that they are the same.
+//
+// The fields MUST stay private to this file. Otherwise, `mediator.rs` could give the battle an order.
+#[derive(Debug)]
+pub(crate) struct Candidate {
+    battle: Battle,
+    progress: Progress,
+}
+
+impl Candidate {
+    pub(crate) const fn new(battle: Battle, progress: Progress) -> Self {
+        Self { battle, progress }
+    }
+
+    /// Return how many orders it has so far, those of all teams together.
+    pub(crate) fn orders(&self) -> usize {
+        self.battle.orders().len()
+    }
+
+    pub(crate) fn has_player_for_every_team(&self, players: &Players) -> bool {
+        let teams = self.battle.teams();
+        teams.iter().all(|team| players.contains_key(team))
+    }
+}
+
+/// The battle in the one slot that the `SimMediator` has.
 #[derive(Debug)]
 pub(crate) struct OpenBattle {
     id: Uuid,
     folder: PathBuf,
     players: Players,
-    /// Is `None` after a crash. While `ask` works, it has the battle.
+    /// Is `None` while `ask` works, because that has the battle then, and after a panic.
     battle: Option<Battle>,
     progress: Progress,
     log: Log,
-    /// Whether the last try to save it worked.
-    is_saved: bool,
+    /// Why the last try to save it did not work. Is `None` when it did.
+    not_saved: Option<String>,
     notices: Vec<String>,
 }
 
 impl OpenBattle {
+    /// From here on, the battle can do everything. Its folder is made if it has none yet.
     pub(crate) fn new(
         id: Uuid,
         folder: PathBuf,
         players: Players,
-        (battle, progress): (Battle, Progress),
+        Candidate { battle, progress }: Candidate,
         build: &str,
     ) -> Self {
+        // If this does not work, neither do the save and the log, and both say so.
+        fs::create_dir_all(&folder).unwrap_or_default();
         let mut log = Log::open(&folder.join(LOG), id, &battle);
         log.write(&Entry::Opened {
             at: now(),
@@ -67,9 +161,19 @@ impl OpenBattle {
             battle: Some(battle),
             progress,
             log,
-            is_saved: true,
+            not_saved: None,
             notices: Vec::new(),
         }
+    }
+
+    pub(crate) const fn id(&self) -> Uuid {
+        self.id
+    }
+
+    /// Write down that somebody asked for a battle with another ID.
+    pub(crate) fn log_wrong_battle(&mut self, battle_id: Uuid) {
+        let at = now();
+        self.log.write(&Entry::WrongBattle { at, battle_id });
     }
 
     /// Let the sim engine do something with the battle, and lose the battle if it panics.
@@ -77,28 +181,27 @@ impl OpenBattle {
     /// The battle is moved out of `self` and back in, because `catch` accepts only work that owns
     /// what it changes. So the closure gets the battle itself, and returns it together with the
     /// answer. After a panic it returns nothing, and nobody can go on with a battle that is half
-    /// changed: `self.battle` stays `None`, and every later question gets `Stop::Gone`. The last
-    /// save is still there.
+    /// changed: `self.battle` stays `None`. The last save is still there.
     ///
     /// This copies no map: moving a `Battle` leaves what is on the heap where it is.
     pub(crate) fn ask<Answer, Work>(&mut self, work: Work) -> Result<Answer, Stop>
     where
         Work: FnOnce(&mut Battle) -> Answer + UnwindSafe,
     {
-        let mut taken = self.battle.take().ok_or(Stop::Gone)?;
+        let taken = self.battle.take();
+        #[expect(clippy::expect_used, reason = "Whoever gets a crash closes the battle")]
+        let mut taken = taken.expect("Somebody goes on with a battle after a crash.");
         let asked = catch(move || {
             let answer = work(&mut taken);
             (taken, answer)
         });
-        let (battle, answer) = asked.map_err(|crash| self.throw_away(crash))?;
+        let (battle, answer) = asked.map_err(|crash| self.crashed(crash))?;
         self.battle = Some(battle);
         Ok(answer)
     }
 
-    /// Give up the battle, and write down why. After a panic it is gone already, but a bot that
-    /// broke the rules has left a whole one.
-    fn throw_away(&mut self, crash: Crash) -> Stop {
-        self.battle = None;
+    /// Write down why the battle cannot go on.
+    fn crashed(&mut self, crash: Crash) -> Stop {
         self.log.write(&Entry::Crashed {
             at: now(),
             message: crash.message.clone(),
@@ -109,7 +212,7 @@ impl OpenBattle {
 
     /// Give up the battle because of a mistake that did not panic.
     fn break_off(&mut self, message: String) -> Stop {
-        self.throw_away(Crash {
+        self.crashed(Crash {
             message,
             location: None,
         })
@@ -154,8 +257,10 @@ impl OpenBattle {
         }
     }
 
-    /// Let bots give orders until it is the turn of a person, or the battle is over.
-    pub(crate) fn let_bots_play(&mut self) -> Result<(), Stop> {
+    /// Let bots give orders until it is the turn of a person, or the battle is over. Say whether
+    /// there was any order.
+    pub(crate) fn let_bots_play(&mut self) -> Result<bool, Stop> {
+        let mut has_played = false;
         loop {
             // A copy, because the closure cannot borrow from `self` while `ask` changes `self`.
             let players = self.players.clone();
@@ -166,7 +271,7 @@ impl OpenBattle {
                 Some((team, next_order(&battle.view(team), &temper)))
             })?;
             let Some((team, (order, why))) = next else {
-                return Ok(());
+                return Ok(has_played);
             };
             self.give(team, order, Some(why))
                 .map_err(|stop| match stop {
@@ -175,8 +280,9 @@ impl OpenBattle {
                     Stop::Refused(refusal) => {
                         self.break_off(format!("A bot broke the rules. {refusal}"))
                     }
-                    Stop::Crashed(_) | Stop::Gone => stop,
+                    Stop::Crashed(_) => stop,
                 })?;
+            has_played = true;
         }
     }
 
@@ -198,8 +304,8 @@ impl OpenBattle {
         })?;
         let save = save.map_err(io::Error::from);
         let written = save.and_then(|text| replace_save(&self.folder, &text));
-        self.is_saved = written.is_ok();
-        if let Err(error) = written {
+        self.not_saved = written.err().map(|error| error.to_string());
+        if let Some(error) = &self.not_saved {
             let message = format!("The battle could not be saved. {error}");
             self.log.write(&Entry::Failed {
                 at: now(),
@@ -226,8 +332,9 @@ impl OpenBattle {
         self.battle = again;
     }
 
-    pub(crate) const fn is_saved(&self) -> bool {
-        self.is_saved
+    /// Return why the last try to save the battle did not work, or `None` when it did.
+    pub(crate) fn not_saved(&self) -> Option<&str> {
+        self.not_saved.as_deref()
     }
 
     pub(crate) fn is_for_person(&self, team: TeamId) -> bool {

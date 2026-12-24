@@ -1,7 +1,6 @@
 //! The [`SimMediator`] herself, and what she answers.
 
 use std::cmp::Reverse;
-use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{self, BufReader};
 use std::path::{Path, PathBuf};
@@ -17,7 +16,7 @@ use xpired_engine::seed::Seed;
 
 use crate::crash::{Crash, catch};
 use crate::log::{Belonging, Entry, add_to_existing, do_they_belong};
-use crate::open_battle::{LOG, OpenBattle, SAVE, Stop, now};
+use crate::open_battle::{Candidate, LOG, OpenBattle, SAVE, Stop, now};
 use crate::players::{Player, Players};
 use crate::problem::{Problem, ProblemKind};
 use crate::replay::{Failure, Progress, replay};
@@ -36,6 +35,8 @@ const ORDER_FAILED_UNSAVED: &str = "This order hit a mistake in the game, and th
                                     on from here. The last try to save it did not work either, so \
                                     only what an older save has is safe. You can load that or go \
                                     back to the main menu.";
+const UNSAVED: &str = "The battle that is open could not be saved. If it is closed now, everything \
+                       since its last save is lost.";
 
 /// A battle that was just started or loaded. [`SimMediator::update`] says what a team knows of it.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
@@ -94,13 +95,33 @@ pub struct CheckedSave {
     pub log: Belonging,
 }
 
-/// Runs the turns of every battle, and looks after the saves and the logs.
+/// Runs the turns of the one battle that is open, and looks after the saves and the logs.
 ///
 /// A game makes one of her and keeps it. [The first page](crate#how-a-game-uses-her) says which calls
 /// a battle takes, and in which order.
 ///
-/// Each battle has a folder with its save and its log, named after its ID. She can have several
-/// battles open at the same time.
+/// # One battle at most
+///
+/// Either one battle is open, or none is. Only the open one can take orders, let bots play and be
+/// written to the disk. All others are saves in their folders, each with its log beside it. A folder
+/// has the ID of its battle as its name.
+///
+/// To start or load a battle closes the one that was open. That happens in one step, once she knows
+/// that the new one can be played. If it cannot, the old one stays open, and nothing about it has
+/// changed.
+///
+/// **Nobody loses anything without being asked.** She saves after every order, so closing a battle
+/// costs nothing. It is different when the last save did not work, for example because the disk is
+/// full. Then every call that would close the battle has [`ProblemKind::Unsaved`] as its answer,
+/// until the game has asked the player and called
+/// [`close_without_saving`](Self::close_without_saving). The next order of a person tries to save
+/// everything again.
+///
+/// The calls about the open battle still want its ID. A program that asks for another battle has mixed
+/// something up. She refuses that with [`ProblemKind::NotOpen`], and writes it into the log of the open
+/// battle.
+///
+/// # One thing at a time
 ///
 /// She does one thing at a time, and every call returns only when it is done. Whoever has several
 /// threads needs a lock around her.
@@ -113,9 +134,8 @@ pub struct SimMediator {
     /// Has one folder for each battle.
     folder: PathBuf,
     build: String,
-    /// A battle that crashed stays in here without its sim engine, until it is closed or loaded
-    /// again. Every question about it gets `Stop::Gone`.
-    open: HashMap<Uuid, OpenBattle>,
+    /// The one battle that is being played. `replace` puts it here, and a crash takes it away.
+    open_battle: Option<OpenBattle>,
 }
 
 impl SimMediator {
@@ -133,11 +153,14 @@ impl SimMediator {
         Self {
             folder: folder.into(),
             build: build.into(),
-            open: HashMap::new(),
+            open_battle: None,
         }
     }
 
     /// Start a battle on a new map, and let the bots play until a person has to decide.
+    ///
+    /// The battle that was open is closed, unless there is a problem with one of the first two kinds
+    /// below. [`One battle at most`](Self#one-battle-at-most) has more about that.
     ///
     /// The seed is random, and the answer does not have it, because whoever knows the seed can work
     /// out the map, the enemies and every roll of the dice. The save has it.
@@ -145,7 +168,9 @@ impl SimMediator {
     /// # Errors
     ///
     /// - [`ProblemKind::Mistake`]: A team has no player.
+    /// - [`ProblemKind::Unsaved`]: The battle that is open could not be saved, and would be lost.
     /// - [`ProblemKind::Crash`]: There is a mistake in the game, or the system has no random numbers.
+    ///   If a bot ran into the mistake, the battle that was open is closed, and the new one is too.
     ///
     /// A battle that cannot be saved starts anyway, and `notices` says so.
     pub fn start_random(&mut self, players: Players) -> Result<Opened, Problem> {
@@ -162,8 +187,8 @@ impl SimMediator {
     ///
     /// The same as for [`load`](Self::load). The whole save has to be fine, and not only its start.
     pub fn start_again(&mut self, id: Uuid, players: Players) -> Result<Opened, Problem> {
-        let start = self.replay_save(id, Some(0))?;
-        self.begin(start, players)
+        let candidate = self.read_candidate(id, Some(0))?;
+        self.begin(candidate, players)
     }
 
     /// Start the battle for a seed, and let the bots play until a person has to decide.
@@ -186,7 +211,8 @@ impl SimMediator {
     ///
     /// - [`ProblemKind::Mistake`]: A team has no player, or the setup cannot start a battle, for
     ///   example because two units stand on the same tile. `detail` says what is wrong with it.
-    /// - [`ProblemKind::Crash`]: There is a mistake in the game.
+    /// - [`ProblemKind::Unsaved`] and [`ProblemKind::Crash`]: The same as for
+    ///   [`start_random`](Self::start_random).
     pub fn start_from(&mut self, setup: BattleSetup, players: Players) -> Result<Opened, Problem> {
         let started = catch(move || {
             let (battle, start) = Battle::new(setup).map_err(|error| {
@@ -195,30 +221,23 @@ impl SimMediator {
             })?;
             let mut progress = Progress::default();
             progress.add(start).map_err(start_failed)?;
-            Ok((battle, progress))
+            Ok(Candidate::new(battle, progress))
         });
         // Two things can go wrong, so there are two `?`. The first is for a panic that `catch`
         // caught, and the second for a setup that makes no sense.
         self.begin(started.map_err(start_crashed)??, players)
     }
 
-    fn begin(&mut self, started: (Battle, Progress), players: Players) -> Result<Opened, Problem> {
-        check_players(&started.0, &players)?;
-        let id = Uuid::new_v4();
-        let folder = self.folder_of(id);
-        // If this does not work, neither do the save and the log, and both say so.
-        fs::create_dir_all(&folder).unwrap_or_default();
-        let mut open = OpenBattle::new(id, folder, players, started, &self.build);
-        let failed = |stop| problem_with(stop, START_FAILED);
-        // This save is from before the bots play. If one of them crashes the sim engine, the start
-        // of the battle is still there.
-        open.save().map_err(failed)?;
-        let before = open.ask(|battle| battle.orders().len()).map_err(failed)?;
-        open.let_bots_play().map_err(failed)?;
-        if open.ask(|battle| battle.orders().len()).map_err(failed)? > before {
-            open.save().map_err(failed)?;
-        }
-        self.take_in(id, open, START_FAILED)
+    fn begin(&mut self, candidate: Candidate, players: Players) -> Result<Opened, Problem> {
+        let open = self.replace(Uuid::new_v4(), candidate, players)?;
+        // The first save is from before the bots play. If one of them crashes the sim engine, the
+        // start of the battle is still there.
+        let opened = open
+            .save()
+            .and_then(|()| open.let_bots_play())
+            .and_then(|has_played| if has_played { open.save() } else { Ok(()) })
+            .and_then(|()| opened(open));
+        opened.map_err(|stop| self.problem_after(stop, START_FAILED))
     }
 
     /// Load the save of a battle, and let the bots play until a person has to decide.
@@ -231,7 +250,9 @@ impl SimMediator {
     /// gives the next one, and then they are gone. Only when bots play every team, the end of the
     /// battle is saved right here, because no order of a person ever would.
     ///
-    /// A battle that is open already is replaced. If loading does not work, it stays as it is.
+    /// The battle that was open is closed, also when it is the same one, as for going back. If the save
+    /// cannot be loaded, the open battle stays as it is.
+    /// [`One battle at most`](Self#one-battle-at-most) has more about that.
     ///
     /// # Errors
     ///
@@ -241,41 +262,66 @@ impl SimMediator {
     ///   [`Replay`](ProblemKind::Replay) and [`ReplayChecksum`](ProblemKind::ReplayChecksum): One of
     ///   the five questions about a save has the wrong answer.
     /// - [`ProblemKind::Mistake`]: A team has no player.
-    /// - [`ProblemKind::Crash`]: There is a mistake in the game.
+    /// - [`ProblemKind::Unsaved`]: The battle that is open could not be saved, and would be lost.
+    ///   That can be the same battle, because its save lacks what happened since.
+    /// - [`ProblemKind::Crash`]: There is a mistake in the game. If the save ran into it, the battle that
+    ///   was open still is. If a bot did when it played on, no battle is open any more, and both have
+    ///   their saves. [`update`](Self::update) shows which of the two it was.
     pub fn load(
         &mut self,
         id: Uuid,
         players: Players,
         orders: Option<usize>,
     ) -> Result<Opened, Problem> {
-        let loaded = self.replay_save(id, orders)?;
-        check_players(&loaded.0, &players)?;
-        let has_person = players.values().any(|&player| player == Player::Person);
-        let mut open = OpenBattle::new(id, self.folder_of(id), players, loaded, &self.build);
-        let failed = |stop| problem_with(stop, PLAYING_ON_FAILED);
-        let before = open.ask(|battle| battle.orders().len()).map_err(failed)?;
-        open.let_bots_play().map_err(failed)?;
-        let after = open.ask(|battle| battle.orders().len()).map_err(failed)?;
-        if !has_person && after > before {
-            open.save().map_err(failed)?;
-        }
-        self.take_in(id, open, PLAYING_ON_FAILED)
+        let candidate = self.read_candidate(id, orders)?;
+        self.go_on(id, candidate, players)
     }
 
-    fn take_in(
+    fn go_on(
         &mut self,
         id: Uuid,
-        mut open: OpenBattle,
-        failure: &str,
+        candidate: Candidate,
+        players: Players,
     ) -> Result<Opened, Problem> {
-        let is_over = open.ask(|battle| battle.is_over());
-        let opened = Opened {
-            battle_id: id,
-            is_over: is_over.map_err(|stop| problem_with(stop, failure))?,
-            notices: open.take_notices(),
-        };
-        self.open.insert(id, open);
-        Ok(opened)
+        let has_person = players.values().any(|&player| player == Player::Person);
+        let open = self.replace(id, candidate, players)?;
+        let opened = open
+            .let_bots_play()
+            .and_then(|has_played| {
+                if has_played && !has_person {
+                    open.save()
+                } else {
+                    Ok(())
+                }
+            })
+            .and_then(|()| opened(open));
+        opened.map_err(|stop| self.problem_after(stop, PLAYING_ON_FAILED))
+    }
+
+    /// Put a candidate in the place of the open battle, which is closed by that. This is the only way
+    /// into the slot. On an error, nothing has changed.
+    fn replace(
+        &mut self,
+        id: Uuid,
+        candidate: Candidate,
+        players: Players,
+    ) -> Result<&mut OpenBattle, Problem> {
+        if !candidate.has_player_for_every_team(&players) {
+            let message = "A team has no player.";
+            return Err(Problem::new(ProblemKind::Mistake, message));
+        }
+        self.check_nothing_is_lost()?;
+        let folder = self.folder_of(id);
+        let open = OpenBattle::new(id, folder, players, candidate, &self.build);
+        Ok(self.open_battle.insert(open))
+    }
+
+    /// Return an error if closing the open battle would lose a part of it.
+    fn check_nothing_is_lost(&self) -> Result<(), Problem> {
+        let open = self.open_battle.as_ref();
+        open.and_then(OpenBattle::not_saved).map_or(Ok(()), |why| {
+            Err(Problem::new(ProblemKind::Unsaved, UNSAVED).with_detail(why))
+        })
     }
 
     /// Carry out an order of a person, let the bots play until a person has to decide, and save the
@@ -289,27 +335,25 @@ impl SimMediator {
     ///
     /// - [`ProblemKind::Refused`]: The rules do not allow this order now, or it is not the turn of
     ///   this team. Nothing has changed, and `message` says why.
-    /// - [`ProblemKind::NotOpen`]: The battle has to be loaded first.
+    /// - [`ProblemKind::NotOpen`]: This is not the open battle. It has to be loaded first.
     /// - [`ProblemKind::Mistake`]: No person plays this team.
     /// - [`ProblemKind::Crash`]: There is a mistake in the game, and the battle is closed. The save
     ///   still has everything before this order, unless `message` says that it could not be written.
     ///   After loading it, the battle can go on.
     pub fn order(&mut self, id: Uuid, team: TeamId, order: Order) -> Result<TeamUpdate, Problem> {
-        let open = self.find(id, team)?;
+        let open = self.find_for(id, team)?;
         // What the team learns from here on is the answer, also what it learns while the bots play.
         let known = open.known_to(team);
         let given = open.give(team, order, None);
         let done = given
             .and_then(|()| open.let_bots_play())
-            .and_then(|()| open.save());
-        done.map_err(|stop| {
-            let message = if open.is_saved() {
-                ORDER_FAILED
-            } else {
-                ORDER_FAILED_UNSAVED
-            };
-            problem_with(stop, message)
-        })?;
+            .and_then(|_| open.save());
+        let crash_message = if open.not_saved().is_none() {
+            ORDER_FAILED
+        } else {
+            ORDER_FAILED_UNSAVED
+        };
+        done.map_err(|stop| self.problem_after(stop, crash_message))?;
         self.update(id, team, known)
     }
 
@@ -320,11 +364,11 @@ impl SimMediator {
     ///
     /// # Errors
     ///
-    /// - [`ProblemKind::NotOpen`]: The battle has to be loaded first.
+    /// - [`ProblemKind::NotOpen`]: This is not the open battle. It has to be loaded first.
     /// - [`ProblemKind::Mistake`]: No person plays this team.
     /// - [`ProblemKind::Crash`]: There is a mistake in the game, and the battle is closed.
     pub fn update(&mut self, id: Uuid, team: TeamId, known: usize) -> Result<TeamUpdate, Problem> {
-        let open = self.find(id, team)?;
+        let open = self.find_for(id, team)?;
         let asked = open.ask(move |battle| {
             // The sim engine answers for the team that moves. When that is another team, its
             // choices are none of this team's business.
@@ -336,7 +380,10 @@ impl SimMediator {
             };
             (choices, battle.is_over())
         });
-        let (choices, is_over) = asked.map_err(|stop| problem_with(stop, PLAYING_ON_FAILED))?;
+        let (choices, is_over) = match asked {
+            Ok(answer) => answer,
+            Err(stop) => return Err(self.problem_after(stop, PLAYING_ON_FAILED)),
+        };
         Ok(TeamUpdate {
             battle_id: id,
             events: open.learned_since(team, known),
@@ -365,7 +412,7 @@ impl SimMediator {
         unit: u32,
         at: Position,
     ) -> Result<Blast, Problem> {
-        let open = self.find(id, team)?;
+        let open = self.find_for(id, team)?;
         let asked = open.ask(move |battle| {
             if battle.team_moving() != team {
                 return Err("It is not the turn of this team.".to_owned());
@@ -374,13 +421,44 @@ impl SimMediator {
         });
         asked
             .and_then(|answer| answer.map_err(Stop::Refused))
-            .map_err(|stop| problem_with(stop, PLAYING_ON_FAILED))
+            .map_err(|stop| self.problem_after(stop, PLAYING_ON_FAILED))
     }
 
-    /// Close a battle that nobody plays any more. Its save and its log stay, so it can be loaded
-    /// again. If it is not open, nothing happens.
-    pub fn close(&mut self, id: Uuid) {
-        self.open.remove(&id);
+    /// Close the open battle, so that none is open. Its save and its log stay, so it can be loaded
+    /// again.
+    ///
+    /// Nobody has to call this before starting or loading another battle. A game SHOULD call it before
+    /// it ends, because the answer says whether a part of the battle would be lost.
+    ///
+    /// # Errors
+    ///
+    /// - [`ProblemKind::NotOpen`]: This is not the open battle. After a crash, it is closed already.
+    /// - [`ProblemKind::Unsaved`]: The battle could not be saved, and is still open.
+    pub fn close(&mut self, id: Uuid) -> Result<(), Problem> {
+        self.find(id)?;
+        self.check_nothing_is_lost()?;
+        self.open_battle = None;
+        Ok(())
+    }
+
+    /// Close the open battle although it could not be saved. **Everything since its last save is lost.**
+    ///
+    /// This is only for when the player was asked and said that it is fine. It is the way on from
+    /// [`ProblemKind::Unsaved`]: after it, do again what had that problem.
+    /// [The first page](crate#when-a-battle-cannot-be-saved) has an example.
+    ///
+    /// # Errors
+    ///
+    /// - [`ProblemKind::NotOpen`]: This is not the open battle.
+    /// - [`ProblemKind::Mistake`]: The battle is saved, so there was nothing to ask the player. It is
+    ///   still open, and [`close`](Self::close) closes it.
+    pub fn close_without_saving(&mut self, id: Uuid) -> Result<(), Problem> {
+        if self.find(id)?.not_saved().is_none() {
+            let message = "This battle is saved, so nothing has to be lost.";
+            return Err(Problem::new(ProblemKind::Mistake, message));
+        }
+        self.open_battle = None;
+        Ok(())
     }
 
     /// List every save, the newest first. Those whose label cannot be read come last.
@@ -428,19 +506,19 @@ impl SimMediator {
     /// # Errors
     ///
     /// What is wrong with the save. The kinds are those of [`load`](Self::load), apart from
-    /// `Mistake`.
+    /// `Mistake` and `Unsaved`.
     pub fn check(&self, id: Uuid) -> Result<CheckedSave, Problem> {
         let bytes = self.read(id)?;
         let save = check_file(&bytes)?;
         check_id(id, &save.label)?;
-        let (battle, _) = replay(&save, None).map_err(|failure| failure.problem)?;
+        let candidate = replay(&save, None).map_err(|failure| failure.problem)?;
         let log = fs::read(self.folder_of(id).join(LOG));
         let log = log.map_or(Ok(Belonging::CannotTell), |log| {
             do_they_belong(&bytes, &log)
         });
         Ok(CheckedSave {
             label: save.label,
-            orders: battle.orders().len(),
+            orders: candidate.orders(),
             log: log?,
         })
     }
@@ -451,8 +529,24 @@ impl SimMediator {
         self.folder.join(id.to_string())
     }
 
-    fn find(&mut self, id: Uuid, team: TeamId) -> Result<&mut OpenBattle, Problem> {
-        let open = self.open.get_mut(&id).ok_or_else(not_open)?;
+    /// Return the open battle if it has this ID. Every call about it goes through here.
+    fn find(&mut self, id: Uuid) -> Result<&mut OpenBattle, Problem> {
+        let not_open = || {
+            let message = "This battle is not open. Load it first.";
+            Problem::new(ProblemKind::NotOpen, message)
+        };
+        let open = self.open_battle.as_mut().ok_or_else(not_open)?;
+        if open.id() == id {
+            Ok(open)
+        } else {
+            open.log_wrong_battle(id);
+            Err(not_open())
+        }
+    }
+
+    /// The same as `find`, for a call that speaks for a team. A person has to play it.
+    fn find_for(&mut self, id: Uuid, team: TeamId) -> Result<&mut OpenBattle, Problem> {
+        let open = self.find(id)?;
         if open.is_for_person(team) {
             Ok(open)
         } else {
@@ -465,7 +559,7 @@ impl SimMediator {
         fs::read(self.folder_of(id).join(SAVE)).map_err(|error| cannot_read(&error))
     }
 
-    fn replay_save(&self, id: Uuid, orders: Option<usize>) -> Result<(Battle, Progress), Problem> {
+    fn read_candidate(&self, id: Uuid, orders: Option<usize>) -> Result<Candidate, Problem> {
         let load = || -> Result<_, Failure> {
             let bytes = self.read(id)?;
             let save = check_file(&bytes)?;
@@ -488,6 +582,28 @@ impl SimMediator {
         add_to_existing(&self.folder_of(id).join(LOG), &entry);
         problem
     }
+
+    /// Say in words for the player what went wrong. After a crash, this also closes the open battle.
+    ///
+    /// `crash_message` is for a crash, and depends on what the player was doing.
+    fn problem_after(&mut self, stop: Stop, crash_message: &str) -> Problem {
+        match stop {
+            Stop::Refused(why) => Problem::new(ProblemKind::Refused, why),
+            Stop::Crashed(crash) => {
+                self.open_battle = None;
+                Problem::new(ProblemKind::Crash, crash_message).with_detail(crash.message)
+            }
+        }
+    }
+}
+
+/// Return the answer for a battle that has just taken the slot.
+fn opened(open: &mut OpenBattle) -> Result<Opened, Stop> {
+    Ok(Opened {
+        battle_id: open.id(),
+        is_over: open.ask(|battle| battle.is_over())?,
+        notices: open.take_notices(),
+    })
 }
 
 /// Return the battle that a folder belongs to, or `None` when it is no folder of a battle.
@@ -509,26 +625,12 @@ fn check_id(id: Uuid, label: &Label) -> Result<(), Problem> {
     }
 }
 
-fn check_players(battle: &Battle, players: &Players) -> Result<(), Problem> {
-    if battle.teams().iter().all(|team| players.contains_key(team)) {
-        Ok(())
-    } else {
-        let message = "A team has no player.";
-        Err(Problem::new(ProblemKind::Mistake, message))
-    }
-}
-
 fn cannot_read(error: &io::Error) -> Problem {
     if error.kind() == io::ErrorKind::NotFound {
         Problem::new(ProblemKind::Missing, "There is no save of this battle.")
     } else {
         Problem::new(ProblemKind::Disk, "The save cannot be read.").with_detail(error)
     }
-}
-
-fn not_open() -> Problem {
-    let message = "This battle is not open. Load it first.";
-    Problem::new(ProblemKind::NotOpen, message)
 }
 
 fn start_failed<Detail>(detail: Detail) -> Problem
@@ -541,16 +643,4 @@ where
 /// Nothing is on the disk yet when a battle cannot start, so there is no log for the location.
 fn start_crashed(crash: Crash) -> Problem {
     start_failed(crash.message)
-}
-
-/// Say in words for the player what went wrong. `crash_message` is for a crash, and depends on what
-/// the player was doing.
-fn problem_with(stop: Stop, crash_message: &str) -> Problem {
-    match stop {
-        Stop::Refused(why) => Problem::new(ProblemKind::Refused, why),
-        Stop::Crashed(crash) => {
-            Problem::new(ProblemKind::Crash, crash_message).with_detail(crash.message)
-        }
-        Stop::Gone => not_open(),
-    }
 }

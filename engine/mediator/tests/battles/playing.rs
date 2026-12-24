@@ -142,7 +142,7 @@ fn nobody_can_ask_for_what_a_bot_knows() -> Tested {
     // The one on the roof is too high up.
     assert_eq!(blast.units, [0_u32; 0]);
     assert!(blast.tiles.contains(&at(3, 4)));
-    mediator.close(id);
+    mediator.close(id)?;
     let update = mediator.update(id, SOLDIERS, 0);
     assert_eq!(kind_of(update), Some(ProblemKind::NotOpen));
 

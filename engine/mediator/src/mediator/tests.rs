@@ -53,8 +53,8 @@ fn two_people() -> Players {
 
 /// Make the next roll panic. The battle is replaced by the same one with loaded dice, and there is
 /// no roll left on them. This is how a test gets a mistake in the sim engine without making one.
-fn take_dice_away(mediator: &mut SimMediator, id: Uuid) {
-    if let Some(open) = mediator.open.get_mut(&id) {
+fn take_dice_away(mediator: &mut SimMediator) {
+    if let Some(open) = &mut mediator.open_battle {
         open.take_dice_away();
     }
 }
@@ -80,7 +80,7 @@ fn a_panic_ends_the_battle_until_somebody_loads_it() -> Tested {
     };
     mediator.order(id, SOLDIERS, step)?;
     let safe = fs::read(folder.file(id, "save.jsonl"))?;
-    take_dice_away(&mut mediator, id);
+    take_dice_away(&mut mediator);
     let before = now();
     let problem = mediator.order(id, SOLDIERS, SHOT).err();
     let problem = problem.ok_or("The shot needs a die.")?;
@@ -165,7 +165,7 @@ fn a_panic_of_a_bot_leaves_a_save_in_which_the_person_decides() -> Tested {
     let id = mediator.start_from(duel(), person_against_bot())?.battle_id;
     let watch = Order::Overwatch { unit: 1 };
     mediator.order(id, SOLDIERS, watch)?;
-    take_dice_away(&mut mediator, id);
+    take_dice_away(&mut mediator);
     let ended = mediator.order(id, SOLDIERS, Order::EndTurn {});
     assert_eq!(kind_of(ended), Some(ProblemKind::Crash));
     let log = log_of(&folder, id)?;
@@ -199,7 +199,7 @@ fn a_crash_after_a_failed_save_does_not_promise_too_much() -> Tested {
     assert_eq!(update.notices.len(), 1);
     // Somebody on overwatch needs a die for whoever moves in view.
     mediator.order(id, SOLDIERS, Order::EndTurn {})?;
-    take_dice_away(&mut mediator, id);
+    take_dice_away(&mut mediator);
     let step = Order::Move {
         unit: 2,
         path: vec![at(6, 0)],
@@ -264,7 +264,7 @@ fn saves_and_logs_belong_together_after_going_back_and_after_a_crash() -> Tested
         mediator.order(id, team, Order::EndTurn {})?;
     }
     let with_40 = read(id, "save.jsonl")?;
-    take_dice_away(&mut mediator, id);
+    take_dice_away(&mut mediator);
     let crash = mediator.order(id, SOLDIERS, SHOT);
     assert_eq!(kind_of(crash), Some(ProblemKind::Crash));
     let log = read(id, "log.jsonl")?;
