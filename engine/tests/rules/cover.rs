@@ -60,26 +60,49 @@ fn only_cover_that_faces_the_attacker_counts_and_the_best_of_it() {
 
 #[test]
 fn of_two_sides_that_are_equally_good_the_first_one_from_the_north_counts() {
-    let map = grid(&field(
-        5,
-        5,
-        vec![
-            wall(1, edge(3, 2, WEST_EDGE), LOW),
-            wall(2, edge(2, 2, NORTH_EDGE), LOW),
-        ],
-    ));
-    assert_eq!(cover_against(&map, at(2, 2), at(4, 0)), by(2, 20));
+    let [north, east, south, west] = [
+        edge(2, 2, NORTH_EDGE),
+        edge(3, 2, WEST_EDGE),
+        edge(2, 3, NORTH_EDGE),
+        edge(2, 2, WEST_EDGE),
+    ];
+    for (attacker, later, first) in [
+        (at(4, 0), east, north),
+        (at(4, 4), south, east),
+        (at(0, 4), west, south),
+        (at(0, 0), west, north),
+    ] {
+        // Its higher ID and its place in the list are no help to the one that counts.
+        let mut walls = vec![wall(1, later, LOW), wall(2, first, LOW)];
+        let map = grid(&field(5, 5, walls.clone()));
+        assert_eq!(cover_against(&map, at(2, 2), attacker), by(2, 20));
+        walls[0].cover = 21;
+        let map = grid(&field(5, 5, walls));
+        assert_eq!(cover_against(&map, at(2, 2), attacker), by(1, 21));
+    }
 }
 
 #[test]
-fn a_shot_gets_to_a_crate_before_a_wall_that_protects_as_well() {
+fn on_one_side_the_ground_comes_first_then_tiles_then_edges_and_then_the_lowest_id() {
     let place = edge(2, 1, WEST_EDGE);
-    let obstacles = vec![wall(1, place, HIGH), a_crate(2, at(2, 1), HIGH)];
-    let map = grid(&field(4, 3, obstacles));
-    assert_eq!(cover_against(&map, at(1, 1), at(3, 1)), by(2, 40));
-    let walls = vec![wall(5, place, LOW), wall(4, place, LOW)];
-    let two = grid(&field(4, 3, walls));
-    assert_eq!(cover_against(&two, at(1, 1), at(3, 1)), by(4, 20));
+    let step = |tile: Position| if tile.x > 1 { 4 } else { 0 };
+    let mut things = vec![
+        wall(4, place, LOW),
+        wall(1, place, LOW),
+        a_crate(3, at(2, 1), LOW),
+        a_crate(2, at(2, 1), LOW),
+    ];
+    let behind = |things: &[_], height: &dyn Fn(Position) -> i32| {
+        let map = grid(&raise(field(5, 3, things.to_vec()), height));
+        cover_against(&map, at(1, 1), at(4, 1))
+    };
+    assert_eq!(behind(&things[..2], &|_| 0), by(1, 20));
+    assert_eq!(behind(&things, &|_| 0), by(2, 20));
+    assert_eq!(behind(&things, &step), from_the_ground(20));
+    // Whatever protects better comes before all of them, wherever it stands.
+    things[0].cover = 21;
+    assert_eq!(behind(&things, &|_| 0), by(4, 21));
+    assert_eq!(behind(&things, &step), by(4, 21));
 }
 
 #[test]
@@ -106,24 +129,20 @@ fn the_height_of_a_step_decides_the_cover_below_it() {
 }
 
 #[test]
-fn the_ground_wins_when_a_wall_on_it_protects_only_as_well() {
-    let mut fence = wall(1, edge(2, 1, WEST_EDGE), LOW);
-    let step = |tile: Position| if tile.x > 1 { 4 } else { 0 };
-    let map = grid(&raise(field(5, 3, vec![fence.clone()]), step));
-    assert_eq!(cover_against(&map, at(1, 1), at(4, 1)), from_the_ground(20));
-    fence.cover = 21;
-    let better = grid(&raise(field(5, 3, vec![fence]), step));
-    assert_eq!(cover_against(&better, at(1, 1), at(4, 1)), by(1, 21));
-}
-
-#[test]
 fn something_down_in_a_ditch_protects_only_with_what_sticks_out() {
     for (depth, height, amount) in [
-        (-4, 8, 20),
-        (-4, 6, 0),
-        (-4, 12, 40),
-        (-8, 8, 0),
+        // Down to an easy step, all of it counts.
         (-2, 4, 20),
+        (-2, 8, 40),
+        // From there on, only what sticks out does: 2, 3, 7 and 8.
+        (-3, 5, 0),
+        (-3, 6, 20),
+        (-3, 10, 20),
+        (-3, 11, 40),
+        // The same when it is much lower.
+        (-9, 8, 0),
+        (-9, 11, 0),
+        (-9, 12, 20),
     ] {
         let map = grid(&raise(
             field(5, 3, vec![a_crate(1, at(2, 1), height)]),
@@ -140,4 +159,10 @@ fn something_down_in_a_ditch_protects_only_with_what_sticks_out() {
         if tile.x == 2 { -4 } else { 0 }
     }));
     assert_eq!(cover_against(&map, at(1, 1), at(4, 1)), by(1, 10));
+    // A wall on the edge stands on the higher ground, so all of it counts.
+    let map = grid(&raise(
+        field(5, 3, vec![wall(1, edge(2, 1, WEST_EDGE), LOW)]),
+        |tile| if tile.x == 2 { -9 } else { 0 },
+    ));
+    assert_eq!(cover_against(&map, at(1, 1), at(4, 1)), by(1, 20));
 }

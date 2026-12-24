@@ -9,7 +9,7 @@ use serde_json::Value;
 use xpired_engine::battle::terrain_grid::TerrainGrid;
 use xpired_engine::bots::play;
 use xpired_engine::cover::cover_around;
-use xpired_engine::events::{Event, Order, UnitSetup};
+use xpired_engine::events::{Order, UnitSetup};
 use xpired_engine::explosions::{blast_tiles, can_throw};
 use xpired_engine::map_data::{ANYTHING, EXPLOSIONS, HIGH, LOW, MapData, Position, WEST_EDGE};
 use xpired_engine::rules::Rules;
@@ -71,13 +71,11 @@ fn chance_on_overwatch(rules: Rules) -> i32 {
 fn damage(rules: Rules, is_covered: bool, rolls: &[i32]) -> i32 {
     let fence = is_covered.then(|| wall(1, edge(8, 1, WEST_EDGE), LOW));
     let map = field(12, 3, fence.into_iter().collect());
-    let units = vec![soldier(1, at(1, 1)), alien(2, at(8, 1))];
-    let events = fight(rules, map, units, rolls).shoot(1, 2);
-    let amount = events.iter().find_map(|event| match event {
-        Event::UnitDamaged { amount, .. } => Some(*amount),
-        _ => None,
-    });
-    amount.unwrap_or(0)
+    let mut target = alien(2, at(8, 1));
+    target.hp = 99;
+    let mut fight = fight(rules, map, vec![soldier(1, at(1, 1)), target], rolls);
+    fight.shoot(1, 2);
+    99 - fight.hp(2)
 }
 
 /// Count the steps somebody can take in one turn when each is an order of its own.
