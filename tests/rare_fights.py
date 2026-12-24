@@ -704,7 +704,7 @@ def _bots_at_a_limit() -> Iterator[RareFight]:
     shelter = field(*(wall(y, Edge(3, y, 0, WEST_EDGE), HIGH) for y in (6, 7, 8)))
     sniper = replace(soldier(here), weapon=SNIPER_RIFLE, grenades=())
     usual = shot_odds(BattleMap(shelter), sniper, here, there).chance
-    for chance in (25, 26):
+    for chance in (24, 25):
         yield (
             f"a sniper with a chance of {chance}",
             _setup(
