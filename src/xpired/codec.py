@@ -47,7 +47,6 @@ def is_named_tuple(hint: Any) -> bool:
 
 
 def decode(hint: Any, value: Any) -> Any:
-    """Build a value of the given type from parsed JSON, or raise BadRecordingError."""
     return _reader(hint)(value)
 
 
@@ -92,7 +91,6 @@ def _list_reader(hint: Any) -> Reader:
 
 
 def _row_reader(hint: Any) -> Reader:
-    """Read a named tuple, which is saved as a list of its fields in order."""
     readers = [_reader(field) for field in field_hints(hint).values()]
 
     def read(value: Any) -> tuple[Any, ...]:
@@ -139,10 +137,7 @@ def _dataclass_reader(cls: Any) -> Reader:
 
 
 def to_lines(events: Iterable[Event]) -> str:
-    """Write one line for each event.
-
-    Letters outside of ASCII are not escaped, so that both sim engines write the same.
-    """
+    """Letters outside of ASCII are not escaped, so that both sim engines write the same."""
 
     def line(event: Event) -> str:
         return json.dumps(encode(event), separators=(",", ":"), ensure_ascii=False) + "\n"
@@ -151,7 +146,7 @@ def to_lines(events: Iterable[Event]) -> str:
 
 
 def lines_of(text: str) -> list[str]:
-    """Split a recording into lines. A name can hold marks where `splitlines` would split too."""
+    # A name can hold marks where `splitlines` would split too.
     return text.removesuffix("\n").split("\n") if text else []
 
 

@@ -1,8 +1,4 @@
-"""The rules of a battle. Orders go in, events come out.
-
-The same setup and orders always produce the same events. Nothing here draws
-anything or decides what a unit should do.
-"""
+"""The rules of a battle. Orders go in, events come out."""
 
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass, replace
@@ -73,7 +69,7 @@ class Unit:
     position: Position
     hp: int
     ammo: int
-    # What the unit still carries. A throw uses the first one.
+    # A throw uses the first one.
     grenades: tuple[Grenade, ...]
     actions: int = 0
     overwatch: bool = False
@@ -129,10 +125,8 @@ def shot_odds(
 ) -> ShotOdds:
     """Work out the chance to hit between two tiles, ignoring whether the shooter can see.
 
-    Of all open lines, the shooter takes the first one that leaves the target the least cover. Cover
-    counts from where that line starts, which can be a tile the shooter leans into. Distance and
-    height count from the tile where the shooter stands. If no line is open, the one between the two
-    tiles counts.
+    Of all open lines, the shooter takes the first one that leaves the target the least cover. If no
+    line is open, the one between the two tiles counts.
     """
     lines = battle_map.sight.sight_lines(start, target) or ((start, target),)
     covers = [battle_map.cover(target, line[0]) for line in lines]
@@ -154,10 +148,6 @@ def shot_odds(
 
 
 def can_throw(battle_map: BattleMap, start: Position, at: Position) -> bool:
-    """Say whether a grenade can fly from one tile to another.
-
-    It goes along any line of sight, or in an arc over what is in the way.
-    """
     return battle_map.sight.can_see(start, at) or battle_map.sight.clear_arc(start, at)
 
 
@@ -180,7 +170,6 @@ def critical_chance(rules: Rules, shooter: UnitSetup, odds: ShotOdds) -> int:
 
 
 def _tiles_in_reach(battle_map: BattleMap, center: Position, limit: int) -> set[Position]:
-    """List the tiles close enough to an explosion and at about its height, on any level."""
     # A blast can be far larger than the map.
     reach = min(isqrt(limit), max(battle_map.width, battle_map.height))
     tiles = battle_map.tiles
@@ -199,8 +188,7 @@ def _tiles_in_reach(battle_map: BattleMap, center: Position, limit: int) -> set[
 def blast_tiles(battle_map: BattleMap, center: Position, limit: int) -> set[Position]:
     """List the tiles where an explosion hurts people.
 
-    Whatever would block a line of sight from there protects them. Nobody leans for this, and a
-    ladder does not help.
+    Nobody leans for this, and a ladder does not help.
     """
     return {
         tile
@@ -312,8 +300,6 @@ class Battle:
         if self.map.structures and room < len(self.units):
             raise ValueError("The ground needs room for everybody, in case a building falls.")
 
-    # Questions
-
     def living(self, side: Side) -> list[Unit]:
         return [unit for unit in self.units.values() if unit.side == side and unit.alive]
 
@@ -321,7 +307,6 @@ class Battle:
         return next((u for u in self.units.values() if u.alive and u.position == tile), None)
 
     def can_target(self, unit: Unit, target: Unit) -> bool:
-        """Say whether a unit has a line of fire to an enemy its side can see."""
         return target.id in self.spotted[unit.side] and has_shot(
             self.map, unit.setup, unit.position, target.position
         )
@@ -340,13 +325,7 @@ class Battle:
         buildings = (self.map.structures[number] for number in self.collapsing)
         return frozenset(tile for building in buildings for tile in building.tiles)
 
-    # Orders
-
     def submit(self, order: Order, why: str = "") -> list[Event]:
-        """Carry out an order and return what happened.
-
-        An order that is not allowed raises an IllegalOrderError and changes nothing.
-        """
         self.check(order)
         start = len(self.events)
         self._record(OrderGiven(self.active, order, why))
@@ -378,7 +357,6 @@ class Battle:
         return self.events[start:]
 
     def check(self, order: Order) -> None:
-        """Raise an IllegalOrderError that says why if an order is not allowed."""
         if self.ended:
             raise IllegalOrderError("The battle is over.")
         self._check(order)
@@ -462,8 +440,6 @@ class Battle:
                 f"That path costs {total}, but the limit is {unit.setup.speed}."
             )
 
-    # Carrying out orders
-
     def _move(self, unit: Unit, path: tuple[Position, ...]) -> None:
         unit.actions -= 1
         for step in path:
@@ -508,7 +484,6 @@ class Battle:
         space = self.map.obstacles[door].swings_into
         for other in others:
             if other.position == space:
-                # Each of the two now knows that somebody is on the other side of the door.
                 self._reveal(unit)
                 self._reveal(other)
         return False
@@ -557,7 +532,6 @@ class Battle:
         self._damage_obstacles(obstacles, enough, UNBREAKABLE, by)
 
     def _reveal(self, unit: Unit) -> None:
-        """Tell the enemy where a unit is that it does not see."""
         enemy = other_side(unit.side)
         if unit.id not in self.spotted[enemy]:
             self.last_known[enemy][unit.id] = unit.position
@@ -583,7 +557,6 @@ class Battle:
         self._report(self._damage(obstacles, amount, breaks), by)
 
     def _damage(self, obstacles: Iterable[int], amount: int, breaks: int) -> list[ObstacleDamaged]:
-        """Damage every obstacle that is still there and no tougher than what `breaks` can break."""
         return [
             ObstacleDamaged(obstacle, amount, self.map.damage(obstacle, amount))
             for obstacle in obstacles
@@ -591,7 +564,6 @@ class Battle:
         ]
 
     def _report(self, damage: Iterable[ObstacleDamaged], by: Unit) -> None:
-        """Record what was damaged, and what follows when something is gone."""
         destroyed = False
         for each in damage:
             destroyed = destroyed or each.hp == 0
@@ -674,8 +646,6 @@ class Battle:
         else:
             self._refresh_sight()
 
-    # Turns and sight
-
     def _start_turn(self) -> None:
         self._record(TurnStarted(self.turn, self.active))
         for unit in self.living(self.active):
@@ -732,8 +702,6 @@ class Battle:
                 if known.get(enemy.id) in self.sight[side]:
                     del known[enemy.id]
 
-    # What happened, and who knows
-
     def _record(self, event: Event) -> None:
         self.events.append(event)
         for side in SIDES:
@@ -742,7 +710,6 @@ class Battle:
                 self.known[side].append(known)
 
     def _as_known_to(self, side: Side, event: Event) -> Event | None:
-        """Return what a side learns from an event, or None if it learns nothing."""
         if (
             isinstance(event, OrderGiven | SightChanged | UnitSpotted | UnitLost | UnitRevealed)
             and event.side != side
@@ -782,7 +749,6 @@ class Battle:
 
 
 def replay(events: list[Event]) -> Battle:
-    """Run a recorded battle again from its setup and orders."""
     if not events or not isinstance(events[0], BattleStarted):
         raise ValueError("A recording starts with a battle_started event.")
     battle = Battle(events[0])
@@ -793,7 +759,6 @@ def replay(events: list[Event]) -> Battle:
 
 
 def first_difference(recorded: list[Event], replayed: list[Event]) -> int | None:
-    """Return the index of the first event that differs, or None if there is none."""
     for index, (old, new) in enumerate(zip(recorded, replayed, strict=False)):
         if old != new:
             return index

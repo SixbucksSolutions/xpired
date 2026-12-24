@@ -43,9 +43,6 @@ class GameError(ValueError):
     """A game cannot be loaded, or cannot do what was asked."""
 
 
-# What the person can do next
-
-
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Step:
     """A tile a unit can reach with one action. Follow `before` back to the unit to get the path.
@@ -70,8 +67,6 @@ class ShotChoice:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class UnitChoices:
-    """Everything one unit is allowed to do now."""
-
     unit: int
     actions: int
     ammo: int
@@ -81,7 +76,6 @@ class UnitChoices:
     throws: tuple[Position, ...]
     overwatch: bool
     reload: bool
-    # The doors beside it that it can open or close. Nothing its side knows of is in their way.
     doors: tuple[int, ...]
 
 
@@ -97,8 +91,6 @@ class Blast:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PlayerUpdate:
-    """What the person's side has learned, and what it can do next."""
-
     game: int
     events: tuple[Event, ...]
     choices: tuple[UnitChoices, ...]
@@ -107,8 +99,6 @@ class PlayerUpdate:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class GameSummary:
-    """A save in the list. It is `playable` when it has the `FORMAT` of this version."""
-
     game: int
     map: str
     turn: int
@@ -151,7 +141,6 @@ def choices_for(battle: Battle, unit: Unit) -> UnitChoices:
 
 
 def blast_of(battle: Battle, throw: ThrowGrenade) -> Blast:
-    """Work out what a grenade would do. Raise an error if the throw is not allowed now."""
     battle.check(throw)
     unit = battle.units[throw.unit]
     tiles = hurt_by(battle.map, throw.at, unit.grenades[0], battle.map.floors)
@@ -200,7 +189,6 @@ class Game:
         self._bot = Bot(battle.setup, other_side(PLAYER), HUNTER)
 
     def update(self, start: int = 0) -> PlayerUpdate:
-        """Return what the person's side learned, from its event number `start` on."""
         battle = self.battle
         over = battle.ended is not None
         return PlayerUpdate(
@@ -211,7 +199,6 @@ class Game:
         )
 
     def give(self, order: Order) -> PlayerUpdate:
-        """Carry out an order, and play the aliens' turn if the order ended the person's."""
         start = len(self.battle.known[PLAYER])
         self.battle.submit(order)
         while not self.battle.ended and self.battle.active != PLAYER:
@@ -220,8 +207,6 @@ class Game:
 
 
 class Games:
-    """Every game in a folder, one file each."""
-
     def __init__(self, folder: Path) -> None:
         self._folder = folder
         self._open: dict[int, Game] = {}
@@ -232,7 +217,6 @@ class Games:
             return self._start(new_battle(seed))
 
     def start_again(self, number: int) -> PlayerUpdate:
-        """Start the same battle as another game, as a new one. The other game stays as it is."""
         with self._lock:
             return self._start(self._find(number).battle.setup)
 
@@ -254,22 +238,21 @@ class Games:
             return update
 
     def preview(self, number: int, throw: ThrowGrenade) -> Blast:
-        """Return what a grenade would do, without throwing it."""
         with self._lock:
             return blast_of(self._find(number).battle, throw)
 
     def recording(self, number: int) -> str:
-        """Return the whole recording. It gives everything away, so the battle has to be over."""
         with self._lock:
             battle = self._find(number).battle
+            # It gives everything away, so the battle has to be over.
             if not battle.ended:
                 raise GameError("The full recording is ready when the battle is over.")
             return codec.to_lines(battle.events)
 
     def list(self) -> list[GameSummary]:
-        """Describe every save. The one that was written last comes first."""
         with self._lock:
             found = [_summary(number, path) for number, path in self._saves().items()]
+        # The one that was written last comes first.
         return sorted(found, key=lambda game: (game.saved_at, game.game), reverse=True)
 
     def _saves(self) -> dict[int, Path]:

@@ -123,7 +123,6 @@ class _Hits(NamedTuple):
 
 @cache
 def _hits(dx: int, dy: int, rows: int, *, in_an_arc: bool) -> tuple[_Hits, ...]:
-    """List what a line touches, for every step of its route."""
     steps = _arc(dx, dy)[1] if in_an_arc else _route(dx, dy)[1]
     return tuple(_hits_of(step, rows) for step in steps)
 
@@ -212,7 +211,6 @@ class _Ray(NamedTuple):
 
 @cache
 def _rays(radius: int, rows: int) -> tuple[_Ray, ...]:
-    """List the ways to every tile within a distance."""
     steps = range(-radius, radius + 1)
     return tuple(
         _ray(dx, dy, radius, rows)
@@ -244,13 +242,10 @@ class _Between(NamedTuple):
 
 
 class Sight:
-    """Answers questions about sight on a grid, and remembers the answers."""
-
     def __init__(self, grid: Grid) -> None:
         self._grid = grid
         # What a unit can see, if nothing is in the way.
         self._in_view = grid.tiles
-        # Units at the two ends of a ladder or stairs always see each other.
         self._linked: dict[Position, set[Position]] = {}
         for link in grid.links:
             self._linked.setdefault(link.a, set()).add(link.b)
@@ -307,7 +302,6 @@ class Sight:
             _fill(slices, tile.height, tile.height + tile.rise + 1, _bit(x, y, _FLOOR, self._rows))
 
     def _place_edges(self, edges: Iterable[tuple[int, int, int]]) -> None:
-        """Work out at which heights these edges block sight, on all levels."""
         lowest = min(self._eyes.values(), default=0)
         for x, y, axis in edges:
             for level in range(self._grid.levels):
@@ -322,8 +316,6 @@ class Sight:
         self._between.clear()
 
     def forget_around(self, edges: tuple[Edge, ...]) -> None:
-        """Forget every answer that something on these edges could have changed."""
-
         def far(tile: Position, distance: int) -> bool:
             return all(max(abs(edge.x - tile.x), abs(edge.y - tile.y)) > distance for edge in edges)
 
@@ -353,10 +345,7 @@ class Sight:
         )
 
     def clear_arc(self, a: Position, b: Position) -> bool:
-        """Say whether something can fly from one unit's eyes to another's in an arc.
-
-        It goes straight up to a point above the middle of the way, and straight down from there.
-        """
+        """Say whether something can fly from one unit's eyes to another's in an arc."""
         if a not in self._eyes or b not in self._eyes:
             return False
         start, end = sorted((a, b))
@@ -373,7 +362,7 @@ class Sight:
         return higher + rules.throw_height - self._eyes[start]
 
     def _open_slices(self, start: tuple[int, int], eyes: int, line: _Line) -> bool:
-        """Follow a line from slice to slice. Slopes have to be checked separately."""
+        """Slopes have to be checked separately."""
         # This is asked so often that it avoids calls to other functions where it can.
         slices = self._moved_slices
         for height, bits in line.checks:
@@ -474,7 +463,6 @@ class Sight:
         return points
 
     def sight_line(self, a: Position, b: Position) -> tuple[Position, Position] | None:
-        """Return the ends of the first clear line between units on two tiles, or None."""
         return next(iter(self.sight_lines(a, b)), None)
 
     def sight_lines(self, a: Position, b: Position) -> tuple[tuple[Position, Position], ...]:
@@ -505,12 +493,7 @@ class Sight:
     def shattered_by(
         self, start: Position, end: Position, *, in_an_arc: bool = False
     ) -> tuple[int, ...]:
-        """Return the IDs of what a shot along a clear line shatters, in the order it gets there.
-
-        A grenade shatters the same things, on a line or in an arc. At a corner, both take a way
-        around that is open and has no glass wall on it.
-        If there is none, every glass wall on the open ways shatters.
-        """
+        """Return the IDs of what a shot along a clear line shatters, in the order it gets there."""
         length, steps = _route(end.x - start.x, end.y - start.y)
         eyes = self._eyes[start]
         rise = self._eyes[end] - eyes

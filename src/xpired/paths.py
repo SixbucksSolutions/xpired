@@ -8,8 +8,6 @@ from xpired.map_data import DIAGONALS, DIRECTIONS, Edge, Position, edge_beside
 
 
 class Paths:
-    """Answers questions about movement on a grid, and remembers the answers."""
-
     def __init__(self, grid: Grid) -> None:
         self._grid = grid
         self._links: dict[Position, list[tuple[Position, int]]] = {}
@@ -19,11 +17,9 @@ class Paths:
         self._neighbors: dict[Position, tuple[tuple[Position, int], ...]] = {}
 
     def forget(self) -> None:
-        """Forget every answer, because an obstacle is gone or a door moved."""
         self._neighbors.clear()
 
     def neighbors(self, tile: Position) -> tuple[tuple[Position, int], ...]:
-        """List the tiles one step away, also by a ladder or stairs, each with its movement cost."""
         cached = self._neighbors.get(tile)
         if cached is None:
             cached = self._neighbors[tile] = tuple(self._find_neighbors(tile))
@@ -46,10 +42,6 @@ class Paths:
                 yield target, cost + self._extra(tile, target)
 
     def _cost_over(self, edge: Edge) -> int | None:
-        """Return the cost of a step across an edge, or None if nobody gets across.
-
-        A low wall and a step in the ground on the same edge are too high together.
-        """
         rules = self._grid.rules
         barrier = self._grid.barriers.get(edge)
         step = abs(self._grid.steps.get(edge, 0))
@@ -57,10 +49,10 @@ class Paths:
             if step > rules.highest_step:
                 return None
             return rules.vault_cost if step else rules.step_cost
+        # A low wall and a step in the ground on the same edge are too high together.
         return rules.vault_cost if barrier.crossable and not step else None
 
     def _extra(self, a: Position, b: Position) -> int:
-        """Return what the ground adds to a step, which is the same in both directions."""
         return max(self._grid.terrain_at(a).cost, self._grid.terrain_at(b).cost)
 
     def _open_corner(self, tile: Position, dx: int, dy: int) -> bool:

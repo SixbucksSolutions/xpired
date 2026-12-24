@@ -36,8 +36,6 @@ class Barrier(NamedTuple):
 
 
 class Grid:
-    """The current state of a map. Doors move, obstacles break and buildings can collapse."""
-
     def __init__(self, data: MapData, rules: Rules) -> None:
         check_map(data)
         self.rules = rules
@@ -65,7 +63,6 @@ class Grid:
         self._measure()
 
     def _measure(self) -> None:
-        """Work out everything that follows from the tiles, and place the obstacles on them."""
         self.floors = frozenset(at for at in self.tiles if self.terrain_at(at).passable)
         self.steps = dict(self._find_steps())
         self._beside_holes = dict(self._find_walls_beside_holes())
@@ -106,7 +103,6 @@ class Grid:
                     yield edge, self.tiles[nearest].height
 
     def _place_obstacles(self) -> None:
-        """Work out which edges and tiles are blocked."""
         self.blocked.clear()
         self.barriers.clear()
         for obstacle in self.obstacles.values():
@@ -128,7 +124,6 @@ class Grid:
         return max(0, obstacle.height - depth)
 
     def damage(self, obstacle_id: int, amount: int) -> int:
-        """Damage an obstacle, remove it at zero and return what it has left."""
         left = max(0, self.obstacle_hp[obstacle_id] - amount)
         self.obstacle_hp[obstacle_id] = left
         if left == 0:
@@ -138,13 +133,11 @@ class Grid:
         return left
 
     def use_door(self, door: int) -> bool:
-        """Open a closed door or close an open one, and say whether it is open now."""
         self.open_doors ^= {door}
         self._place_obstacles()
         return door in self.open_doors
 
     def can_swing(self, door: int, taken: Collection[Position]) -> bool:
-        """Say whether a door has room to move when somebody stands on each of the taken tiles."""
         space = self.obstacles[door].swings_into
         return space is None or (self.standable(space) and space not in taken)
 
@@ -169,7 +162,6 @@ class Grid:
         return tuple(sorted(doors))
 
     def weakened(self) -> list[int]:
-        """List the buildings that have too few supports left to stand."""
         return [
             number
             for number, building in self.structures.items()
@@ -216,7 +208,6 @@ class Grid:
         return max(found, default=self._beside_holes.get(edge))
 
     def _surfaces_at(self, edge: Edge) -> Iterable[tuple[Position, int]]:
-        """List the tiles beside an edge, each with the height of its surface there."""
         x, y, level, axis = edge
         dx, dy = (1, 0) if axis == WEST_EDGE else (0, 1)
         for tile, side in ((Position(x, y, level), -1), (Position(x - dx, y - dy, level), 1)):
@@ -247,7 +238,7 @@ class Grid:
         return best
 
     def _cover_beside(self, tile: Position, dx: int, dy: int) -> tuple[int, int | None]:
-        """Return the cover on one side of a tile. Nothing can damage the ground, so it is first."""
+        """Nothing can damage the ground, so it is first."""
         edge = edge_beside(tile, dx, dy)
         step = self.steps.get(edge, 0)
         step = step if dx + dy > 0 else -step
@@ -272,17 +263,13 @@ class Grid:
         return rules.low_cover if step > rules.easy_step else 0
 
     def _cover_of(self, obstacle: ObstacleData, step: int) -> int:
-        """Return the cover for somebody whose neighbor tile is higher by `step`.
-
-        An obstacle down in a ditch protects only with the part that sticks out.
-        """
+        """Return the cover for somebody whose neighbor tile is higher by `step`."""
         if step < 0 and obstacle.tiles:
             return min(obstacle.cover, self._cover_below(obstacle.height + step))
         return obstacle.cover
 
 
 def _rubble_of(support: ObstacleData, rules: Rules) -> ObstacleData:
-    """Return what is left of a wall or a pillar after its building collapsed."""
     return replace(
         support,
         kind="rubble",

@@ -12,8 +12,6 @@ from xpired.sight import Sight
 
 
 class BattleMap(Grid):
-    """A grid that keeps what it knows about movement and sight up to date."""
-
     def __init__(self, data: MapData, rules: Rules = RULES) -> None:
         super().__init__(data, rules)
         self.paths = Paths(self)
@@ -41,7 +39,6 @@ class BattleMap(Grid):
         return rubble
 
     def without(self, obstacles: Iterable[int]) -> BattleMap:
-        """Return a copy of this map in which some obstacles are gone, to find out what changes."""
         other = copy(self)
         other.obstacles = dict(self.obstacles)
         other.obstacle_hp = dict(self.obstacle_hp)

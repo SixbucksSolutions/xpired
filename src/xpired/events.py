@@ -102,9 +102,6 @@ class UnitSetup:
     grenades: tuple[Grenade, ...]
 
 
-# Orders
-
-
 @dataclass(frozen=True, slots=True)
 class Move:
     tag: ClassVar[str] = "move"
@@ -153,9 +150,6 @@ class EndTurn:
 
 
 type Order = Move | Shoot | ThrowGrenade | Overwatch | Reload | UseDoor | EndTurn
-
-
-# Events
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

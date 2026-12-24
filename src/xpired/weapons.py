@@ -6,7 +6,6 @@ autocannon's lower aim is our own, because without it nobody would carry a rifle
 
 from xpired.events import Grenade, Weapon
 
-# Loses nothing with distance, and can fire after a move.
 RIFLE = Weapon(
     name="Rifle",
     aim=0,
@@ -22,7 +21,7 @@ RIFLE = Weapon(
     tears=False,
 )
 
-# The best one up close. It loses aim with every tile beyond `close_range`.
+# The best one up close.
 SHOTGUN = Weapon(
     name="Shotgun",
     aim=0,
@@ -55,8 +54,7 @@ SNIPER_RIFLE = Weapon(
     tears=False,
 )
 
-# Does more damage than a rifle, but misses more often. Even a miss destroys a crate, a hedge or a
-# car that the target hides behind. Walls that take an explosion do not notice it.
+# Even a miss destroys a crate, a hedge or a car that the target hides behind.
 AUTOCANNON = Weapon(
     name="Autocannon",
     aim=-15,
@@ -72,7 +70,6 @@ AUTOCANNON = Weapon(
     tears=True,
 )
 
-# What the Lurkers carry.
 SHARD_GUN = Weapon(
     name="Shard gun",
     aim=0,

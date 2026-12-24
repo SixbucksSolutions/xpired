@@ -81,8 +81,6 @@ NOTHING = " "
 # still counts as indoors.
 HOLE = "O"
 
-# What each letter means to the rules: whether anybody can stand there, and what it adds to
-# the cost of a step.
 TERRAIN = {
     kind.letter: kind
     for kind in (
@@ -108,7 +106,6 @@ TERRAIN = {
     )
 }
 
-# The letters of a relief.
 LEVEL = "+"
 DITCH = "-"
 HEIGHTS = {LEVEL: 0, DITCH: -LOW} | {str(height): height for height in range(1, 10)}
@@ -123,7 +120,6 @@ STAIRS_COST = 2
 LADDER = "L"
 SOLDIER = "S"
 ALIEN = "A"
-# On the edge between two tiles, this means that the thing on one continues on the other.
 JOINT = "."
 
 # How many ways a drawing can face: four turns, each with a mirrored version.
@@ -142,7 +138,6 @@ class Kind(NamedTuple):
     hp: int
     toughness: int = ANYTHING
     glass: bool = False
-    # Only doors have this. See `ObstacleData`.
     starts_open: bool | None = None
 
     @property
@@ -287,7 +282,6 @@ def turn(rows: Sequence[str], way: int) -> list[str]:
 
 
 def turn_relief(rows: Sequence[str], way: int) -> list[str]:
-    """Turn or mirror a relief like `turn` does, with its arrows."""
     arrows = str.maketrans({arrow: _turned_arrow(arrow, way) for arrow in ARROWS})
     return [row.translate(arrows) for row in turn(rows, way)]
 
@@ -321,11 +315,8 @@ def to_map(
     buildings: Sequence[Building] = (),
     relief: Sequence[str] = (),
 ) -> MapData:
-    """Turn a drawing of the ground, one of everything on it and the buildings into a map.
-
-    The ground is level without a relief.
-    """
     above = [tile for building in buildings for tile in _tiles_above(building)]
+    # The ground is level without a relief.
     tiles = [*_ground(ground, relief), *above]
     used = {tile.terrain for tile in tiles}
     flat = {tile.position for tile in above if tile.terrain == ROOF}
@@ -456,7 +447,6 @@ def _roofs(building: Building) -> Iterator[tuple[int, Sequence[str]]]:
 
 
 def _tiles_above(building: Building) -> Iterator[Tile]:
-    """List the tiles of a building above its ground floor, with those of its roof."""
     for level, letters in _roofs(building):
         for y, row in enumerate(letters):
             for x, letter in enumerate(row):
@@ -512,10 +502,7 @@ def _structures(
 def _is_support(obstacle: ObstacleData) -> bool:
     """Say whether part of a building carries it.
 
-    That is a wall, also a low one, a window or something as high as a wall, such as a pillar, if
-    only an explosion breaks it.
-
-    Only the ground floor counts, because everything above it stands on that. A door never does.
+    Only the ground floor counts, because everything above it stands on that.
     """
     if obstacle.starts_open is not None:
         return False
@@ -624,8 +611,6 @@ def _tiles_joined_to(first: Position, marks: Sequence[str]) -> tuple[Position, .
 
 
 def _check_joints(marks: Sequence[str]) -> None:
-    """Raise an error unless every joint is between two tiles with the same thing on them."""
-
     def thing(row: int, column: int) -> str:
         inside = 0 <= row < len(marks) and 0 <= column < len(marks[row])
         return marks[row][column] if inside else NOTHING
@@ -644,7 +629,6 @@ def _check_joints(marks: Sequence[str]) -> None:
 def _parapets(
     roof: set[Position], tiles: set[Position], walls: set[Edge], stairs: Iterable[Link]
 ) -> Iterable[_Found]:
-    """Put a low wall around flat roofs, except where there is a wall or where stairs come up."""
     ways_up = {(link.a[:2], link.b) for link in stairs}
     for tile in sorted(roof):
         for dx, dy in DIRECTIONS:
