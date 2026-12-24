@@ -810,6 +810,7 @@ class Battle:
             # This is the business of one side.
             case OrderGiven() | SightChanged() | UnitLost():
                 return event if event.side == side else None
+            # `_reveal` records this only when the side does not see the unit.
             case UnitRevealed():
                 return replace(event, unit=UNKNOWN_UNIT) if event.side == side else None
             # Only whoever sees the unit notices.

@@ -114,6 +114,7 @@ impl Referee<'_> {
             Event::OrderGiven { team, .. }
             | Event::SightChanged { team, .. }
             | Event::UnitLost { team, .. } => *team == me,
+            // `reveal` leaves out every team that sees the unit, so this team does not know who it is.
             Event::UnitRevealed { team, unit, .. } => {
                 *unit = UNKNOWN_UNIT;
                 *team == me
