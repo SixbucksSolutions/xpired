@@ -18,15 +18,28 @@ use self::unit::{Fallen, Unit};
 use super::battlefield_knowledge::BattlefieldKnowledge;
 use super::terrain_grid::{PendingCollapse, Spot, TerrainGrid};
 
+/// How many tiles fit into one number of a `Tiles`: a `u64` has 64 bits.
 const BITS: usize = 64;
 
 #[derive(Clone, Debug)]
 pub(super) struct Battlefield {
     grid: TerrainGrid,
+    /// In the order in which they take their turns. There are at least two.
+    ///
+    /// Whatever has an ID is in a `BTreeMap` here and in the rest of the sim engine, because that
+    /// always goes from the lowest ID to the highest. A `HashMap` has another order in every run,
+    /// and then the same battle would not give the same events. `clippy.toml` forbids it.
     teams: Vec<Team>,
+    /// What each unit saw when it last looked around, and where it stood then, by its ID.
+    ///
+    /// Looking around is most of the work in a battle, and after a step only one unit has moved. So
+    /// the others keep what they saw. Whenever the ground changes, all of this is thrown away,
+    /// because a wall that is gone can matter to somebody far from it. `docs/speed.md` says what a
+    /// finer way would save.
     views: BTreeMap<u32, (Position, Tiles)>,
 }
 
+/// What a building did when it came down. Nobody has been hurt yet.
 pub(super) struct Collapse {
     pub rubble: Vec<ObstacleData>,
     pub caused_by: u32,
@@ -38,9 +51,23 @@ pub(super) struct Collapse {
 pub(super) struct Landing {
     pub unit: u32,
     pub to: Position,
+    /// How far down it was, in the same units as the `height` of a tile.
     pub drop: i32,
 }
 
+/// A set of tiles, with one bit for each tile of the map: 1 when the tile is in the set. This is
+/// called a bit set.
+///
+/// The bits go by the number that a tile has in `TerrainGrid::spots`. With 64 to a word, tile 70 is
+/// bit 6 of `words[1]`, because 70 = 1 * 64 + 6. A map with 671 tiles needs 11 words.
+///
+/// A list of positions would be simpler, but after every step the views of a whole squad are put
+/// together, and what comes out has to be in order and without repeats. Sorting such a list was once
+/// half of the time with many units. With bits, `add` puts 64 tiles together at once, and nothing has
+/// to be sorted: the spots are in the order of their positions already, so reading the bits from the
+/// first to the last gives that order.
+///
+/// The numbers of the tiles change when a building falls. `Battlefield::views` is thrown away then.
 #[derive(Clone, Debug)]
 struct Tiles {
     words: Vec<u64>,
@@ -56,16 +83,20 @@ impl Tiles {
 
     fn insert(&mut self, index: usize) {
         if let Some(word) = self.words.get_mut(index / BITS) {
+            // `1 << 6` is a number with only bit 6 set. `|=` sets that bit in the word and leaves
+            // the others.
             *word |= 1 << (index % BITS);
         }
     }
 
+    /// Add all the tiles of another set. A bit is 1 afterward if it was 1 in either of them.
     fn add(&mut self, others: &Self) {
         for (word, other) in self.words.iter_mut().zip(&others.words) {
             *word |= other;
         }
     }
 
+    /// List the positions, in their order.
     fn positions(&self, grid: &TerrainGrid) -> Vec<Position> {
         let mut positions = Vec::new();
         for (spots, &word) in grid.spots().chunks(BITS).zip(&self.words) {
@@ -94,6 +125,9 @@ impl Battlefield {
         for unit in &setup.units {
             field.place(unit)?;
         }
+        // When a building falls, everybody in it needs a tile of their own to land on. The ground
+        // level never has less room than now, so it is enough to count once: with a tile for every
+        // unit, one is always free.
         let is_free = |tile: &Position| tile.level == 0 && field.grid.is_standable(*tile);
         let room = setup.map.tiles.iter().filter(|tile| is_free(&tile.at));
         if !setup.map.structures.is_empty() && room.count() < setup.units.len() {
@@ -128,11 +162,13 @@ impl Battlefield {
         self.teams.iter().map(|team| team.id).collect()
     }
 
+    /// Return the team that begins. The list is never empty, so nobody gets the default.
     pub(super) fn first_team(&self) -> TeamId {
         let first = self.teams.first();
         first.map_or(TeamId::Soldiers, |team| team.id)
     }
 
+    /// List the teams that a team fights against. For now, that is every other one.
     pub(super) fn enemies_of(&self, team: TeamId) -> impl Iterator<Item = TeamId> {
         let teams = self.teams.iter().map(|other| other.id);
         teams.filter(move |&other| other != team)
@@ -143,16 +179,21 @@ impl Battlefield {
         by_id(enemies.flat_map(|enemy| self.units_of(enemy)))
     }
 
+    /// Return the team that has its turn after this one, or `None` after the last one, when a turn
+    /// with a new number begins.
     pub(super) fn team_after(&self, team: TeamId) -> Option<TeamId> {
         self.teams.get(self.place_of(team) + 1).map(|next| next.id)
     }
 
+    /// Return the team whose turn ends right before this one has its next. Before the first team,
+    /// that is the last one.
     pub(super) fn team_before(&self, team: TeamId) -> TeamId {
         let place = self.place_of(team).checked_sub(1);
         let before = place.map_or_else(|| self.teams.last(), |place| self.teams.get(place));
         before.map_or(team, |before| before.id)
     }
 
+    /// Return the team that somebody is on, or was on until they died.
     pub(super) fn team_of(&self, unit: u32) -> Option<TeamId> {
         let team = self.teams.iter().find(|team| team.has(unit))?;
         Some(team.id)
@@ -204,6 +245,8 @@ impl Battlefield {
         self.team_mut(team).units.values_mut().for_each(change);
     }
 
+    /// Move a unit, and say whether it could. It stays where it is when nobody can stand on the
+    /// tile, or when somebody does.
     pub(super) fn move_unit(&mut self, id: u32, to: Position) -> bool {
         if !self.grid.is_standable(to) || self.unit_at(to).is_some() {
             return false;
@@ -212,6 +255,8 @@ impl Battlefield {
         true
     }
 
+    /// Take health from a living unit, and return what it has left. With 0 left, it is one of the
+    /// fallen from now on, and `unit` does not find it any more.
     pub(super) fn hurt(&mut self, id: u32, amount: i32) -> Option<i32> {
         let mut teams = self.teams.iter_mut();
         let team = teams.find(|team| team.units.contains_key(&id))?;
@@ -226,6 +271,8 @@ impl Battlefield {
         Some(left)
     }
 
+    /// List every tile that at least one unit of a team sees, in the order of the positions. Only
+    /// units that have moved, or whose view was thrown away, look around again.
     pub(super) fn seen_by(&mut self, team: TeamId) -> Vec<Position> {
         let mut seen = Tiles::none(&self.grid);
         let teams = self.teams.iter().filter(|each| each.id == team);
@@ -247,6 +294,8 @@ impl Battlefield {
 
     pub(super) fn damage(&mut self, obstacle: u32, amount: i32) -> Option<i32> {
         let left = self.grid.damage(obstacle, amount);
+        // Something that is damaged and still stands blocks as much as before, so the views stay
+        // right.
         if left == Some(0) {
             self.views.clear();
         }
@@ -262,10 +311,14 @@ impl Battlefield {
         self.grid.weaken(pending)
     }
 
+    /// Bring down a building, by its number in the map's list, and let everybody on its upper
+    /// floors and its roof fall. Nobody loses health here.
     pub(super) fn collapse(&mut self, building: usize) -> Option<Collapse> {
         let standing = self.grid.buildings().get(&building)?;
         let caused_by = standing.pending_collapse()?.caused_by();
         let tiles: BTreeSet<Position> = standing.structure().tiles.iter().copied().collect();
+        // Who is inside, who has a floor above them and how high everybody stands has to be found
+        // out first. Afterward, the upper floors are gone from the grid.
         let is_below_something = |at: Position| {
             let mut above = tiles.iter();
             above.any(|tile| (tile.x, tile.y) == (at.x, at.y) && tile.level > at.level)
@@ -287,6 +340,8 @@ impl Battlefield {
         self.views.clear();
         let rubble = self.grid.collapse(building)?;
         let mut landings = Vec::new();
+        // One after the other, by ID, and each looks for a tile that is free now. So nobody lands
+        // on somebody who fell before them.
         for (unit, from, height) in falling {
             let is_taken = |tile| self.unit_at(tile).is_some();
             if let Some(to) = self.grid.landing(from, is_taken)
@@ -296,6 +351,9 @@ impl Battlefield {
                 landings.push(Landing { unit, to, drop });
             }
         }
+        // A team may remember an enemy on a tile that is gone now. It moves to where somebody would
+        // land who is alone there. Where the enemy really landed can depend on others whom the team
+        // does not see.
         let grid = &self.grid;
         for team in &mut self.teams {
             team.knowledge.relocate(|tile| {
@@ -332,12 +390,16 @@ impl Battlefield {
         &mut self.teams[place]
     }
 
+    /// Return the place of a team in the list. For a team that is not in this battle, that is the
+    /// length of the list, so that using it as an index panics.
     fn place_of(&self, id: TeamId) -> usize {
         let place = self.teams.iter().position(|team| team.id == id);
         place.unwrap_or(self.teams.len())
     }
 }
 
+/// Put units of several teams in the order of their IDs. Going through one team after the other
+/// would be another order, and wrong wherever the rules go by ID.
 fn by_id<'units>(units: impl Iterator<Item = &'units Unit>) -> Vec<&'units Unit> {
     let mut units: Vec<&Unit> = units.collect();
     units.sort_by_key(|unit| unit.id());

@@ -18,6 +18,9 @@ use super::battlefield::unit::Unit;
 
 type Answer = Result<(), IllegalOrderError>;
 
+/// Return an error with this message unless something is fine. The message is a closure, so that
+/// nobody puts the text together for an order that is allowed. With `?` behind it, a list of these
+/// reads like the list of rules, and the first one that is broken is the answer.
 fn demand<Message>(is_fine: bool, message: Message) -> Answer
 where
     Message: FnOnce() -> String,
@@ -38,6 +41,8 @@ impl Battle {
     /// one.
     pub fn check(&self, order: &Order) -> Answer {
         demand(!self.is_over(), || "The battle is over.".to_owned())?;
+        // A move is apart from the others, because `match *order` below copies what is in an order.
+        // A path is a `Vec`, which cannot be copied like that.
         if let Order::Move { unit, path } = order {
             return self.check_path(self.ready_unit(*unit)?, path);
         }
@@ -51,6 +56,9 @@ impl Battle {
         }
     }
 
+    /// Say whether a unit could hit another one now, apart from its actions and its ammunition: its
+    /// team sees the target, and there is a line to it within reach. Shots on overwatch ask this
+    /// too.
     pub(super) fn can_target(&self, unit: u32, target: u32) -> bool {
         let is_in_view = |team| self.known(team).spotted().contains(&target);
         let (Some(shooter), Some(enemy)) = (self.unit(unit), self.unit(target)) else {
@@ -65,6 +73,8 @@ impl Battle {
             )
     }
 
+    /// Return a unit that may take an order. An enemy, somebody dead and an ID that nobody has all
+    /// get the same answer, so it gives nothing away.
     fn ready_unit(&self, id: u32) -> Result<&Unit, IllegalOrderError> {
         let unit = self
             .unit(id)
@@ -80,6 +90,8 @@ impl Battle {
         demand(!path.is_empty(), || {
             "A move needs at least one step.".to_owned()
         })?;
+        // Only those whom the team sees. If somebody else is in the way, the order is allowed, and
+        // the move ends there.
         let occupied = self.view(self.team_moving()).occupied();
         let mut total = 0_u64;
         let mut tile = unit.position();
@@ -126,6 +138,7 @@ impl Battle {
         demand(self.known(self.team_moving()).sees(at), || {
             "Nobody on this side can see that tile.".to_owned()
         })?;
+        // Every team knows the whole map, so this reason gives nothing away.
         demand(can_throw(self.grid(), unit.position(), at), || {
             "Something solid is in the way of a throw to that tile.".to_owned()
         })
@@ -163,6 +176,7 @@ fn check_reload(unit: &Unit) -> Answer {
     })
 }
 
+/// Write a position as the sim engine in Python does, because both have to give the same reasons.
 fn show(tile: Position) -> String {
     let Position { x, y, level } = tile;
     format!("({x}, {y}, {level})")

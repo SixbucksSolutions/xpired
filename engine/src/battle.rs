@@ -63,12 +63,16 @@ pub struct Battle {
 struct BattleState {
     random: SeededRandom,
     turn: Turn,
+    /// How many events there were so far. It serves as a clock that is the same in every replay: a
+    /// team notes by it when a tile went out of view.
     event_count: usize,
     battlefield: Battlefield,
 }
 
 #[derive(Clone, Copy, Debug)]
 struct Turn {
+    /// Counts from 1, and all teams have a turn with the same number. When time has run out, it is
+    /// one higher than the limit, and `is_over` goes by that.
     number: u32,
     team_moving: TeamId,
 }
