@@ -23,7 +23,7 @@ class Paths:
         self._neighbors.clear()
 
     def neighbors(self, tile: Position) -> tuple[tuple[Position, int], ...]:
-        """List the tiles one step away, each with its movement cost."""
+        """List the tiles one step away, also by a ladder or stairs, each with its movement cost."""
         cached = self._neighbors.get(tile)
         if cached is None:
             cached = self._neighbors[tile] = tuple(self._find_neighbors(tile))
@@ -88,7 +88,11 @@ class Paths:
         budget: int | None = None,
         avoid: frozenset[Position] = frozenset(),
     ) -> dict[Position, tuple[int, Position | None]]:
-        """Map each reachable tile to its cost and the tile before it on a cheapest path."""
+        """Map each reachable tile to its cost and the tile before it on a cheapest path.
+
+        Of several such tiles before it, the one that is cheapest to get to counts, and then the
+        first position. No path costs more than the budget or enters a tile to avoid.
+        """
         found: dict[Position, tuple[int, Position | None]] = {start: (0, None)}
         queue = [(0, start)]
         while queue:

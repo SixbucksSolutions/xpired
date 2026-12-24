@@ -6,7 +6,7 @@ autocannon's lower aim is our own, because without it nobody would carry a rifle
 
 from xpired.events import Grenade, Weapon
 
-# Good at any range, and still accurate after a move.
+# Loses nothing with distance, and can fire after a move.
 RIFLE = Weapon(
     name="Rifle",
     aim=0,
@@ -22,7 +22,7 @@ RIFLE = Weapon(
     tears=False,
 )
 
-# Deadly up close and nearly useless across a field.
+# The best one up close. It loses aim with every tile beyond `close_range`.
 SHOTGUN = Weapon(
     name="Shotgun",
     aim=0,
@@ -38,7 +38,8 @@ SHOTGUN = Weapon(
     tears=False,
 )
 
-# Hits whatever the squad can see, but only from a unit that has not moved.
+# Hits what only a teammate sees, twice as far away as a soldier can see. It takes both actions, so
+# nobody can move and fire in the same turn.
 SNIPER_RIFLE = Weapon(
     name="Sniper rifle",
     aim=10,
@@ -54,7 +55,8 @@ SNIPER_RIFLE = Weapon(
     tears=False,
 )
 
-# Hits hard but not often. Even a miss tears down most cover for whoever fires next.
+# Does more damage than a rifle, but misses more often. Even a miss destroys a crate, a hedge or a
+# car that the target hides behind. Walls that take an explosion do not notice it.
 AUTOCANNON = Weapon(
     name="Autocannon",
     aim=-15,

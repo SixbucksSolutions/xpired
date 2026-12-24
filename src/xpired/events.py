@@ -2,7 +2,7 @@
 
 A recording is one event per line. The first event holds the whole setup, and
 every order is recorded too, so a recording is enough to run the battle again.
-The viewer's TypeScript types are generated from this file.
+The viewer's TypeScript types are generated from this file, among others.
 """
 
 from dataclasses import dataclass
@@ -32,10 +32,16 @@ class Weapon:
     """What a unit fires. The rules read these numbers and never the name.
 
     - `aim` is added to the unit's own aim.
-    - `near` is added for each tile closer than `close_range` in the rules, and `far` is taken
-      off for each tile beyond it.
+    - `near` is added to the chance to hit for each tile closer than `close_range` in the rules, and
+      `far` is taken off for each tile beyond it.
+    - `damage_low` and `damage_high` are the least and the most that a hit takes from the target's
+      hp. A critical hit adds `critical_damage` from the rules.
+    - `critical` is the chance that a hit is critical, in percent. `flank_critical_bonus` from the
+      rules is added when the target is flanked.
+    - `clip` is how many shots it holds.
     - `actions` is how many actions a unit must have left to fire. Firing always uses all of them.
-    - `reach` is how far it can hit an enemy that only a teammate sees.
+    - `reach` is how many tiles away it can hit an enemy that only a teammate sees.
+    - `cover_damage` is what it takes from the hp of the target's cover, when it damages that.
     - `tears` means that every shot damages the target's cover, even one that hits or misses.
     """
 
@@ -60,7 +66,10 @@ class Grenade:
     - `reach` is how many tiles away it can land.
     - `blast` says who gets hurt: everybody whose squared distance from it is at most this, unless
       something that still stands protects them.
-    - `wall_blast` says the same for obstacles, which have to touch a tile that close.
+    - `damage` is what each of them loses. No dice are rolled for that.
+    - `wall_blast` is the highest squared distance to a tile whose obstacles it damages. Nothing
+      protects those on the same level.
+    - `wall_damage` is what each of those obstacles loses.
     """
 
     name: str
@@ -73,6 +82,14 @@ class Grenade:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class UnitSetup:
+    """Somebody who fights, as they are when the battle starts.
+
+    - `aim` is the chance to hit in percent, before anything changes it.
+    - `sight` is how many tiles away it can see.
+    - `speed` is the most that all steps of one move together may cost.
+    - `grenades` are thrown in this order.
+    """
+
     id: int
     name: str
     side: Side
@@ -178,6 +195,8 @@ class TurnStarted:
 
 @dataclass(frozen=True, slots=True)
 class OrderGiven:
+    """An order that the rules allowed. `why` is the reason that a bot gave, or empty."""
+
     tag: ClassVar[str] = "order_given"
     side: Side
     order: Order
@@ -238,7 +257,10 @@ class UnitLost:
 
 @dataclass(frozen=True, slots=True)
 class UnitRevealed:
-    """An unseen unit fired or met somebody at a door, so the other side knows where it is."""
+    """An unseen unit fired or met somebody at a door, so the other side knows where it is.
+
+    `side` is the one that knows it now, and not the side of the unit.
+    """
 
     tag: ClassVar[str] = "unit_revealed"
     side: Side
@@ -248,8 +270,9 @@ class UnitRevealed:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ShotFired:
-    """A shot. The line it took starts or ends beside a unit that leaned out.
+    """A shot. Its line goes from `start` to `end`.
 
+    One of the two is a tile beside the shooter or the target, if that unit leaned out.
     `cover` is what the target's cover took off the chance to hit.
     """
 
@@ -291,7 +314,7 @@ class BuildingWeakened:
     """A building lost too many of its supports, so it is about to collapse.
 
     `building` is its number, counted from 0 in the map's list. It comes down at the end of the
-    next turn of `side`, which is the side that did not cause it.
+    next turn of `side`, or of its current one. `side` is the one that did not cause it.
     """
 
     tag: ClassVar[str] = "building_weakened"

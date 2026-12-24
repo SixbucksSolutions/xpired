@@ -1,7 +1,7 @@
 """What a map and its people have to be like before a battle can start with them.
 
-`check_rules` in `xpired/rules.py` does the same for the rules. All engines refuse the same setups.
-The limits for numbers are far beyond any battle we want, and all engines share them.
+`check_rules` in `xpired/rules.py` does the same for the rules. Both sim engines refuse the same
+setups, with the same limits for numbers. Those are far beyond any battle we want.
 """
 
 from collections.abc import Iterator
@@ -151,7 +151,7 @@ def _problems_of_buildings(data: MapData) -> Iterator[str]:
 
 
 def check_unit(unit: UnitSetup) -> None:
-    """Raise a ValueError if somebody has a number that makes no sense or is huge."""
+    """Raise a ValueError if a unit, its weapon or a grenade has a number outside its limits."""
     weapon = unit.weapon
     values = [
         ("ID", unit.id, UNKNOWN_UNIT + 1, LARGEST_NUMBER),

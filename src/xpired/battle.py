@@ -97,7 +97,11 @@ class Unit:
 
 @dataclass(frozen=True, slots=True)
 class ShotOdds:
-    """The line a shot takes, and what that means for it."""
+    """The line a shot takes, and what that means for it.
+
+    `cover_owner` is the ID of the obstacle that gives the cover. It is None for the ground, and
+    when there is no cover.
+    """
 
     start: Position
     end: Position
@@ -127,7 +131,8 @@ def shot_odds(
 
     Of all open lines, the shooter takes the first one that leaves the target the least cover. Cover
     counts from where that line starts, which can be a tile the shooter leans into. Distance and
-    height count from the tile where the shooter stands.
+    height count from the tile where the shooter stands. If no line is open, the one between the two
+    tiles counts.
     """
     lines = battle_map.sight.sight_lines(start, target) or ((start, target),)
     covers = [battle_map.cover(target, line[0]) for line in lines]
@@ -170,7 +175,7 @@ def glass_in_the_way(battle_map: BattleMap, start: Position, at: Position) -> tu
 
 
 def critical_chance(rules: Rules, shooter: UnitSetup, odds: ShotOdds) -> int:
-    """Return the chance that a hit is critical. Reaction shots never are."""
+    """Return the chance that a hit is critical. Shots on overwatch never are."""
     return shooter.weapon.critical + (rules.flank_critical_bonus if odds.flanked else 0)
 
 
@@ -194,7 +199,8 @@ def _tiles_in_reach(battle_map: BattleMap, center: Position, limit: int) -> set[
 def blast_tiles(battle_map: BattleMap, center: Position, limit: int) -> set[Position]:
     """List the tiles where an explosion hurts people.
 
-    Whatever would block a line of sight from there protects them, and nobody can lean away from it.
+    Whatever would block a line of sight from there protects them. Nobody leans for this, and a
+    ladder does not help.
     """
     return {
         tile
@@ -229,7 +235,7 @@ def obstacles_in_blast(battle_map: BattleMap, center: Position, grenade: Grenade
 def hurt_by(
     battle_map: BattleMap, center: Position, grenade: Grenade, people: Collection[Position]
 ) -> set[Position]:
-    """Return who a grenade would hurt, after it has broken what it can."""
+    """Return which of these people a grenade would hurt, after it has broken what it can."""
     near = _tiles_in_reach(battle_map, center, grenade.blast).intersection(people)
     hurt = near & blast_tiles(battle_map, center, grenade.blast)
     broken = [
@@ -243,7 +249,11 @@ def hurt_by(
 
 
 def landing(battle_map: BattleMap, start: Position, taken: frozenset[Position]) -> Position:
-    """Return where somebody lands who falls: the nearest free tile on the surface below."""
+    """Return where somebody lands who falls.
+
+    That is the nearest free tile on the level of the next surface below, or else on a lower level.
+    Of equally near ones, the first position counts.
+    """
     levels = range(start.level)
     below = [level for level in levels if start._replace(level=level) in battle_map.tiles]
     free = (
@@ -270,10 +280,13 @@ class Battle:
         self.active: Side = SIDES[0]
         self.ended: BattleEnded | None = None
         self.events: list[Event] = []
+        # The same events, as far as each side learns of them.
         self.known: dict[Side, list[Event]] = {side: [] for side in SIDES}
         self.sight: dict[Side, frozenset[Position]] = {side: frozenset() for side in SIDES}
         self.spotted: dict[Side, set[int]] = {side: set() for side in SIDES}
+        # Where each side last knew of an enemy, also of those it sees now.
         self.last_known: dict[Side, dict[int, Position]] = {side: {} for side in SIDES}
+        # How many events there were when a side last lost sight of a tile.
         self.last_seen: dict[Side, dict[Position, int]] = {side: {} for side in SIDES}
         # The buildings that are about to collapse, each with the unit that caused it.
         self.collapsing: dict[int, Unit] = {}
@@ -330,7 +343,10 @@ class Battle:
     # Orders
 
     def submit(self, order: Order, why: str = "") -> list[Event]:
-        """Carry out an order and return what happened. An illegal order changes nothing."""
+        """Carry out an order and return what happened.
+
+        An order that is not allowed raises an IllegalOrderError and changes nothing.
+        """
         self.check(order)
         start = len(self.events)
         self._record(OrderGiven(self.active, order, why))
@@ -362,7 +378,7 @@ class Battle:
         return self.events[start:]
 
     def check(self, order: Order) -> None:
-        """Raise an error that says why if an order is not allowed. It changes nothing."""
+        """Raise an IllegalOrderError that says why if an order is not allowed."""
         if self.ended:
             raise IllegalOrderError("The battle is over.")
         self._check(order)
@@ -469,7 +485,10 @@ class Battle:
                 return
 
     def _survives_overwatch(self, unit: Unit) -> bool:
-        """Let every enemy on overwatch that sees a moving unit fire, and say whether it lives."""
+        """Let every enemy on overwatch who has a shot at a unit fire, until it is dead.
+
+        Say whether the unit is still alive and the battle goes on.
+        """
         for watcher in self.living(other_side(unit.side)):
             if watcher.overwatch and self.can_target(watcher, unit):
                 watcher.overwatch = False

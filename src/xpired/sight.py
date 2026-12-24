@@ -158,8 +158,8 @@ def _ways_out(tile: Position, dx: int, dy: int) -> tuple[tuple[Edge, ...], ...]:
 class _Line(NamedTuple):
     """What blocks a line, as bits in the slices it passes through.
 
-    Heights are counted from the eyes at the start. Of the two numbers in a pair, both have to
-    be hit.
+    Each check and each pair starts with a height, counted from the eyes at the start. A check
+    blocks the line if one of its bits is set, and a pair if one is set in each of its two numbers.
     """
 
     checks: tuple[tuple[int, int], ...]
@@ -374,7 +374,7 @@ class Sight:
 
     def _open_slices(self, start: tuple[int, int], eyes: int, line: _Line) -> bool:
         """Follow a line from slice to slice. Slopes have to be checked separately."""
-        # This is asked more often than anything else, so it does not use any helpers.
+        # This is asked so often that it avoids calls to other functions where it can.
         slices = self._moved_slices
         for height, bits in line.checks:
             moved = slices.get(eyes + height)
@@ -410,7 +410,10 @@ class Sight:
             )
 
         def slips_through(number: int, side: int) -> bool:
-            """Say if the line comes out on this side of a tile where it meets the one before."""
+            """Say if a line that comes out on this side goes through exactly where surfaces meet.
+
+            One of them is in the step with this number, and the other in the one before.
+            """
             return (
                 0 < number < len(steps)
                 and (-side, 0) in surfaces(steps[number - 1])
@@ -435,7 +438,7 @@ class Sight:
         return False
 
     def sight_points(self, tile: Position) -> tuple[Position, ...]:
-        """Return the tile, plus the tiles a unit there can lean into around high cover."""
+        """Return the tile, plus the tiles a unit there can lean into, in the order that counts."""
         return self._sight_points.get(tile, (tile,))
 
     def _find_sight_points(self) -> None:
@@ -532,7 +535,7 @@ class Sight:
         return bool(self._slices.get(height, 0) >> bit & 1)
 
     def _shattering_on(self, edge: Edge, height: int) -> Iterable[int]:
-        """List the glass walls on an edge at a height. They all have the same height."""
+        """List the IDs of the glass walls on an edge at a height, on any level."""
         glass_height = self._grid.rules.glass_height
         for level in range(self._grid.levels):
             there = edge._replace(level=level)
@@ -543,11 +546,11 @@ class Sight:
                 yield from (one.id for one in owners if one.glass and not one.height)
 
     def can_see(self, a: Position, b: Position) -> bool:
-        """Say whether units on two tiles could see each other in good light."""
+        """Say whether units on two tiles could see each other, however far apart they are."""
         return self.sight_line(a, b) is not None
 
     def visible_from(self, tile: Position, radius: int) -> frozenset[Position]:
-        """Return every tile a unit can see, limited by how far it sees at night."""
+        """Return every tile within a radius that a unit can see, also by leaning out."""
         key = (tile, radius)
         cached = self._visible.get(key)
         if cached is None:

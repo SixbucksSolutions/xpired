@@ -8,7 +8,7 @@ Positions are (x, y, level). X grows to the east and y grows to the south. A lev
 surface it is, counted from the ground up, and not how high it is.
 
 Obstacles, links and structures know which tiles they belong to. A tile knows nothing about
-them, so any of them can disappear without a change to the tiles.
+them, so an obstacle or a link can disappear without a change to the tiles.
 """
 
 from collections.abc import Iterator
@@ -118,18 +118,18 @@ class ObstacleData:
     """Something in the way. It stands on tiles, or on the edge between two of them.
 
     - `height` is how far up it blocks sight. Something people can see through has 0.
-    - `crossable` says whether people can climb over it.
+    - `crossable` says whether people can climb over it, or walk through it if it is a door.
     - `cover` is what it takes off the chance to hit somebody behind it.
     - `toughness` says what can damage it: anything, only explosions or nothing. What nothing
-      can damage has 0 `hp`.
+      can damage may have 0 `hp`.
     - `glass` says whether it has glass in it. With a `height` of 0, it is glass all the way up,
-      and every shot whose line goes through it breaks it, whatever its `hp` is.
+      and every shot or grenade that goes through it breaks it, whatever its `hp` is.
     - `starts_open` says whether a door is open when a battle starts, and is None for everything
       that is not a door. An open door blocks nothing, so the other answers are about a closed one.
     - `swings_into` is the tile on one side of a door that it moves through when it opens or
       closes, and is None for everything that is not a door.
-    - `tiles` touch each other side to side, and nobody can stand on them. An obstacle on an
-      edge has no tiles. A door is always on an edge.
+    - `tiles` are where it stands, and nobody can stand on them. An obstacle on an edge has
+      no tiles. A door is always on an edge.
     """
 
     id: int
@@ -158,7 +158,10 @@ def edges_of(obstacle: ObstacleData) -> Iterator[Edge]:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Link:
-    """A ladder or stairway between two tiles, usable in both directions."""
+    """A ladder or stairway between two tiles, usable in both directions.
+
+    `cost` takes the place of what a step to the next tile costs.
+    """
 
     a: Position
     b: Position
