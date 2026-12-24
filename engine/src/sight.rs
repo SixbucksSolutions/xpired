@@ -12,14 +12,19 @@ use crate::map_data::{DIRECTIONS, Edge, Position};
 
 /// Return the ends of every clear line between units on two tiles, in a fixed order.
 ///
-/// One of the ends is a tile beside its unit when that unit has to lean. The line without leaning
-/// comes first, then those where the unit whose position comes first leans, then the others. A unit
-/// looks for high cover to its north, east, south and west, and leans to its right before its left
-/// when it faces the cover to the east or west, and to its left first otherwise.
+/// Each pair has the end at `a` and then the one at `b`. An end is a tile beside its unit when that
+/// unit leans out, and only one of the two ever does. The list is empty when there is no clear
+/// line, or no tile at one of the two positions. How far they are apart does not matter.
+///
+/// The line without leaning comes first. The two ends of a ladder or stairs always have it,
+/// whatever is in the way. Then come those where the unit whose position comes first leans, then
+/// the others. A unit looks for high cover to its north, east, south and west, and leans to its
+/// right before its left when it faces the cover to the east or west, and to its left first
+/// otherwise.
 #[must_use]
 #[expect(
     clippy::module_name_repetitions,
-    reason = "The Python engine calls it that too"
+    reason = "The sim engine in Python calls it that too"
 )]
 pub fn sight_lines(grid: &TerrainGrid, a: Position, b: Position) -> Vec<(Position, Position)> {
     if b < a {
@@ -32,7 +37,10 @@ pub fn sight_lines(grid: &TerrainGrid, a: Position, b: Position) -> Vec<(Positio
     find_lines(grid, start, &leans(grid, start), end).collect()
 }
 
-/// Say whether units on two tiles could see each other in good light.
+/// Say whether units on two tiles could see each other, however far they are apart.
+///
+/// One of them may have to lean out for that. The answer is no when there is no tile at one of the
+/// two positions.
 #[must_use]
 pub fn can_see(grid: &TerrainGrid, a: Position, b: Position) -> bool {
     if let (Some(start), Some(end)) = (grid.spot(a), grid.spot(b)) {
@@ -49,11 +57,14 @@ pub enum Flight {
     /// Straight there.
     Line,
     /// Straight to a point above the middle of the way, and straight down from there. That point
-    /// is `throw_height` above the higher of the two tiles.
+    /// is `throw_height` from the rules above the higher of the two tiles.
     Arc,
 }
 
-/// Say whether nothing is in the way between the eyes above two tiles. Nobody leans here.
+/// Say whether nothing is in the way between the eyes above two tiles.
+///
+/// Nobody leans here, and a ladder between the two does not help. The answer is no when there is no
+/// tile at one of the two positions.
 #[must_use]
 pub fn is_open(grid: &TerrainGrid, a: Position, b: Position, flight: Flight) -> bool {
     match (grid.spot(a), grid.spot(b)) {
@@ -62,7 +73,8 @@ pub fn is_open(grid: &TerrainGrid, a: Position, b: Position, flight: Flight) -> 
     }
 }
 
-/// List the glass walls that a shot or a grenade breaks on a clear way, in the order it gets there.
+/// List the IDs of the glass walls that a shot or a grenade breaks on a clear way, in the order it
+/// gets there. Whether the way is clear is not checked here.
 ///
 /// At a corner, it takes a way around that is open and has no glass wall on it. If there is none,
 /// every glass wall on the open ways breaks. Those it gets to at the same time are in the order of
@@ -126,7 +138,10 @@ fn panes_on(grid: &TerrainGrid, edge: Edge, height: Height) -> Vec<u32> {
         .collect()
 }
 
-/// List every tile a unit can see within a distance, in the order of their positions.
+/// List every tile a unit can see within a distance in tiles, in the order of their positions.
+///
+/// A tile counts when somebody on it could be seen, even by leaning out from there. The unit's own
+/// tile is in the list, and so are tiles that nobody can stand on.
 #[must_use]
 pub fn visible_from(grid: &TerrainGrid, tile: Position, radius: u32) -> Vec<Position> {
     let Some(here) = grid.spot(tile) else {
@@ -237,7 +252,7 @@ fn is_clear(grid: &TerrainGrid, start: &Spot, end: &Spot, flight: Flight) -> boo
 }
 
 /// How a line passes through one tile. It leaves at some time through a side or a corner, which is
-/// named by the way to it from the middle. The last line ends in the middle instead.
+/// named by the way to it from the middle. The last step ends in the middle instead.
 struct Step {
     x: i32,
     y: i32,
@@ -245,7 +260,7 @@ struct Step {
     time: i64,
 }
 
-/// The tiles between two others, in the order in which a straight line gets to them.
+/// The tiles on a straight line, from the one where it starts to the one where it ends.
 ///
 /// The line takes `length` to get there, which makes the time at every edge a whole number, and
 /// also half of the whole time.
@@ -385,7 +400,8 @@ impl Heights {
     }
 }
 
-/// Where a line enters a tile: a side or a corner, named by the way to it from the middle.
+/// Where a line enters a tile: a side or a corner, named by the way to it from the middle, or the
+/// middle itself.
 struct Point {
     side: (i32, i32),
     height: Height,
@@ -402,10 +418,7 @@ struct Slips {
 /// Follow a line through the surfaces of one tile, or return None if one of them blocks it.
 ///
 /// It goes from one point to another, which is given by the way to it and its height.
-#[expect(
-    clippy::inline_always,
-    reason = "Most of the time goes here, and overflow checks make it look too long to the compiler"
-)]
+#[expect(clippy::inline_always, reason = "The same as for `Route::next`")]
 #[inline(always)]
 fn pass_floors(
     grid: &TerrainGrid,
@@ -437,10 +450,7 @@ fn pass_floors(
 }
 
 /// Say whether a line gets out of a tile. At a corner, one of the two ways around is enough.
-#[expect(
-    clippy::inline_always,
-    reason = "Most of the time goes here, and overflow checks make it look too long to the compiler"
-)]
+#[expect(clippy::inline_always, reason = "The same as for `Route::next`")]
 #[inline(always)]
 fn gets_out(grid: &TerrainGrid, step: &Step, height: Height) -> bool {
     let is_open = |edge| !blocks(grid, edge, height);

@@ -1,4 +1,6 @@
 //! Movement: where a unit can go from a tile, and what it costs.
+//!
+//! The map does not know the units, so nobody is in the way here unless the caller says so.
 
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
@@ -10,6 +12,7 @@ use crate::map_data::{DIAGONALS, DIRECTIONS, Edge, Position};
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Stop {
     pub tile: Position,
+    /// What the whole path to it costs.
     pub cost: u32,
     /// The tile before this one on a cheapest path, and nothing where the path starts.
     pub previous: Option<Position>,
@@ -31,7 +34,10 @@ pub fn neighbors(grid: &TerrainGrid, tile: Position) -> Vec<(Position, u32)> {
 
 /// List every tile somebody can get to, in the order of their positions.
 ///
-/// - `budget` is the most that a path may cost.
+/// The start is one of them, with a cost of 0. The list is empty only when there is no tile at the
+/// start.
+///
+/// - `budget` is the most that a path may cost. Without it, there is no limit.
 /// - `avoid` lists tiles that no path may enter.
 ///
 /// When several paths to a tile cost the same, the previous tile is the one that is cheapest to
@@ -112,7 +118,7 @@ fn steps_from(grid: &TerrainGrid, start: usize) -> impl Iterator<Item = (usize, 
         .map(|(target, cost)| (target, cost + extra(here, grid.numbered(target))))
 }
 
-/// Return what the ground adds to a step, which is the same in both directions.
+/// Return what the ground adds to a step: the higher cost of the two tiles.
 fn extra(a: &Spot, b: &Spot) -> u32 {
     a.cost().max(b.cost())
 }
