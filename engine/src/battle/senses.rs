@@ -7,6 +7,13 @@ use super::battlefield::unit::Unit;
 use super::referee::Referee;
 
 impl Referee<'_> {
+    /// Let every team look around, in the order of their turns, and record what is new for each of
+    /// them.
+    ///
+    /// This MUST come after everything that can change what somebody sees: a step, a door,
+    /// something that breaks, a death that does not end the battle. Until then,
+    /// `BattlefieldKnowledge` has what the teams saw before. Some of the code depends on that, such
+    /// as `walk`.
     pub(super) fn refresh_sight(&mut self) {
         for team in self.battle.teams() {
             let now = self.battlefield().seen_by(team);
@@ -28,6 +35,8 @@ impl Referee<'_> {
         }
     }
 
+    /// Compare every living enemy with the tiles that the team sees now. The events come in the
+    /// order of the enemies' IDs, spotted and lost ones mixed.
     fn update_spotted(&mut self, team: TeamId) {
         let enemies = self.battle.state.battlefield.enemy_units(team);
         let enemies: Vec<(u32, Position)> = enemies
@@ -50,6 +59,8 @@ impl Referee<'_> {
         }
     }
 
+    /// Tell the enemies of a unit where it is, because it gave itself away. Those who see it know
+    /// that already.
     pub(super) fn reveal(&mut self, unit: u32) {
         let Some(at) = self.battle.unit(unit).map(Unit::position) else {
             return;
@@ -69,6 +80,10 @@ impl Referee<'_> {
         enemies.into_iter().flatten().collect()
     }
 
+    /// Write down that something has happened, and what each team learns from it.
+    ///
+    /// Every event goes through here. What a team learns depends on what it sees at this moment, so
+    /// it cannot be worked out later from the list of events.
     pub(super) fn record(&mut self, event: Event) {
         for team in self.battle.teams() {
             if let Some(known) = self.as_known_to(team, &event) {
@@ -79,6 +94,15 @@ impl Referee<'_> {
         self.battle.state.event_count += 1;
     }
 
+    /// Return what the team `me` learns from an event, or `None` if it learns nothing.
+    ///
+    /// There are four answers, in this order: nothing, because the event is the business of another
+    /// team; nothing, because it happened to somebody out of view; another event with less in it;
+    /// or the same event, in which 0 can stand for a unit that the team does not see.
+    /// `docs/rules.md` has this under "What a team knows".
+    ///
+    /// Whoever adds an event has to decide here who may learn of it. Without a line in here,
+    /// everybody learns all of it.
     fn as_known_to(&self, me: TeamId, event: &Event) -> Option<Event> {
         if let Event::OrderGiven { team, .. }
         | Event::SightChanged { team, .. }
@@ -121,10 +145,20 @@ impl Referee<'_> {
         Some(learned)
     }
 
+    /// Say whether a team can tell who somebody is: one of its own, alive or dead, or an enemy in
+    /// view.
     fn knows(&self, team: TeamId, unit: u32) -> bool {
         self.battle.team_of(unit) == Some(team) || self.battle.known(team).spotted().contains(&unit)
     }
 
+    /// Return the numbers that events have for tiles, from the lowest to the highest.
+    ///
+    /// They count along X first, then Y, then level. On a map 10 wide, the tile at x 3 and y 2 on
+    /// the ground is 3 + 10 * 2 = 23. This is not the number that a tile has in
+    /// `TerrainGrid::spots`. That one counts only tiles that exist, in the order of positions,
+    /// which goes by X first.
+    ///
+    /// The highest one that a map allows fits into 32 bits. The steps on the way there use 64.
     fn numbers(&self, tiles: &[Position]) -> Vec<u32> {
         let (width, height) = self.battle.grid().size();
         let number = |tile: &Position| {
@@ -136,6 +170,8 @@ impl Referee<'_> {
         numbers
     }
 
+    /// Describe an enemy to a team that has just spotted it. It is the setup of the enemy, with the
+    /// position and the team that it has now.
     fn sighting(&self, team: TeamId, enemy: &Unit) -> Event {
         let mut setup = enemy.setup().clone();
         setup.position = enemy.position();

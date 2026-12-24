@@ -16,6 +16,8 @@ use super::terrain_grid::TerrainGrid;
 /// it.
 #[derive(Clone, Copy)]
 pub struct Enemy<'battle> {
+    // This is private, and nothing hands it out. That is all that keeps a bot from asking how many
+    // shots an enemy has left: the methods below are the only way in. The compiler enforces it.
     unit: &'battle Unit,
 }
 
@@ -88,6 +90,9 @@ impl fmt::Debug for Enemy<'_> {
 /// ```
 #[derive(Clone)]
 pub struct TeamView<'battle> {
+    // `'battle` says that a view borrows from the battle. As long as somebody holds one, the
+    // compiler lets nobody change the battle, so a view can never be out of date. It also has no
+    // way to the `Battle` or the `Battlefield`, which know about everybody.
     team: TeamId,
     turn: u32,
     grid: &'battle TerrainGrid,
@@ -95,6 +100,7 @@ pub struct TeamView<'battle> {
     squad: Vec<&'battle Unit>,
     enemies: Vec<Enemy<'battle>>,
     unsafe_tiles: BTreeSet<Position>,
+    // These are copies and not borrowed from the setup, which has the starts of the enemies too.
     starts: Vec<Position>,
 }
 

@@ -37,6 +37,8 @@ use crate::problem::{Problem, ProblemKind};
 /// old save would be called damaged, or be blamed on a mistake in the game.
 pub const FORMAT: u32 = 16;
 
+/// In bytes, for reading only the first two lines. They are much shorter than this. A file that is
+/// no save could be one line without an end, and nobody wants to read all of that for a list.
 const LONGEST_START: u64 = 4096;
 
 /// What the list of saves shows. It is there so that nobody has to play a battle again for a list.
@@ -57,6 +59,11 @@ pub struct Label {
     pub saved_at: i64,
 }
 
+/// One line of a save. In JSON, each is an object with the name of the variant and what is in it:
+/// `Line::Format(16)` is `{"format":16}`.
+///
+/// `Cow` is either borrowed or owned. Writing borrows the setup, because a copy of the whole map
+/// would be a waste. Reading always makes a new one.
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 #[expect(
@@ -87,6 +94,9 @@ where
     Ok(line)
 }
 
+/// A save that has passed the first two questions: the file is intact, and the format is right.
+/// `setup` and `orders` are still the text of their lines, and nobody has looked at the battle in
+/// them yet.
 #[derive(Debug)]
 pub(crate) struct IntactSave<'text> {
     pub label: Label,
@@ -113,6 +123,8 @@ pub(crate) fn write(
     Ok(text)
 }
 
+/// Return the checksum of the whole third line of a save. A log has it too, which shows whether the
+/// two are about the same battle.
 pub(crate) fn setup_checksum(setup: &BattleSetup) -> serde_json::Result<Checksum> {
     setup_line(setup).map(|line| Checksum::of(line.as_bytes()))
 }
@@ -121,15 +133,20 @@ fn setup_line(setup: &BattleSetup) -> serde_json::Result<String> {
     Line::BattleSetup(Cow::Borrowed(setup)).write()
 }
 
+/// Ask the first two questions about a save, and take it apart into its lines.
 pub(crate) fn check_file(bytes: &[u8]) -> Result<IntactSave<'_>, Problem> {
     let text = str::from_utf8(bytes).map_err(damaged)?;
     let without_end = text
         .strip_suffix('\n')
         .ok_or_else(|| damaged("The last line has no end."))?;
+    // The last line has the checksum of everything above it. It cannot cover itself, so it has to
+    // be exactly the text that we would have written. Then no byte of the file can change without
+    // anybody noticing.
     let start_of_last = without_end.rfind('\n').map_or(0, |end| end + 1);
     let (above, last) = text.split_at(start_of_last);
     let right = Line::FileChecksum(Checksum::of(above.as_bytes()));
     if last != right.write().map_err(damaged)? {
+        // It is wrong. The rest finds out in which way, for the detail.
         return Err(match serde_json::from_str(last) {
             Ok(Line::FileChecksum(_)) => damaged("Its file_checksum is not that of the file."),
             Ok(_) => damaged("The last line is no file_checksum."),
@@ -138,8 +155,12 @@ pub(crate) fn check_file(bytes: &[u8]) -> Result<IntactSave<'_>, Problem> {
     }
 
     let mut lines: Vec<&str> = above.split('\n').collect();
+    // Every line has an end, so `split` finds an empty piece after the last one.
     lines.pop();
+    // The format comes first. A newer version may have other lines, and then the player should hear
+    // about the version, and not that the save is damaged.
     check_format(lines.first().copied().unwrap_or_default())?;
+    // JSON allows a carriage return at the end of a line. Our saves have none, on any system.
     if above.contains('\r') {
         return Err(damaged("A line does not end with a single line feed."));
     }
@@ -179,6 +200,9 @@ impl IntactSave<'_> {
     }
 }
 
+/// Read only what the list of saves shows, which is the first two lines. This looks at no checksum,
+/// so any of it can be wrong. A save of another format has a problem, and its label if that can
+/// still be read.
 pub(crate) fn read_start<File>(file: File) -> io::Result<(Option<Label>, Option<Problem>)>
 where
     File: BufRead,
@@ -215,6 +239,7 @@ fn read_label(line: &str) -> Result<Label, Problem> {
     let Line::Label(label) = serde_json::from_str(line).map_err(damaged)? else {
         return Err(damaged("The second line is no label."));
     };
+    // A battle gets its ID from `Uuid::new_v4`, which makes random ones, and 4 stands for those.
     if label.battle_id.get_version_num() == 4 {
         Ok(label)
     } else {

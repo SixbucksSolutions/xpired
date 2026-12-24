@@ -83,9 +83,13 @@ pub enum Entry {
     },
 }
 
+/// A battle can go on without its log. So nothing in here returns an error: the first line that
+/// cannot be written closes the log for good, and leaves a notice for the player.
 #[derive(Debug)]
 pub(crate) struct Log {
+    /// Is `None` once the log has been closed like that.
     file: Option<File>,
+    /// Why nothing is written any more. It is `None` again as soon as somebody took it.
     notice: Option<String>,
 }
 
@@ -133,6 +137,8 @@ impl Log {
     }
 }
 
+/// Write about a save that did not load. Without a log, or when this fails, nothing happens: the
+/// player is told of the problem itself anyway.
 pub(crate) fn add_to_existing(path: &Path, entry: &Entry) {
     if path.exists()
         && let Ok((mut file, false)) = open_file(path)
@@ -141,10 +147,16 @@ pub(crate) fn add_to_existing(path: &Path, entry: &Entry) {
     }
 }
 
+/// Open a log for adding lines, and say whether it is new.
+///
+/// With `append`, every write goes to the end of the file, wherever `seek` went before.
 fn open_file(path: &Path) -> io::Result<(File, bool)> {
     let mut options = OpenOptions::new();
     let mut file = options.create(true).read(true).append(true).open(path)?;
     let is_new = file.metadata()?.len() == 0;
+    // If the program died or the disk was full in the middle of a line, the last byte is no line
+    // feed. Then this adds one. The half line stays as it is, and the next entry gets a line of its
+    // own.
     if !is_new {
         let mut last = [0];
         file.seek(SeekFrom::End(-1))?;
@@ -156,6 +168,9 @@ fn open_file(path: &Path) -> io::Result<(File, bool)> {
     Ok((file, is_new))
 }
 
+/// Hand a whole line to the system in one piece. A `File` in Rust keeps nothing back, so the line
+/// is safe even if the program dies right after this. If the computer loses its power, the last
+/// lines can be gone.
 fn write_line(file: &mut File, entry: &Entry) -> io::Result<()> {
     let line = json_line(entry)?;
     file.write_all(line.as_bytes())
@@ -201,8 +216,20 @@ pub fn do_they_belong(save: &[u8], log: &[u8]) -> Result<Belonging, Problem> {
         Some(Ok(Entry::Battle { .. })) => return Ok(Belonging::No),
         _ => return Ok(Belonging::CannotTell),
     }
+    // This follows the log like a story, and `list` is what the battle looked like at each point of
+    // it. With three orders, going back to the first and giving another one looks like this:
+    //
+    //     Order 1, 2, 3        [a, b, c]
+    //     Opened, orders: 1    [a]
+    //     Order 2              [a, d]
+    //
+    // A `None` in the list is an order that the log lacks, because it could not be written.
+    // `resize` makes the list shorter or fills it up with those. If the battle is opened with 3
+    // orders after the last line above, it is [a, d, None].
     let mut answer = Belonging::No;
     let mut list: Vec<Option<Order>> = Vec::new();
+    // A line that cannot be read is skipped. If it was an order, the number of the next one shows
+    // the gap.
     for entry in lines.filter_map(|line| serde_json::from_slice(line).ok()) {
         match entry {
             Entry::Opened { orders, .. } => list.resize(orders, None),

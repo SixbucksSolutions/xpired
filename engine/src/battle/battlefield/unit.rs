@@ -6,6 +6,8 @@ use crate::map_data::Position;
 use crate::rules::{HIGHEST_CHANCE, HIGHEST_HP};
 use crate::shots::Shooter;
 
+/// In tiles. This is far beyond any sight that we want, and finding out what somebody sees takes
+/// long beyond it.
 const FARTHEST_SIGHT: u32 = 100;
 
 /// Somebody alive, as they are now. Only the battle can change them.
@@ -15,6 +17,7 @@ pub struct Unit {
     position: Position,
     hp: i32,
     ammo: u32,
+    /// How many of its grenades it has thrown. It throws them in the order of the list.
     thrown: usize,
     actions: u32,
     is_on_overwatch: bool,
@@ -97,6 +100,10 @@ impl Unit {
         }
     }
 
+    // `pub(in crate::battle)` opens a method to the rules in `battle` and to nobody else, so that
+    // bots and everybody outside can only look at a unit. The three that are `pub(super)` are for
+    // `Battlefield` alone, because more depends on them: a unit needs a tile that is allowed, and
+    // somebody without health has to be moved to the fallen.
     pub(in crate::battle) const fn start_turn(&mut self, actions: u32) {
         self.actions = actions;
         self.is_on_overwatch = false;
@@ -182,6 +189,10 @@ impl Fallen {
     }
 }
 
+/// Refuse a unit that has a number outside its limits.
+///
+/// The first number that is wrong is the one in the error. `damage_high` comes before `damage_low`,
+/// whose limit it is.
 fn check_unit(unit: &UnitSetup) -> Result<(), BadSetupError> {
     let weapon = &unit.weapon;
     let chances = -HIGHEST_CHANCE..=HIGHEST_CHANCE;
