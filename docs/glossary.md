@@ -66,7 +66,7 @@ kind.
 
 ### Cover
 
-What stands between a unit and whoever shoots at it, and makes it harder to hit. Low cover is a hedge or a crate, and high cover a wall.
+What stands between a unit and whoever shoots at it, and makes it harder to hit. Low cover is a hedge or a hay bale, and high cover is a wall or a crate.
 It helps only against shots from its own side. See [the rules](rules.md#cover).
 
 ### Flanked

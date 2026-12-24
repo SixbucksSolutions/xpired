@@ -27,8 +27,8 @@ A map is a list of four kinds of things. They are described in [`map_data.py`](.
 
 ### An example
 
-This is a map of 5 by 1 tiles, seen from the side. X grows to the east. The hut also has walls at its back and front, which
-are left out here.
+This is a map of 5 by 1 tiles, seen from the side. X grows to the east. The hut also has walls at its back and front, and a low
+wall around its roof, which are left out here.
 
 ```text
 height 8                            _____________     The roof: level 1
@@ -94,7 +94,7 @@ and collapses when fewer than three are left:
 A ladder from the grass to that roof would be a link, with the tiles at its two ends and what it costs:
 
 ```json
-{"a": [2, 0, 0], "b": [3, 0, 1], "cost": 4}
+{"a": [2, 0, 0], "b": [3, 0, 1], "kind": "ladder", "cost": 4}
 ```
 
 ### Rules for everybody who writes a map
@@ -127,7 +127,7 @@ A ladder from the grass to that roof would be a link, with the tiles at its two 
 | --- | --- | --- | --- | --- |
 | Window: a low wall with glass above | 4, the low wall | `true` | 20 | Goes through the opening. The glass is only there to look at. |
 | Glass wall, from the floor to the ceiling | 0, because everybody sees through all of it | `true` | 0, so it protects nobody | Every shot through it breaks it, whether it hits anybody or not |
-| Wire fence | 0 | `false` | 10 | Goes through, and the fence stays |
+| Wire fence | 0 | `false` | 10 | Goes through without breaking it. The fence can still be damaged as [cover](../rules.md#rolls-and-damage) of the target, like a hedge. |
 
 The glass wall and the fence have the same height, so `glass` is what tells them apart. Whatever has `glass` and a height of 0
 MUST get a cover of 0 from the map generator.

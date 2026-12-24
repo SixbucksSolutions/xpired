@@ -40,8 +40,8 @@ saves its own, and the rules MUST use those. [`rules.py`](../src/xpired/rules.py
 | `step_cost` | 2 | What a step to the north, east, south or west costs |
 | `diagonal_cost` | 3 | What a diagonal step costs |
 | `vault_cost` | 3 | What a step costs that climbs over something, or up or down a little |
-| `easy_step` | 2 | Two surfaces that meet at most this far apart count as level. |
-| `highest_step` | 4 | Nobody climbs higher than this. |
+| `easy_step` | 2 | Two surfaces that meet at most this far apart count as level for walking, leaning and cover, but not for sight. |
+| `highest_step` | 4 | Nobody climbs higher than this without a ladder. |
 | `eye_height` | 6 | How high eyes are above the middle of a tile |
 | `lean_height` | 8 | How high something has to be for people to lean around it |
 | `glass_height` | 8 | How far up a glass wall reaches |
@@ -58,24 +58,24 @@ saves its own, and the rules MUST use those. [`rules.py`](../src/xpired/rules.py
 | `critical_damage` | 2 | What a critical hit adds to the damage |
 | `fall_damage`, `fall_height` | 2 and 8 | A fall of 8 costs 2 health. |
 | `collapse_damage` | 3 | What it costs when a floor or a roof comes down on somebody |
-| `rubble_height`, `rubble_hp`, `rubble_toughness` | 4, 6 and 1 | Rubble is as high as a low wall, has 6 health, and only explosions damage it. People can climb over it, and it gives low cover. |
+| `rubble_height`, `rubble_hp`, `rubble_toughness` | 4, 6 and 1 | Rubble is as high as a low wall, has 6 health, and only explosions damage it. It gives low cover. People can climb over it where a wall was. Where a pillar was, it stands on the tile, and nobody can go there. |
 
 Units and weapons have numbers of their own. [`events.py`](../src/xpired/events.py) describes them, and
 [`scenario.py`](../src/xpired/scenario.py) and [`weapons.py`](../src/xpired/weapons.py) have the values. A soldier has 5
 health (`hp`), an `aim` of 70, a `sight` of 9 tiles and a `speed` of 12. An alien has 4, 65, 11 and 14.
 
-Obstacles have their own too. A **low** one, such as a hedge, a crate or the wall below a window, is 4 high and gives a cover of 20.
-A **high** one, such as a wall, is 8 high and gives 40. [ADR0004](adr/0004-map-format.md) explains their fields.
+Obstacles have their own too. A **low** one, such as a hedge, a hay bale or the wall below a window, is 4 high and gives a cover of 20.
+A **high** one, such as a wall or a crate, is 8 high and gives 40. [ADR0004](adr/0004-map-format.md) explains their fields.
 
 ## Everywhere
 
 - Rules MUST use whole numbers only.
 - Distances between two tiles are compared as squares: `dx² + dy²` is at most the square of the limit. Only
   `blast` and `wall_blast`, which say how far an explosion reaches, are squares already. Levels do not count. Only the
-  chance to hit uses the distance itself, rounded down. The nearest tile is the one with the smallest square.
+  chance to hit and [one check of the map generator](#maps) use the distance itself, rounded down. The nearest tile is the one with the smallest square.
 
   *Example: a soldier with a `sight` of 9 sees a tile that is 8 to the east and 4 to the south, because 8² + 4² = 80 is at
-  most 9² = 81. This way, nobody needs the root of 80, which is a fraction. Where a rule needs the distance itself, it is the largest
+  most 9² = 81. This way, nobody needs the root of 80, which is not a whole number. Where a rule needs the distance itself, it is the largest
   whole number whose square is not above `dx² + dy²`. Here that is 8.*
 - Where several units or obstacles are affected, they go in the order of their IDs, across both teams. What the
   teams see is worked out for the soldiers first and then for the aliens.
@@ -125,6 +125,8 @@ A **high** one, such as a wall, is 8 high and gives 40. [ADR0004](adr/0004-map-f
   *Example: from (0, 0) to (1, 2) on open ground, two paths cost 5. One goes to (0, 1) for 2 and then diagonally for 3. The
   other goes to (1, 1) for 3 and then straight for 2. The tile before the last is cheaper in the first one, 2 against 3. So
   the path goes through (0, 1).*
+
+  This rule needs steps that cost something. A ladder that costs 0 breaks it, and none of our maps has one (#98).
 - A diagonal step needs both tiles beside it to be ones people can stand on, and somebody may be there. None
   of the four edges around that corner may have an obstacle or a step higher than `easy_step`. An open door is no obstacle
   here, because it [blocks nothing](#doors).
@@ -156,8 +158,8 @@ A **high** one, such as a wall, is 8 high and gives 40. [ADR0004](adr/0004-map-f
   its user is on that tile, or anything that keeps people off it.
 - A unit beside a door can open or close it. This is not allowed when an obstacle or somebody in view of
   the team is in the way. An enemy who is only remembered does not count.
-- If somebody unseen is in the way, trying costs the action, and both teams learn where the other one is. They remember it,
-  and still do not see each other.
+- If somebody unseen is in the way, trying costs the action, and both teams learn where the other one is, unless they see them
+  already. They remember it.
 - An open door blocks nothing, but it is still there. It can be closed or destroyed. While it is open, it gives no cover, and nobody can
   lean around it.
 - Somebody who walks through a closed door needs the same room. The door swings either through the tile where they stand, which is no
@@ -220,7 +222,7 @@ The height of a line at some point is usually a fraction. It MUST NOT be rounded
     such tile, the obstacle blocks nothing.
 
     *Example: a railing between two holes stands on the west side of the place (4, 2) on level 1. The nearest level tiles of that
-    floor are (3, 1) and (5, 3), both 1 across and 1 down. (3, 1) comes first by position. So the railing stands as high as
+    floor are (3, 1) and (5, 3), and both are equally far away. (3, 1) comes first by position. So the railing stands as high as
     (3, 1).*
 - A line through a corner needs one of the two ways around it to be open. Each way crosses two edges: one out of
   the tile, and one into the diagonal tile. In [the drawing of a diagonal step](#movement), the ways from A to B are 1 and 2,
@@ -230,7 +232,7 @@ The height of a line at some point is usually a fraction. It MUST NOT be rounded
   corner, if somebody who stood on it could look around that corner.
 - Units at the two ends of a ladder or stairs always see each other, even over the low wall around a roof.
   Otherwise two enemies could block each other there without either one knowing why. That counts as an open line, for shots and for
-  throws too. [An explosion](#explosions) is the one exception.
+  throws too. When [an explosion](#explosions) hurts people, it does not count.
 
 ### Leaning
 
@@ -308,8 +310,8 @@ tiles away, behind a low wall that gives 20. That is 70 + 0 - 20 + 2 × 6 = 62. 
   of it counts.
 
   *Example: the target stands beside a ditch that is 4 deep, and a container that is 8 high stands in there. It sticks out by 4.
-  That is more than 2 and less than 8, so it gives low cover, although a container on level ground gives high cover. A crate that
-  is 4 high does not stick out at all, and gives none.*
+  That is more than 2 and less than 8, so it gives low cover, although a container on level ground gives high cover. A hay bale,
+  which is 4 high, does not stick out at all, and gives none.*
 - Whoever has less than `low_cover` against a shot is **flanked**. That includes somebody behind a wire fence, which gives only 10.
 
 ### Rolls and damage
@@ -329,7 +331,7 @@ not flanked, so a second roll of up to 10 is critical. A third roll from 2 to 4 
 
 - Cover that stops a shot takes the weapon's `cover_damage`. A weapon that `tears`, such as the autocannon, damages the cover
   with every shot, also with one that hits. Only the one obstacle takes damage that gave the cover. The ground takes no damage.
-- A shot damages only what can be broken by anything, such as a crate, a hedge or a paper wall. What takes an
+- Apart from [glass walls](#glass-walls), a shot damages only what can be broken by anything, such as a crate, a hedge or a paper wall. What takes an
   explosion to break, such as a plain wall or the wall below a window, does not notice it. Vehicles can be
   destroyed by shots too, and that is part of the fun.
 - Firing tells the other team where the shooter is, and bots remember that tile and may go there. It does not tell who it is, unless
@@ -341,7 +343,7 @@ not flanked, so a second roll of up to 10 is critical. A third roll from 2 to 4 
 
 - A glass wall reaches from the surface it stands on to `glass_height` above it, that height not included. It
   breaks when a shot goes through it there, whatever comes of the shot. Windows do not.
-- However much health it has, one shot is enough. When a shot goes through several, all of them take as much damage as the
+- However much health it has and whatever its `toughness` is, one shot is enough. When a shot goes through several, all of them take as much damage as the
   strongest one needs.
 - At a corner, a shot takes a way around that is open and has no glass wall on it. If there is none, every
   glass wall on the open ways breaks.
@@ -389,7 +391,7 @@ roof.*
 ### Explosions
 
 1. **Obstacles** take their damage if they touch a tile within `wall_blast`: they stand on that tile, on one
-   of its four edges, or on the tile right beside it. All of them are chosen before the first one breaks. The
+   of its four edges, or on the tile right beside it. Of something on several tiles, only the outer sides count. All of them are chosen before the first one breaks. The
    tile has to be less than `blast_height` higher or lower than the middle. One on another level counts only
    if there is a line of sight to it, and leaning is allowed for that. A wall in front of an obstacle on the
    same level does not protect it.
@@ -414,7 +416,8 @@ roof.*
 
 What still stands after the first step protects people. The line from eye height above the middle of the blast
 to somebody's eyes decides. If it is blocked, that person is safe. Nobody leans for this, and a ladder does
-not make a way for the explosion, although the people at its two ends see each other. A low wall on level ground does not block it. A wall that this blast destroys protects nobody, and
+not make a way for this, although the people at its two ends see each other. (For the obstacles of step 1, both sim engines count a ladder
+as a line of sight.) A low wall on level ground does not block it. A wall that this blast destroys protects nobody, and
 whoever is in the middle is always hurt.
 
 A bot expects the same for the people its team knows about, and so does the preview that a player sees.
@@ -432,13 +435,14 @@ A bot expects the same for the people its team knows about, and so does the prev
   moving already, it falls at the end of this turn. That takes a support that a shot on overwatch can break, and
   the map generator makes none. So on our maps, this never happens.
 - Several buildings fall in the order of the map's list. When one falls:
-  1. Its upper floors, ladders and stairs go, and its other obstacles too. Supports that still stood turn
+  1. Its upper floors and its links go, which are ladders and the way from the stairs to the next floor. The lowest stairs stay as slopes.
+     Its other obstacles go too. Supports that still stood turn
      into rubble. The map lists what belongs to each building.
   2. Everybody upstairs lands on the next surface below, or on the nearest free tile there, or else on a
      lower level. Of equally near tiles, the first position counts. "There" means on the level of that surface. They land one after
      the other, by their IDs. A tile is free if people can stand on it, and nobody is on it already, also nobody who has just landed. The
-     distance counts from the place right below them. There is always room: a battle whose ground has fewer free tiles than units
-     cannot start.
+     distance counts from the place right below them. There is always room: on a map with buildings, a battle
+     cannot start if the ground has fewer free tiles than units.
   3. Everybody looks around.
   4. Whoever fell loses `fall_damage` times the height of the fall, divided by `fall_height` and rounded
      down. A fall from 12 to 0 costs 2 × 12 / 8 = 3.
@@ -486,7 +490,7 @@ next list explains. What stands in brackets happens only in some cases.
 | --- | --- |
 | The battle starts | `battle_started`, `turn_started`, look |
 | Any order | `order_given`, and then what follows for this order |
-| A step of a move | (`door_used` for each closed door on the way, look, shots on overwatch), `unit_moved`, look, (shots on overwatch) |
+| A step of a move | (For each closed door on the way: `door_used`, look. After the last of them: shots on overwatch), `unit_moved`, look, (shots on overwatch) |
 | A door, used from beside it | `door_used`, look |
 | A door that cannot move | `door_blocked`, (`unit_revealed` for its user), (`unit_revealed` for the other one). A move ends here. Whom the other team sees already is not revealed. |
 | A reload | `reloaded` |
@@ -511,7 +515,7 @@ next list explains. What stands in brackets happens only in some cases.
   The same goes for obstacles.
 - **A grenade:** broken glass, the explosion, the other damaged obstacles, and then who is hurt. The explosion
   lists the tiles where it hurts people, by position, but only those with passable ground.
-- **A blocked door:** that it is blocked, where its user is, and where the other one is.
+- **A blocked door:** that it is blocked, where its user is, and where the other one is, each only for a team that does not see them.
 - **A building that falls:** the building, what the teams see now, the fall and the damage of each person, and
   then who was hit from above.
 - Glass breaks in the order in which it is reached, and then by ID. Each pane reports the health of the
