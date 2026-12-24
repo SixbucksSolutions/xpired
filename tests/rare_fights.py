@@ -22,6 +22,7 @@ from scenes import (
     WEST,
     alien,
     around,
+    at,
     divided,
     land_data,
     roof,
@@ -290,15 +291,17 @@ def _cover() -> Iterator[RareFight]:
         "a wall that is too tough": wall(1, beside, LOW, hp=9, toughness=EXPLOSIONS),
     }
     target = alien(ground(6, 5), hp=30)
+    # Steps behind the cover, and is shot at there.
+    walker = replace(target, position=ground(7, 5))
     rifleman = unit(2, "soldiers", ground(1, 6), aim=0)
     gunner = replace(unit(1, "soldiers", ground(1, 5), AUTOCANNON), aim=0)
     for name, obstacle in kinds.items():
         # The chance to hit is 0 and the cover is 99. So every roll but a 100 hits the cover.
-        setup = _setup(field(replace(obstacle, cover=99)), gunner, rifleman, target, rules=UNSURE)
+        setup = _setup(field(replace(obstacle, cover=99)), gunner, rifleman, walker, rules=UNSURE)
         yield (
             f"cover behind {name}",
             setup,
-            [Shoot(2, 9), Overwatch(1), EndTurn(), Move(9, (ground(6, 6), ground(6, 7)))],
+            [Overwatch(2), EndTurn(), Move(9, (target.position,)), EndTurn(), Shoot(2, 9)],
         )
     for name in ("a crate", "a wall that is too tough"):
         # Whoever has cover of less than 20 is flanked all the same.
@@ -450,12 +453,19 @@ def _explosions() -> Iterator[RareFight]:
 
 def _land() -> Iterator[RareFight]:
     gunner = replace(soldier(ground(0, 1), hp=30), weapon=AUTOCANNON)
-    # One alien stands in a ditch, where the ground is its cover. The other one stands 8 higher than
-    # the soldier, which is just enough for the height bonus.
-    cliffs = land_data(["++++-+48++>4"] * 3, [" " * 25] * 7)
+    # One alien stands in a ditch, where the ground is its cover. Another one stands 8 higher than
+    # the soldier, which is just enough for the height bonus, and the last one 7 higher, which is
+    # not.
+    cliffs = land_data(["++++-+487+>4"] * 3, [" " * 25] * 7)
     yield (
         "shots at people below the ground",
-        _setup(cliffs, gunner, alien(ground(4, 1), hp=30), alien(ground(7, 1), 8, hp=30)),
+        _setup(
+            cliffs,
+            gunner,
+            alien(ground(4, 1), hp=30),
+            alien(ground(7, 1), 8, hp=30),
+            alien(ground(8, 1), 7, hp=30),
+        ),
         [Shoot(1, 9), EndTurn(), Shoot(8, 1), Shoot(9, 1), EndTurn(), Reload(1), Shoot(1, 9)],
     )
     house = around(FLAT_HOUSE)
@@ -476,8 +486,16 @@ def _land() -> Iterator[RareFight]:
     )
     yield (
         "stairs over stairs",
-        _setup(around(STAIRS_UP_AND_UP), soldier(FOOT, hp=20), alien(TOP, hp=20)),
-        [],
+        # The second soldier goes up from the first floor to the second. Until then, the upper
+        # stairs hide it from the alien behind them.
+        _setup(
+            around(STAIRS_UP_AND_UP),
+            soldier(FOOT, hp=20),
+            soldier(at(4, 2, 1), 2, hp=20),
+            alien(TOP, hp=20),
+            alien(at(1, 2, 1), 8, hp=20),
+        ),
+        [Move(2, (at(3, 2, 1), at(2, 2, 1), at(1, 2, 2))), EndTurn()],
     )
     # A sniper rifle reaches 18 tiles, and this soldier sees only 3.
     sniper = replace(soldier(ground(0, 0)), sight=3, weapon=SNIPER_RIFLE)
@@ -487,13 +505,19 @@ def _land() -> Iterator[RareFight]:
         [Shoot(1, 9)],
     )
 
-    # The target is exactly as far away as the weapon reaches: 8 to the east and 6 to the south are
-    # 10.
+    # One target is exactly as far away as the weapon reaches: 8 to the east and 6 to the south are
+    # 10. The other one is a little farther away: 10 to the east and 1 to the south.
     just = replace(sniper, weapon=replace(SNIPER_RIFLE, reach=10))
     yield (
         "a target at the end of the reach",
-        _setup(field(), just, soldier(ground(8, 9), 2), alien(ground(8, 6), hp=30)),
-        [Shoot(1, 9)],
+        _setup(
+            field(),
+            just,
+            soldier(ground(8, 9), 2),
+            alien(ground(8, 6), hp=30),
+            alien(ground(10, 1), 8, hp=30),
+        ),
+        [Refused(Shoot(1, 8)), Shoot(1, 9)],
     )
 
 
