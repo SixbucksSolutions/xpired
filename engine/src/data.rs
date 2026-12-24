@@ -59,6 +59,8 @@ pub struct Kind {
 
 /// One floor of a building above the ground floor.
 #[derive(Clone, Debug, Deserialize)]
+// In JSON, a storey is a list of three drawings without names, because that is how Python writes a
+// `NamedTuple`. `serde` reads those three, and `From` below gives them their names.
 #[serde(from = "(Drawing, Drawing, Drawing)")]
 pub struct Storey {
     /// What stands on it, with edges.
@@ -117,6 +119,8 @@ impl Place {
         }
     }
 
+    /// Check that all drawings of a place show the same number of tiles. One with edges has 2W + 1
+    /// columns and 2H + 1 rows for W by H tiles.
     fn check(&self) -> Result<(), GeneratorError> {
         let size = (self.ground.width(), self.ground.height());
         let tiles = [&self.roof, &self.relief]
@@ -243,6 +247,11 @@ impl Game {
     }
 }
 
+/// The data of the game, read once and then kept.
+///
+/// `include_str!` puts the text of the file into the program when it is compiled, because the sim
+/// engine MUST NOT open files (ADR0007). `LazyLock` runs the function when somebody first asks for
+/// the data, and keeps what it returned. Everybody after that gets the same `Game`.
 static GAME: LazyLock<Result<Game, GeneratorError>> =
     LazyLock::new(|| Game::read(include_str!("../data/game.json")));
 
@@ -252,5 +261,7 @@ static GAME: LazyLock<Result<Game, GeneratorError>> =
 ///
 /// Returns what is wrong with the file they come from.
 pub fn game() -> Result<&'static Game, GeneratorError> {
+    // `GAME` keeps its value, so nobody can take it out. The `Game` is lent, and an error, which is
+    // only a short text, is copied.
     GAME.as_ref().map_err(Clone::clone)
 }

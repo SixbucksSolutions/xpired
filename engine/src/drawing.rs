@@ -26,6 +26,7 @@ pub type Square = (i32, i32);
 pub struct Drawing {
     width: i32,
     height: i32,
+    /// One row after the other, so the letter at X and Y has the number `y * width + x`.
     letters: Vec<char>,
 }
 
@@ -100,6 +101,9 @@ impl Drawing {
 
     /// List every place in reading order: row by row, and each from left to right.
     pub fn places(&self) -> impl Iterator<Item = Square> + use<> {
+        // `use<>` in the type says that the iterator borrows nothing from the drawing, only copies
+        // of two numbers. So a loop over the places can change the drawing. Without it, Rust would
+        // assume that the iterator still needs `self`.
         let width = self.width;
         (0..self.height).flat_map(move |y| (0..width).map(move |x| (x, y)))
     }
@@ -160,6 +164,13 @@ impl Way {
     #[must_use]
     pub const fn numbered(number: i32) -> Self {
         Self {
+            // Each of the three answers is one bit of the number, which has the values 4, 2 and 1.
+            // Three yes-or-no answers give 2 * 2 * 2 = 8 ways: a sheet of paper has two faces, and
+            // each can be turned to four sides. A quarter turn is made of two answers. Clockwise is
+            // 5 = 4 + 1:
+            //
+            //     A B  sideways  A C  mirrored  C A
+            //     C D            B D            D B
             sideways: number & 4 != 0,
             mirrored: number & 1 != 0,
             flipped: number & 2 != 0,
@@ -170,6 +181,9 @@ impl Way {
         let Some((dx, dy)) = direction_of(letter) else {
             return letter;
         };
+        // Swapping and mirroring a direction works as for a place, but around 0: left is -1 and
+        // right is 1, so mirroring only changes the sign. Way 5 makes '^', which is (0, -1), first
+        // (-1, 0) and then (1, 0), which is '>'.
         let (dx, dy) = if self.sideways { (dy, dx) } else { (dx, dy) };
         let turned = (
             if self.mirrored { -dx } else { dx },
