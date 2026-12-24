@@ -47,8 +47,14 @@ pub fn cover_against(grid: &TerrainGrid, tile: Position, attacker: Position) -> 
     let (away_x, away_y) = (attacker.x - tile.x, attacker.y - tile.y);
     DIRECTIONS
         .into_iter()
+        // This is a dot product. It is above 0 when the attacker is somewhere on this side of the
+        // tile. If the attacker is 5 to the east and 2 to the north, (5, -2), it gives 2 for the
+        // north side, 5 for the east, -2 for the south and -5 for the west. So the north and the
+        // east side count.
         .filter(|(dx, dy)| dx * away_x + dy * away_y > 0)
         .map(|way| cover_beside(grid, spot, way))
+        // `max_by_key` would return the last of several equally good ones, and the rules want the
+        // first.
         .fold(Cover::default(), |best, found| {
             if found.amount > best.amount {
                 found
@@ -58,8 +64,14 @@ pub fn cover_against(grid: &TerrainGrid, tile: Position, attacker: Position) -> 
         })
 }
 
+/// Return the best cover on one side of a tile, from the ground or from an obstacle.
+///
+/// When two protect equally well, it is the ground, which nothing can damage. Then it is what
+/// stands on the next tile, because a shot gets there before it gets to a wall on the edge. After
+/// that, the lowest ID counts.
 fn cover_beside(grid: &TerrainGrid, spot: &Spot, (dx, dy): (i32, i32)) -> Cover {
     let at = spot.position();
+    // This is how much higher the next tile is where the two meet, and below 0 when it is lower.
     let step = grid.spot(at.beside(dx, dy)).map_or(0, |beside| {
         beside.toward((-dx, -dy)) - spot.toward((dx, dy))
     });
@@ -83,6 +95,7 @@ fn cover_beside(grid: &TerrainGrid, spot: &Spot, (dx, dy): (i32, i32)) -> Cover 
         })
 }
 
+/// Return the cover from something beside somebody that is higher than their own ground by `step`.
 const fn cover_below(rules: &Rules, step: i32) -> i32 {
     if step >= rules.cliff_height {
         rules.high_cover
@@ -93,6 +106,12 @@ const fn cover_below(rules: &Rules, step: i32) -> i32 {
     }
 }
 
+/// Return the cover that an obstacle gives somebody whose next tile is higher by `step`, or lower
+/// if that is negative.
+///
+/// On a lower tile, only the part that sticks out protects. With the usual rules, a crate of height
+/// 8 in a ditch that is 4 deep sticks out by 4, which is as good as a step of 4 in the ground: low
+/// cover. An obstacle on an edge stands on the higher side, so it always sticks out completely.
 fn cover_of(rules: &Rules, obstacle: &ObstacleData, step: i32) -> i32 {
     if step < 0 && !obstacle.tiles.is_empty() {
         obstacle

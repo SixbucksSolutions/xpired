@@ -76,6 +76,8 @@ impl From<String> for IllegalOrderError {
     }
 }
 
+/// Return an error unless `is_fine`. `message` is a closure, so that its text is put together only
+/// when something is wrong, and not for every tile that is fine.
 pub(crate) fn check<Message>(is_fine: bool, message: Message) -> Result<(), BadMapError>
 where
     Message: FnOnce() -> String,
