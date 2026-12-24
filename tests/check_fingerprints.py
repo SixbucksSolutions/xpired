@@ -3,7 +3,8 @@
     uv run python tests/check_fingerprints.py
 
 The Rust engine plays 600 battles, and the SimMediator saves 200, with seeds from 0 to 2^256 - 1.
-Each number below stands for all of them. `--python` lets the Python engine play the 600 as well, which takes much longer.
+Each number below stands for all of them. `--python` lets the Python engine play the 600 as well,
+which takes much longer.
 """
 
 import argparse
