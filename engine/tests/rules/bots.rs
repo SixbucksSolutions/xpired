@@ -10,7 +10,7 @@ use xpired_engine::battle::Battle;
 use xpired_engine::battle::battlefield::unit::Unit;
 use xpired_engine::bots::{CAREFUL, HUNTER, Temper, next_order, play};
 use xpired_engine::events::{BattleSetup, Event, Order, TeamId, UnitSetup};
-use xpired_engine::map_data::{HIGH, NORTH_EDGE, ObstacleData, Position, WEST_EDGE};
+use xpired_engine::map_data::{Edge, HIGH, NORTH_EDGE, ObstacleData, Position, WEST_EDGE};
 use xpired_engine::scenario::new_battle;
 use xpired_engine::seed::Seed;
 
@@ -154,6 +154,27 @@ fn a_bot_finds_and_defeats_whoever_only_waits() {
         weak(upstairs(5, 4, 1)),
     ];
     hunt("On a roof", &setup(hut(12), squad), &[]);
+
+    // Walls all around the roof, so that nobody sees who is there before they are up there too.
+    let mut castle = hut(12);
+    let sides = [4, 5].into_iter().flat_map(|along| {
+        [
+            edge(4, along, WEST_EDGE),
+            edge(6, along, WEST_EDGE),
+            edge(along, 4, NORTH_EDGE),
+            edge(along, 6, NORTH_EDGE),
+        ]
+    });
+    let walls = (10..).zip(sides);
+    castle
+        .obstacles
+        .extend(walls.map(|(id, side)| wall(id, Edge { level: 1, ..side }, HIGH)));
+    let squad = vec![
+        soldier(1, at(1, 9)),
+        soldier(2, at(3, 9)),
+        weak(upstairs(5, 4, 1)),
+    ];
+    hunt("On a roof with high walls", &setup(castle, squad), &[]);
 
     // Nobody can see into this room before its door is open.
     let room = vec![
@@ -378,7 +399,9 @@ fn a_bot_gets_out_of_a_building_that_is_about_to_fall() {
             assert!(is_inside(&fight));
             while is_inside(&fight) {
                 let order = ask(&fight.0, temper);
-                assert_ne!(order, Order::EndTurn {}, "{inside:?}, {temper:?}");
+                // Nothing else is worth an action before it is outside.
+                let is_leaving = matches!(order, Order::Move { .. });
+                assert!(is_leaving, "{inside:?}, {temper:?}: {order:?}");
                 fight.give(order);
             }
         }
