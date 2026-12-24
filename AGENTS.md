@@ -26,7 +26,7 @@ folder keeps its older name, `XSpired`.
 
   | Lane | What it means |
   | --- | --- |
-  | Backlog | It says too little to be worked on, or Terry holds it back. An agent MUST NOT start it. |
+  | Backlog | It says too little to be worked on, or Terry holds it back. Agents MAY create and edit cards here, and MUST NOT start the work. An agent that needs one of them done tells Terry which, and they talk about it. |
   | Ready For Work | Everything about it is clear, and it is on deck. |
   | In Progress | Somebody works on it. |
   | Needs Terry | An agent works on it and cannot go on without something that only Terry can give. This is before Ready For Review. |
