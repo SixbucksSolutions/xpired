@@ -11,13 +11,12 @@ This is for the architect who takes #79. The card says what Terry wants. Here is
 
 **The meeting is over,** and Terry approved all 28 topics on December 24, 2026. **Nothing is being built yet: Terry gives the word.**
 
-- #79 is the epic, "Tech Debt Paydown Sprint". Eight stories block it, and that list is closed: #145, #149, #138, #131, #135, #96, #137 and #141.
-  A weak test that #138 finds gets corrected there. Anything else goes to Backlog, unless Terry calls it a P0.
+- #79 is the epic, "Tech Debt Paydown Sprint", and **has the work plan:** which card comes in which turn, and why it waits. Names such as T03-S02
+  say turn 3, slot 2. The list is closed.
 - **Begin with #145.** Until it is merged, `check.py` fails on Rust 1.101.0, and nothing can be pushed. The card has a first draft.
-- Then #149, so that every agent works under the new rules. Then #138. Merge #131 before #135, because both change `open_battle.rs`. #96 goes with #135.
-- A story has landed when it is merged, all checks pass, and Terry has moved it to Completed. Sprint Planning (#80) waits for all eight, and for the
+- A story has landed when it is merged, all checks pass, and Terry has moved it to Completed. Sprint Planning (#80) waits for all of them, and for the
   first answer about Unreal (#150), which needs Terry's desktop.
-- If a story drags on, above all #138, Terry wants to hear it early.
+- If a story drags on, above all one of the four hunts for weak tests, Terry wants to hear it early.
 
 **For the next meeting of this kind:** one topic at a time, a few sentences, what speaks against it, one question. Long lists were too much. Terry cannot
 talk to Mara and the architect in one place, so the architect passes on every message word for word, in both directions. Only the architect writes on the
