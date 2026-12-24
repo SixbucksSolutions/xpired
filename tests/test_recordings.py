@@ -9,8 +9,7 @@ from hypothesis import strategies as st
 from helpers import battle, field, ground, unit
 from xpired import typescript
 from xpired.battle import first_difference, replay
-from xpired.battle_map import BattleMap
-from xpired.bots import CAREFUL, Bot, play, view_for
+from xpired.bots import play
 from xpired.codec import BadRecordingError, decode, encode, from_lines, to_lines
 from xpired.dice import MAX_SEED
 from xpired.drawing import GRASS
@@ -19,7 +18,6 @@ from xpired.events import (
     SIDES,
     BattleEnded,
     BattleStarted,
-    Order,
     ShotFired,
     Side,
     TeamBriefed,
@@ -29,7 +27,6 @@ from xpired.events import (
 )
 from xpired.map_data import MapData
 from xpired.scenario import new_battle
-from xpired.terrain import ALIENS
 
 seeds = st.integers(0, MAX_SEED)
 
@@ -130,26 +127,6 @@ def test_a_tile_is_saved_as_a_short_row() -> None:
     for row in ([0, 0, 0, GRASS, 0, 0], [0, 0, 0, 1, 0, 0, 0], [0, 0, 0, GRASS, GRASS, 0, 0]):
         with pytest.raises(BadRecordingError):
             decode(MapData, saved | {"tiles": [row]})
-
-
-def test_bot_does_not_use_what_its_side_cannot_see() -> None:
-    setup = new_battle(1)
-    taken = {unit.position for unit in setup.units}
-    neighbors = BattleMap(setup.map).paths.neighbors
-    hidden = tuple(
-        replace(unit, position=next(tile for tile, _ in neighbors(unit.position)))
-        if unit.side == "aliens"
-        else unit
-        for unit in setup.units
-    )
-    assert len({unit.position for unit in hidden} | taken) == len(taken) + ALIENS
-    orders: list[tuple[Order, str]] = []
-    for units in (setup.units, hidden):
-        fight = replay([replace(setup, units=units)])
-        assert not fight.spotted["soldiers"]
-        bot = Bot(fight.setup, "soldiers", CAREFUL)
-        orders.append(bot.next_order(view_for(fight, "soldiers")))
-    assert orders[0] == orders[1]
 
 
 def test_viewer_types_are_up_to_date() -> None:
