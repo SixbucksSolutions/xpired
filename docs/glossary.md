@@ -39,6 +39,10 @@ One whole number that all randomness in a battle comes from. The map and every r
 the same orders always give the same battle. The game keeps it in the sim engine and in the save, and tells it to nobody.
 [ADR0008](adr/0008-secret-seeds-and-chacha20.md) says what somebody could do with it.
 
+### Campaign
+
+Several battles that belong together and are played one after the other. There is none in Xpired yet, only single battles.
+
 ### Sim engine
 
 The code that knows the rules and decides what happens. "Sim" is short for simulation. We have two, one in Python and one in Rust. We
@@ -158,10 +162,6 @@ that it makes up. In [`src/xpired/places`](../src/xpired/places).
 A kind of map, such as a farm or a Greek island village. It says which places can be on it, and what the land looks like.
 
 ## What is kept
-
-### Campaign
-
-Several battles that belong together and are played one after the other. There is none in Xpired yet, only single battles.
 
 ### Save
 
