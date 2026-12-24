@@ -13,10 +13,7 @@ void test("Whoever plays reads why something failed", async (context) => {
   ];
   const { mock } = context.mock.method(globalThis, "fetch", async () => {
     const answer = answers.shift();
-    if (answer === undefined) {
-      throw new TypeError("Nobody answers.");
-    }
-    return answer;
+    return answer ?? Promise.reject(new TypeError("Nobody answers."));
   });
   const order = { type: "end_turn" } as const;
   await assert.rejects(giveOrder(3, order), /^Error: Vega is out of ammunition\.$/u);

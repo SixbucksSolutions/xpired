@@ -45,8 +45,12 @@ function bar(choices: UnitChoices): {
     element,
     { choices, state, throwing: false, unfinished: true },
     {
-      give: (order) => given.push(order),
-      toggleThrow: () => given.push("throw"),
+      give: (order) => {
+        given.push(order);
+      },
+      toggleThrow: () => {
+        given.push("throw");
+      },
     },
   );
   return { buttons: part.parts.slice(1), given };

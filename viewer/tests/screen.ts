@@ -10,15 +10,18 @@ export function paper(map: MapData): {
   const drawn: string[] = [];
   const known: Record<string, unknown> = {
     canvas: { width: map.width * 30 },
-    getTransform: () => ({ a: 1 }),
-    measureText: (text: string) => ({ width: text.length * 8 }),
+    // How large the map is drawn, by the name that it has in a browser.
+    // oxlint-disable-next-line id-length
+    getTransform: (): object => ({ a: 1 }),
+    measureText: (text: string): Pick<TextMetrics, "width"> => ({ width: text.length * 8 }),
   };
   const context = new Proxy(known, {
-    get: (_target, name) =>
-      known[String(name)] ??
-      ((...details: readonly unknown[]): void => {
+    get: (_target, name): unknown => {
+      function write(...details: readonly unknown[]): void {
         drawn.push(`${String(name)}(${JSON.stringify(details)})`);
-      }),
+      }
+      return known[String(name)] ?? write;
+    },
     set: (_target, name, value): boolean => {
       drawn.push(`${String(name)} = ${String(value)}`);
       return true;

@@ -14,7 +14,9 @@ void test("A battle plays at the speed that was chosen, and stops at its end", (
   const shown: number[] = [];
   let speed = 1;
   const playback: Playback = new Playback(
-    () => shown.push(playback.count),
+    () => {
+      shown.push(playback.count);
+    },
     () => speed,
   );
   playback.load(MOMENTS, 0);
@@ -38,8 +40,11 @@ void test("A battle plays at the speed that was chosen, and stops at its end", (
 });
 
 void test("Going to an event or a step stops there, and never leaves the battle", () => {
+  let redrawn = 0;
   const playback = new Playback(
-    () => null,
+    () => {
+      redrawn += 1;
+    },
     () => 1,
   );
   assert.deepEqual([playback.count, playback.atEnd], [0, true]);
@@ -54,4 +59,5 @@ void test("Going to an event or a step stops there, and never leaves the battle"
   assert.equal(playback.index, 2);
   playback.step(-5);
   assert.equal(playback.index, 0);
+  assert.equal(redrawn, 7);
 });
