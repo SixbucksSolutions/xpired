@@ -25,15 +25,48 @@ Paused.
 
 ## What comes next
 
-#83 waits for Terry in Ready For Review. After it come documents (#76), tests (#77), comments (#78),
-tech debt (#79) and planning (#80), in the triage order. Nothing starts until Terry says so. Moving the
+**Pick up here: #84, a team MUST NOT be told the seed of its battle. It is In Progress, and nothing is
+built yet.** Terry has approved #83. After #84 come documents (#76), tests (#77), comments (#78), tech
+debt (#79) and planning (#80), in the triage order. Nothing else starts until Terry says so. Moving the
 browser game to Rust (#74) is Terry's favorite for the planning.
 
-Open since #83:
+### What we know about #84
 
-- A team learns the seed of its battle, in the first event. With it, anybody can work out where the
-  enemies start and every roll. Python does the same.
-- `battles` calls its build `0.1.0` in the log. A real game has to say exactly which build it is.
+**Ask Terry first** which cheater this should stop, because the two answers are very different work. The
+card explains both. The architect suggests the small one: nobody finds the seed in what the game sends.
+Against somebody who writes a program, a hidden seed of 32 bits does not help. Six rolls on the screen
+were enough to find it in about a second.
+
+For the small one:
+
+- **Both sim engines in one commit.** Terry wants it in Python too. It is the kind of mistake for which
+  Python may change: it was reproduced, and what Python does is wrong.
+- **The first event of a team.** `_as_known_to` in `src/xpired/battle.py` and `as_known_to` in
+  `engine/src/battle/senses.rs` leave out the units of the others already, but not the seed. There is a
+  pattern for this: `EnemySighted` takes the place of `UnitSpotted` in what a team learns, and a recording
+  never holds it. An event of its own for the start would keep `BattleStarted` as it is. A seed that can be
+  empty is the other way, and it reaches into every place that reads a setup.
+- **No format changes.** All events, recordings, saves and `replay_checksum` keep the seed. If a save from
+  before does not load any more, something went too far.
+- **`games.py`** lists the seed of every save. That is fine once the battle is over.
+- **The viewer** makes the random seed itself (`main.ts`), shows it above the map (`session.ts`), and sends it
+  back to start the same battle again. So the server has to choose the seed when nobody typed one, and has
+  to start a battle again without telling it. Whoever types a seed knows it, and that is fine. After the
+  battle, the seed may be shown.
+- **The `SimMediator`** gives out `TeamUpdate`, `Opened`, `ListedSave` and `Problem`. None of them may hold the
+  seed. The save and the log on the disk do, and that is fine for now.
+- After changing events or `games.py`, run `uv run xpired types`. `viewer/src/session.ts` is two lines short
+  of the longest file that the linter allows.
+- **Tests:** in both languages, put everything that a team is sent into one text and look for the seed in it.
+  Take a seed that cannot be there by accident, such as 3141592653. `tests/compare_fights.py` compares what
+  each team learns, so it notices when only one of the two changed.
+- Look at it in a browser at the end: a new battle, a typed seed, the same battle again, the list of saves,
+  and a battle that is over.
+
+### Open since #83
+
+- `battles`, the program to try out the `SimMediator`, calls its build `0.1.0` in the log. A real game has to
+  say exactly which build it is.
 - Nobody has tried the `SimMediator` on Windows yet.
 
 ### What we know about #76
