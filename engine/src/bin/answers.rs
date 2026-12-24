@@ -106,13 +106,13 @@ enum TemperName {
     Hunter,
 }
 
-#[derive(Serialize)]
-#[serde(untagged)]
 /// `untagged` writes only what is inside and not the name of the variant, so `Done(true)` becomes
 /// `true`. Whoever asked knows what kind of answer to expect.
 ///
 /// `'loaded` is there because the events of a battle are not copied. An answer points to those in
 /// [`Loaded`], so it has to be written before the next question can change them.
+#[derive(Serialize)]
+#[serde(untagged)]
 enum Answer<'loaded> {
     Done(bool),
     Rolls(Vec<i32>),
@@ -138,9 +138,9 @@ struct Learned<'loaded> {
     aliens: Vec<RecordedEvent<'loaded>>,
 }
 
-#[derive(Serialize)]
 /// Everything about a battle that both sim engines have to agree on. Every list is in the order of
 /// its IDs or positions.
+#[derive(Serialize)]
 struct State {
     turn: u32,
     active: TeamId,

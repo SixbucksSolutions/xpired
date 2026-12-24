@@ -21,10 +21,10 @@ use xpired_engine::recordings::{Recording, Step, read, write, write_event};
 use xpired_engine::scenario::new_battle;
 use xpired_engine::seed::Seed;
 
-#[derive(Deserialize)]
-#[serde(tag = "ask", rename_all = "snake_case", deny_unknown_fields)]
 /// What to measure. A recording is a text with one event on each line. One with only a setup is a
 /// battle that has yet to start.
+#[derive(Deserialize)]
+#[serde(tag = "ask", rename_all = "snake_case", deny_unknown_fields)]
 enum Question {
     Map {
         seed: Seed,

@@ -163,9 +163,9 @@ pub fn tiles_marked(marks: &Drawing, mark: char) -> impl Iterator<Item = Square>
     })
 }
 
-#[derive(Clone, Copy)]
 /// The slope of a tile: the height of its low side, which way it goes up, as a number in
 /// [`DIRECTIONS`], and how much higher its high side is. Level ground has a `rise` of 0.
+#[derive(Clone, Copy)]
 struct Surface {
     height: i32,
     up: usize,

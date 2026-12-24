@@ -52,8 +52,9 @@ const TRIES: usize = 5;
 /// How often the first building after the main place has to have upper floors, if the theme has
 /// such a place, in percent.
 const TALL: i32 = 35;
-/// Few layouts are thrown away: 2 of 402 for the seeds 0 to 399. So 50 in a row mean that something
-/// is broken, such as a drawing, and an error is better than a loop that never ends.
+/// Few layouts are thrown away: about 2 of 100, and 8 of 100 in the worst theme, the spruce forest.
+/// So 50 in a row mean that something is broken, such as a drawing, and an error is better than a
+/// loop that never ends.
 const MOST_LAYOUTS: u32 = 50;
 /// How often something is parked on an empty tile of a street, in percent.
 const PARKED: i32 = 14;
@@ -564,8 +565,8 @@ fn winding_way(land: &mut Land<'_>) -> Vec<Square> {
         }
     });
     let hidden = way.iter().filter(|&&tile| land.is_on_street(tile)).count();
-    // With more than a third of it under streets, there is no water at all. The sum avoids a
-    // division, which would round.
+    // With more than a third of it under streets, there is no water at all. Multiplying by 3 avoids
+    // a division, which would round.
     if 3 * hidden <= way.len() {
         way
     } else {
