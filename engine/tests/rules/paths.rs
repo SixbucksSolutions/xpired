@@ -287,7 +287,8 @@ fn every_path_is_the_cheapest_one_there_is() {
     // `reach` uses Dijkstra's algorithm. This checks its answers without a second search, because
     // right ones can be told from how they fit together. Whoever gets to a tile comes from a tile
     // beside it. So the cheapest way to a tile costs as much as the best of these: the cheapest way
-    // to a tile beside it, plus one step.
+    // to a tile beside it, plus one step. That is enough, because every step costs something. So
+    // following the tiles back gets cheaper each time, and has to end at the start.
     let (mut compared, mut ties) = (0, 0);
     for seed in 0..12 {
         let ground = grid(&rough(seed));
