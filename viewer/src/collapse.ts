@@ -48,6 +48,10 @@ export function collapse(state: BattleState, { building, rubble }: BuildingColla
   for (const unit of state.units.values()) {
     unit.position = below(unit.position);
   }
+  /*
+   * This is a mistake: the sim engine remembers an enemy where somebody would land, and that is not
+   * always straight below. So a marker can be on the wrong tile, and no event corrects it.
+   */
   for (const sight of Object.values(state.sight)) {
     for (const [id, position] of sight.lastSeen) {
       sight.lastSeen.set(id, below(position));
