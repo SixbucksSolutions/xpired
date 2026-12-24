@@ -101,9 +101,18 @@ impl OpenBattle {
         self.battle = None;
         self.log.write(&Entry::Crashed {
             at: now(),
-            message: crash.0.clone(),
+            message: crash.message.clone(),
+            location: crash.location.clone(),
         });
         Stop::Crashed(crash)
+    }
+
+    /// Give up the battle because of a mistake that did not panic.
+    fn break_off(&mut self, message: String) -> Stop {
+        self.throw_away(Crash {
+            message,
+            location: None,
+        })
     }
 
     pub(crate) fn give(
@@ -131,7 +140,7 @@ impl OpenBattle {
         match result {
             Ok(outcome) => {
                 let added = self.progress.add(outcome);
-                let events = added.map_err(|error| self.throw_away(Crash(error.to_string())))?;
+                let events = added.map_err(|error| self.break_off(error.to_string()))?;
                 self.log.write(&Entry::Events { number, events });
                 Ok(())
             }
@@ -164,7 +173,7 @@ impl OpenBattle {
                     // An order of a person can be refused, and nothing is wrong. A bot chooses only
                     // from what is allowed, so here it is a mistake in the game.
                     Stop::Refused(refusal) => {
-                        self.throw_away(Crash(format!("A bot broke the rules. {refusal}")))
+                        self.break_off(format!("A bot broke the rules. {refusal}"))
                     }
                     Stop::Crashed(_) | Stop::Gone => stop,
                 })?;
@@ -195,6 +204,7 @@ impl OpenBattle {
             self.log.write(&Entry::Failed {
                 at: now(),
                 message: message.clone(),
+                location: None,
             });
             self.notices.push(message);
         }

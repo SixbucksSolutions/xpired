@@ -9,15 +9,18 @@ use std::error::Error;
 use std::fs;
 
 use uuid::Uuid;
+use xpired_engine::battle::Battle;
 use xpired_engine::events::{BattleSetup, Order, TeamId};
 
 use self::engine_helpers::{alien, at, field, setup, soldier};
 use self::folder::Folder;
 use crate::checksum::Checksum;
+use crate::crash::catch;
 use crate::log::{Belonging, Entry, do_they_belong};
 use crate::open_battle::now;
 use crate::players::{Player, Players, person_against_bot};
 use crate::problem::{Problem, ProblemKind};
+use crate::replay::Failure;
 
 use super::SimMediator;
 
@@ -92,7 +95,11 @@ fn a_panic_ends_the_battle_until_somebody_loads_it() -> Tested {
             Entry::Order {
                 number: 2, order, ..
             },
-            Entry::Crashed { message, at: time },
+            Entry::Crashed {
+                message,
+                at: time,
+                location: Some(location),
+            },
         ],
     ) = log.get(..)
     else {
@@ -102,6 +109,12 @@ fn a_panic_ends_the_battle_until_somebody_loads_it() -> Tested {
     assert_eq!(problem.detail.as_ref(), Some(message));
     assert!((before..=now()).contains(time));
     assert!(message.starts_with("A roll from"), "{message}");
+    // The panic was where the dice are, and the way there went through the function for a shot.
+    assert!(location.file.ends_with("seeded_random.rs"), "{location:?}");
+    assert!(location.line > 0);
+    for name in ["submit", "actions.rs:", "open_battle.rs:"] {
+        assert!(location.backtrace.contains(name), "{name}: {location:?}");
+    }
 
     // She loads nothing by herself.
     let gone = Some(ProblemKind::NotOpen);
@@ -114,6 +127,34 @@ fn a_panic_ends_the_battle_until_somebody_loads_it() -> Tested {
     mediator.load(id, two_people(), None)?;
     mediator.order(id, SOLDIERS, SHOT)?;
     assert_eq!(mediator.check(id)?.orders, 2);
+    Ok(())
+}
+
+#[test]
+fn a_crash_while_loading_has_its_location_only_in_the_log() -> Tested {
+    let folder = Folder::new();
+    let mediator = &mut SimMediator::new(folder.path(), "Test");
+    let id = mediator.start_from(duel(), two_people())?.battle_id;
+    // No save is known that makes the sim engine panic when it plays the battle again. So this
+    // begins where `replay` would have caught it.
+    let crash = catch(|| {
+        let battle = Battle::with_rolls(duel(), Vec::new());
+        battle.map(|(mut battle, _)| battle.submit(SHOT))
+    });
+    let failure = Failure::from(crash.err().ok_or("The shot needs a die.")?);
+    let expected = failure.location.clone();
+    assert!(expected.is_some());
+    let problem = mediator.log_failure(id, failure);
+    assert_eq!(problem.kind, ProblemKind::Crash);
+    assert!(
+        !format!("{problem:?}").contains("seeded_random.rs"),
+        "{problem:?}"
+    );
+    let log = log_of(&folder, id)?;
+    let Some(Entry::Failed { location, .. }) = log.last() else {
+        return Err(format!("{log:?}").into());
+    };
+    assert_eq!(location, &expected);
     Ok(())
 }
 

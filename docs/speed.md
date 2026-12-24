@@ -124,6 +124,13 @@ How hard the compiler tries is `opt-level`. We use 3, the highest. 1, 2 and `s`,
 `u8` would then quietly be 0. We keep the check there too. Playing a battle again would be about 13% faster without it. But a
 sum that does not fit has to stop the sim engine, and not change a battle without a word.
 
+**Names and lines for the log cost no speed.** `debug = "line-tables-only"` puts them into the finished program, so that a crash in a
+log says where it was. The program gets 6 times as large on Linux, and the code that plays a battle stays the same.
+
+**A difference of 1% or 2% can mean nothing,** even when it comes back in every run. The processor likes some addresses in memory
+better than others, and any change can move the hot loop to another one. We moved the same code by a few bytes, four times. Playing a
+battle again then took between 6.71 and 6.85 milliseconds, with nothing else changed.
+
 ## How to read the next two lists
 
 Each idea **rests on** some code, or on something that we decided. As long as that stays the same, so does what the list says.

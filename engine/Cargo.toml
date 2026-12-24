@@ -39,6 +39,13 @@ proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 # A sum that does not fit is a mistake. Stop there instead of going on with a wrong number. This costs
 # speed, and docs/speed.md#compiler-options says how much. docs/speed.md#dry-holes has what we tried besides.
 overflow-checks = true
+# When the sim engine panics, the log of the battle says which functions led there. Without this, it would
+# have some of their names and no lines. This is the least that gives both. On Linux, it makes a finished
+# program 6 times as large, 19 MB and not 3. Nobody reads the rest until there is a crash.
+debug = "line-tables-only"
+# Usually, a program has the whole path of every file of its code, and with it the home folder of whoever
+# built it. It would be in the log too. This cuts off everything above our folder and that of each library.
+trim-paths = "object"
 # The SimMediator catches the panic when the sim engine stops, so `panic = "abort"` MUST NOT be set
 # (ADR0007).
 

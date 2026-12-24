@@ -73,6 +73,8 @@ pub enum Entry {
         at: i64,
         /// What the sim engine said, or what the bot did wrong.
         message: String,
+        /// Where it panicked. A bot that broke the rules did not panic, so it has none.
+        location: Option<CodeLocation>,
     },
     /// Loading or saving did not work.
     Failed {
@@ -80,7 +82,24 @@ pub enum Entry {
         at: i64,
         /// What the player was told, and any detail.
         message: String,
+        /// Where the sim engine panicked, if it did that while it played the battle again.
+        location: Option<CodeLocation>,
     },
+}
+
+/// Where in the code a panic was.
+///
+/// It has names of files and functions, and no values. So nothing about a battle is in it.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct CodeLocation {
+    /// The file with the line that panicked.
+    pub file: String,
+    /// Counts from 1.
+    pub line: u32,
+    /// Which function had called which at that moment, with the last call at the top. It has a line of
+    /// text for the name of each function, and mostly one more for its file and line.
+    pub backtrace: String,
 }
 
 /// A battle can go on without its log. So nothing in here returns an error: the first line that
@@ -196,6 +215,9 @@ pub enum Belonging {
 /// one. A line about loading cuts the list to the number of orders that the battle had then. If the
 /// list is ever equal to the orders in the save, they belong together.
 ///
+/// A damaged log can have a number that is far too high. That stands for a battle that is longer than
+/// the save, like any other number above that of its last order.
+///
 /// # Errors
 ///
 /// Returns what is wrong with the save when its lines cannot be read. The battle is not played again
@@ -226,15 +248,20 @@ pub fn do_they_belong(save: &[u8], log: &[u8]) -> Result<Belonging, Problem> {
     // A `None` in the list is an order that the log lacks, because it could not be written.
     // `resize` makes the list shorter or fills it up with those. If the battle is opened with 3
     // orders after the last line above, it is [a, d, None].
+    //
+    // The number can come from a damaged log, and be so high that no memory is enough for the list.
+    // So the list ends a little after the orders of the save. Whatever comes later in it would never
+    // be compared: a longer list is not equal to the save, and a cut takes the end away first.
+    let longest = wanted.len() + 1;
     let mut answer = Belonging::No;
     let mut list: Vec<Option<Order>> = Vec::new();
     // A line that cannot be read is skipped. If it was an order, the number of the next one shows
     // the gap.
     for entry in lines.filter_map(|line| serde_json::from_slice(line).ok()) {
         match entry {
-            Entry::Opened { orders, .. } => list.resize(orders, None),
+            Entry::Opened { orders, .. } => list.resize(orders.min(longest), None),
             Entry::Order { number, order, .. } => {
-                list.resize(number.saturating_sub(1), None);
+                list.resize(number.saturating_sub(1).min(longest), None);
                 list.push(Some(order));
             }
             Entry::Battle { .. }
