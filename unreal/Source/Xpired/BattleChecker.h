@@ -19,13 +19,15 @@ class ABattleController;
  *   {"click":[x,y,z]}             Click where the camera shows this point of the world, in centimeters.
  *   {"button":"Enter"}            Click the button of this key in the window, if it is there.
  *   {"key":"Enter"}               Press a key.
- *   {"hold":"W"}                  Hold a key down for some frames.
+ *   {"order":{...}}               Give an order without a click.
+ *   {"wait":0.5}                  Do nothing for so many seconds.
+ *   {"hold":"W"}                  Hold a key down for some frames, or with "seconds" for so long.
  *   {"picture":"FILE.png"}        Save a picture of the window.
  *
  * With `"at_once":true` in it, a step does not wait until the events before it are shown.
  *
  * The report has two lines for each step: one with the longest pause after it and where the camera is, and one with
- * what the player can do when everything is shown. It also has one for each event that is shown, with everything
+ * what the player can do when everything is shown. Both say where the camera goes and who is hidden from there. It also has one for each event that is shown, with everything
  * that stands on the screen then. unreal/screen.py compares it with what should be there. The game quits after the
  * last step.
  */
@@ -48,6 +50,8 @@ private:
 	void TakePicture(const FString& File);
 	void Write(const TCHAR* What, const FString& Json);
 	void WriteScreen();
+	/** Say where the camera goes, and what hides whom from there, asked of Unreal. */
+	FString DescribeGoal() const;
 	/** Write what the player can do, now that everything is shown. */
 	void WriteState();
 
@@ -63,6 +67,7 @@ private:
 	int32 FramesToWait = 0;
 	/** The longest pause since the step began, in seconds: this is what a player feels. */
 	double LongestFrame = 0.0;
+	double SecondsToWait = 0.0;
 	/** The key that is held down. */
 	FString Held;
 	double LastTick = 0.0;

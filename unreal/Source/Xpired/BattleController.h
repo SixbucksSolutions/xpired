@@ -56,6 +56,13 @@ public:
 	FClick Click(const FVector2D& Point);
 
 	bool IsBusy() const { return Next < Changes.Num(); }
+	/** Whether the player still looks at the last event. They can already give an order. */
+	bool IsShowing() const { return bIsShowing; }
+	/** Show every event that is left, without a pause. */
+	void ShowRest();
+	/** End what is only there while events are shown. */
+	void StopShowing();
+	void GiveOrder(const FString& Order);
 	/** Show the next event now. */
 	void ShowNext();
 
@@ -94,7 +101,6 @@ private:
 	TSharedPtr<FJsonValue> Take(const FString& Request);
 	/** The same for a request about the open battle. */
 	TSharedPtr<FJsonObject> Ask(const TCHAR* What, const FString& Fields);
-	void GiveOrder(const FString& Order);
 	/** Read from an answer what the units can do next, and whether the battle is over. */
 	void ReadChoices(const FJsonObject& Answer);
 	/** What the chosen unit can do now, or null. */
@@ -106,15 +112,21 @@ private:
 	void Choose(const FString& Unit);
 	/** Show the floor of the chosen unit, and nothing above it. Otherwise, a roof would hide who is inside. */
 	void ShowFloor();
+	void ShowLevel(int32 Level);
+	/** Show every floor, or only those up to that of the chosen soldier. */
+	void ShowOrHideRoofs();
+	void ShowLast();
+	bool HasLast() const;
 	/** Close the open battle. Return whether that worked. If not, the player is asked whether to lose what is not saved. */
 	bool Close();
 
 	void ClickWithMouse();
 	/** Choose the next living unit of the team after the one that is chosen now. */
 	void ChooseNext();
+	/** Choose the next living soldier, and stay with the camera where it is. */
+	void ChooseLiving();
 	void EndTurn();
 	void Reload();
-	void ShowRest();
 	/** The newest save that has no problem, or null. */
 	TSharedPtr<FJsonObject> FindLastSave();
 	void Load(const FJsonObject& Save);
@@ -146,10 +158,13 @@ private:
 	int32 Known = 0;
 	int32 Shown = 0;
 	double SecondsToNext = 0.0;
+	bool bIsShowing = false;
 	/** What each unit of the team can do after the last event that is known, as the library says it. */
 	TArray<TSharedPtr<FJsonValue>> Choices;
 	/** Who has won, or nothing before the end. */
 	FString Ending;
+	/** The highest floor that the player wants to see. While something happens elsewhere, the camera may show another one. */
+	int32 Level = 0;
 	/** Where the chosen unit was when its floor was shown. The player may have changed that since. */
 	int32 Floor = 0;
 	/** What to ask the player when something would be lost, and what to do again if they agree. */

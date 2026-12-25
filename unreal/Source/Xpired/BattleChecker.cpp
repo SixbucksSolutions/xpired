@@ -56,7 +56,8 @@ void ABattleChecker::Tick(float Seconds)
 	LongestFrame = FMath::Max(LongestFrame, Now - LastTick - SecondsToWrite);
 	LastTick = Now;
 	SecondsToWrite = 0.0;
-	if (bWaitsForFile || FramesToWait-- > 0)
+	SecondsToWait -= Seconds;
+	if (bWaitsForFile || FramesToWait-- > 0 || SecondsToWait > 0.0)
 	{
 		return;
 	}
@@ -70,18 +71,22 @@ void ABattleChecker::Tick(float Seconds)
 		}
 		const FView& View = Player->BattleCamera->GetView();
 		const TArray<FString>& Lines = Player->GetLines();
-		Write(TEXT("after"), FString::Printf(TEXT("{\"longest_frame_ms\":%.1f,\"view\":[%f,%f,%f,%f,%f],\"line\":%s}"),
+		Write(TEXT("after"), FString::Printf(TEXT("{\"longest_frame_ms\":%.1f,\"view\":[%f,%f,%f,%f,%f],\"line\":%s,%s}"),
 			LongestFrame * 1000, View.Middle.X, View.Middle.Y, View.Yaw, View.Pitch, View.Distance,
-			*EscapeJsonString(Lines.IsEmpty() ? FString() : Lines.Last())));
+			*EscapeJsonString(Lines.IsEmpty() ? FString() : Lines.Last()), *DescribeGoal()));
 	}
 	const bool bIsLast = Next == Steps.Num();
 	if (Player->IsBusy() && (bIsLast || !Steps[Next]->HasField(TEXT("at_once"))))
 	{
-		while (Player->IsBusy())
-		{
-			Player->ShowNext();
-		}
+		Player->ShowRest();
+		// The camera goes there with the next frame.
+		FramesToWait = 2;
+		return;
+	}
+	if (Player->IsShowing() && (bIsLast || !Steps[Next]->HasField(TEXT("at_once"))))
+	{
 		// In the next frame, so that this one does not count for the next step.
+		Player->StopShowing();
 		return;
 	}
 	if (bIsLast)
@@ -158,6 +163,17 @@ void ABattleChecker::Take(const FJsonObject& Step)
 		Press(Text, IE_Pressed);
 		Held = Text;
 		FramesToWait = 10;
+		Step.TryGetNumberField(TEXT("seconds"), SecondsToWait);
+	}
+	else if (Step.TryGetObjectField(TEXT("order"), Object))
+	{
+		FString Order;
+		FJsonSerializer::Serialize(Object->ToSharedRef(), TJsonWriterFactory<>::Create(&Order));
+		Player->GiveOrder(Order);
+	}
+	else if (Step.HasField(TEXT("wait")))
+	{
+		SecondsToWait = Step.GetNumberField(TEXT("wait"));
 	}
 	else if (Step.TryGetStringField(TEXT("picture"), Text))
 	{
@@ -211,8 +227,36 @@ void ABattleChecker::TakePicture(const FString& File)
 	FScreenshotRequest::RequestScreenshot(File, /* bInShowUI */ false, /* bAddFilenameSuffix */ false);
 }
 
+FString ABattleChecker::DescribeGoal() const
+{
+	const FView& Goal = Player->BattleCamera->GetGoal();
+	TArray<FString> Hidden;
+	for (const TPair<FString, FThing>& Thing : Player->BattleScene->GetThings())
+	{
+		if (!Thing.Key.StartsWith(TEXT("units ")))
+		{
+			continue;
+		}
+		FHitResult Hit;
+		// The middle of somebody. For the dead, this is just above them.
+		const FVector End = Thing.Value.Place + FVector(0.0, 0.0, 65.0);
+		if (GetWorld()->LineTraceSingleByChannel(Hit, Goal.Eye(), End, ECC_Visibility))
+		{
+			const UPiece* Piece = Cast<UPiece>(Hit.GetComponent());
+			const FString Name = Piece ? Piece->List + TEXT(" ") + Piece->Key : FString(TEXT("something"));
+			if (Name != Thing.Key)
+			{
+				Hidden.Add(EscapeJsonString(Thing.Key) + TEXT(":") + EscapeJsonString(Name));
+			}
+		}
+	}
+	return FString::Printf(TEXT("\"goal\":[%f,%f,%f,%f,%f,%f],\"hidden\":{%s}"), Goal.Middle.X, Goal.Middle.Y, Goal.Middle.Z, Goal.Yaw,
+		Goal.Pitch, Goal.Distance, *FString::Join(Hidden, TEXT(",")));
+}
+
 void ABattleChecker::WriteState()
 {
+	const double Start = FPlatformTime::Seconds();
 	TArray<FString> Keys;
 	for (const FButton& Button : ABattleController::AllButtons())
 	{
@@ -222,9 +266,10 @@ void ABattleChecker::WriteState()
 		}
 	}
 	Write(TEXT("state"),
-		FString::Printf(TEXT("{\"supplies\":%s,\"news\":%s,\"buttons\":[%s],\"labels\":%s,\"steps\":%s}"), *EscapeJsonString(Player->GetSupplies()),
+		FString::Printf(TEXT("{\"supplies\":%s,\"news\":%s,\"buttons\":[%s],\"labels\":%s,\"steps\":%s,\"has_effect\":%s,\"highest_level\":%d,%s}"), *EscapeJsonString(Player->GetSupplies()),
 			*EscapeJsonString(Player->GetNews()), *FString::Join(Keys, TEXT(",")), *Player->BattleScene->DescribeLabels(),
-			*Player->BattleScene->DescribeSteps()));
+			*Player->BattleScene->DescribeSteps(), Player->BattleScene->HasEffect() ? TEXT("true") : TEXT("false"), Player->BattleScene->GetHighestLevel(), *DescribeGoal()));
+	SecondsToWrite += FPlatformTime::Seconds() - Start;
 }
 
 void ABattleChecker::WriteScreen()

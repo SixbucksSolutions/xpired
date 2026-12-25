@@ -50,6 +50,8 @@ TConstArrayView<FButton> ABattleController::AllButtons()
 		{EKeys::Enter, TEXT("End the turn"), &ThisClass::EndTurn, &ThisClass::CanCommand},
 		{EKeys::Tab, TEXT("Next soldier"), &ThisClass::ChooseNext, &ThisClass::CanCommand},
 		{EKeys::R, TEXT("Reload"), &ThisClass::Reload, &ThisClass::CanReload},
+		{EKeys::F, TEXT("Roofs"), &ThisClass::ShowOrHideRoofs, &ThisClass::Always},
+		{EKeys::J, TEXT("Show what happened last"), &ThisClass::ShowLast, &ThisClass::HasLast},
 		{EKeys::N, TEXT("New battle"), &ThisClass::NewBattle, &ThisClass::IsQuiet},
 		{EKeys::L, TEXT("Load the last save"), &ThisClass::LoadLast, &ThisClass::IsQuiet},
 		{EKeys::Escape, TEXT("Quit"), &ThisClass::Quit, &ThisClass::Always},
@@ -165,6 +167,7 @@ bool ABattleController::Begin(const FString& Request)
 	{
 		return false;
 	}
+	BattleCamera->Forget();
 	Known = Update->GetIntegerField(TEXT("known"));
 	ReadChoices(*Update);
 	// The same number can be somebody else now.
@@ -298,20 +301,25 @@ void ABattleController::GiveOrder(const FString& Order)
 	}
 	Known = Answer->GetIntegerField(TEXT("known"));
 	ReadChoices(*Answer);
+	BattleCamera->FollowAgain();
 	ShowLater();
 }
 
 void ABattleController::Tick(float Seconds)
 {
 	Super::Tick(Seconds);
-	SecondsToNext -= Seconds;
+	// On the way, nobody can read or see much.
+	if (!BattleCamera->IsGliding())
+	{
+		SecondsToNext -= Seconds;
+	}
 	while (IsBusy() && SecondsToNext <= 0.0)
 	{
 		ShowNext();
 	}
-	if (SecondsToNext <= 0.0)
+	if (SecondsToNext <= 0.0 && bIsShowing)
 	{
-		BattleScene->ShowEffect(nullptr);
+		StopShowing();
 	}
 }
 
@@ -320,7 +328,12 @@ void ABattleController::ShowNext()
 	const TSharedPtr<FJsonObject> Change = Changes[Next]->AsObject();
 	Next++;
 	Shown++;
+	bIsShowing = true;
+	const FJsonObject& Event = *Change->GetObjectField(TEXT("event"));
+	// A building that comes down is gone after it.
+	const TArray<FToSee> Before = ABattleCamera::WhatToSee(Event, *BattleScene);
 	BattleScene->Change(*Change);
+	BattleCamera->Follow(Event, Before, *BattleScene);
 	BattleScene->ShowEffect(Change->GetObjectField(TEXT("event")));
 	ShowFloor();
 	ReadTurn(*Change);
@@ -333,10 +346,18 @@ void ABattleController::ShowNext()
 	const FThing* Unit = BattleScene->FindUnit(Chosen);
 	if (!IsBusy() && (!Unit || Unit->bIsDead))
 	{
-		ChooseNext();
+		ChooseLiving();
 	}
 	ShowChoices();
 	OnShown();
+}
+
+void ABattleController::StopShowing()
+{
+	bIsShowing = false;
+	SecondsToNext = 0.0;
+	BattleScene->ShowEffect(nullptr);
+	BattleScene->SetHighestLevel(Level);
 }
 
 void ABattleController::ShowRest()
@@ -371,11 +392,39 @@ void ABattleController::ShowFloor()
 	if (Unit && !Unit->bIsDead && Unit->Level != Floor)
 	{
 		Floor = Unit->Level;
-		BattleScene->SetHighestLevel(Floor);
+		ShowLevel(Floor);
 	}
 }
 
-void ABattleController::ChooseNext()
+void ABattleController::ShowLevel(int32 NewLevel)
+{
+	BattleScene->SetHighestLevel(NewLevel);
+	Level = BattleScene->GetHighestLevel();
+}
+
+void ABattleController::ShowOrHideRoofs()
+{
+	const int32 Before = Level;
+	// There is no building with so many floors.
+	ShowLevel(MAX_int32);
+	if (Level == Before)
+	{
+		const FThing* Unit = BattleScene->FindUnit(Chosen);
+		ShowLevel(Unit ? Unit->Level : 0);
+	}
+}
+
+void ABattleController::ShowLast()
+{
+	BattleCamera->ShowLast();
+}
+
+bool ABattleController::HasLast() const
+{
+	return BattleCamera->HasLast();
+}
+
+void ABattleController::ChooseLiving()
 {
 	TArray<int32> Living;
 	for (const TPair<FString, FThing>& Thing : BattleScene->GetThings())
@@ -394,7 +443,15 @@ void ABattleController::ChooseNext()
 	const int32 Now = FCString::Atoi(*Chosen);
 	const int32* After = Living.FindByPredicate([Now](int32 Unit) { return Unit > Now; });
 	Choose(FString::FromInt(After ? *After : Living[0]));
-	BattleCamera->LookAt(BattleScene->FindUnit(Chosen)->Place);
+}
+
+void ABattleController::ChooseNext()
+{
+	ChooseLiving();
+	if (const FThing* Unit = BattleScene->FindUnit(Chosen))
+	{
+		BattleCamera->LookAt(Unit->Place);
+	}
 }
 
 FClick ABattleController::Click(const FVector2D& Point)
@@ -520,12 +577,12 @@ void ABattleController::LoseRest()
 
 void ABattleController::ShowMoreLevels()
 {
-	BattleScene->SetHighestLevel(BattleScene->GetHighestLevel() + 1);
+	ShowLevel(BattleScene->GetHighestLevel() + 1);
 }
 
 void ABattleController::ShowFewerLevels()
 {
-	BattleScene->SetHighestLevel(BattleScene->GetHighestLevel() - 1);
+	ShowLevel(BattleScene->GetHighestLevel() - 1);
 }
 
 void ABattleController::ZoomIn()

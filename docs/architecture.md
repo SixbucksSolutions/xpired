@@ -102,7 +102,10 @@ At the bottom of the window is a button for everything that the player can do no
 - [`BattleController.cpp`](../unreal/Source/Xpired/BattleController.cpp) takes the clicks and the keys, sends the orders, and shows the events one after the
   other. As long as some are left, nobody can give another order. It asks the library which order a click means, and where a soldier can walk, whom they
   can shoot and with which chance comes from there too. One table in it has every button, with its key and what it does.
-- [`BattleCamera.cpp`](../unreal/Source/Xpired/BattleCamera.cpp) is the camera, with its own keys.
+- [`BattleCamera.cpp`](../unreal/Source/Xpired/BattleCamera.cpp) is the camera, with its own keys. It also goes by itself to where something happens, such as to
+  somebody who shoots and their target, and hides the floors above them. It asks Unreal whether a wall is in the way, and then looks from
+  another side. When the player moves it, they want to see something, so it stays there until their next order. It knows only what is on the screen. So
+  when somebody shoots from the dark, it shows only who is shot at.
 
 [Colors of the 3D graphics](colors.md) says which color everything gets, and why. Nothing in the game has a light, so that each color is on the screen exactly
 as it is there. The sides of a thing are a little darker than its top, which tells them apart.
@@ -131,7 +134,9 @@ No test in `check.py` sees what Unreal shows. So `unreal/build.py` lets a progra
    [contrast](https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio) of everything that is in front with what is behind it: at least 7 to 1 for units, markers and texts,
    at least 3 to 1 for everything else that is in view, and at least 2 to 1 for what is out of view. The lines around a thing count too, and for an alien
    only they do. No text may lie on another one, or outside of the window.
-5. **Things that should never happen are tried too:** a missing file, a crash in the library, an answer that is no JSON, a save of another version, one that
+5. **The camera follows a whole battle,** whose last shot is inside a house. After each order, the game asks Unreal what is between the camera and
+   each unit, and the program outside works out whether they are in the picture and large enough.
+6. **Things that should never happen are tried too:** a missing file, a crash in the library, an answer that is no JSON, a save of another version, one that
    cannot be written, and a click when nobody of the team is alive. The player has to read what is wrong, and the game goes on whenever it can. Before
    something is lost, it asks.
 

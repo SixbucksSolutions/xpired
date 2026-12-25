@@ -408,7 +408,7 @@ void ABattleScene::PutTile(const FJsonObject& Tile)
 	const FVector Middle = MiddleOf(Tile);
 	const uint32 Bright = StyleOf(Tile.GetStringField(TEXT("terrain"))).Color;
 	const uint32 Color = Tile.GetBoolField(TEXT("in_view")) ? Bright : Colors::GroundOutOfView(Bright);
-	CurrentLevel = At[2];
+	CurrentLevel = Current->Level = At[2];
 	Current->Place = Middle + FVector(0.0, 0.0, Rise / 2);
 	Current->Rise = Rise;
 	Current->Up = Tile.GetIntegerField(TEXT("up"));
@@ -583,6 +583,7 @@ void ABattleScene::PutUnit(const FJsonObject& Unit)
 	Current->Place = Feet;
 	Current->Team = Unit.GetStringField(TEXT("team"));
 	Current->bIsDead = Unit.GetBoolField(TEXT("is_dead"));
+	Current->Level = Numbers(Unit.GetArrayField(TEXT("at")))[2];
 	// Units are never hidden, on whichever floor they are. So their level stays 0.
 	if (Current->bIsDead)
 	{
@@ -606,13 +607,11 @@ void ABattleScene::PutUnit(const FJsonObject& Unit)
 	{
 		AddFigure(EShape::Ball, Colors::Text, Feet + FVector(0.0, 0.0, 205.0), FVector(28.0, 28.0, 28.0), {Dark});
 	}
-	const int32 Level = Numbers(Unit.GetArrayField(TEXT("at")))[2];
-	Current->Level = Level;
 	Current->Health = Unit.GetIntegerField(TEXT("hp"));
 	Current->FullHealth = Unit.GetIntegerField(TEXT("full_hp"));
 	Current->Name = Unit.GetStringField(TEXT("name"));
 	Current->Label = FString::Printf(TEXT("%s%s%s"), *Current->Name,
-		Level > 0 ? *FString::Printf(TEXT("  floor %d"), Level) : TEXT(""), bWaits ? TEXT("  on overwatch") : TEXT(""));
+		Current->Level > 0 ? *FString::Printf(TEXT("  floor %d"), Current->Level) : TEXT(""), bWaits ? TEXT("  on overwatch") : TEXT(""));
 }
 
 void ABattleScene::PutMarker(const FJsonObject& Marker)

@@ -15,6 +15,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from hashlib import sha256
 from itertools import count
+from math import dist
 from pathlib import Path
 from typing import Any
 
@@ -70,6 +71,13 @@ CAMERA_KEYS = {
 }
 START_VIEW = View((2000, 2000, 0), 0, 40, 2000)
 CAMERA_SHAKE = 0.01
+# How high somebody is, in centimeters, and how high they have to be at least in a picture
+HEIGHT_OF_SOMEBODY = 130
+LEAST_PIXELS = 40
+# In seconds. The camera needs 0.35, and a shot is shown for 0.9 after that.
+LONG_ENOUGH_TO_GLIDE = 0.8
+SHORTER_THAN_AN_EVENT = 0.1
+ENOUGH_FROM_THE_DARK = 3
 # How often each of the longest battles is loaded. The fastest try counts, because other programs on
 # the computer can make one slower and never faster.
 TRIES = 3
@@ -91,6 +99,11 @@ class Done:
     longest_frame: float | None = None
     # Of the camera: the two numbers of its middle, its yaw, its pitch and its distance
     view: list[float] = field(default_factory=list[float])
+    # Where it goes, and what hides whom from there, such as {"units 3": "obstacles 7"}
+    goal: View | None = None
+    # The same before the rest of the events is shown
+    first_goal: View | None = None
+    hidden: dict[str, str] = field(default_factory=dict[str, str])
     # The newest line that the player can read
     line: str = ""
     # What the player can do when everything is shown
@@ -99,10 +112,12 @@ class Done:
     plates: list[tuple[int, int, int, int]] = field(default_factory=list[Any])
 
 
-def write_saves(folder: Path) -> dict[str, str]:
+def write_saves(folder: Path) -> tuple[dict[str, str], list[Thing]]:
+    """Return the ID of each battle by its name, and the orders for the one named `to-follow`."""
     command = [sys.executable, SAVES_TO_SHOW, folder]
     made = subprocess.run(command, check=True, capture_output=True, encoding="utf-8")  # noqa: S603  Our own
-    return json.loads(made.stdout)
+    answer = json.loads(made.stdout)
+    return answer["ids"], answer["orders"]
 
 
 def load(battle_id: str, **more: int) -> Thing:
@@ -131,6 +146,10 @@ def run_steps(name: str, steps: list[Thing], options: str) -> list[Done]:
             if after := each.get("after"):
                 step.longest_frame, step.view = after["longest_frame_ms"], after["view"]
                 step.line = after["line"]
+            if there := each.get("state") or each.get("after"):
+                x, y, z, yaw, pitch, distance = there["goal"]
+                step.goal, step.hidden = View((x, y, z), yaw, pitch, distance), there["hidden"]
+                step.first_goal = step.first_goal or step.goal
     if code or any(step.longest_frame is None for step in done):
         sys.exit(f"The game ended with {code} before the last step. {log} says why.")
     # Unreal goes on after some mistakes in our code. The player only sees that it takes longer, or
@@ -270,6 +289,8 @@ def check_after_a_panic(battle_id: str) -> None:
     for each in (loaded, before):
         for name in ("labels", "steps"):
             each.state[name].sort(key=json.dumps)
+        # A battle that has just been loaded has nothing that happened last.
+        each.state["buttons"] = [key for key in each.state["buttons"] if key != "J"]
     if loaded.state != before.state or loaded.screens[-1]["shown"] != before.screens[-1]["shown"]:
         sys.exit("After a panic, the button loads something else than the last save.")
     if not went_on.screens:
@@ -367,6 +388,117 @@ def check_camera(battle_id: str) -> None:
         if moved[number] * direction <= 0 or any(abs(each) > CAMERA_SHAKE for each in others):
             sys.exit(f"The key {key} moved the camera by {moved}.")
     print("The keys of the camera move it where they should.")
+
+
+def seen_last(events: list[Thing], scene: Thing) -> list[Thing]:
+    """Return the units that somebody has to see to understand what happened last."""
+    units: dict[int, Thing] = {unit["id"]: unit for unit in scene["units"]}
+    for event in reversed(events):
+        about = [event.get("unit"), event.get("target")]
+        # Whoever comes into view is described in full.
+        numbers: list[Any] = [each["id"] if isinstance(each, dict) else each for each in about]
+        who = [units[number] for number in numbers if number in units]
+        if who and event["type"] != "unit_lost":
+            return who
+    return []
+
+
+def expect_to_see(units: list[Thing], step: Done, size: tuple[int, int]) -> None:
+    """Check that the camera goes to where each unit is on the screen, large, and not hidden."""
+    if step.goal is None:
+        sys.exit("The game does not say where the camera goes.")
+    for unit in units:
+        x, y, z = middle_of(unit["at"], unit["height"])
+        middle = (x, y, z + BELLY)
+        name = f"{unit['name']} (unit {unit['id']})"
+        if not step.goal.on_screen(middle, size):
+            sys.exit(f"The camera goes to {step.goal}, and does not show {name}.")
+        if step.goal.pixels_per_centimeter(middle, size[0]) * HEIGHT_OF_SOMEBODY < LEAST_PIXELS:
+            sys.exit(f"The camera goes to {step.goal}, and {name} is too small there.")
+        if in_the_way := step.hidden.get(f"units {unit['id']}"):
+            sys.exit(f"The camera goes to {step.goal}, where {in_the_way} hides {name}.")
+
+
+def check_what_the_camera_shows(library: Outside, battle_id: str, orders: list[Thing]) -> None:
+    """Give all orders of a battle, and check that the camera shows what happens."""
+    # The player moves the camera while the first soldier walks, and then wants to see the rest.
+    by_hand: list[Thing] = [
+        {"hold": "D", "seconds": 1, "at_once": True},
+        {"key": "J"},
+        {"key": "F"},
+        {"key": "F"},
+    ]
+    begin = {"begin": {"load": load(battle_id, orders=0)}}
+    first, *others, last = [{"order": order} for order in orders]
+    for wide, high in PICTURE_SIZES:
+        file = FOLDER / f"last-shot-{wide}x{high}.png"
+        at_the_end = [
+            {"wait": LONG_ENOUGH_TO_GLIDE, "at_once": True},
+            {"picture": str(file), "at_once": True},
+        ]
+        steps = [begin, first, *by_hand, *others, last, *at_the_end]
+        done = run_steps(f"camera-{high}", steps, f"-windowed -ResX={wide} -ResY={high}")
+        _, _, held, again, roofs, no_roofs, *rest = done
+        library.answer("load", **load(battle_id, orders=0))
+        about = {"battle_id": battle_id, "team": TEAM}
+        known = library.answer("update", **about, known=0)["known"]
+        scene: Thing = {}
+        changes: list[Thing] = []
+        # After the first order, the camera is moved by hand, and only the key makes it go there.
+        for order, step in zip(orders, [again, *rest], strict=False):
+            before, known = known, library.answer("order", **about, order=order)["known"]
+            scene = library.answer("scene", **about, known=known)["scene"]
+            changes = library.answer("changes", **about, known=before)["changes"]
+            expect_to_see(seen_last([each["event"] for each in changes], scene), step, (wide, high))
+        # Only the shot, before it hurts anybody
+        shot = next(each["event"] for each in changes if each["event"]["type"] == "shot_fired")
+        units: dict[int, Thing] = {unit["id"]: unit for unit in scene["units"]}
+        expect_to_see([units[shot["unit"]], units[shot["target"]]], rest[-2], (wide, high))
+        if held.goal != held.first_goal or held.goal == again.goal:
+            sys.exit("The camera does not stay where the player has moved it.")
+        levels = [each.state["highest_level"] for each in (again, roofs, no_roofs)]
+        if not levels[0] == levels[2] < levels[1]:
+            sys.exit(f"The key for the roofs shows the floors up to {levels}.")
+    print(f"The camera shows what happens after each of {len(orders)} orders, and the last shot.")
+
+
+def check_a_shot_from_the_dark(library: Outside, battles: list[str]) -> None:
+    """Check that the camera shows who is shot at, and not where the shot comes from."""
+    tried = 0
+    for battle_id in battles:
+        library.answer("load", **load(battle_id))
+        about = {"battle_id": battle_id, "team": TEAM}
+        known = library.answer("update", **about, known=0)["known"]
+        changes = library.answer("changes", **about, known=0)["changes"]
+        for number, change in enumerate(changes, known - len(changes) + 1):
+            event = change["event"]
+            scene = library.answer("scene", **about, known=number)["scene"]
+            units = {unit["id"]: unit for unit in scene["units"]}
+            if event["type"] != "shot_fired" or event["unit"] in units:
+                continue
+            far_away = View((-20000, -20000, 0), 0, 40, 2000)
+            steps = [
+                {"begin": {"load": load(battle_id)}},
+                {"show_at": number - 1},
+                {"look": far_away.as_step()},
+                {"show_later": True},
+                {"wait": SHORTER_THAN_AN_EVENT, "at_once": True},
+                # What a step has done is written down when the next one begins.
+                {"wait": 0, "at_once": True},
+            ]
+            done = run_steps(f"dark-{tried}", steps, WINDOW)[-2]
+            tried += 1
+            target = units[event["target"]]
+            expect_to_see([target], done, (1280, 720))
+            x, y, z = middle_of(target["at"], target["height"])
+            if done.goal is None or dist(done.goal.middle, (x, y, z + BELLY)) > 1:
+                sys.exit(f"After a shot from the dark, the camera goes to {done.goal}.")
+            break
+        if tried == ENOUGH_FROM_THE_DARK:
+            break
+    if not tried:
+        sys.exit("Nobody shoots from the dark in any battle.")
+    print(f"After {tried} shots from the dark, the camera shows only who was shot at.")
 
 
 def find_in_a_scene(
@@ -508,7 +640,7 @@ def check_the_longest_battles() -> None:
 def check() -> None:
     # Only what earlier runs of this have left there
     shutil.rmtree(FOLDER, ignore_errors=True)
-    names = write_saves(FOLDER / "saves")
+    names, orders = write_saves(FOLDER / "saves")
     # Whoever plays changes the saves. The program outside plays the same battles before the game.
     shutil.copytree(FOLDER / "saves", FOLDER / "outside")
     library = Outside(FOLDER / "outside")
@@ -519,6 +651,8 @@ def check() -> None:
     check_clicks(library, played, colors)
     check_pictures(library, [names[name] for name in names if name.startswith(PLAYED[0])])
     check_camera(names["seed-9"])
+    check_what_the_camera_shows(library, names["to-follow"], orders)
+    check_a_shot_from_the_dark(library, list(names.values()))
     check_clicks_through(library, list(names.values()))
     check_new_battle(library)
     check_without_soldiers(library, names["both-teams-dead"])

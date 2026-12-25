@@ -370,6 +370,7 @@ def check_state(state: Thing, choices: Thing | None, scene: Thing) -> None:
     }
     seen = {each["thing"]: each["odds"] for each in state["labels"] if each["odds"]}
     expect(seen == odds, f"the odds are {seen}, and not {odds}")
+    expect(not state["has_effect"], "the line of a shot or a flash stays")
     supplies = ""
     if choices:
         counted = [
@@ -378,12 +379,13 @@ def check_state(state: Thing, choices: Thing | None, scene: Thing) -> None:
         ]
         supplies = f"{names[choices['unit']]}: {', '.join(counted)}"
     expect(state["supplies"] == supplies, f"it says {state['supplies']!r}, and not {supplies!r}")
-    buttons = {"N", "L", "Escape"}
+    buttons = {"N", "L", "F", "Escape"}
     if choices:
         buttons |= {"Enter", "Tab"}
     if can["reload"]:
         buttons.add("R")
-    expect(set(state["buttons"]) == buttons, f"the buttons are {state['buttons']}")
+    # Whether there is something to show with J depends on what has happened.
+    expect(set(state["buttons"]) - {"J"} == buttons, f"the buttons are {state['buttons']}")
 
 
 def compare(screen: Thing, scene: Thing, event: Thing, colors: Colors) -> None:

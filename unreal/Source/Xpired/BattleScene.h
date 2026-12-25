@@ -64,9 +64,10 @@ struct FThing
 	/** For a row of small bars below the label. Without any, both are 0. */
 	int32 Health = 0;
 	int32 FullHealth = 0;
+	/** The floor of a unit or a tile. */
+	int32 Level = 0;
 	// Only for a unit
 	FString Team;
-	int32 Level = 0;
 	bool bIsDead = false;
 };
 
@@ -105,11 +106,14 @@ public:
 	/** All units and markers, by their list and key, such as "units 3". */
 	const TMap<FString, FThing>& GetThings() const { return Things; }
 	const FThing* FindUnit(const FString& Unit) const { return Things.Find(TEXT("units ") + Unit); }
+	/** A tile as the library writes it, such as [4,5,0], or null when there is none. */
+	const FThing* FindTile(const TSharedPtr<FJsonValue>& At) const;
 
 	/** Say what really stands on the screen, read from the pieces themselves: a list in JSON. */
 	FString Describe() const;
 	/** The same, only for the frames on tiles to walk to. */
 	FString DescribeSteps() const;
+	bool HasEffect() const { return !Effect.Pieces.IsEmpty(); }
 	/** Say which text belongs above which thing: a list in JSON. */
 	FString DescribeLabels() const;
 
@@ -121,8 +125,6 @@ private:
 	/** Put a frame on every tile to which the chosen unit can walk. */
 	void PlaceSteps();
 	void AddFlash(const FVector& Middle, double Size);
-	/** A tile as the library writes it, such as [4,5,0], or null when there is none. */
-	const FThing* FindTile(const TSharedPtr<FJsonValue>& At) const;
 	FString Describe(TFunctionRef<bool(const UPiece&)> IsWanted) const;
 
 	void PutTile(const FJsonObject& Tile);
