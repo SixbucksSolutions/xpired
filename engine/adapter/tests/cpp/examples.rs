@@ -5,11 +5,10 @@ use std::fs;
 
 use serde_json::{Deserializer, Value, json};
 use uuid::Uuid;
-use xpired_mediator::mediator::SimMediator;
 use xpired_mediator::players::person_against_bot;
 
 use crate::Tested;
-use crate::engine_helpers::{alien, at, field, setup, soldier};
+use crate::battles::small_battle;
 use crate::folder::Folder;
 use crate::game::{Game, finished};
 
@@ -68,14 +67,6 @@ fn names_in(problem: &Value) -> Vec<&str> {
     names
 }
 
-/// Make the battle of the examples, and close it again.
-fn battle(folder: &Folder) -> Result<Uuid, Box<dyn Error>> {
-    let units = vec![soldier(1, at(0, 0)), alien(2, at(7, 0))];
-    let mut mediator = SimMediator::new(folder.path(), "Test");
-    let opened = mediator.start_from(setup(field(8, 1, vec![]), units), person_against_bot());
-    Ok(opened?.battle_id)
-}
-
 fn load(game: &mut Game, id: Uuid) -> Tested {
     let players = person_against_bot();
     game.answer(&json!({"load": {"battle_id": id, "players": players, "orders": 0}}))?;
@@ -85,7 +76,7 @@ fn load(game: &mut Game, id: Uuid) -> Tested {
 #[test]
 fn every_request_in_the_header_gets_the_answer_that_it_shows() -> Tested {
     let folder = Folder::new();
-    let id = battle(&folder)?;
+    let id = small_battle(&folder)?;
     let requests = examples("Request", id)?;
     let answers = examples("Answer", id)?;
     assert_eq!(requests.len(), answers.len());
@@ -121,7 +112,7 @@ fn every_request_in_the_header_gets_the_answer_that_it_shows() -> Tested {
 #[test]
 fn every_order_in_the_header_is_understood() -> Tested {
     let folder = Folder::new();
-    let id = battle(&folder)?;
+    let id = small_battle(&folder)?;
     let mut names = Vec::new();
     finished()?.play(&folder, |game| {
         let give = |game: &mut Game, order: &Value| {
@@ -153,7 +144,7 @@ fn every_order_in_the_header_is_understood() -> Tested {
 #[test]
 fn the_problem_in_the_header_is_a_real_one() -> Tested {
     let folder = Folder::new();
-    let id = battle(&folder)?;
+    let id = small_battle(&folder)?;
     finished()?.play(&folder, |game| {
         let real = game.problem(&json!({"close": {"battle_id": id}}))?;
         assert_eq!(examples("Problem", id)?, [json!({ "problem": real })]);

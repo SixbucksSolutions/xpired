@@ -122,11 +122,7 @@ pub(crate) fn carry_out(mediator: &mut SimMediator, request: &str) -> Result<Str
         Request::Saves {} => answer(mediator.saves()?),
         Request::Check { battle_id } => answer(mediator.check(battle_id)?),
         #[cfg(feature = "panics-for-tests")]
-        #[expect(
-            clippy::panic,
-            reason = "It is for the tests of what comes after a panic"
-        )]
-        Request::PanicForTests {} => panic!("This is on purpose."),
+        Request::PanicForTests {} => panic_for_tests(),
     })
 }
 
