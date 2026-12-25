@@ -11,7 +11,7 @@ only what the cards do not say. [AGENTS.md](../AGENTS.md) and [handoff.md](hando
 
 - **Nothing has been built.** Every story is in Ready For Work, apart from #0168, which waits for agentspace 1.15 in Needs Terry.
 - **You need Terry's word for turn 1.** It may be in the prompt that you began with. If it is not there and not on #0158, ask.
-- **The keeper is waiting for Terry** before it installs two things on the laptop: MSVC 14.50 and the targeting pack for .NET Framework 4.8. #0159 needs them. Ask the keeper whether they are there, and which versions.
+- **The laptop is ready for #0159.** The compiler that Epic prefers and the targeting packs for .NET Framework are installed. The newest comment on the card has the versions, and one thing to watch in the first build.
 - **Mara's session is archived.** Terry asks for a new one when PSC010 begins. She has written down what she would ask about each story, in
   [her notes](<L7-L8 Review/L7 - 2026-12-25 - Sprint Planning.md>). **Read that table before you brief an agent,** because the questions help whoever builds it too.
 
