@@ -30,7 +30,7 @@ up the rest when you need it.
 
 ## Numbers
 
-All heights are on one scale, on which a storey of a building is 8. These are the values of version 3 of the rules. A battle
+All heights are on one scale, on which a storey of a building is 8. These are the values of version 4 of the rules. A battle
 saves its own, and the rules MUST use those. [`rules.py`](../src/xpired/rules.py) has all of them.
 
 | Number | Today | What it is |
@@ -56,8 +56,6 @@ saves its own, and the rules MUST use those. [`rules.py`](../src/xpired/rules.py
 | `lowest_chance`, `highest_chance` | 5 and 95 | No chance to hit is outside of these. |
 | `flank_critical_bonus` | 50 | Is added to the chance of a critical hit on somebody who is flanked |
 | `critical_damage` | 2 | What a critical hit adds to the damage |
-| `fall_damage`, `fall_height` | 2 and 8 | A fall of 8 costs 2 health. |
-| `collapse_damage` | 3 | What it costs when a floor or a roof comes down on somebody |
 | `rubble_height`, `rubble_hp`, `rubble_toughness` | 4, 6 and 1 | Rubble is as high as a low wall, has 6 health, and only explosions damage it. It gives low cover. People can climb over it where a wall was. Where a pillar was, it stands on the tile, and nobody can go there. |
 
 Units and weapons have numbers of their own. [`events.py`](../src/xpired/events.py) describes them, and
@@ -98,7 +96,7 @@ A **high** one, such as a wall or a crate, is 8 high and gives 40. [ADR0004](adr
 - A reload fills the weapon. A full one cannot be reloaded.
 - An order that is not allowed changes nothing.
 - A battle ends when a team has nobody left. If both have nobody left, nobody wins. That is decided after
-  everybody in a blast or in a falling building was hurt.
+  everybody in a blast was hurt, and after everybody in a building that fell is dead.
 - When the aliens' turn number `max_turns` ends, [buildings that are due](#buildings-that-collapse) fall first. If both teams are still there,
   nobody wins.
 
@@ -355,7 +353,7 @@ not flanked, so a second roll of up to 10 is critical. A third roll from 2 to 4 
   until the next turn of the unit's team starts.
 - After every step of an enemy, everybody on overwatch who could shoot at them does, one after the other. They
   also do when an enemy opens a door on the way, before the step through it. Using a door from beside it,
-  throwing and falling do not set it off.
+  and throwing do not set it off.
 - They fire in the order of their IDs. Each of them looks again whether the shot is still possible, because the one before may have
   changed something. When the enemy is dead, nobody else fires.
 
@@ -421,7 +419,9 @@ not make a way for this, although the people at its two ends see each other. (Fo
 as a line of sight.) A low wall on level ground does not block it. A wall that this blast destroys protects nobody, and
 whoever is in the middle is always hurt.
 
-A bot expects the same for the people its team knows about, and so does the preview that a player sees.
+A bot expects the same for the people its team knows about, and so does the preview that a player sees. The preview also names the
+buildings that this throw would bring to the point of [collapse](#buildings-that-collapse). All of them count the glass walls that the
+grenade breaks on its way, which can be supports too. A building that is about to collapse already is not named again.
 
 ## Buildings that collapse
 
@@ -439,16 +439,15 @@ A bot expects the same for the people its team knows about, and so does the prev
   1. Its upper floors and its links go, which are ladders and the way from the stairs to the next floor. The lowest stairs stay as slopes.
      Its other obstacles go too. Supports that still stood turn
      into rubble. The map lists what belongs to each building.
-  2. Everybody upstairs lands on the next surface below, or on the nearest free tile there, or else on a
-     lower level. Of equally near tiles, the first position counts. "There" means on the level of that surface. They land one after
-     the other, by their IDs. A tile is free if people can stand on it, and nobody is on it already, also nobody who has just landed. The
-     distance counts from the place right below them. There is always room: on a map with buildings, a battle
-     cannot start if the ground has fewer free tiles than units.
-  3. Everybody looks around.
-  4. Whoever fell loses `fall_damage` times the height of the fall, divided by `fall_height` and rounded
-     down. A fall from 12 to 0 costs 2 × 12 / 8 = 3.
-  5. Whoever had another floor or the roof of that building above them loses `collapse_damage`. People
-     upstairs can lose both. This comes after step 4 for everybody, and only for those who are still alive.
+  2. Everybody who is on one of its tiles dies, whatever their health is: on the ground floor, on any floor above it and on the roof. They
+     die one after the other, by their IDs. Each of them loses all the health that they have left. Whoever stands right beside the building
+     is fine.
+  3. Each team forgets every enemy whom it last knew on one of those tiles, [also one who has left long ago](#what-a-team-knows).
+  4. Everybody looks around. That comes after the deaths, so the dead do not tell their team what the collapse opened.
+
+  *Example: a hut has a ladder to its roof. A soldier with 5 health is on the roof, an alien with 1 is inside, and another alien with 4
+  stands outside, right at the wall. The hut falls. The soldier loses 5 health and the first alien 1, and both are dead. The second alien
+  still has 4.*
 - The unit whose damage left too few supports has caused all of this. The events name it when somebody dies of the collapse.
 - When several buildings fall at the end of the same turn, all of them fall before anybody looks whether the battle is over.
 
@@ -457,8 +456,14 @@ A bot expects the same for the people its team knows about, and so does the prev
 - Everybody knows the map at the start, and learns of every obstacle that breaks, every door that moves and
   every building that falls.
 - A team sees what at least one of its units sees now. It remembers where it last knew of an enemy, until it
-  sees that tile without them, or until that enemy dies. If a building falls with that tile, the memory moves
-  to where somebody would land who is alone there.
+  sees that tile without them, or until that enemy dies. When a building falls, it also forgets every enemy whom it last knew
+  on one of its tiles, whether or not they are still there. No event says so, and none says which enemies those were. Otherwise, a team
+  could tell from an enemy who is missing there that this one was dead already.
+- When a building falls, a team learns of the death of an enemy in there only if it saw that enemy right before.
+
+  *Example: the soldiers see an alien on the roof of a hut, and remember another one inside, whom they do not see any more. The hut falls,
+  and both aliens die. The soldiers are told that the first one is dead. Of the second one, they learn nothing, and they do not know any
+  more where it is.*
 - An enemy who is watched while taking a step is known to be on the new tile, even if that is out of sight. The team remembers
   it.
 - A soldier who dies in the blast that opens a wall still tells the squad what is behind it, and so does an alien. The teams look
@@ -503,7 +508,7 @@ next list explains. What stands in brackets happens only in some cases.
 | A grenade | (Broken glass), `grenade_exploded`, (other damaged obstacles), (hurt), look |
 | Obstacles are damaged | `obstacle_damaged` for each, (if one broke: look, and then `building_weakened` for each building that is about to collapse) |
 | Somebody is hurt | `unit_damaged`, (`unit_killed`) |
-| A building falls | `building_collapsed`, look, for each who falls: `unit_moved` and hurt, then for each who is hit from above: hurt. After the last building: look |
+| A building falls | `building_collapsed`, `unit_damaged` and `unit_killed` for each who was inside, look |
 | The end of a turn | (Buildings that fall), and then `turn_started`, or `battle_ended` after the last turn |
 | A team has nobody left | `battle_ended`, in the place of the last look |
 
@@ -520,8 +525,7 @@ next list explains. What stands in brackets happens only in some cases.
 - **A grenade:** broken glass, the explosion, the other damaged obstacles, and then who is hurt. The explosion
   lists the tiles where it hurts people, by position, but only those with passable ground.
 - **A blocked door:** that it is blocked, where its user is, and where the other one is, each only for a team that does not see them.
-- **A building that falls:** the building, what the teams see now, the fall and the damage of each person, and
-  then who was hit from above.
+- **A building that falls:** the building, everybody inside by their IDs, and then what the teams see now.
 - Glass breaks in the order in which it is reached, and then by ID. Each pane reports the health of the
   strongest one as its damage. So when a shot goes through a pane with 1 health and one with 3, both report a damage of 3.
 
@@ -557,10 +561,6 @@ ties included. The comments in [`bots.rs`](../engine/src/bots.rs) describe it be
   foot too, for the same reason, although it should only block from its foot up. There `slow_sight.py` makes the same mistake, so the
   comparison does not report it. None of 1,500 generated maps
   has such a wall. Only a map that somebody makes by hand can have one, over a hole in the ground.
-- The preview of a grenade, and what a bot expects, leave out that a glass wall breaks on the way. Without the
-  glass, somebody at the target could lean out, so the explosion can damage an obstacle on another level that the
-  preview does not count. Then it can also hurt somebody whom the preview shows as safe. This never came up in 17
-  million throws on 34,000 generated maps.
 
 ## Decided, but not built yet
 

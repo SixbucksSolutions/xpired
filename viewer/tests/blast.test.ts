@@ -15,7 +15,7 @@ function throwAt(x: number): ThrowGrenade {
 }
 
 function blastOn(...tiles: readonly Position[]): Blast {
-  return { tiles, units: [] };
+  return { tiles, units: [], buildings: [] };
 }
 
 interface Question {
@@ -124,9 +124,9 @@ void test("Only friends of the thrower get a warning", () => {
   const enemy = all.find(({ side }) => side === "aliens");
   assert.ok(first && second && enemy);
   const { id } = first;
-  assert.equal(describeFriends({ tiles: [], units: [enemy.id] }, state, id), null);
+  assert.equal(describeFriends({ tiles: [], units: [enemy.id], buildings: [] }, state, id), null);
   assert.equal(
-    describeFriends({ tiles: [], units: [id, second.id, enemy.id] }, state, id),
+    describeFriends({ tiles: [], units: [id, second.id, enemy.id], buildings: [] }, state, id),
     `Hurts your own ${first.name} and ${second.name}!`,
   );
 });

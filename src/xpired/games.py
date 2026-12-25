@@ -17,6 +17,7 @@ from xpired import codec
 from xpired.battle import (
     Battle,
     Unit,
+    broken_by,
     can_throw,
     critical_chance,
     first_difference,
@@ -92,11 +93,14 @@ class Blast:
     """What a grenade would do, as far as the side that throws it knows.
 
     `tiles` is everywhere people would be hurt, on any level, after the walls have broken. `units`
-    is who stands there, friends and enemies alike.
+    is who stands there, friends and enemies alike. `buildings` are the numbers of those that this
+    throw would bring to the point of collapse. Those that are about to collapse already are left
+    out.
     """
 
     tiles: tuple[Position, ...]
     units: tuple[int, ...]
+    buildings: tuple[int, ...]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -163,12 +167,20 @@ def choices_for(battle: Battle, unit: Unit) -> UnitChoices:
 def blast_of(battle: Battle, throw: ThrowGrenade) -> Blast:
     battle.check(throw)
     unit = battle.units[throw.unit]
-    tiles = hurt_by(battle.map, throw.at, unit.grenades[0], battle.map.floors)
+    tiles = hurt_by(battle.map, unit.position, throw.at, unit.grenades[0], battle.map.floors)
     enemies = [battle.units[enemy] for enemy in battle.spotted[unit.side]]
     known = [*battle.living(unit.side), *(enemy for enemy in enemies if enemy.alive)]
+    broken = broken_by(battle.map, unit.position, throw.at, unit.grenades[0])
     return Blast(
         tiles=tuple(sorted(tiles)),
         units=tuple(sorted(each.id for each in known if each.position in tiles)),
+        buildings=tuple(
+            number
+            for number, building in battle.map.structures.items()
+            if number not in battle.collapsing
+            and len(set(building.supports) & battle.map.obstacles.keys() - set(broken))
+            < building.needs
+        ),
     )
 
 

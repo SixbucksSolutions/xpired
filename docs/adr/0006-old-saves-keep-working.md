@@ -79,7 +79,7 @@ This is how it is today, before version 1.0:
 [AGENTS.md](../../AGENTS.md) says in which files the two `FORMAT`s are, and what to run after a change.
 
 It is easy to forget one. So there are small [saved battles](../../engine/tests/recordings) in which everything rare
-happens: somebody falls by two floors, a door swings toward its user, both teams lose their last unit at once.
+happens: a building falls on somebody, a door swings toward its user, both teams lose their last unit at once.
 [`saved_battles.rs`](../../engine/tests/rules/saved_battles.rs) has the whole list. `check.py` plays them again, and fails
 when one of them goes another way although no `FORMAT` went up.
 

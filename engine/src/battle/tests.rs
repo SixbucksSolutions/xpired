@@ -38,7 +38,7 @@ type Mistake = fn(&mut Battle);
 ///
 /// They are about the battle with the seed 1. The soldiers move first there, unit 1 is a soldier, unit 5
 /// is an alien, obstacle 2 is no door, and there is a building with the number 0.
-const MISTAKES: [(Mistake, &str); 17] = [
+const MISTAKES: [(Mistake, &str); 18] = [
     (
         |it| _ = it.known(TeamId::Others),
         "The team Others is not in this battle.",
@@ -52,6 +52,10 @@ const MISTAKES: [(Mistake, &str); 17] = [
     (
         |it| _ = it.state.battlefield.hurt(99, 1),
         "Unit 99 cannot be hurt",
+    ),
+    (
+        |it| (0..2).for_each(|_| _ = it.state.battlefield.hurt(1, 1_000)),
+        "Unit 1 cannot be hurt",
     ),
     (
         |it| _ = it.state.battlefield.damage(9_999, 1),
@@ -142,17 +146,6 @@ fn a_mistake_in_our_own_code_stops_the_battle_and_says_what_was_wrong() -> Outco
         let text = text.or(fixed).ok_or(expected)?;
         assert!(text.contains(expected), "{expected:?} is not in {text:?}");
     }
-    Ok(())
-}
-
-#[test]
-fn whoever_died_from_a_fall_is_not_hurt_again() -> Outcome {
-    // The roof can come down on somebody who is dead already. That is no mistake.
-    let (mut battle, _) = Battle::new(new_battle(Seed::from(1))?)?;
-    let battlefield = &mut battle.state.battlefield;
-    assert_eq!(battlefield.hurt(1, 1_000), Some(0));
-    assert_eq!(battlefield.hurt(1, 1_000), None);
-    assert_eq!(battlefield.team_with(1), TeamId::Soldiers);
     Ok(())
 }
 

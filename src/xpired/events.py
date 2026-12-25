@@ -13,7 +13,7 @@ from xpired.rules import Rules
 
 # The version of the recordings, which goes up when old ones can no longer be read or no longer
 # replay the same. docs/adr/0006-old-saves-keep-working.md says what we promise about old battles.
-FORMAT = 15
+FORMAT = 16
 
 # Takes the place of a unit's ID in what a side learns, when it has not seen which unit it was. No
 # unit has this ID.

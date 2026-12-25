@@ -7,9 +7,7 @@ use xpired_engine::rules::Rules;
 use xpired_engine::scenario::new_battle;
 use xpired_engine::seed::Seed;
 
-use crate::helpers::{
-    Fight, a_crate, alien, at, door, edge, field, floor, frag, hut, setup, soldier, upstairs,
-};
+use crate::helpers::{Fight, a_crate, alien, at, door, edge, frag, hut, setup, soldier, upstairs};
 
 fn plain() -> BattleSetup {
     let mut plain = setup(hut(8), vec![soldier(1, at(0, 0)), alien(2, at(7, 7))]);
@@ -89,7 +87,7 @@ fn a_bad_setup_is_an_error_that_says_what_is_wrong() {
         ),
         (|setup| setup.units[0].sight = 100, "It is fine."),
         (|setup| setup.units[0].sight = 101, "as its sight"),
-        (|setup| setup.rules.fall_height = 0, "fall_height of 0"),
+        (|setup| setup.rules.rubble_hp = 0, "rubble_hp of 0"),
         (
             |setup| setup.rules.lowest_chance = 96,
             "lowest_chance of 96",
@@ -345,42 +343,6 @@ fn a_battle_does_not_read_buildings_until_one_is_about_to_collapse() {
     unreachable!("Three battles with buildings that nobody weakens have to come up.");
 }
 
-#[test]
-fn a_building_can_only_fall_where_there_is_room_to_land() {
-    // The whole map is two tiles, with a roof above both. A third person would have no place to
-    // land.
-    let mut full = plain();
-    full.map = field(2, 1, vec![]);
-    full.map.structures = hut(8).structures;
-    for building in &mut full.map.structures {
-        building.tiles = vec![at(0, 0), at(1, 0), upstairs(0, 0, 1), upstairs(1, 0, 1)];
-        building.obstacles.clear();
-        building.links.clear();
-        building.supports.clear();
-        building.needs = 0;
-    }
-    let roof = [0, 1].map(|x| floor(upstairs(x, 0, 1), 8));
-    full.map.tiles.extend(roof);
-    full.units = vec![soldier(1, at(0, 0)), alien(2, at(1, 0))];
-    assert_eq!(Battle::new(full.clone()).err(), None);
-    full.units.push(alien(3, upstairs(0, 0, 1)));
-    // Without a building, nobody has to land.
-    let mut open = full.clone();
-    open.map.structures.clear();
-    assert_eq!(Battle::new(open).err(), None);
-    // A third tile helps only when nothing stands on it.
-    let mut wider = full.clone();
-    wider.map.width = 3;
-    wider.map.tiles.push(floor(at(2, 0), 0));
-    assert_eq!(Battle::new(wider.clone()).err(), None);
-    wider.map.obstacles.push(a_crate(1, at(2, 0), LOW));
-    for crowded in [full, wider] {
-        let error = Battle::new(crowded).err().map(|error| error.to_string());
-        let expected = "The ground needs room for everybody, in case a building falls.";
-        assert_eq!(error.as_deref(), Some(expected));
-    }
-}
-
 /// Change one number of the rules by its place in the set.
 fn with_number(place: usize, number: i64) -> Option<Rules> {
     let mut rules = serde_json::to_value(plain().rules).ok()?;
@@ -389,13 +351,13 @@ fn with_number(place: usize, number: i64) -> Option<Rules> {
     serde_json::from_value(rules).ok()
 }
 
-// Proptest makes random input, as `maps.rs` explains. The rules have 29 numbers, and most ranges
+// Proptest makes random input, as `maps.rs` explains. The rules have 26 numbers, and most ranges
 // here are around their limits. A setup may be refused only because of the rules. Every other one
 // has to play without a panic.
 proptest! {
     #[test]
     fn no_number_in_a_setup_makes_the_sim_engine_panic(
-        place in 0..29_usize,
+        place in 0..26_usize,
         number in prop_oneof![-3..30_i64, 900..1_100_i64, 9_000..11_000_i64, any::<i32>().prop_map(i64::from)],
         aim in any::<i32>(),
         reach in any::<u32>(),

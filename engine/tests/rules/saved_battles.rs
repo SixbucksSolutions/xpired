@@ -137,7 +137,7 @@ fn the_saved_battles_have_everything_that_they_are_for() -> Result<(), Box<dyn E
     }
     // Names get into the list only when their kind of order or event comes up at all. Without this
     // number, one that never did would be missing without a word.
-    assert_eq!(seen.len(), 47, "Some kind of event never came up.");
+    assert_eq!(seen.len(), 52, "Some kind of event never came up.");
     let missing: Vec<_> = seen.iter().filter(|(_, is_there)| !**is_there).collect();
     assert!(
         missing.is_empty(),
@@ -166,20 +166,13 @@ impl Played<'_> {
             .iter()
             .map(|unit| (unit.id(), unit.position()))
             .collect();
-        let mut has_fallen = false;
+        // The tiles of the building that fell last. Whoever dies after that was in it.
+        let mut fallen: Option<&[Position]> = None;
         for event in self.events {
             match *event {
                 Event::UnitMoved { unit, to } => {
                     let from = places.insert(unit, to).unwrap_or(to);
-                    found.extend(if has_fallen {
-                        let floors = from.level - to.level;
-                        vec![
-                            ("Somebody who falls by one floor", floors == 1),
-                            ("Somebody who falls by two floors", floors == 2),
-                        ]
-                    } else {
-                        self.by_a_step(from, to)
-                    });
+                    found.extend(self.by_a_step(from, to));
                 }
                 Event::ShotFired { unit, target, .. } => {
                     found.extend(self.by_a_shot(event, places[&unit], places[&target]));
@@ -201,11 +194,23 @@ impl Played<'_> {
                         ("A door that swings away from its user", !is_near),
                     ]);
                 }
-                Event::BuildingCollapsed { .. } => {
+                Event::BuildingCollapsed { building, .. } => {
                     let is_rubble = matches!(event, Event::BuildingCollapsed { rubble, .. } if !rubble.is_empty());
                     found.push(("A building that leaves rubble", is_rubble));
-                    found.push(("Two buildings that fall together", has_fallen));
-                    has_fallen = true;
+                    found.push(("Two buildings that fall together", fallen.is_some()));
+                    let tiles = &self.before.setup().map.structures[building].tiles;
+                    found.extend(self.by_a_collapse(tiles));
+                    fallen = Some(tiles);
+                }
+                Event::UnitKilled { unit, .. } if let Some(tiles) = fallen => {
+                    let at = places[&unit];
+                    let mut column = tiles.iter().filter(|tile| (tile.x, tile.y) == (at.x, at.y));
+                    let is_below = column.any(|tile| tile.level > at.level);
+                    found.extend([
+                        ("Somebody dead on the ground floor", at.level == 0),
+                        ("Somebody dead between two floors", at.level > 0 && is_below),
+                        ("Somebody dead on a roof", at.level > 0 && !is_below),
+                    ]);
                 }
                 Event::BattleEnded { winner, reason, .. } => {
                     let is_over = reason == EndReason::Eliminated;
@@ -225,7 +230,6 @@ impl Played<'_> {
         let grid = self.before.grid();
         let has = |is_it: fn(&Event) -> bool| self.events.iter().any(is_it);
         let is_blocked = has(|event| matches!(event, Event::DoorBlocked { .. }));
-        let falls = has(|event| matches!(event, Event::BuildingCollapsed { .. }));
         let mut found = vec![
             ("A door that is blocked", is_blocked),
             ("Reloading", matches!(self.order, Order::Reload { .. })),
@@ -255,20 +259,13 @@ impl Played<'_> {
                 found.push(("Somebody unseen in the way", is_held_up && !is_blocked));
             }
             Order::Shoot { .. } => found.push(("Glass that a shot breaks", breaks_glass)),
-            Order::EndTurn {} => {
-                let moved = |id| {
-                    let mut events = self.events.iter();
-                    events
-                        .any(|event| matches!(*event, Event::UnitMoved { unit, .. } if unit == id))
-                };
-                let is_below = falls && hurt.iter().any(|&unit| !moved(unit));
-                found.push(("Somebody under a building that falls", is_below));
-            }
             Order::ThrowGrenade { unit, at } => {
                 let from = self.before.unit(*unit).map_or(*at, Unit::position);
                 let is_on_a_line = !sight_lines(grid, from, *at).is_empty();
                 let team = self.before.team_of(*unit);
                 let hurts_a_friend = hurt.iter().any(|&each| self.before.team_of(each) == team);
+                let breaks_a_building =
+                    has(|event| matches!(event, Event::BuildingWeakened { .. }));
                 let only_damages =
                     has(|event| matches!(event, Event::ObstacleDamaged { hp: 1.., .. }));
                 found.extend([
@@ -278,11 +275,47 @@ impl Played<'_> {
                     ("A grenade that hurts several people", hurt.len() > 1),
                     ("A grenade that hurts its own team", hurts_a_friend),
                     ("Something that a grenade only damages", only_damages),
+                    ("A grenade that breaks a building", breaks_a_building),
                 ]);
             }
-            Order::Overwatch { .. } | Order::Reload { .. } | Order::UseDoor { .. } => {}
+            Order::Overwatch { .. }
+            | Order::Reload { .. }
+            | Order::UseDoor { .. }
+            | Order::EndTurn {} => {}
         }
         found
+    }
+
+    /// Say who was in a building right before it fell, and who was only remembered there.
+    fn by_a_collapse(&self, tiles: &[Position]) -> Found {
+        let teams = self.before.teams().into_iter();
+        let known: Vec<_> = teams.map(|team| self.before.known(team)).collect();
+        let mut inside = self.before.units();
+        inside.retain(|unit| tiles.contains(&unit.position()));
+        let is_seen = |unit: &&&Unit| known.iter().any(|each| each.spotted().contains(&unit.id()));
+        let seen = inside.iter().filter(is_seen).count();
+        let markers = known.iter().flat_map(|each| {
+            let last = each.last_known().iter();
+            last.filter(|(enemy, tile)| tiles.contains(tile) && !each.spotted().contains(enemy))
+        });
+        let is_there: Vec<bool> = markers
+            .map(|(&enemy, _)| inside.iter().any(|unit| unit.id() == enemy))
+            .collect();
+        vec![
+            ("A death in a building that the enemy sees", seen > 0),
+            (
+                "A death in a building that no enemy sees",
+                seen < inside.len(),
+            ),
+            (
+                "Somebody last known in a building who is there",
+                is_there.contains(&true),
+            ),
+            (
+                "Somebody last known in a building who has left",
+                is_there.contains(&false),
+            ),
+        ]
     }
 
     fn by_a_step(&self, from: Position, to: Position) -> Found {

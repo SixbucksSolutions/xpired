@@ -100,11 +100,12 @@ def _setup(
 def rare_fights() -> Iterator[RareFight]:
     yield from _doors()
     yield from _collapses()
-    yield from _landings()
+    yield from _inside_and_beside()
     yield from _cover()
     yield from _glass()
     yield from _glass_heights()
     yield from _explosions()
+    yield from _glass_before_an_explosion()
     yield from _land()
     yield from _turns()
     yield from _bots_at_doors()
@@ -162,8 +163,7 @@ def _doors() -> Iterator[RareFight]:
 
 
 def _collapses() -> Iterator[RareFight]:
-    # Four of them are at 10, 5, one above the other from the ground up. When the building falls,
-    # the one on the ground stays there, and the other three have to land beside it.
+    # Four of them are at 10, 5, one above the other from the ground up.
     crowd = (
         alien(Position(10, 5, 3), hp=20),
         alien(Position(9, 5, 2), 10, hp=20),
@@ -182,9 +182,6 @@ def _collapses() -> Iterator[RareFight]:
     break_both = [ThrowGrenade(2, ground(7, 9)), ThrowGrenade(1, TARGET), EndTurn(), EndTurn()]
     other = replace(
         RULES,
-        fall_damage=3,
-        fall_height=5,
-        collapse_damage=1,
         rubble_height=6,
         rubble_hp=2,
         rubble_toughness=ANYTHING,
@@ -208,17 +205,17 @@ def _collapses() -> Iterator[RareFight]:
     )
     yield (
         "a building falls on the last of both teams",
-        _setup(village(4), soldier(ground(10, 4), hp=3), alien(roof(10, 5), hp=2)),
+        _setup(village(4), soldier(ground(10, 4), hp=9), alien(roof(10, 5), hp=9)),
         [ThrowGrenade(1, TARGET), EndTurn(), EndTurn()],
     )
     yield (
         "a building falls when time runs out",
-        _setup(village(4), THROWER, alien(ground(10, 5), hp=3), max_turns=1),
+        _setup(village(4), THROWER, alien(ground(10, 5), hp=30), max_turns=1),
         [ThrowGrenade(1, TARGET), EndTurn(), EndTurn()],
     )
     yield (
         "a building falls and time runs out",
-        _setup(village(4), THROWER, alien(ground(10, 5), hp=30), max_turns=1),
+        _setup(village(4), THROWER, alien(ground(12, 5), hp=30), max_turns=1),
         [ThrowGrenade(1, TARGET), EndTurn(), EndTurn()],
     )
     hut = village(4)
@@ -239,13 +236,13 @@ def _collapses() -> Iterator[RareFight]:
     yield (
         "a shot on overwatch breaks a building",
         _setup(brittle, gunner, alien(ground(7, 4), hp=30), rules=SURE),
-        [Overwatch(1), EndTurn(), Move(9, (ground(6, 4), ground(6, 5))), EndTurn(), EndTurn()],
+        [Overwatch(1), EndTurn(), Move(9, (ground(6, 4), ground(6, 5))), EndTurn()],
     )
 
 
-def _landings() -> Iterator[RareFight]:
-    # Only the top floor falls. Its people stay on the floor below it, however far the free tile is,
-    # and do not drop to the ground right under them.
+def _inside_and_beside() -> Iterator[RareFight]:
+    # Only the top floor belongs to the building. The terrace below it stays, and so does whoever is
+    # there or on the ground.
     terrace = tuple(Position(x, y, 1) for x in (6, 7, 8) for y in (4, 5))
     data = field(wall(1, Edge(6, 5, 0, WEST_EDGE), HIGH), roof=terrace)
     top = Tile(7, 5, 2, ROOF, 2 * STOREY)
@@ -258,28 +255,89 @@ def _landings() -> Iterator[RareFight]:
         needs=1,
     )
     data = replace(data, tiles=(*data.tiles, top), structures=(building,))
+    below = alien(roof(7, 5), 8, hp=9), alien(ground(7, 5), 7, hp=9)
     yield (
-        "somebody lands beside a tile that is taken",
-        _setup(data, THROWER, alien(top.position, hp=9), alien(roof(7, 5), 8, hp=9)),
+        "a hut falls and the terrace below it stays",
+        _setup(data, THROWER, alien(top.position, hp=9), *below),
         [ThrowGrenade(1, ground(5, 5)), EndTurn(), EndTurn()],
     )
-    # Nobody sees that the one on the roof cannot land right below, because somebody is there.
+    # Soldier 2 sees the aliens and goes away. Then alien 8 leaves the building and alien 7 goes in,
+    # and nobody notices.
     yield (
-        "somebody falls out of sight onto a tile that is taken",
+        "a building falls on whoever is in there out of sight",
         _setup(
             village(4),
             replace(THROWER, sight=5),
             replace(soldier(ground(14, 5), 2), sight=5),
             alien(roof(10, 5), hp=9),
             alien(ground(10, 5), 8, hp=9),
+            alien(ground(11, 6), 7, hp=9),
         ),
         [
             ThrowGrenade(1, TARGET),
-            Move(2, tuple(ground(14, y) for y in (6, 7, 8, 9, 10))),
+            Move(2, tuple(ground(14, y) for y in (6, 7, 8, 9, 10, 11))),
             EndTurn(),
+            Move(8, (ground(10, 6),)),
+            Move(8, (ground(9, 7), ground(9, 8))),
+            Move(7, (ground(10, 6), ground(10, 5))),
             EndTurn(),
         ],
     )
+    # The windows in the west are glass here, and the hut needs all of its supports.
+    hut = village(4)
+    (building,) = hut.structures
+    west = {each.id for each in hut.obstacles if each.edge in (_west(4), _west(5))}
+    fragile = replace(
+        hut,
+        obstacles=tuple(
+            each if each.id not in west else pane(each.id, _west(each.edge.y if each.edge else 0))
+            for each in hut.obstacles
+        ),
+        structures=(replace(building, needs=len(building.supports)),),
+    )
+    weak = replace(THROWER, grenades=(replace(WEAK, wall_damage=0),))
+    yield (
+        "a grenade breaks a building with the glass on its way",
+        _setup(fragile, weak, alien(ground(8, 5), hp=9)),
+        [ThrowGrenade(1, ground(7, 4)), EndTurn(), EndTurn()],
+    )
+
+
+def _glass_before_an_explosion() -> Iterator[RareFight]:
+    # Without the pane that the grenade breaks on its way, somebody at the target could lean out and
+    # see the upper floor. So the explosion breaks the wall up there that protects unit 9.
+    walls = (
+        wall(1, Edge(0, 1, 0, NORTH_EDGE), HIGH),
+        wall(2, Edge(2, 1, 0, WEST_EDGE), HIGH),
+        pane(3, Edge(2, 1, 0, NORTH_EDGE)),
+        pane(4, Edge(1, 2, 0, WEST_EDGE)),
+        wall(5, Edge(2, 2, 0, WEST_EDGE), HIGH),
+        wall(6, Edge(1, 0, 1, WEST_EDGE), LOW),
+        wall(7, Edge(2, 0, 1, WEST_EDGE), LOW),
+        wall(8, Edge(1, 1, 1, NORTH_EDGE), HIGH),
+    )
+    heights = ((4, 0, 4), (4, 2, 2), (4, 0, 2))
+    small = field(*walls, roof=(roof(1, 0),))
+    small = replace(
+        small,
+        width=3,
+        height=3,
+        tiles=tuple(
+            tile if tile.level else tile._replace(height=heights[tile.y][tile.x])
+            for tile in small.tiles
+            if tile.x < 3 and tile.y < 3
+        ),
+    )
+    yield (
+        "a grenade that breaks glass and then a wall upstairs",
+        _setup(small, soldier(ground(1, 0)), alien(roof(1, 0))),
+        [ThrowGrenade(1, ground(2, 1))],
+    )
+
+
+def _west(row: int) -> Edge:
+    """Return the west side of the hut in one of its rows."""
+    return Edge(6, row, 0, WEST_EDGE)
 
 
 def _cover() -> Iterator[RareFight]:

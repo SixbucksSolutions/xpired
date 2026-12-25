@@ -178,10 +178,12 @@ void xpired_free(XpiredAdapter *adapter);
 //              "is_over":false,"notices":[]}}
 //
 // preview: Work out what the next grenade of a unit would do at a tile, as far as its team knows. Nobody throws it. `units`
-// are the IDs of those who would be hurt, friends too. Somebody whom the team does not see is not in there.
+// are the IDs of those who would be hurt, friends too. Somebody whom the team does not see is not in there. `buildings` are
+// those that this throw would bring to the point of collapse, by their numbers in the list `structures` of the map, counted
+// from 0. When one falls, everybody inside dies, friends too. So ask the player before such a throw.
 //
 // Request: {"preview":{"battle_id":"0b5e2f6c-8a41-4a1d-9d0e-3c7b6f1a2e94","team":"soldiers","unit":1,"at":[6,0,0]}}
-// Answer:  {"answer":{"tiles":[[4,0,0],[5,0,0],[6,0,0],[7,0,0]],"units":[2]}}
+// Answer:  {"answer":{"tiles":[[4,0,0],[5,0,0],[6,0,0],[7,0,0]],"units":[2],"buildings":[]}}
 //
 // close: Close the open battle. Its save stays. When it could not be saved, this is a problem of the kind `unsaved`,
 // and the battle is still open.

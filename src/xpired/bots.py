@@ -269,7 +269,7 @@ class Bot:
             if not can_throw(view.map, unit.position, at):
                 continue
             enemies = {other.position for other in view.enemies}
-            hurt = hurt_by(view.map, at, grenade, friends | enemies)
+            hurt = hurt_by(view.map, unit.position, at, grenade, friends | enemies)
             if friends & hurt:
                 continue
             caught = [other for other in view.enemies if other.position in hurt]

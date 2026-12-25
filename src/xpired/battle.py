@@ -240,43 +240,47 @@ def obstacles_in_blast(battle_map: BattleMap, center: Position, grenade: Grenade
     )
 
 
-def hurt_by(
-    battle_map: BattleMap, center: Position, grenade: Grenade, people: Collection[Position]
-) -> set[Position]:
-    """Return which of these people a grenade would hurt, without throwing it.
+def broken_by(
+    battle_map: BattleMap, start: Position, at: Position, grenade: Grenade
+) -> tuple[int, ...]:
+    """Return the IDs of everything that a throw from `start` destroys, without throwing it.
 
-    A wall that the grenade destroys protects nobody, so the last line looks at a map without those.
-    Such a map takes long to make. So the two lines before it settle what they can: with fewer
-    obstacles, more people get hurt and never fewer. If everybody near is hurt already, or nothing
-    breaks, the answer is known.
+    The glass on the way is gone before the explosion. So this looks at a map without it.
+    """
+    glass = glass_in_the_way(battle_map, start, at)
+    after = battle_map.without(glass) if glass else battle_map
+    return (
+        *glass,
+        *(
+            obstacle
+            for obstacle in obstacles_in_blast(after, at, grenade)
+            if after.obstacle_hp[obstacle] <= grenade.wall_damage
+        ),
+    )
+
+
+def hurt_by(
+    battle_map: BattleMap,
+    start: Position,
+    center: Position,
+    grenade: Grenade,
+    people: Collection[Position],
+) -> set[Position]:
+    """Return which of these people a grenade from `start` would hurt, without throwing it.
+
+    What the throw destroys protects nobody, so the last line looks at a map without that. Such a
+    map takes long to make. So the lines before it settle what they can: with fewer obstacles, more
+    people get hurt and never fewer. If everybody near is hurt already, or nothing breaks, the
+    answer is known.
     """
     near = _tiles_in_reach(battle_map, center, grenade.blast).intersection(people)
     hurt = near & blast_tiles(battle_map, center, grenade.blast)
-    broken = [
-        obstacle
-        for obstacle in obstacles_in_blast(battle_map, center, grenade)
-        if battle_map.obstacle_hp[obstacle] <= grenade.wall_damage
-    ]
-    if hurt == near or not broken:
+    if hurt == near:
+        return hurt
+    broken = broken_by(battle_map, start, center, grenade)
+    if not broken:
         return hurt
     return near & blast_tiles(battle_map.without(broken), center, grenade.blast)
-
-
-def landing(battle_map: BattleMap, start: Position, taken: frozenset[Position]) -> Position:
-    """Return the tile where somebody lands who falls from `start`, whose own floor is gone.
-
-    `below` has the levels that still have a tile right under it. The highest of them is where the
-    fall ends. The nearest free tile on that level counts, or else one on a lower level. Of equally
-    near ones, it is the first position.
-    """
-    levels = range(start.level)
-    below = [level for level in levels if start._replace(level=level) in battle_map.tiles]
-    free = (
-        tile
-        for tile in battle_map.floors
-        if tile.level <= max(below, default=0) and battle_map.standable(tile) and tile not in taken
-    )
-    return min(free, key=lambda tile: (-tile.level, distance_squared(start, tile), tile))
 
 
 class Battle:
@@ -326,11 +330,6 @@ class Battle:
                 raise ValueError(f"{unit.setup.name} cannot stand at {tuple(unit.position)}.")
         if {unit.side for unit in self.units.values()} != set(SIDES):
             raise ValueError("Both sides need at least one unit.")
-        # `landing` needs a free tile for everybody. The ground never loses any room, so it is
-        # enough to count once, here.
-        room = sum(tile.level == 0 and self.map.standable(tile) for tile in self.map.floors)
-        if self.map.structures and room < len(self.units):
-            raise ValueError("The ground needs room for everybody, in case a building falls.")
 
     def living(self, side: Side) -> list[Unit]:
         return [unit for unit in self.units.values() if unit.side == side and unit.alive]
@@ -646,59 +645,27 @@ class Battle:
         """Bring down what the other side broke, now that the active side had a turn to get out."""
         falling = [n for n, by in sorted(self.collapsing.items()) if by.side != self.active]
         for number in falling:
+            if number != falling[0]:
+                self._refresh_sight()
             self._collapse(number, self.collapsing.pop(number))
         if falling:
             self._after_losses()
 
     def _collapse(self, number: int, by: Unit) -> None:
-        """Bring down one building, with everybody in it.
+        """Bring down one building, and kill everybody in it.
 
-        `inside`, `buried` and `falling` are worked out first, because the upper floors are gone
-        afterwards. Buried is whoever has another floor or the roof above them. Falling is whoever
-        is upstairs, together with how high they were. Somebody can be both.
+        Both sides forget whom they last knew in there, and no event says so. Nobody looks around
+        before everybody inside is dead.
         """
-        tiles = self.map.structures[number].tiles
+        tiles = set(self.map.structures[number].tiles)
         inside = [unit for unit in self.units.values() if unit.alive and unit.position in tiles]
-        buried = [
-            unit
-            for unit in inside
-            if any(
-                tile[:2] == unit.position[:2] and tile.level > unit.position.level for tile in tiles
-            )
-        ]
-        falling = [
-            (unit, self.map.tiles[unit.position].middle) for unit in inside if unit.position.level
-        ]
         self._record(BuildingCollapsed(number, self.map.collapse(number)))
-        # Both sides know that whoever they last saw up there is not up there any more. They expect
-        # them where somebody would land who is alone.
-        for known in self.last_known.values():
-            for enemy, tile in known.items():
-                if tile not in self.map.tiles:
-                    known[enemy] = landing(self.map, tile, frozenset())
-        self._fall(falling, by)
-        for unit in buried:
-            if unit.alive:
-                self._hurt(unit, self.setup.rules.collapse_damage, by)
-
-    def _fall(self, falling: list[tuple[Unit, int]], by: Unit) -> None:
-        """Drop units to the surface below. Each comes with the height it was at.
-
-        They all land before anybody looks around, because their old tiles are gone and nobody can
-        see from there. The damage comes in a second loop, after everybody has looked.
-        """
-        rules = self.setup.rules
-        taken = {unit.position for unit in self.units.values() if unit.alive}
-        for unit, _ in falling:
-            unit.position = landing(self.map, unit.position, frozenset(taken))
-            taken.add(unit.position)
-        self._refresh_sight()
-        for unit, height in falling:
-            self._record(UnitMoved(unit.id, unit.position))
-            drop = height - self.map.tiles[unit.position].middle
-            damage = rules.fall_damage * drop // rules.fall_height
-            if damage > 0:
-                self._hurt(unit, damage, by)
+        for side, known in self.last_known.items():
+            self.last_known[side] = {
+                enemy: tile for enemy, tile in known.items() if tile not in tiles
+            }
+        for unit in inside:
+            self._hurt(unit, unit.hp, by)
 
     def _hurt(self, unit: Unit, amount: int, by: Unit) -> None:
         unit.hp = max(0, unit.hp - amount)

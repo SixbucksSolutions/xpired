@@ -51,9 +51,8 @@ impl BattlefieldKnowledge {
     /// Return where the team knows or believes each living enemy to be, by the ID of the enemy.
     ///
     /// Somebody out of view is where they were seen last, or where a shot or a blocked door gave
-    /// them away, until the team sees that tile without them. If a building falls with that tile,
-    /// it is where somebody would land who is alone there. An enemy that the team knows no place
-    /// for is left out.
+    /// them away, until the team sees that tile without them, or a building collapses with that
+    /// tile. An enemy that the team knows no place for is left out.
     #[must_use]
     pub const fn last_known(&self) -> &BTreeMap<u32, Position> {
         &self.last_known.tiles
@@ -111,15 +110,12 @@ impl BattlefieldKnowledge {
         self.last_known.tiles.remove(&enemy);
     }
 
-    /// Move what the team remembers of enemies. `place` gives the new tile for an old one, which
-    /// can be the same.
-    pub(super) fn relocate<Place>(&mut self, place: Place)
-    where
-        Place: Fn(Position) -> Position,
-    {
-        for tile in self.last_known.tiles.values_mut() {
-            *tile = place(*tile);
-        }
+    /// Forget every enemy whom the team last knew on one of these tiles, because the building there
+    /// has collapsed. Nothing may tell the team who that was, or whether somebody died.
+    pub(super) fn forget_tiles(&mut self, tiles: &BTreeSet<Position>) {
+        self.last_known
+            .tiles
+            .retain(|_, tile| !tiles.contains(tile));
     }
 }
 
