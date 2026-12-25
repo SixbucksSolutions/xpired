@@ -117,6 +117,10 @@ void ABattleChecker::Take(const FJsonObject& Step)
 		FJsonSerializer::Serialize(Object->ToSharedRef(), TJsonWriterFactory<>::Create(&Request));
 		Player->Begin(Request);
 	}
+	else if (Step.HasField(TEXT("start")))
+	{
+		Player->Start();
+	}
 	else if (Step.TryGetNumberField(TEXT("show_at"), At))
 	{
 		Player->ShowAt(At);
@@ -226,7 +230,8 @@ void ABattleChecker::WriteScreen()
 	const double Start = FPlatformTime::Seconds();
 	const TArray<FString>& Lines = Player->GetLines();
 	Write(TEXT("screen"),
-		FString::Printf(TEXT("{\"shown\":%d,\"turn\":%s,\"line\":%s,\"highest_level\":%d,\"labels\":%s,\"pieces\":%s}"), Player->GetShown(),
+		FString::Printf(TEXT("{\"shown\":%d,\"is_busy\":%s,\"supplies\":%s,\"news\":%s,\"turn\":%s,\"line\":%s,\"highest_level\":%d,\"labels\":%s,\"pieces\":%s}"), Player->GetShown(),
+			Player->IsBusy() ? TEXT("true") : TEXT("false"), *EscapeJsonString(Player->GetSupplies()), *EscapeJsonString(Player->GetNews()),
 			*EscapeJsonString(Player->GetTurn()), *EscapeJsonString(Lines.IsEmpty() ? FString() : Lines.Last()), Player->BattleScene->GetHighestLevel(),
 			*Player->BattleScene->DescribeLabels(), *Player->BattleScene->Describe()));
 	SecondsToWrite += FPlatformTime::Seconds() - Start;

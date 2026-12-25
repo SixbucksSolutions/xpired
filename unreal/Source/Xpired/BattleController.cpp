@@ -133,12 +133,10 @@ TSharedPtr<FJsonObject> ABattleController::Ask(const TCHAR* What, const FString&
 
 void ABattleController::Start()
 {
-	const TSharedPtr<FJsonValue> Saves = Take(TEXT("{\"saves\":{}}"));
-	const TSharedPtr<FJsonObject>* Label;
-	const bool bIsThere = Saves && !Saves->AsArray().IsEmpty();
-	if (bIsThere && Saves->AsArray()[0]->AsObject()->TryGetObjectField(TEXT("label"), Label) && !(*Label)->GetBoolField(TEXT("is_over")))
+	const TSharedPtr<FJsonObject> Last = FindLastSave();
+	if (Last && !Last->GetObjectField(TEXT("label"))->GetBoolField(TEXT("is_over")))
 	{
-		LoadLast();
+		Load(*Last);
 	}
 	if (Battle.IsEmpty())
 	{
@@ -480,22 +478,33 @@ void ABattleController::NewBattle()
 	Begin(FString::Printf(TEXT("{\"start_random\":{%s}}"), Players));
 }
 
+TSharedPtr<FJsonObject> ABattleController::FindLastSave()
+{
+	if (const TSharedPtr<FJsonValue> Saves = Take(TEXT("{\"saves\":{}}")))
+	{
+		for (const TSharedPtr<FJsonValue>& Save : Saves->AsArray())
+		{
+			if (Save->AsObject()->HasTypedField<EJson::Null>(TEXT("problem")))
+			{
+				return Save->AsObject();
+			}
+		}
+		Say(TEXT("There is no save that can be loaded."));
+	}
+	return nullptr;
+}
+
+void ABattleController::Load(const FJsonObject& Save)
+{
+	Begin(FString::Printf(TEXT("{\"load\":{\"battle_id\":\"%s\",%s}}"), *Save.GetStringField(TEXT("battle_id")), Players));
+}
+
 void ABattleController::LoadLast()
 {
-	const TSharedPtr<FJsonValue> Saves = Take(TEXT("{\"saves\":{}}"));
-	if (!Saves)
+	if (const TSharedPtr<FJsonObject> Last = FindLastSave())
 	{
-		return;
+		Load(*Last);
 	}
-	for (const TSharedPtr<FJsonValue>& Save : Saves->AsArray())
-	{
-		if (Save->AsObject()->HasTypedField<EJson::Null>(TEXT("problem")))
-		{
-			Begin(FString::Printf(TEXT("{\"load\":{\"battle_id\":\"%s\",%s}}"), *Save->AsObject()->GetStringField(TEXT("battle_id")), Players));
-			return;
-		}
-	}
-	Say(TEXT("There is no save that can be loaded."));
 }
 
 void ABattleController::LoseRest()

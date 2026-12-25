@@ -12,6 +12,7 @@ class ABattleController;
  * started with `-Steps=FILE -Report=FILE`. Each line of the first file is one step:
  *
  *   {"begin":{"load":{...}}}      Begin a battle with this request.
+ *   {"start":true}                Do what the game does when a player starts it.
  *   {"show_at":1}                 Show the battle as it was after so many events.
  *   {"show_later":true}           Show each event after that.
  *   {"look":{"middle":[x,y,z],"yaw":-60,"pitch":35,"distance":1600}}   Move the camera.

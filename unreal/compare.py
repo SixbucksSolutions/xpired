@@ -336,6 +336,7 @@ def check_effect(event: Thing, pieces: list[Thing], scene: Thing) -> None:
             before, after = first + above - low[axis], high[axis] - last - above
             is_right = 0 <= before <= END_OF_SHOT and 0 <= after <= END_OF_SHOT
             expect(is_right, "the line of a shot does not go from its start to its end")
+        expect(is_there(event["end"]), "a shot does not flash where it ends")
     elif event["type"] == "grenade_exploded":
         tiles = [at for at in event["tiles"] if tuple(at) in heights]
         expect(all(map(is_there, tiles)), "an explosion does not flash on each of its tiles")

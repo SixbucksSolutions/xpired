@@ -116,6 +116,9 @@ private:
 	void Reload();
 	void ShowRest();
 	/** Go on with the newest save that can be loaded. */
+	/** The newest save that has no problem, or null. */
+	TSharedPtr<FJsonObject> FindLastSave();
+	void Load(const FJsonObject& Save);
 	void LoadLast();
 	/** Begin a new battle on a new map. */
 	void NewBattle();

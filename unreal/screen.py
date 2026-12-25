@@ -7,6 +7,7 @@ compare.py compares the two.
 """
 
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -72,6 +73,8 @@ CAMERA_SHAKE = 0.01
 # How often each of the longest battles is loaded. The fastest try counts, because other programs on
 # the computer can make one slower and never faster.
 TRIES = 3
+# In the year 2100, in milliseconds as in a save
+LONG_FROM_NOW = 4_102_444_800_000
 WINDOW = "-windowed -ResX=1280 -ResY=720"
 # The right half of the monitor on which we show the game, and a small window. Every text has to fit
 # into both.
@@ -153,6 +156,9 @@ def check_battle(library: Outside, battle_id: str, screens: list[Thing], colors:
             # The battle was opened there, and nobody has to be told what was before.
             is_told = shown == screens[0]["shown"] or text is None or screen["line"] == text
             expect(is_told, f"it says {screen['line']!r}, and not {text!r}")
+            if screen["is_busy"]:
+                early = [screen["supplies"], screen["news"], *(x["odds"] for x in screen["labels"])]
+                expect(not any(early), f"it says {early} while events are shown")
         except ScreenError as wrong:
             sys.exit(
                 f"After {shown} events of the battle {battle_id}, the screen is wrong: {wrong}"
@@ -275,27 +281,36 @@ def checksum_of(text: bytes) -> bytes:
     return sha256(text).hexdigest().encode()
 
 
-def check_what_does_not_work(library: Outside, battle_id: str, old: str) -> None:
-    """Load a save of another version, and lose one that cannot be written."""
-    save = FOLDER / "saves" / old / "save.jsonl"
-    *_, last = lines = save.read_bytes().splitlines(keepends=True)
-    above = b"".join([b'{"format":1}\n', *lines[1:-1]])
-    # With the checksum of the new bytes. Otherwise, the save would be damaged, and not old.
-    other = above + last.replace(checksum_of(b"".join(lines[:-1])), checksum_of(above))
+def make_newest(battle_id: str, saved_at: int, version: int | None = None) -> None:
+    """Write another time into a save, and another version of the format if there is one."""
     for folder in ("saves", "outside"):
-        (FOLDER / folder / old / "save.jsonl").write_bytes(other)
+        save = FOLDER / folder / battle_id / "save.jsonl"
+        *above, last = save.read_bytes().splitlines(keepends=True)
+        before = b"".join(above)
+        if version is not None:
+            above[0] = b'{"format":%d}\n' % version
+        above[1] = re.sub(rb'"saved_at":\d+', b'"saved_at":%d' % saved_at, above[1])
+        after = b"".join(above)
+        # With the checksum of the new bytes. Otherwise, the save would be damaged.
+        save.write_bytes(after + last.replace(checksum_of(before), checksum_of(after)))
+
+
+def check_what_does_not_work(library: Outside, battle_id: str, old: str) -> None:
+    """Load an old save, lose a battle that cannot be written, and load the last good save."""
+    make_newest(old, LONG_FROM_NOW + 1, version=1)
     begin = {"load": load(battle_id, orders=0)}
     end = {"key": "Enter"}
     # The library writes a new save into a file with this name first, and a folder has the name now.
     blocked = FOLDER / "saves" / battle_id / "save.tmp"
     blocked.mkdir()
     steps = [{"begin": begin}, {"begin": {"load": load(old)}}, end, {"key": "N"}, end]
-    done = run_steps("trouble", [*steps, {"button": "N"}, {"button": "Y"}], WINDOW)
+    steps += [{"button": "N"}, {"button": "Y"}, {"button": "L"}]
+    done = run_steps("trouble", steps, WINDOW)
     blocked.rmdir()
     message = message_of(library, {"load": load(old)})
     if "older version" not in message or done[1].line != message:
         sys.exit(f"Of an old save, the player reads {done[1].line!r}, and not {message!r}.")
-    _, _, lost, asked, went_on, again, new = done
+    _, _, lost, asked, went_on, again, new, loaded = done
     if "could not be saved" not in lost.state["news"]:
         sys.exit("Nobody tells the player that the battle could not be saved.")
     for each in (asked, again):
@@ -307,6 +322,10 @@ def check_what_does_not_work(library: Outside, battle_id: str, old: str) -> None
         sys.exit("The battle does not go on when the player does not want to lose it.")
     if not new.screens or new.state["news"]:
         sys.exit("No new battle begins, although the player has agreed.")
+    if not loaded.screens:
+        sys.exit(
+            f"The newest save is an old one, and the button does not load the next: {loaded.line}"
+        )
     print("What does not work is told to the player, and nothing is lost before they agree.")
 
 
@@ -402,6 +421,26 @@ def check_new_battle(library: Outside) -> None:
     print("A new battle begins with its key, and the seed is only in its save.")
 
 
+def check_the_start(library: Outside, battle_id: str, over: str, old: str) -> None:
+    """Start the game after a battle that goes on, after one that is over, and after an old save."""
+    end = {"key": "Enter"}
+    begin = {"begin": {"load": load(battle_id, orders=0)}}
+    _, before, goes_on = run_steps("start", [begin, end, {"start": True}], WINDOW)
+    if goes_on.screens[-1]["shown"] != before.screens[-1]["shown"] or goes_on.line:
+        sys.exit("The game does not start with the battle that the player has not finished.")
+    library.answer("load", **load(over))
+    if not library.answer("update", battle_id=over, team=TEAM, known=0)["is_over"]:
+        sys.exit(f"The battle {over} is not over.")
+    make_newest(over, LONG_FROM_NOW)
+    for name in ("after-the-end", "after-an-old-one"):
+        saves = set((FOLDER / "saves").iterdir())
+        [new] = run_steps(name, [{"start": True}], WINDOW)
+        if len(set((FOLDER / "saves").iterdir()) - saves) != 1 or new.state["news"]:
+            sys.exit(f"The game does not start with a new battle {name.replace('-', ' ')}.")
+        make_newest(old, LONG_FROM_NOW + 1, version=1)
+    print("The game starts with the last battle, or with a new one when that is over.")
+
+
 def check_without_soldiers(library: Outside, battle_id: str) -> None:
     """Click in a battle in which nobody of the player's team lives, so nobody can be chosen."""
     library.answer("load", **load(battle_id))
@@ -486,6 +525,7 @@ def check() -> None:
     check_answers_without_json()
     check_after_a_panic(names["seed-9"])
     check_what_does_not_work(library, names["seed-9"], names["seed-24"])
+    check_the_start(library, names["seed-9"], names["both-teams-dead"], names["seed-24"])
     check_the_longest_battles()
     try:
         check_colors(colors)
