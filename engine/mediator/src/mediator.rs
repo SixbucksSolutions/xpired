@@ -16,7 +16,7 @@ use xpired_engine::seed::Seed;
 
 use crate::crash::{Crash, catch};
 use crate::log::{Belonging, Entry, add_to_existing, do_they_belong};
-use crate::open_battle::{Candidate, LOG, OpenBattle, SAVE, Stop, now};
+use crate::open_battle::{Candidate, LOG, OpenBattle, SAVE, Stop, check_turn, now};
 use crate::players::{Player, Players};
 use crate::problem::{Problem, ProblemKind};
 use crate::replay::{Failure, Progress, replay};
@@ -116,6 +116,10 @@ pub struct CheckedSave {
 /// until the game has asked the player and called
 /// [`close_without_saving`](Self::close_without_saving). As long as the battle goes on, the next order
 /// of a person tries to save everything again.
+///
+/// **A battle that is over stays open** until one of these calls closes it. [`update`](Self::update)
+/// still answers, without any choices, and every order and preview is refused with "The battle is
+/// over."
 ///
 /// The calls about the open battle still want its ID. A program that asks for another battle has mixed
 /// something up. She refuses that with [`ProblemKind::NotOpen`], and writes it into the log of the open
@@ -416,9 +420,7 @@ impl SimMediator {
     ) -> Result<Blast, Problem> {
         let open = self.find_for(id, team)?;
         let asked = open.ask(move |battle| {
-            if battle.team_moving() != team {
-                return Err("It is not the turn of this team.".to_owned());
-            }
+            check_turn(battle, team)?;
             battle.preview(unit, at).map_err(|error| error.to_string())
         });
         asked
