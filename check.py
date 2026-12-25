@@ -128,6 +128,10 @@ CHECKS = (
     Check("Viewer types", VIEWER, "npm run --silent typecheck"),
     Check("Viewer tests", VIEWER, "npm run --silent test"),
 )
+# This one runs before all the others. Several of them build the finished library and then load it. If
+# they began with an empty folder, one of them would build it again while another one uses it, and
+# Windows does not allow that.
+FINISHED = Check("Finished Rust", ENGINE, "cargo build --quiet --locked --release --workspace")
 # How long loading takes can only be measured when nothing else keeps the processors busy. So this
 # one runs alone, after all the others.
 TIMING = Check("Python timing", ROOT, "uv run pytest -q -m timing")
@@ -190,11 +194,12 @@ def passes(check: Check) -> bool:
 
 def main() -> None:
     set_up()
+    results = [passes(FINISHED)]
     # A thread is enough for each check, because all it does is to start a program and wait for it.
     # The work is done in that program.
     with ThreadPoolExecutor(AT_ONCE) as pool:
         running = [pool.submit(passes, check) for check in CHECKS]
-        results = [each.result() for each in as_completed(running)]
+        results += [each.result() for each in as_completed(running)]
     results.append(passes(TIMING))
     failed = results.count(False)
     say(f"{failed} of {len(results)} checks failed." if failed else "Every check passed.")

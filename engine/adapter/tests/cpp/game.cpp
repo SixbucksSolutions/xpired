@@ -133,6 +133,7 @@ void forget(const char* folder)
 
 } // namespace
 
+// NOLINTNEXTLINE(bugprone-exception-escape): Whoever starts this has to see that it crashed
 int main(int count, char** words)
 {
 	const std::span given(words, static_cast<std::size_t>(count));
