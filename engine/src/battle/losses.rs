@@ -27,9 +27,8 @@ impl Referee<'_> {
             // It can be gone already. When somebody hides behind glass, the shot shatters it on its
             // way, before it could damage it as cover.
             let there = self.battle.grid().obstacle(obstacle);
-            if there.is_some_and(|there| there.data().toughness <= breaks)
-                && let Some(hp) = self.battlefield().damage(obstacle, amount)
-            {
+            if there.is_some_and(|there| there.data().toughness <= breaks) {
+                let hp = self.battlefield().damage(obstacle, amount);
                 damage.push(Damage {
                     obstacle,
                     amount,
@@ -62,9 +61,8 @@ impl Referee<'_> {
     /// Break glass walls, however strong they are. Each one takes what the strongest of them has
     /// left, so all of them break, and every event has the same amount.
     pub(super) fn shatter(&mut self, panes: &[u32], by: u32) {
-        let there = panes
-            .iter()
-            .filter_map(|&pane| self.battle.grid().obstacle(pane));
+        let grid = self.battle.grid();
+        let there = panes.iter().map(|&pane| grid.standing(pane));
         let enough = there.map(Obstacle::hp).max().unwrap_or(0);
         let damage = self.damage(panes, enough, UNBREAKABLE);
         self.report(damage, by);
@@ -73,13 +71,10 @@ impl Referee<'_> {
     /// Find the buildings that have just lost too many supports, and tell everybody when they fall.
     fn warn_of_collapse(&mut self, by: u32) {
         let battlefield = self.battlefield();
-        let Some(cause) = battlefield.team_of(by) else {
-            return;
-        };
         // The building falls when the turn of this team ends. It is the last one to move before the
         // team that did it moves again. When the soldiers did it, that is the end of the aliens'
         // next turn.
-        let team = battlefield.team_before(cause);
+        let team = battlefield.team_before(battlefield.team_with(by));
         for building in battlefield.weaken(PendingCollapse::new(team, by)) {
             self.record(Event::BuildingWeakened { building, team });
         }
@@ -107,9 +102,7 @@ impl Referee<'_> {
     }
 
     fn collapse(&mut self, building: usize) {
-        let Some(collapse) = self.battlefield().collapse(building) else {
-            return;
-        };
+        let collapse = self.battlefield().collapse(building);
         let (rubble, by) = (collapse.rubble, collapse.caused_by);
         self.record(Event::BuildingCollapsed { building, rubble });
         self.refresh_sight();

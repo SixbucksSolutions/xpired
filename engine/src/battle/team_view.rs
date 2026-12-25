@@ -171,8 +171,9 @@ impl<'battle> TeamView<'battle> {
             last_known: knowledge.last_known().values().copied().collect(),
             squad: battlefield.units_of(team).collect(),
             enemies: in_view
-                .filter_map(|&enemy| battlefield.unit(enemy))
-                .map(|unit| Enemy { unit })
+                .map(|&enemy| Enemy {
+                    unit: battlefield.living(enemy),
+                })
                 .collect(),
             unsafe_tiles: battlefield.grid().unsafe_tiles(),
             starts: own.iter().map(|unit| unit.position).collect(),

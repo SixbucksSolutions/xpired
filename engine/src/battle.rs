@@ -34,7 +34,7 @@ use std::collections::BTreeSet;
 
 use crate::choices::{Blast, UnitChoices, blast_of, choices_for};
 use crate::errors::{BadSetupError, IllegalOrderError};
-use crate::events::{BattleSetup, Order, Outcome, TeamId};
+use crate::events::{BattleSetup, Grenade, Order, Outcome, TeamId};
 use crate::map_data::Position;
 use crate::seeded_random::{Purpose, SeededRandom};
 
@@ -284,9 +284,8 @@ impl Battle {
     /// Returns why the throw is not allowed right now.
     pub fn preview(&self, unit: u32, at: Position) -> Result<Blast, IllegalOrderError> {
         self.check(&Order::ThrowGrenade { unit, at })?;
-        let grenade = self.unit(unit).and_then(|unit| unit.grenades().first());
         let view = self.view(self.team_moving());
-        Ok(grenade.map_or_else(Blast::default, |grenade| blast_of(&view, grenade, at)))
+        Ok(blast_of(&view, self.next_grenade(unit), at))
     }
 
     /// Return where a unit was when it last looked around and what it saw, if that is remembered.
@@ -296,6 +295,29 @@ impl Battle {
     #[must_use]
     pub fn remembered_view(&self, unit: u32) -> Option<(Position, Vec<Position>)> {
         self.state.battlefield.remembered_view(unit)
+    }
+
+    /// Return a unit that has to be alive. For an ID from outside, use [`unit`](Self::unit).
+    fn living(&self, id: u32) -> &Unit {
+        self.state.battlefield.living(id)
+    }
+
+    /// Return the team of a unit that has to be in this battle, alive or dead. For an ID from
+    /// outside, use [`team_of`](Self::team_of).
+    fn team_with(&self, unit: u32) -> TeamId {
+        self.state.battlefield.team_with(unit)
+    }
+
+    /// Return the grenade that a unit throws next. `check` MUST have allowed the throw.
+    #[expect(
+        clippy::panic,
+        reason = "`check` allows a throw only to somebody who has a grenade left"
+    )]
+    fn next_grenade(&self, unit: u32) -> &Grenade {
+        let Some(grenade) = self.living(unit).grenades().first() else {
+            panic!("Unit {unit} throws a grenade, but it has none left.")
+        };
+        grenade
     }
 
     fn teams_left(&self) -> Vec<TeamId> {

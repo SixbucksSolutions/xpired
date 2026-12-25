@@ -62,9 +62,7 @@ impl Referee<'_> {
     /// Tell the enemies of a unit where it is, because it gave itself away. Those who see it know
     /// that already.
     pub(super) fn reveal(&mut self, unit: u32) {
-        let Some(at) = self.battle.unit(unit).map(Unit::position) else {
-            return;
-        };
+        let at = self.battle.living(unit).position();
         for team in self.enemies_of(unit) {
             let known = self.battlefield().knowledge_mut(team);
             if !known.spotted().contains(&unit) {
@@ -75,9 +73,8 @@ impl Referee<'_> {
     }
 
     pub(super) fn enemies_of(&self, unit: u32) -> Vec<TeamId> {
-        let team = self.battle.team_of(unit);
-        let enemies = team.map(|team| self.battle.state.battlefield.enemies_of(team));
-        enemies.into_iter().flatten().collect()
+        let team = self.battle.team_with(unit);
+        self.battle.state.battlefield.enemies_of(team).collect()
     }
 
     /// Write down that something has happened, and what each team learns from it.
@@ -142,8 +139,7 @@ impl Referee<'_> {
             // A team learns something else in the place of these two.
             Event::BattleStarted(setup) => return Some(briefing(me, setup)),
             Event::UnitSpotted { team, unit } => {
-                let enemy = self.battle.unit(*unit).filter(|_| *team == me)?;
-                return Some(self.sighting(me, enemy));
+                return (*team == me).then(|| self.sighting(me, self.battle.living(*unit)));
             }
             #[expect(
                 clippy::unreachable,
@@ -166,7 +162,7 @@ impl Referee<'_> {
     /// Say whether a team can tell who somebody is: one of its own, alive or dead, or an enemy in
     /// view.
     fn knows(&self, team: TeamId, unit: u32) -> bool {
-        self.battle.team_of(unit) == Some(team) || self.battle.known(team).spotted().contains(&unit)
+        self.battle.team_with(unit) == team || self.battle.known(team).spotted().contains(&unit)
     }
 
     /// Return the numbers that events have for tiles, from the lowest to the highest.
@@ -175,15 +171,9 @@ impl Referee<'_> {
     /// the ground is 3 + 10 * 2 = 23. This is not the number that a tile has in
     /// `TerrainGrid::spots`. That one counts only tiles that exist, in the order of positions,
     /// which goes by X first.
-    ///
-    /// The highest one that a map allows fits into 32 bits. The steps on the way there use 64.
     fn numbers(&self, tiles: &[Position]) -> Vec<u32> {
-        let (width, height) = self.battle.grid().size();
-        let number = |tile: &Position| {
-            let row = i64::from(tile.y) + i64::from(height) * i64::from(tile.level);
-            u32::try_from(i64::from(tile.x) + i64::from(width) * row).ok()
-        };
-        let mut numbers: Vec<u32> = tiles.iter().filter_map(number).collect();
+        let size = self.battle.grid().size();
+        let mut numbers: Vec<u32> = tiles.iter().map(|&tile| number_of(tile, size)).collect();
         numbers.sort_unstable();
         numbers
     }
@@ -193,7 +183,7 @@ impl Referee<'_> {
     fn sighting(&self, team: TeamId, enemy: &Unit) -> Event {
         let mut setup = enemy.setup().clone();
         setup.position = enemy.position();
-        setup.team = self.battle.team_of(enemy.id()).unwrap_or(setup.team);
+        setup.team = self.battle.team_with(enemy.id());
         Event::EnemySighted {
             team,
             unit: Box::new(setup),
@@ -201,6 +191,22 @@ impl Referee<'_> {
             overwatch: enemy.is_on_overwatch(),
         }
     }
+}
+
+/// Return the number of one tile, on a map with this width and height. `Referee::numbers` explains
+/// it.
+///
+/// The highest one that a map allows fits into 32 bits. The steps on the way there use 64.
+#[expect(
+    clippy::panic,
+    reason = "`TerrainGrid::new` refuses a map that is too large for this"
+)]
+pub(super) fn number_of(tile: Position, (width, height): (i32, i32)) -> u32 {
+    let row = i64::from(tile.y) + i64::from(height) * i64::from(tile.level);
+    let Ok(number) = u32::try_from(i64::from(tile.x) + i64::from(width) * row) else {
+        panic!("{tile:?} has no number on a map of {width} by {height} tiles.")
+    };
+    number
 }
 
 fn briefing(team: TeamId, setup: &BattleSetup) -> Event {

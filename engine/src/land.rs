@@ -124,6 +124,17 @@ impl<'data> Land<'data> {
         }
     }
 
+    /// Return the place that the map is named after. It has to be built already.
+    #[expect(
+        clippy::expect_used,
+        reason = "`add_main_place` comes first, and there is no map when it fails"
+    )]
+    pub(crate) fn main_site(&self) -> &Site<'data> {
+        self.sites
+            .first()
+            .expect("The main place is not there yet.")
+    }
+
     #[must_use]
     pub const fn width(&self) -> i32 {
         self.ground.width()
@@ -251,19 +262,32 @@ impl<'data> Land<'data> {
 /// # Errors
 ///
 /// Returns an error when there are none.
+#[expect(
+    clippy::indexing_slicing,
+    reason = "`roll_below` returns less than the length of the list"
+)]
 pub fn pick<'list, T>(
     random: &mut SeededRandom,
     options: &'list [T],
 ) -> Result<&'list T, GeneratorError> {
-    // With no options, `last` is -1. The roll is then 0, and `get` finds nothing.
-    //
+    if options.is_empty() {
+        let message = "There is nothing to pick from.";
+        return Err(GeneratorError::new(message.to_owned()));
+    }
+    Ok(&options[roll_below(random, options.len())])
+}
+
+/// Roll one of the numbers from 0 to `count` - 1. `count` has to be at least 1.
+#[expect(
+    clippy::expect_used,
+    reason = "A list on a map has at most as many things as the map has tiles"
+)]
+fn roll_below(random: &mut SeededRandom, count: usize) -> usize {
     // Dice roll an `i32` and a list wants a `usize`. Our lints forbid `as`, which would cut off a
-    // number that does not fit without a word. So `try_from` it is, although every list fits.
-    let last = i32::try_from(options.len()).unwrap_or(i32::MAX) - 1;
-    usize::try_from(random.roll(0, last))
-        .ok()
-        .and_then(|number| options.get(number))
-        .ok_or_else(|| GeneratorError::new("There is nothing to pick from.".to_owned()))
+    // number that does not fit without a word.
+    i32::try_from(count)
+        .and_then(|count| usize::try_from(random.roll(0, count - 1)))
+        .expect("A list is too long to roll for a place in it.")
 }
 
 /// Put things in a random order.
@@ -276,8 +300,7 @@ pub fn shuffled<T>(random: &mut SeededRandom, items: Vec<T>) -> Vec<T> {
     // https://en.wikipedia.org/wiki/Fisher%E2%80%93Yates_shuffle
     let mut order = items;
     for last in (1..order.len()).rev() {
-        let limit = i32::try_from(last).unwrap_or(i32::MAX);
-        order.swap(last, usize::try_from(random.roll(0, limit)).unwrap_or(last));
+        order.swap(last, roll_below(random, last + 1));
     }
     order
 }
@@ -292,6 +315,10 @@ pub fn shuffled<T>(random: &mut SeededRandom, items: Vec<T>) -> Vec<T> {
 ///
 /// Of ways that cost the same, the one wins whose last tile comes first by X and then Y. The same
 /// goes for the tile before each tile.
+#[expect(
+    clippy::indexing_slicing,
+    reason = "The tile before another one is done first, so `came_from` has it"
+)]
 pub fn cheapest_way<Extra>(
     prices: &BTreeMap<Square, i32>,
     starts: &[Square],
@@ -327,7 +354,7 @@ where
         came_from.insert(tile, before);
         if ends.contains(&tile) {
             // Follow `came_from` from the end back to a start.
-            return successors(Some(tile), |step| came_from.get(step).copied().flatten()).collect();
+            return successors(Some(tile), |step| came_from[step]).collect();
         }
         for (dx, dy) in DIRECTIONS {
             let beside = (tile.0 + dx, tile.1 + dy);

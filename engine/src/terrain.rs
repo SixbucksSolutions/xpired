@@ -75,12 +75,13 @@ pub struct Terrain {
 ///
 /// # Errors
 ///
-/// Returns an error when there is a mistake in a drawing, or when 50 layouts in a row cannot be
-/// played. The error does not name the seed, because a player may see the error. Whoever tries many
-/// seeds has to add the seed.
+/// Returns an error when there is a mistake in a drawing or a theme, or when 50 layouts in a row
+/// cannot be played. The error does not name the seed, because a player may see the error. Whoever
+/// tries many seeds has to add the seed.
 pub fn generate(data: &Game, seed: Seed) -> Result<Terrain, GeneratorError> {
     let mut random = SeededRandom::new(seed, Purpose::Map);
     let theme = pick(&mut random, &data.themes)?;
+    theme.check()?;
     let mut last = None;
     // `random` is not started again, so the next layout gets the next numbers and comes out
     // different. The kind of map stays, because it was rolled only once.
@@ -163,7 +164,7 @@ fn lay_out(
     } else {
         special
     };
-    let main = land.sites.first().map_or("", |site| &site.place.name);
+    let main = &land.main_site().place.name;
     let plan = Plan {
         name: format!("{main} {location}"),
         ground: land.ground.turned(way),
@@ -368,9 +369,7 @@ fn buildings(land: &Land<'_>, way: Way) -> Vec<Building> {
 fn add_streets(land: &mut Land<'_>) -> Result<(), GeneratorError> {
     let theme = land.theme;
     let (width, height) = (land.width(), land.height());
-    let Some(main) = land.sites.first().map(|site| site.area) else {
-        return Ok(());
-    };
+    let main = land.main_site().area;
     let across: Vec<Area> = [main.top - 4, main.bottom + 1]
         .into_iter()
         // Its first row. This keeps the outermost two rows on both sides free.
@@ -645,15 +644,14 @@ fn add_roads(land: &mut Land<'_>) {
         };
         lead_way(land, &[start], &BTreeSet::from([end]), road);
     }
-    for number in 0..land.sites.len() {
+    // Roads and paths move no walls, so the doorsteps stay the same.
+    let sites = land.sites.iter();
+    let all_doorsteps: Vec<_> = sites.map(|site| doorsteps(land, site)).collect();
+    for doorsteps in all_doorsteps {
         let roads = land
             .tiles()
             .filter(|&tile| land.ground_at(tile) == road)
             .collect();
-        let doorsteps = land
-            .sites
-            .get(number)
-            .map_or_else(Vec::new, |site| doorsteps(land, site));
         lead_way(land, &doorsteps, &roads, path);
     }
 }
@@ -935,6 +933,10 @@ impl fmt::Display for Problem {
 /// # Errors
 ///
 /// Returns an error when the map contradicts itself.
+#[expect(
+    clippy::indexing_slicing,
+    reason = "`reach` also lists every tile on the way to one that it lists"
+)]
 pub fn problem_with(data: &Game, terrain: &Terrain) -> Result<Option<Problem>, GeneratorError> {
     let Terrain {
         map,
@@ -982,7 +984,7 @@ pub fn problem_with(data: &Game, terrain: &Terrain) -> Result<Option<Problem>, G
         return Ok(Some(Problem::TooLong));
     }
     // Each stop knows only the one before it, so this walks from the alien back to the soldier.
-    let mut way = successors(Some(last), |stop| stops.get(&stop.previous?));
+    let mut way = successors(Some(last), |stop| Some(&stops[&stop.previous?]));
     let is_exposed = |stop: &Stop| {
         let near = reach(&grid, stop.tile, Some(NEAR_COVER), &[]);
         !near.iter().any(|other| {

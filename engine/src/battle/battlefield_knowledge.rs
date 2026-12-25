@@ -111,14 +111,14 @@ impl BattlefieldKnowledge {
         self.last_known.tiles.remove(&enemy);
     }
 
-    /// Move what the team remembers of enemies. `place` gives the new tile for an old one, or
-    /// `None` when it stays the same.
+    /// Move what the team remembers of enemies. `place` gives the new tile for an old one, which
+    /// can be the same.
     pub(super) fn relocate<Place>(&mut self, place: Place)
     where
-        Place: Fn(Position) -> Option<Position>,
+        Place: Fn(Position) -> Position,
     {
         for tile in self.last_known.tiles.values_mut() {
-            *tile = place(*tile).unwrap_or(*tile);
+            *tile = place(*tile);
         }
     }
 }

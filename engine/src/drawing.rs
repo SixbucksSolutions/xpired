@@ -177,6 +177,10 @@ impl Way {
         }
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "Turning one of the four directions gives another one of them"
+    )]
     fn turn_arrow(self, letter: char) -> char {
         let Some((dx, dy)) = direction_of(letter) else {
             return letter;
@@ -192,7 +196,7 @@ impl Way {
         ARROWS
             .into_iter()
             .find(|&arrow| direction_of(arrow) == Some(turned))
-            .unwrap_or(letter)
+            .expect("A turned arrow points in no direction.")
     }
 }
 

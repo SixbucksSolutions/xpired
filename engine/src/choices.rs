@@ -78,7 +78,7 @@ pub struct UnitChoices {
 }
 
 /// What a grenade would do, as far as the team that throws it knows.
-#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub struct Blast {
     /// Everywhere people would be hurt, on any level, after the walls have broken.
     pub tiles: Vec<Position>,

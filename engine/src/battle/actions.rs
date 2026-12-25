@@ -52,9 +52,7 @@ impl Referee<'_> {
     /// ends the move.
     fn walk(&mut self, unit: u32, path: &[Position]) {
         for &step in path {
-            let Some(from) = self.battle.unit(unit).map(Unit::position) else {
-                return;
-            };
+            let from = self.battle.living(unit).position();
             let doors = self.battle.grid().closed_doors_between(from, step);
             if !doors.iter().all(|&door| self.use_door(unit, door)) {
                 return;
@@ -87,11 +85,10 @@ impl Referee<'_> {
     /// Let every enemy on overwatch who has a shot at a unit fire, in the order of their IDs. The
     /// answer is whether the unit is still alive.
     fn survives_overwatch(&mut self, unit: u32) -> bool {
-        let team = self.battle.team_of(unit);
-        let enemies = team.map(|team| self.battle.state.battlefield.enemy_units(team));
+        let team = self.battle.team_with(unit);
+        let enemies = self.battle.state.battlefield.enemy_units(team);
         let watchers: Vec<u32> = enemies
             .into_iter()
-            .flatten()
             .filter(|enemy| enemy.is_on_overwatch())
             .map(Unit::id)
             .collect();
@@ -123,9 +120,8 @@ impl Referee<'_> {
             .map(|other| (other.id(), other.position()))
             .collect();
         let is_taken = |space| others.iter().any(|&(_, position)| position == space);
-        if self.battle.grid().can_swing(door, is_taken)
-            && let Some(is_open) = self.battlefield().use_door(door)
-        {
+        if self.battle.grid().can_swing(door, is_taken) {
+            let is_open = self.battlefield().use_door(door);
             self.record(Event::DoorUsed {
                 unit,
                 door,
@@ -135,8 +131,7 @@ impl Referee<'_> {
             return true;
         }
         self.record(Event::DoorBlocked { unit, door });
-        let obstacle = self.battle.grid().obstacle(door);
-        let space = obstacle.and_then(|there| there.data().swings_into);
+        let space = self.battle.grid().standing(door).data().swings_into;
         for (other, position) in others {
             if Some(position) == space {
                 // The two met at the door, so each team learns where the other one's unit is.
@@ -156,10 +151,7 @@ impl Referee<'_> {
     fn fire(&mut self, unit: u32, target: u32, is_reaction: bool) {
         let battlefield = self.battlefield();
         battlefield.change(unit, Unit::use_one_shot);
-        let (Some(shooter), Some(enemy)) = (self.battle.unit(unit), self.battle.unit(target))
-        else {
-            return;
-        };
+        let (shooter, enemy) = (self.battle.living(unit), self.battle.living(target));
         let odds = shot_odds(
             self.battle.grid(),
             shooter.shooter(),
@@ -218,13 +210,9 @@ impl Referee<'_> {
     }
 
     fn throw(&mut self, unit: u32, at: Position) {
-        let Some(thrower) = self.battle.unit(unit) else {
-            return;
-        };
-        let Some(grenade) = thrower.grenades().first().cloned() else {
-            return;
-        };
-        let glass = glass_in_the_way(self.battle.grid(), thrower.position(), at);
+        let grenade = self.battle.next_grenade(unit).clone();
+        let from = self.battle.living(unit).position();
+        let glass = glass_in_the_way(self.battle.grid(), from, at);
         self.battlefield().change(unit, |unit| {
             unit.use_all_actions();
             unit.use_one_grenade();

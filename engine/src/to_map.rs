@@ -347,6 +347,10 @@ fn stair(letters: &Drawing, relief: &Drawing, tile: Square) -> Result<Surface, G
 ///
 /// People get onto the lower stair and from there to the upper one by plain steps, because both are
 /// on the same level. The floor ahead is on the next level, and only a link leads to another level.
+#[expect(
+    clippy::indexing_slicing,
+    reason = "`direction` finds every `up` in this list"
+)]
 fn lead_stairs_up(data: &Game, tiles: &[Tile]) -> Result<Vec<Link>, GeneratorError> {
     let mut links = Vec::new();
     let find = |at: Position| tiles.iter().find(|tile| tile.at == at);
@@ -360,7 +364,7 @@ fn lead_stairs_up(data: &Game, tiles: &[Tile]) -> Result<Vec<Link>, GeneratorErr
         if tile.height % STOREY == 0 {
             continue;
         }
-        let (dx, dy) = DIRECTIONS.get(tile.up).copied().unwrap_or_default();
+        let (dx, dy) = DIRECTIONS[tile.up];
         let top = find(Position {
             x: x + dx,
             y: y + dy,

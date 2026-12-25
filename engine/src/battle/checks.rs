@@ -39,30 +39,24 @@ impl Battle {
     /// one.
     pub fn check(&self, order: &Order) -> Answer {
         demand(!self.is_over(), || "The battle is over.".to_owned())?;
-        // A move is apart from the others, because `match *order` below copies what is in an order.
-        // A path is a `Vec`, which cannot be copied like that.
-        if let Order::Move { unit, path } = order {
-            return self.check_path(self.ready_unit(*unit)?, path);
-        }
-        match *order {
-            Order::Shoot { unit, target } => self.check_shot(self.ready_unit(unit)?, target),
-            Order::ThrowGrenade { unit, at } => self.check_throw(self.ready_unit(unit)?, at),
-            Order::Overwatch { unit } => check_weapon(self.ready_unit(unit)?),
-            Order::Reload { unit } => check_reload(self.ready_unit(unit)?),
-            Order::UseDoor { unit, door } => self.check_door(self.ready_unit(unit)?, door),
-            Order::Move { .. } | Order::EndTurn {} => Ok(()),
+        match order {
+            Order::Move { unit, path } => self.check_path(self.ready_unit(*unit)?, path),
+            Order::Shoot { unit, target } => self.check_shot(self.ready_unit(*unit)?, *target),
+            Order::ThrowGrenade { unit, at } => self.check_throw(self.ready_unit(*unit)?, *at),
+            Order::Overwatch { unit } => check_weapon(self.ready_unit(*unit)?),
+            Order::Reload { unit } => check_reload(self.ready_unit(*unit)?),
+            Order::UseDoor { unit, door } => self.check_door(self.ready_unit(*unit)?, *door),
+            Order::EndTurn {} => Ok(()),
         }
     }
 
     /// Say whether a unit could hit another one now, apart from its actions and its ammunition: its
     /// team sees the target, and there is a line to it within reach. Shots on overwatch ask this
-    /// too.
+    /// too. Both have to be alive.
     pub(super) fn can_target(&self, unit: u32, target: u32) -> bool {
-        let is_in_view = |team| self.known(team).spotted().contains(&target);
-        let (Some(shooter), Some(enemy)) = (self.unit(unit), self.unit(target)) else {
-            return false;
-        };
-        self.team_of(unit).is_some_and(is_in_view)
+        let (shooter, enemy) = (self.living(unit), self.living(target));
+        let known = self.known(self.team_with(unit));
+        known.spotted().contains(&target)
             && has_shot(
                 self.grid(),
                 shooter.shooter(),

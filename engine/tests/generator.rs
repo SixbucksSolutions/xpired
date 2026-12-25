@@ -9,10 +9,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 
-use serde_json::Value;
+use serde_json::{Value, json};
 use xpired_engine::battle::terrain_grid::TerrainGrid;
 use xpired_engine::cover::cover_around;
-use xpired_engine::data::{Game, GeneratorError, Storey, game};
+use xpired_engine::data::{Game, GeneratorError, Storey, Theme, game};
 use xpired_engine::drawing::{Drawing, Square, WAYS, Way};
 use xpired_engine::map_data::{
     Edge, MapData, NORTH_EDGE, ObstacleData, Position, Structure, WEST_EDGE,
@@ -872,6 +872,9 @@ fn after(change: impl FnOnce(&mut Game)) -> Result<String, GeneratorError> {
     Ok(message(battle_from(&data, Seed::from(1))))
 }
 
+/// Finds one of the ranges of a theme.
+type Range = fn(&mut Theme) -> &mut (i32, i32);
+
 #[test]
 fn a_mistake_in_the_data_is_an_error() -> Outcome {
     let text = include_str!("../data/game.json");
@@ -911,6 +914,28 @@ fn a_mistake_in_the_data_is_an_error() -> Outcome {
         }
     };
     assert!(after(no_clutter)?.contains("nothing to pick from"));
+    // Dice cannot roll from 2 to 1. A battle checks that too, because its data need not come from
+    // `Game::read`.
+    let ranges: [(&str, Range); 4] = [
+        ("more_places", |theme| &mut theme.more_places),
+        ("fields", |theme| &mut theme.fields),
+        ("woods", |theme| &mut theme.woods),
+        ("spacing", |theme| &mut theme.spacing),
+    ];
+    for (name, range) in ranges {
+        let expected = format!("A theme cannot have from 2 to 1 as its {name}.");
+        let turn_around = |data: &mut Game| {
+            for theme in &mut data.themes {
+                *range(theme) = (2, 1);
+            }
+        };
+        assert_eq!(after(turn_around)?, expected);
+        let mut wrong = house.clone();
+        if let Some(value) = wrong.pointer_mut(&format!("/themes/0/{name}")) {
+            *value = json!([2, 1]);
+        }
+        assert_eq!(message(Game::read(&wrong.to_string())), expected);
+    }
     Ok(())
 }
 

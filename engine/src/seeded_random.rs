@@ -160,14 +160,20 @@ impl SeededRandom {
 
     /// Return a whole number from low to high, including both ends.
     ///
-    /// This takes one number even when both ends are the same. When high is below low, the answer
-    /// is low.
+    /// This takes one number even when both ends are the same.
     ///
     /// # Panics
     ///
+    /// Panics when high is below low, because there is nothing to roll then.
+    ///
     /// After 2^36 rolls there are no numbers left. No battle comes near that. The loaded dice of a
     /// test also panic when the next roll is not possible or missing.
+    #[expect(
+        clippy::expect_used,
+        reason = "What is chosen is less than the number of choices"
+    )]
     pub fn roll(&mut self, low: i32, high: i32) -> i32 {
+        assert!(low <= high, "Nobody can roll from {low} to {high}.");
         #[cfg(feature = "loaded-dice")]
         if let Some(rolls) = &mut self.loaded {
             let roll = rolls.pop_front();
@@ -181,10 +187,12 @@ impl SeededRandom {
         // Times the number of choices and rounded down, that picks one of them. `>> 32` divides by
         // 2^32 and rounds down, and comes last, so there is no fraction on the way. For a roll from
         // 1 to 100, the number 2^31, which is one half, gives 1 + 50 = 51.
-        let choices = u64::from(high.max(low).abs_diff(low)) + 1;
+        let choices = u64::from(high.abs_diff(low)) + 1;
         let chosen = (u64::from(self.next()) * choices) >> 32;
-        // It is less than the number of choices, so it always fits, and the 0 never comes up.
-        low.saturating_add_unsigned(u32::try_from(chosen).unwrap_or(0))
+        i64::from(low)
+            .checked_add_unsigned(chosen)
+            .and_then(|roll| i32::try_from(roll).ok())
+            .expect("A roll came out higher than its highest number.")
     }
 }
 
