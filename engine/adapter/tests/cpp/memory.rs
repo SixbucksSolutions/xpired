@@ -33,10 +33,10 @@ fn has(bytes: &[u8], text: &[u8]) -> bool {
 #[test]
 fn a_finished_library_has_its_lines_and_not_who_built_it() -> Tested {
     let library = finished()?;
-    let itself = fs::read(library.itself()?)?;
+    let itself = fs::read(library.file())?;
     // On Windows, the lines are in a file of their own.
     let lines = if cfg!(windows) {
-        fs::read(library.file(".pdb")?)?
+        fs::read(library.beside("pdb"))?
     } else {
         itself.clone()
     };

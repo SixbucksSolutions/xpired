@@ -1,7 +1,7 @@
 //! Builds the library and the program in C++, and talks to the program.
 
 use std::env;
-use std::env::consts::ARCH;
+use std::env::consts::{ARCH, DLL_SUFFIX};
 use std::error::Error;
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::path::{Path, PathBuf};
@@ -26,36 +26,37 @@ static FOR_TESTS: Built<Library> =
 static PROGRAM: Built<PathBuf> =
     LazyLock::new(|| build_program(finished()?).map_err(|error| error.to_string()));
 
-/// The files that Cargo made of the Adapter.
-pub(crate) struct Library(Vec<PathBuf>);
+/// The file that a game loads: a `.so` on Linux, and a `.dll` on Windows.
+pub(crate) struct Library(PathBuf);
 
 impl Library {
-    /// Ask Cargo to build it. Only Cargo knows where the files are, so it says that in JSON.
+    /// Ask Cargo to build it. Only Cargo knows where the file is, so it says that in JSON.
     fn build(how: &[&str]) -> Result<Self, String> {
         let mut cargo = Command::new(env!("CARGO"));
         cargo.args(["build", "--quiet", "--locked", "--message-format=json"]);
         cargo.args(["--package", "xpired-adapter"]).args(how);
         let done = output_of(cargo.current_dir(PACKAGE))?;
-        let files = done
-            .lines()
-            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-            .filter(|message| message.pointer("/target/name") == Some(&"xpired_adapter".into()))
-            .filter_map(|message| serde_json::from_value(message.get("filenames")?.clone()).ok())
-            .next_back();
-        files.map(Self).ok_or_else(|| format!("No library: {done}"))
+        let messages = done.lines().map(serde_json::from_str::<Value>);
+        let built = messages
+            .filter_map(Result::ok)
+            .find(|message| message["target"]["name"] == "xpired_adapter");
+        let files = built
+            .as_ref()
+            .and_then(|built| built["filenames"].as_array());
+        let mut files = files.into_iter().flatten().filter_map(Value::as_str);
+        let file = files.find(|file| file.ends_with(DLL_SUFFIX));
+        let file = file.map(|file| Self(file.into()));
+        file.ok_or_else(|| format!("Cargo made no library: {done}"))
     }
 
-    /// Return the file whose name ends like this.
-    pub(crate) fn file(&self, end: &str) -> Result<&Path, String> {
-        let mut files = self.0.iter();
-        let found = files.find(|file| file.to_string_lossy().ends_with(end));
-        let found = found.map(PathBuf::as_path);
-        found.ok_or_else(|| format!("No {end} in {:?}", self.0))
+    pub(crate) fn file(&self) -> &Path {
+        &self.0
     }
 
-    /// Return the library itself, which a program loads when it starts.
-    pub(crate) fn itself(&self) -> Result<&Path, String> {
-        self.file(env::consts::DLL_SUFFIX)
+    /// Return a file that belongs to it. On Windows, there are two: with the end `dll.lib`, what a compiler
+    /// needs to use it, and with the end `pdb`, the lines of the code.
+    pub(crate) fn beside(&self, end: &str) -> PathBuf {
+        self.0.with_extension(end)
     }
 
     /// Start the program with this library. It finds the library because its folder comes first in the list
@@ -67,7 +68,7 @@ impl Library {
             "LD_LIBRARY_PATH"
         };
         let others = env::var_os(list).unwrap_or_default();
-        let first = self.itself()?.parent().map(Path::to_path_buf);
+        let first = self.0.parent().map(Path::to_path_buf);
         let folders = first.into_iter().chain(env::split_paths(&others));
         let mut command = Command::new(PROGRAM.as_ref().map_err(Clone::clone)?);
         command.env(list, env::join_paths(folders)?);
@@ -183,12 +184,12 @@ fn build_program(library: &Library) -> Result<PathBuf, Box<dyn Error>> {
     command.arg("-I").arg(package.join("include"));
     if compiler.is_like_msvc() {
         command.args(["/EHsc", "/Fe:game.exe"]);
-        command.arg(library.file(".dll.lib")?);
+        command.arg(library.beside("dll.lib"));
     } else {
         command.args(["-fsanitize=address,undefined", "-fno-sanitize-recover=all"]);
         command.args(["-pthread", "-lxpired_adapter", "-o"]);
         command.arg(&program).arg("-L");
-        command.arg(library.itself()?.parent().ok_or("It is in no folder.")?);
+        command.arg(library.file().parent().ok_or("It is in no folder.")?);
     }
     output_of(&mut command)?;
     Ok(program)
