@@ -167,7 +167,7 @@ cargo build --release --locked --manifest-path engine/Cargo.toml -p xpired-adapt
 Your program sends a request as text in JSON, such as `{"saves":{}}`, and gets text in JSON back.
 [`xpired_adapter.h`](../engine/adapter/include/xpired_adapter.h) explains everything, with an example for each request, and
 [`game.cpp`](../engine/adapter/tests/cpp/game.cpp) is a small program that uses it.
-[This](architecture.md#what-to-do-in-unreal) is what we expect that you have to do in Unreal. Nobody has tried it yet.
+[This](architecture.md#what-to-do-in-unreal) is what our own game in Unreal does to use it.
 
 ## Leave behind what you do not need
 

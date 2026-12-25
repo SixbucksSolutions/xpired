@@ -2,15 +2,15 @@
 
 #include "Engine/World.h"
 #include "HAL/PlatformMisc.h"
-#include "Misc/CommandLine.h"
-#include "Misc/Parse.h"
 #include "PipelineStateCache.h"
+#include "TestOption.h"
 #include "UnrealClient.h"
 
 void UPictureTaker::OnWorldBeginPlay(UWorld& World)
 {
 	Super::OnWorldBeginPlay(World);
-	if (FParse::Value(FCommandLine::Get(), TEXT("Picture="), File))
+	File = TestOption(TEXT("Picture="));
+	if (!File.IsEmpty())
 	{
 		World.GetTimerManager().SetTimer(Timer, this, &UPictureTaker::TakeWhenReady, 1.0f, true);
 	}
