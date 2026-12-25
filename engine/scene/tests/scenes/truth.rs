@@ -8,7 +8,7 @@ use xpired_engine::battle::terrain_grid::{
     Obstacle as RealObstacle, PendingCollapse, Spot, TerrainGrid,
 };
 use xpired_engine::events::{Event, TeamId, UnitSetup};
-use xpired_engine::map_data::Position;
+use xpired_engine::map_data::{DIRECTIONS, Edge, Position};
 use xpired_scene::things::{Building, Link, Marker, Obstacle, Place, Scene, Tile, Unit};
 
 /// Return the scene as it should be for a team, apart from two things that `Battle` cannot say: the markers
@@ -16,8 +16,8 @@ use xpired_scene::things::{Building, Link, Marker, Obstacle, Place, Scene, Tile,
 pub(crate) fn scene_of(battle: &Battle, team: TeamId, whereabouts: &Whereabouts) -> Scene {
     Scene {
         tiles: tiles(battle, team),
-        obstacles: obstacles(battle.grid()),
-        links: links(battle),
+        obstacles: obstacles(battle, team),
+        links: links(battle, team),
         buildings: buildings(battle.grid()),
         units: units(battle, team, whereabouts),
         markers: markers(battle, team, whereabouts),
@@ -50,7 +50,52 @@ fn tiles(battle: &Battle, team: TeamId) -> BTreeMap<Position, Tile> {
     drawn.collect()
 }
 
-fn obstacles(grid: &TerrainGrid) -> BTreeMap<u32, Obstacle> {
+/// Say for each edge that has a tile beside it whether the team sees one of these tiles. The code that this
+/// checks goes from an edge to its tiles, and this goes from each tile to its four edges.
+fn edges_in_view(battle: &Battle, team: TeamId) -> BTreeMap<Edge, bool> {
+    let mut edges = BTreeMap::new();
+    for spot in battle.grid().spots() {
+        let sees = battle.known(team).sees(spot.position());
+        for (dx, dy) in DIRECTIONS {
+            *edges
+                .entry(Edge::beside(spot.position(), dx, dy))
+                .or_default() |= sees;
+        }
+    }
+    edges
+}
+
+/// Say whether an obstacle is in view. It is on its edge, or on the edges of all its tiles, and one of those
+/// has a tile in view beside it. Without any tile there, the same edges one level lower count.
+fn is_in_view(obstacle: &RealObstacle, edges: &BTreeMap<Edge, bool>) -> bool {
+    let data = obstacle.data();
+    let around = |&tile| DIRECTIONS.map(|(dx, dy)| Edge::beside(tile, dx, dy));
+    let mut on: Vec<Edge> = data
+        .tiles
+        .iter()
+        .flat_map(around)
+        .chain(data.edge)
+        .collect();
+    while !on.is_empty() {
+        let beside: Vec<bool> = on
+            .iter()
+            .filter_map(|edge| edges.get(edge))
+            .copied()
+            .collect();
+        if !beside.is_empty() {
+            return beside.contains(&true);
+        }
+        on.retain(|edge| edge.level > 0);
+        for edge in &mut on {
+            edge.level -= 1;
+        }
+    }
+    false
+}
+
+fn obstacles(battle: &Battle, team: TeamId) -> BTreeMap<u32, Obstacle> {
+    let grid = battle.grid();
+    let edges = edges_in_view(battle, team);
     let drawn = grid.obstacles().map(|obstacle| {
         let data = obstacle.data();
         let (foot, top) = foot_and_top(grid, obstacle).unwrap_or((0, 0));
@@ -64,6 +109,7 @@ fn obstacles(grid: &TerrainGrid) -> BTreeMap<u32, Obstacle> {
             tiles: data.tiles.clone(),
             is_open: obstacle.is_open(),
             swings_into: data.swings_into,
+            in_view: is_in_view(obstacle, &edges),
         };
         (data.id, drawn)
     });
@@ -97,7 +143,7 @@ pub(crate) fn without_floor(battle: &Battle) -> Vec<u32> {
 }
 
 /// Return the links of the map that still lead from one tile to another in the sim engine.
-fn links(battle: &Battle) -> BTreeMap<usize, Link> {
+fn links(battle: &Battle, team: TeamId) -> BTreeMap<usize, Link> {
     let grid = battle.grid();
     let place = |at| middle(grid, at).map(|height| Place { at, height });
     let links = battle.setup().map.links.iter().enumerate();
@@ -110,6 +156,7 @@ fn links(battle: &Battle) -> BTreeMap<usize, Link> {
             kind: link.kind.clone(),
             a: place(link.a)?,
             b: place(link.b)?,
+            in_view: battle.known(team).sees(link.a) || battle.known(team).sees(link.b),
         };
         Some((number, drawn))
     });

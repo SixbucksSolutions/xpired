@@ -14,7 +14,9 @@ look to people. The four matrices after it show the same color to people who see
 """
 
 import sys
+from itertools import product
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 from numpy.typing import NDArray
@@ -60,29 +62,44 @@ KINDS_OF_SIGHT = np.array(
     ]
 )
 
-GROUND: dict[str, Tone] = {
-    "grass": (0.11, 142, 0.042),
-    "crops": (0.09, 115, 0.044),
-    "water": (0.13, 255, 0.034),
-    "street": (0.008, 255, 0.024),
-    "pavement": (0.008, 255, 0.044),
-    "dirt": (0.06, 60, 0.030),
-    "floor": (0.05, 75, 0.044),
-    "roof": (0.09, 30, 0.026),
-    "sand": (0.08, 85, 0.35),
-    "snow": (0.012, 240, 0.46),
+
+class Range(NamedTuple):
+    """What people still take for this ground or thing: from the lowest to the highest value."""
+
+    strength: tuple[float, float]
+    hue: tuple[float, float]
+    luminance: tuple[float, float]
+
+
+# No luminance between DARKEST_BRIGHT and BRIGHTEST_DARK, because nothing stands out on that.
+BRIGHTEST_DARK, DARKEST_BRIGHT = 0.045, 0.325
+# Darker than this is only what a team does not see.
+DARKEST = 0.024
+GRAY = (0.0, 0.012)
+GROUND = {
+    "grass": Range((0.08, 0.12), (135, 150), (0.030, BRIGHTEST_DARK)),
+    "crops": Range((0.06, 0.10), (95, 118), (0.030, BRIGHTEST_DARK)),
+    "water": Range((0.10, 0.17), (240, 265), (DARKEST, BRIGHTEST_DARK)),
+    "street": Range(GRAY, (240, 270), (DARKEST, 0.028)),
+    "pavement": Range(GRAY, (240, 270), (0.036, BRIGHTEST_DARK)),
+    "dirt": Range((0.04, 0.07), (45, 70), (DARKEST, 0.034)),
+    "floor": Range((0.04, 0.08), (60, 90), (0.034, BRIGHTEST_DARK)),
+    "roof": Range((0.04, 0.10), (300, 385), (DARKEST, BRIGHTEST_DARK)),
+    "sand": Range((0.07, 0.11), (80, 95), (DARKEST_BRIGHT, 0.50)),
+    "snow": Range((0.0, 0.02), (220, 260), (0.45, 0.62)),
 }
-THINGS: dict[str, Tone] = {
-    "wall": (0.015, 85, 0.44),
-    "stone": (0.008, 250, 0.33),
-    "metal": (0.045, 235, 0.40),
-    "wood": (0.09, 62, 0.325),
-    "door": (0.13, 45, 0.325),
-    "glass": (0.07, 210, 0.58),
-    "bush or tree": (0.15, 143, 0.36),
+THINGS = {
+    "wall": Range((0.01, 0.03), (75, 95), (0.36, 0.55)),
+    "stone": Range(GRAY, (240, 260), (DARKEST_BRIGHT, 0.38)),
+    "metal": Range((0.03, 0.06), (225, 250), (DARKEST_BRIGHT, 0.45)),
+    "wood": Range((0.07, 0.11), (55, 75), (DARKEST_BRIGHT, 0.40)),
+    "door": Range((0.10, 0.17), (45, 62), (DARKEST_BRIGHT, 0.42)),
+    "glass": Range((0.06, 0.12), (190, 215), (0.45, 0.65)),
+    "bush or tree": Range((0.12, 0.20), (135, 150), (DARKEST_BRIGHT, 0.50)),
 }
 SIGNS: dict[str, Tone] = {
     "soldier": (0.10, 245, 0.63),
+    "alien": (0.30, 27, 0.225),
     "warning": (0.17, 90, 0.66),
     "text": (0.0, 0, 0.95),
 }
@@ -128,6 +145,11 @@ def written(color: Color) -> str:
     return "#" + "".join(f"{round(float(each) * 255):02x}" for each in screen)
 
 
+def in_numbers(color: str) -> bytes:
+    """Return red, green and blue from 0 to 255, which people read more easily."""
+    return bytes.fromhex(color.removeprefix("#"))
+
+
 def contrast(one: float, other: float) -> float:
     return (max(one, other) + 0.05) / (min(one, other) + 0.05)
 
@@ -164,28 +186,73 @@ def spread(count: int, between: Color, to_pinned: Color) -> tuple[float, list[in
     return best
 
 
+def push_apart(ranges: dict[str, Range], fixed: list[Color]) -> dict[str, Color]:
+    """Let all colors push each other away, like magnets with the same pole, until they are at rest.
+
+    None may leave its range. The push grows quickly when two get close, so the closest pairs count
+    most. Each color in turn goes to where the push is weakest, until none wants to move any more.
+    """
+    choices = {
+        name: [color_of(tone) for tone in product(*(np.linspace(*part, 5) for part in each))]
+        for name, each in ranges.items()
+    }
+    places = {name: np.array([seen(each) for each in some]) for name, some in choices.items()}
+    at = dict.fromkeys(ranges, 62)
+    signs = np.array([seen(each) for each in fixed])
+    moved = True
+    while moved:
+        moved = False
+        for name, here in places.items():
+            others = [places[other][at[other]] for other in ranges if other != name]
+            apart = distances(here, np.concatenate([np.array(others), signs]))
+            push = (1 / apart**4).sum(axis=1)
+            best = int(push.argmin())
+            if push[best] < push[at[name]] * 0.999:
+                at[name], moved = best, True
+    return {name: choices[name][at[name]] for name in ranges}
+
+
+def write_numbers(
+    pen: ImageDraw.ImageDraw, right: int, y: int, color: str, font: ImageFont.FreeTypeFont
+) -> None:
+    """Write red, green and blue in a column each, with the ones below the ones.
+
+    Every digit gets the same room, because a 1 is narrower than an 8 in most fonts.
+    """
+    digit, column = 18, 72
+    for place, number in enumerate(reversed(in_numbers(color))):
+        for power, sign in enumerate(reversed(str(number))):
+            x = right - place * column - power * digit
+            pen.text((x, y), sign, fill="white", font=font, anchor="mm")
+
+
 def draw(pinned: dict[str, Color], figures: dict[str, str]) -> None:
     """Draw every figure on every pinned color, in the shape that it has in a battle."""
-    wide, high, left = 260, 150, 330
+    wide, high, left = 270, 160, 330
     regular = ImageFont.truetype(FONTS / "Inter-Medium.otf", 28)
     bold = ImageFont.truetype(FONTS / "Inter-SemiBold.otf", 30)
     shapes = ["alien", "tile to walk to", "soldier", "warning", "text"]
     picture = Image.new("RGB", (left + wide * len(shapes), high * (len(pinned) + 1)), INK)
     pen = ImageDraw.Draw(picture)
     for column, shape in enumerate(shapes):
-        x = left + column * wide + wide // 2
-        pen.text((x, high // 2), shape.capitalize(), fill="white", font=bold, anchor="mm")
+        x, color = left + column * wide + wide // 2, figures.get(shape, figures["soldier"])
+        pen.text((x, high // 2 - 40), shape.capitalize(), fill="white", font=bold, anchor="mm")
+        pen.text((x, high // 2), color, fill="white", font=regular, anchor="mm")
+        write_numbers(pen, x + 90, high // 2 + 40, color, regular)
     for row, (name, ground) in enumerate(pinned.items(), start=1):
         top, y = row * high, row * high + high // 2
         pen.rectangle([left, top, picture.width, top + high], fill=written(ground))
-        pen.text((28, y - 20), name.capitalize(), fill="white", font=bold, anchor="lm")
-        pen.text((28, y + 20), written(ground), fill="white", font=regular, anchor="lm")
+        pen.text((28, y - 40), name.capitalize(), fill="white", font=bold, anchor="lm")
+        pen.text((28, y), written(ground), fill="white", font=regular, anchor="lm")
+        write_numbers(pen, 216, y + 40, written(ground), regular)
         middles = [left + column * wide + wide // 2 for column in range(len(shapes))]
         alien, tile, soldier, warning, text = middles
 
-        corners = [(alien, y - 54), (alien + 54, y + 44), (alien - 54, y + 44)]
-        pen.polygon(corners, fill=figures["alien"])
-        pen.line([*corners, *corners[:2]], fill=INK, width=11, joint="curve")
+        for size, color in [(62, INK), (52, figures["text"]), (40, figures["alien"])]:
+            top_of_it, foot = y + 10 - 1.15 * size, y + 10 + 0.62 * size
+            pen.polygon(
+                [(alien, top_of_it), (alien + size, foot), (alien - size, foot)], fill=color
+            )
 
         frame = [tile - 60, y - 54, tile + 60, y + 54]
         pen.rectangle(frame, outline=INK, width=22)
@@ -211,8 +278,8 @@ def draw(pinned: dict[str, Color], figures: dict[str, str]) -> None:
 
 
 def main() -> None:
-    pinned = {name: color_of(tone) for name, tone in (GROUND | THINGS).items()}
     signs = {name: color_of(tone) for name, tone in SIGNS.items()}
+    pinned = push_apart(GROUND | THINGS, list(signs.values()))
     bright = [each for each in pinned.values() if LUMINANCE @ each > BRIGHTEST_DARK_GROUND]
     candidates = {
         written(color): color
@@ -230,23 +297,28 @@ def main() -> None:
     ink = LUMINANCE @ color_of((0.0, 0, 0.003))
     names = list(candidates)
     print("| Free colors | Take these | Smallest distance |\n| --- | --- | --- |")
-    figures = dict(signs)
     for count in range(1, MOST_FREE + 1):
         score, chosen = spread(count, between, to_pinned)
         colors = [names[each] for each in chosen]
-        print(f"| {count} | {', '.join(f'`{each}`' for each in colors)} | {score:.3f} |")
-        if count == 1:
-            figures["alien"] = candidates[colors[0]]
-    print("\n| Pinned | Color | Luminance | Weakest figure on it |\n| --- | --- | --- | --- |")
+        take = ", ".join(f"`{each}`" for each in colors)
+        print(f"| {count} | {take} | {score:.3f} |")
+    print(
+        "\n| Pinned | Color | Red | Green | Blue | Luminance | Weakest figure on it |\n"
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: |"
+    )
     for name, color in (pinned | signs).items():
         light = float(LUMINANCE @ color)
         weakest = min(
             max(contrast(float(LUMINANCE @ each), light), contrast(light, float(ink)))
-            for each in figures.values()
+            for name_of_sign, each in signs.items()
+            # A red this strong cannot be bright. A line in the color of the text does that for it.
+            if name_of_sign != "alien"
         )
         on_it = "" if name in signs else f"{weakest:.1f} to 1"
-        print(f"| {name.capitalize()} | `{written(color)}` | {light:.3f} | {on_it} |")
-    draw(pinned, {name: written(color) for name, color in figures.items()})
+        code = written(color)
+        parts = " | ".join(map(str, in_numbers(code)))
+        print(f"| {name.capitalize()} | `{code}` | {parts} | {light:.3f} | {on_it} |")
+    draw(pinned, {name: written(color) for name, color in signs.items()})
 
 
 if __name__ == "__main__":

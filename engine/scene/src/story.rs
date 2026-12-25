@@ -3,15 +3,22 @@
 //! The sim engine has applied every rule already. This only writes down what the events say, such as the
 //! health that somebody has left.
 
+use std::collections::BTreeMap;
+use std::iter;
+
 use xpired_engine::battle::terrain_grid::TerrainGrid;
 use xpired_engine::events::{Event, TeamBriefing, TeamId, UNKNOWN_UNIT, UnitSetup};
-use xpired_engine::map_data::{MapData, ObstacleData, Position};
+use xpired_engine::map_data::{DIRECTIONS, MapData, ObstacleData, Position, WEST_EDGE};
 
 use crate::things::{Building, Link, Marker, Obstacle, Place, Scene, Tile, Turn, Unit};
+
+/// The tiles of a scene, by position.
+type Tiles = BTreeMap<Position, Tile>;
 
 /// What a team knows so far.
 #[derive(Debug, Default)]
 pub(crate) struct Story {
+    /// Which obstacles and links are in view is right only after [`Story::look_at_things`].
     pub scene: Scene,
     pub turn: Option<Turn>,
     /// Is `None` until the team has its briefing, which is its first event.
@@ -119,6 +126,7 @@ impl Ground {
             tiles: data.tiles.clone(),
             is_open: data.starts_open,
             swings_into: data.swings_into,
+            in_view: false,
         }
     }
 
@@ -157,6 +165,7 @@ impl Ground {
                 kind: link.kind.clone(),
                 a: self.standing_place(link.a),
                 b: self.standing_place(link.b),
+                in_view: false,
             };
             (number, drawn)
         })
@@ -208,7 +217,65 @@ fn small(number: u32) -> i32 {
     i32::try_from(number).expect("A tile is outside of every map.")
 }
 
+/// Say whether an obstacle is drawn as one in view. [`Obstacle::in_view`] has what that means.
+fn is_in_view(obstacle: &Obstacle, tiles: &Tiles) -> bool {
+    let beside_edge = obstacle.edge.map(|edge| {
+        let (x, y, level) = (edge.x, edge.y, edge.level);
+        let tile = Position { x, y, level };
+        let (dx, dy) = if edge.axis == WEST_EDGE {
+            (-1, 0)
+        } else {
+            (0, -1)
+        };
+        [tile, tile.beside(dx, dy)]
+    });
+    let around_tiles = obstacle.tiles.iter().flat_map(|&tile| {
+        let beside = DIRECTIONS.map(|(dx, dy)| tile.beside(dx, dy));
+        iter::once(tile).chain(beside)
+    });
+    let places = around_tiles.chain(beside_edge.into_iter().flatten());
+    let highest = places.clone().map(|at| at.level).max().unwrap_or(0);
+    let mut from_the_top = (0..=highest).filter_map(|down| {
+        let there = places.clone().filter_map(|at| {
+            let level = at.level - down;
+            tiles.get(&Position { level, ..at })
+        });
+        // This is `None` on a level without any of the tiles, and then the next one below counts.
+        there
+            .map(|tile| tile.in_view)
+            .reduce(|one, other| one || other)
+    });
+    from_the_top.next().unwrap_or(false)
+}
+
 impl Story {
+    /// Return the story after these events, from the start of the battle on.
+    pub(crate) fn after(events: &[Event]) -> Self {
+        let mut story = Self::default();
+        for event in events {
+            story.go_on(event);
+        }
+        story.look_at_things();
+        story
+    }
+
+    /// Work out which obstacles and links are in view. That follows from the tiles, so it is right after
+    /// every kind of event, also after a collapse.
+    ///
+    /// [`go_on`](Self::go_on) does not do this itself, because a request goes through thousands of events,
+    /// and needs it only for those that it answers with.
+    pub(crate) fn look_at_things(&mut self) {
+        let tiles = &self.scene.tiles;
+        for obstacle in self.scene.obstacles.values_mut() {
+            obstacle.in_view = is_in_view(obstacle, tiles);
+        }
+        for link in self.scene.links.values_mut() {
+            let ends = [link.a.at, link.b.at];
+            let mut ends = ends.iter().filter_map(|at| tiles.get(at));
+            link.in_view = ends.any(|tile| tile.in_view);
+        }
+    }
+
     /// Take note of the next event.
     ///
     /// This names every kind of event, and MUST NOT get a `_` for the others. So whoever adds a kind
