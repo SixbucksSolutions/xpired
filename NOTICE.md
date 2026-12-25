@@ -28,6 +28,11 @@ Engine comes from Epic under [an agreement of its own](https://www.unrealengine.
 our license. None of Epic's code or content is in this repository. Whoever wants to build the 3D graphics gets Unreal from
 Epic, and agrees to Epic's terms.
 
+Every project in Unreal needs a few small files, and they can be written in only about one way. So five of ours look much
+like those in Epic's template *TP_Blank*: `Xpired.uproject`, `Xpired.Target.cs`, `XpiredEditor.Target.cs`, `Xpired.Build.cs` and
+`Xpired.cpp`, all in the folder [`unreal`](unreal). We wrote them ourselves and had read the template before, and we thank Epic for it. If
+Epic wants something in them changed, we are happy to do that.
+
 ## Microsoft
 
 **Thank you** to Microsoft for the C++ compiler that most people call MSVC, and for TypeScript, Pyright and PowerShell.
@@ -49,7 +54,8 @@ Each of these has a license of its own, and belongs to the people who made it. *
 - **Libraries in Rust:** serde, serde_json, getrandom, sha2, uuid, proptest and cc, with everything that they need themselves.
   [This table](docs/adr/0007-rust-for-the-wave-2-engine.md#crates) has the license of each and what we use it for, and
   [Cargo.lock](engine/Cargo.lock) has the complete list.
-- **Tools for Python:** uv and Ruff from Astral, pytest and Hypothesis. ReportLab, fontTools and HarfBuzz draw our posters and pictures.
+- **Tools for Python:** uv and Ruff from Astral, pytest and Hypothesis. ReportLab, fontTools and HarfBuzz draw our posters and
+  pictures, and Pillow reads those that our game in Unreal takes of itself.
 - **Tools for the page in the browser:** Node.js, Vite, Oxlint and Prettier.
 - **The font Inter,** in the pictures of our documents. It is by Rasmus Andersson and the Inter Project Authors, under the
   [SIL Open Font License 1.1](https://openfontlicense.org/).

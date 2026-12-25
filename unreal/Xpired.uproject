@@ -1,0 +1,17 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.9",
+	"DisableEnginePluginsByDefault": true,
+	"Modules": [
+		{
+			"Name": "Xpired",
+			"Type": "Runtime"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "Cascade",
+			"Enabled": true
+		}
+	]
+}
