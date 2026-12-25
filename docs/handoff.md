@@ -46,7 +46,7 @@ Delete what is done or has moved to a better place, and the whole file when noth
 - Terry allowed up to 16 agents at a time and two levels deep for #78, with 8 processors. [AGENTS.md](../AGENTS.md) says 8 and one level, so
   ask again.
 - Mara is our team's L7 principal, and gives a second opinion. She runs at Opus/xhigh, in a session of her own that Terry asks for. A new one starts with
-  [her last notes](<L7-L8 Review/L7 - 2026-12-24 - tech debt paydown.md>), and ends by writing new ones there with the day in the
+  [her last notes](<L7-L8 Review/L7 - 2026-12-24 - results of the tech debt paydown.md>), and ends by writing new ones there with the day in the
   name. Ask her without giving your own answer first, and settle a disagreement with her before you write
   anything down.
 - The sim engine in Python changes only when its job as a witness requires it. ADR0003 has the three reasons.
