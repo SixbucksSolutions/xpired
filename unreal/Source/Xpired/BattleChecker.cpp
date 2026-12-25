@@ -45,6 +45,8 @@ void ABattleChecker::BeginPlay()
 	}
 	Player = CastChecked<ABattleController>(GetWorld()->GetFirstPlayerController());
 	Player->OnShown = [this] { WriteScreen(); };
+	// Whoever types or clicks on this computer meanwhile changes nothing.
+	GetWorld()->GetGameViewport()->SetIgnoreInput(true);
 }
 
 void ABattleChecker::Tick(float Seconds)
