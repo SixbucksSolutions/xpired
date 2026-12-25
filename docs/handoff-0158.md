@@ -15,6 +15,15 @@ only what the cards do not say. [AGENTS.md](../AGENTS.md) and [handoff.md](hando
 - **Mara's session is archived.** Terry asks for a new one when PSC010 begins. She has written down what she would ask about each story, in
   [her notes](<L7-L8 Review/L7 - 2026-12-25 - Sprint Planning.md>). **Read that table before you brief an agent,** because the questions help whoever builds it too.
 
+## The host
+
+**The whole sprint gets one host: XL, m9g.4xlarge, with 16 processors and 64 GB.** Terry wants to choose the size only once, and approves it with the keeper. It is larger than needed in turns 3 to 6, when
+only the laptop builds, and right again for the ceremonies.
+
+- Run `nproc` first. If it does not say 16, tell Terry before you start an agent.
+- It is a new host, so do what [handoff.md](handoff.md#a-new-host) says about one.
+- If the cleanup (#0171) gets more than two stories at a time, ask for a larger one.
+
 ## Turn 1
 
 | Story | Where | What to know before you brief it |
@@ -23,7 +32,8 @@ only what the cards do not say. [AGENTS.md](../AGENTS.md) and [handoff.md](hando
 | #0139, everybody inside dies | Usual host | It changes `Blast` in `engine/src/choices.rs`, which is the preview of a grenade. The web page has to keep working, and `viewer/src/collapse.ts` works out by itself where people and markers land. So the page needs the smallest change that makes its tests right again, and nothing more. |
 | #0159, a box in Unreal | Terry's laptop | Its comments have what the web says about agents in Unreal, and how to look into the editor. Nothing of the Unreal project is pushed before Terry has decided what may go into a public repository. |
 
-- **#0160 and #0139 run side by side,** each in a worktree of its own. This host has 8 processors, so give each agent 4: `taskset -c 0-3` and `taskset -c 4-7`. `check.py` took about a minute and a half here with all 8.
+- **#0160 and #0139 run side by side,** each in a worktree of its own. Give each agent 6 processors, `taskset -c 0-5` and `taskset -c 6-11`, and keep
+  12 to 15 for yourself, so that you can review and run the checks while they build.
 - **They touch different files, with one trap.** #0139 raises both `FORMAT`s and writes all saved battles again. So the test of the Adapter SHOULD compare with what Rust answers at that moment, and not with a file.
 - **When you review #0160, try mistakes on purpose yourself.** The hunt for weak tests comes only after the demo, and by then Unreal is built on top of the Adapter.
 - **#0139 is the first card that counts for [ADR0003](adr/0003-python-engine-as-witness.md#when-to-reopen).** Write on it what the comparison with Python found.
