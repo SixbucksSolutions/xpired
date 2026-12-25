@@ -22,13 +22,28 @@ fn an_enemy_is_never_only_an_id() {
     drop(changes_since(&[spotted], 0));
 }
 
-/// Give a team its briefing, and then an event that cannot be about its battle.
-fn after_the_briefing(event: Event) {
+/// Return the briefing of a team, and then an event that cannot be about its battle.
+fn briefing_and(event: Event) -> Vec<Event> {
     let units = vec![soldier(1, at(0, 0)), alien(2, at(7, 0))];
     let mut learned = Fight::new(field(8, 1, vec![]), units, &[]).learned_by(TeamId::Soldiers);
     learned.truncate(1);
     learned.push(event);
-    drop(changes_since(&learned, 0));
+    learned
+}
+
+fn after_the_briefing(event: Event) {
+    drop(changes_since(&briefing_and(event), 0));
+}
+
+/// A whole scene needs no texts, so here the texts cannot be what notices the mistake.
+#[test]
+#[should_panic(expected = "Building 5 collapsed, which is not there.")]
+fn a_scene_does_not_go_on_after_a_building_that_is_not_there() {
+    let collapsed = Event::BuildingCollapsed {
+        building: 5,
+        rubble: Vec::new(),
+    };
+    drop(scene_after(&briefing_and(collapsed)));
 }
 
 #[test]
