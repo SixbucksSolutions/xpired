@@ -73,8 +73,9 @@ to read every line, run all checks again and try a mistake that the agent did no
 ## The meeting
 
 - Terry, Mara and the architect. The architect passes on every message word for word, in both directions, unless Terry writes to Mara directly.
-- **Mara** begins with [her last notes](<L7-L8 Review/L7 - 2026-12-24 - results of the tech debt paydown.md>). Her session is archived, under the title "Mara: L7 review for #79". Wake it if it
-  still exists, and otherwise start a new one at Opus/xhigh. Ask her for her own idea of the sprint before she hears that of the architect.
+- **Mara** gets a new session at Opus/xhigh, so that she begins with a free head too. She starts with
+  [her last notes](<L7-L8 Review/L7 - 2026-12-24 - results of the tech debt paydown.md>). The session of the last sprint stays archived. Ask her for her own idea of the
+  sprint before she hears that of the architect.
 - One topic at a time: a few sentences, what speaks against it, one question.
 - It needs no large host. If the sprint begins right after the meeting, tell the keeper early which one it needs.
 
