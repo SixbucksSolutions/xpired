@@ -10,6 +10,9 @@ public class Xpired : ModuleRules
 {
 	public Xpired(ReadOnlyTargetRules Target) : base(Target)
 	{
+		// Only for our own files. Those of Unreal keep the settings of Epic.
+		bWarningsAsErrors = true;
+
 		PrivateDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore", "Json",
 			"MeshDescription", "PhysicsCore", "RHI", "RenderCore", "Slate", "SlateCore", "StaticMeshDescription" });
 
