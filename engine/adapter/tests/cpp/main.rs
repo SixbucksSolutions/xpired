@@ -28,6 +28,8 @@ mod folder;
 mod game;
 mod memory;
 mod mistakes;
+#[cfg(target_os = "linux")]
+mod notices;
 mod panics;
 
 type Tested = Result<(), Box<dyn Error>>;

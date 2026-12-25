@@ -275,6 +275,23 @@ fn a_refusal_does_not_say_who_is_out_there() -> Tested {
     Ok(())
 }
 
+#[test]
+fn what_a_team_has_learned_is_the_same_as_in_an_update() -> Tested {
+    let folder = Folder::new();
+    let mut mediator = mediator(&folder);
+    let opened = mediator.start_from(doomed_hut(), person_against_bot())?;
+    let id = opened.battle_id;
+    mediator.order(id, SOLDIERS, Order::EndTurn {})?;
+    let learned = mediator.learned(id, SOLDIERS)?.to_vec();
+    assert_eq!(learned, mediator.update(id, SOLDIERS, 0)?.events);
+    let of_a_bot = mediator.learned(id, ALIENS).map(<[Event]>::len);
+    assert_eq!(kind_of(of_a_bot), Some(ProblemKind::Mistake));
+    mediator.close(id)?;
+    let closed = mediator.learned(id, SOLDIERS).map(<[Event]>::len);
+    assert_eq!(kind_of(closed), Some(ProblemKind::NotOpen));
+    Ok(())
+}
+
 /// What she gives out has to work for a browser and for C++.
 #[test]
 fn answers_can_be_written_as_json() -> Tested {

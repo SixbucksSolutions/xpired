@@ -7,11 +7,11 @@
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-use xpired_engine::events::{Order, TeamId};
+use xpired_engine::events::{Event, Order, TeamId};
 use xpired_engine::map_data::Position;
 use xpired_mediator::crash::Crash;
 use xpired_mediator::log::CodeLocation;
-use xpired_mediator::mediator::{SimMediator, TeamUpdate};
+use xpired_mediator::mediator::SimMediator;
 use xpired_mediator::players::Players;
 use xpired_mediator::problem::{Problem, ProblemKind};
 use xpired_scene::click::{Target, order_for};
@@ -30,8 +30,8 @@ const NOT_UNDERSTOOD: &str =
 /// `{"close":{"battle_id":"..."}}`.
 ///
 /// There is one for each function of the [`SimMediator`] that a game needs, and the name is the same.
-/// `Scene`, `Changes` and `Click` are different: she knows nothing about drawing, so these ask her for an
-/// update, and [`xpired_scene`] works out the rest from it.
+/// `Scene`, `Changes` and `Click` are different: she knows nothing about drawing, so [`xpired_scene`] works them
+/// out from what the team has learned.
 ///
 /// The two that take a seed or a whole setup are left out. Only the sim engine and the save may know a
 /// seed, and a game has no use for it.
@@ -188,15 +188,21 @@ pub(crate) fn carry_out(mediator: &mut SimMediator, request: &str) -> Result<Str
     })
 }
 
+// Each of these asks for the update last. An update hands out the notices, and they would be lost if the
+// answer were a problem after that.
+
 fn whole_scene(
     mediator: &mut SimMediator,
     id: Uuid,
     team: TeamId,
     known: usize,
 ) -> Result<WholeScene, Problem> {
-    let update = everything(mediator, id, team, known)?;
-    let events = update.events.get(..known).unwrap_or(&update.events);
+    let learned = mediator.learned(id, team)?;
+    let events = learned
+        .get(..known)
+        .ok_or_else(|| too_many(known, learned))?;
     let (scene, turn) = scene_after(events);
+    let update = mediator.update(id, team, known)?;
     Ok(WholeScene {
         turn,
         scene,
@@ -210,9 +216,14 @@ fn changes(
     team: TeamId,
     known: usize,
 ) -> Result<Changes, Problem> {
-    let update = everything(mediator, id, team, known)?;
+    let learned = mediator.learned(id, team)?;
+    if known > learned.len() {
+        return Err(too_many(known, learned));
+    }
+    let changes = changes_since(learned, known);
+    let update = mediator.update(id, team, known)?;
     Ok(Changes {
-        changes: changes_since(&update.events, known),
+        changes,
         notices: update.notices,
     })
 }
@@ -223,11 +234,13 @@ fn click(
     team: TeamId,
     (unit, on, throwing): (u32, Target, bool),
 ) -> Result<Clicked, Problem> {
-    let update = everything(mediator, id, team, 0)?;
-    let (scene, _) = scene_after(&update.events);
+    let learned = mediator.learned(id, team)?;
+    let known = learned.len();
+    let (scene, _) = scene_after(learned);
     if scene.units.get(&unit).is_none_or(|unit| unit.team != team) {
         return Err(not_understood(&format!("Unit {unit} is not on this team.")));
     }
+    let update = mediator.update(id, team, known)?;
     // Somebody who is dead has no choices, and nobody has any while another team moves.
     let mut choices = update.choices.iter();
     let choices = choices.find(|choices| choices.unit == unit);
@@ -237,21 +250,12 @@ fn click(
     })
 }
 
-/// Ask for an update with everything that a team has learned since the start. `known` is how many events
-/// the game says that it has, and it cannot have more than there are.
-fn everything(
-    mediator: &mut SimMediator,
-    id: Uuid,
-    team: TeamId,
-    known: usize,
-) -> Result<TeamUpdate, Problem> {
-    let update = mediator.update(id, team, 0)?;
-    if known > update.known {
-        let there_are = update.known;
-        let detail = format!("`known` is {known}, and the team has learned {there_are} events.");
-        return Err(not_understood(&detail));
-    }
-    Ok(update)
+/// A game cannot have more events than there are.
+fn too_many(known: usize, learned: &[Event]) -> Problem {
+    let there_are = learned.len();
+    not_understood(&format!(
+        "`known` is {known}, and the team has learned {there_are} events."
+    ))
 }
 
 #[cfg(feature = "panics-for-tests")]

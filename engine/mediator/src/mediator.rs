@@ -400,6 +400,20 @@ impl SimMediator {
         })
     }
 
+    /// Return everything that a team has learned since the start of the battle. This changes nothing, and it
+    /// hands out no notices.
+    ///
+    /// Those are the same events that [`update`](Self::update) has with 0. A game that is not sure yet
+    /// whether it can answer its player asks here first, because an update gives each notice only once.
+    ///
+    /// # Errors
+    ///
+    /// - [`ProblemKind::NotOpen`]: This is not the open battle. It has to be loaded first.
+    /// - [`ProblemKind::Mistake`]: No person plays this team.
+    pub fn learned(&mut self, id: Uuid, team: TeamId) -> Result<&[Event], Problem> {
+        Ok(self.find_for(id, team)?.learned_by(team))
+    }
+
     /// Work out what a grenade would do, as far as the team that throws it knows. Nobody throws it.
     ///
     /// - `unit` is the ID of the unit that would throw its next grenade.
