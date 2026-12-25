@@ -10,7 +10,7 @@ public class Xpired : ModuleRules
 {
 	public Xpired(ReadOnlyTargetRules Target) : base(Target)
 	{
-		PrivateDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "Json", "RHI" });
+		PrivateDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore", "Json", "RHI" });
 
 		// The library with the `SimMediator`. unreal/build.py has built it before. The game loads it by its path,
 		// so nothing is linked here. If a file were not listed, the game would only work on this computer.

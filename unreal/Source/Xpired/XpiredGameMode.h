@@ -4,10 +4,9 @@
 
 #include "XpiredGameMode.generated.h"
 
-class UMaterialInterface;
-class UStaticMesh;
+class UTextureCube;
 
-/** Puts everything into the empty level when the game starts: a box, a light and a camera. */
+/** Puts everything into the empty level when the game starts, and begins a battle. */
 UCLASS()
 class AXpiredGameMode : public AGameModeBase
 {
@@ -20,14 +19,8 @@ protected:
 	virtual void BeginPlay() override;
 
 private:
-	void PlaceBox();
-	void PlaceLight();
-	void PlaceCamera();
-
-	// Unreal deletes an object that no UPROPERTY points to, even while a plain pointer still does.
-	UPROPERTY()
-	TObjectPtr<UStaticMesh> BoxMesh;
+	void PlaceLights();
 
 	UPROPERTY()
-	TObjectPtr<UMaterialInterface> BoxMaterial;
+	TObjectPtr<UTextureCube> Gray;
 };

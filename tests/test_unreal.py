@@ -1,94 +1,80 @@
 import json
+import re
 import runpy
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
-from PIL import Image, ImageDraw
 
 from battles import difference, files_with
 from build import listed_by_older_launcher
-from picture import what_is_wrong
+from colors import Color, apart
+from pictures import TEAM_COLORS
 from programs import UNREAL, run
+from view import Point, View, is_in_the_way
 
 ROOT = Path(__file__).resolve().parent.parent
-SIZE = (320, 180)
-# As in the real picture, where the two brighter sides are nearly the same
-LIGHT, MIDDLE, DARK = (248, 180, 54), (240, 163, 45), (175, 86, 16)
-# A cube seen from above and from a corner: its top, its left side and its right side
-TOP = [(160, 40), (210, 62), (160, 84), (110, 62)]
-LEFT = [(110, 62), (160, 84), (160, 140), (110, 118)]
-RIGHT = [(160, 84), (210, 62), (210, 118), (160, 140)]
-
-type Color = tuple[int, int, int]
 # Bigger ones stay out of the repository. Text of our own is far below that.
 LARGEST_FILE = 200_000
 
 
-def saved(
-    folder: Path, *sides: tuple[list[tuple[int, int]], Color], around: Color = (0, 0, 0)
-) -> Path:
-    picture = Image.new("RGB", SIZE, around)
-    draw = ImageDraw.Draw(picture)
-    for corners, color in sides:
-        draw.polygon(corners, fill=color)
-    file = folder / "picture.png"
-    picture.save(file)
-    return file
+GAME_DATA = ROOT / "engine/data/game.json"
+LOOKS = UNREAL / "Source/Xpired/Looks.cpp"
 
 
-@pytest.mark.parametrize("around", [(0, 0, 0), (90, 140, 220)])
-def test_a_box_passes_on_any_background(tmp_path: Path, around: Color) -> None:
-    file = saved(tmp_path, (TOP, LIGHT), (LEFT, MIDDLE), (RIGHT, DARK), around=around)
-    assert what_is_wrong(file) is None
+def looks() -> dict[str, Color]:
+    """Return the color of every kind of tile and obstacle, as the game in Unreal draws it."""
+    source = LOOKS.read_text(encoding="utf-8")
+    found = re.findall(r'\{TEXT\("(.+?)"\), \{0x(\w{6})', source)
+    return {name: rgb(color) for name, color in found}
 
 
-def test_a_black_picture_fails(tmp_path: Path) -> None:
-    assert what_is_wrong(saved(tmp_path)) == "The picture is black."
+def rgb(color: str) -> Color:
+    red, green, blue = bytes.fromhex(color)
+    return red, green, blue
 
 
-def test_a_picture_without_a_box_fails(tmp_path: Path) -> None:
-    wrong = what_is_wrong(saved(tmp_path, around=(90, 140, 220)))
-    assert wrong is not None
-    assert wrong.startswith("0.0% of the picture is orange.")
+def test_every_tile_and_obstacle_has_a_look() -> None:
+    data = json.loads(GAME_DATA.read_text(encoding="utf-8"))
+    things = [data["parapet"], *data["terrain"], *data["walls"].values(), *data["blocks"].values()]
+    kinds = {thing["name"] for thing in things}
+    assert kinds - looks().keys() == set()
+
+
+def test_nothing_on_the_map_looks_like_one_of_a_team() -> None:
+    header = LOOKS.with_suffix(".h").read_text(encoding="utf-8")
+    for team, color in TEAM_COLORS.items():
+        assert f"{team.capitalize()} = 0x{bytes(color).hex()}" in header
+        close = {name for name, other in looks().items() if apart(color, other) < 0.12}
+        assert close == set(), team
+    assert apart(*TEAM_COLORS.values()) > 0.3
+
+
+def test_a_tint_is_the_same_in_light_and_shade() -> None:
+    assert apart((255, 0, 0), (0, 255, 0)) == pytest.approx(0.46, abs=0.01)
+    assert apart((90, 160, 40), (90, 160, 40)) == 0
+    assert apart((200, 200, 200), (30, 30, 30)) < 0.001
+
+
+def test_a_view_shows_its_middle_in_the_middle() -> None:
+    view = View((500, 700, 40), 30, 35, 1200)
+    assert view.on_screen((500, 700, 40), (1280, 720)) == pytest.approx((640, 360))
+    # The camera looks from the southwest, because Y grows to the south.
+    higher = view.on_screen((500, 700, 140), (1280, 720))
+    assert higher is not None
+    assert higher[0] == pytest.approx(640)
+    assert higher[1] < 360
+    assert view.on_screen(view.camera(), (1280, 720)) is None
 
 
 @pytest.mark.parametrize(
-    "colors",
-    [
-        [(200, 200, 200), (140, 140, 140), (80, 80, 80)],
-        [(230, 30, 110), (170, 20, 75), (100, 10, 40)],
-    ],
-    ids=["gray", "pink"],
+    ("end", "expected"),
+    [((10, 0, 0), True), ((3, 0, 0), False), ((10, 9, 0), False), ((0, 0, 5), False)],
+    ids=["through it", "ends before it", "past it", "another way"],
 )
-def test_a_box_in_another_color_fails(tmp_path: Path, colors: list[Color]) -> None:
-    wrong = what_is_wrong(saved(tmp_path, *zip([TOP, LEFT, RIGHT], colors, strict=True)))
-    assert wrong is not None
-    assert wrong.startswith("0.0% of the picture is orange.")
-
-
-def test_a_picture_full_of_orange_fails(tmp_path: Path) -> None:
-    wrong = what_is_wrong(saved(tmp_path, around=LIGHT))
-    assert wrong is not None
-    assert wrong.startswith("100.0% of the picture is orange.")
-
-
-def test_a_flat_rectangle_fails(tmp_path: Path) -> None:
-    rectangle = [(60, 60), (260, 60), (260, 120), (60, 120)]
-    wrong = what_is_wrong(saved(tmp_path, (rectangle, LIGHT)))
-    assert wrong == "The orange is a flat rectangle, and not a box seen from a corner."
-
-
-def test_a_box_without_light_and_shade_fails(tmp_path: Path) -> None:
-    wrong = what_is_wrong(saved(tmp_path, (TOP, LIGHT), (LEFT, LIGHT), (RIGHT, LIGHT)))
-    assert wrong == "Shades of orange: 1. A box shows 3 sides."
-
-
-def test_nearly_the_same_shade_does_not_count_as_another_side(tmp_path: Path) -> None:
-    nearly_middle = (MIDDLE[0] + 1, MIDDLE[1], MIDDLE[2])
-    wrong = what_is_wrong(saved(tmp_path, (TOP, LIGHT), (LEFT, MIDDLE), (RIGHT, nearly_middle)))
-    assert wrong == "Shades of orange: 2. A box shows 3 sides."
+def test_a_box_is_in_the_way(end: Point, expected: bool) -> None:  # noqa: FBT001  The table says it
+    assert is_in_the_way(((4, -1, -1), (6, 1, 1)), (0, 0, 0), end) == expected
 
 
 def test_the_command_says_that_it_needs_windows(monkeypatch: pytest.MonkeyPatch) -> None:

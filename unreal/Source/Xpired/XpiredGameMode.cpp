@@ -1,70 +1,64 @@
 #include "XpiredGameMode.h"
 
-#include "Camera/CameraActor.h"
-#include "Camera/CameraComponent.h"
+#include "BattleCamera.h"
+#include "BattleChecker.h"
+#include "BattleController.h"
+#include "BattleHud.h"
+#include "BattleScene.h"
 #include "Components/DirectionalLightComponent.h"
-#include "Components/StaticMeshComponent.h"
+#include "Components/SkyLightComponent.h"
 #include "Engine/DirectionalLight.h"
-#include "Engine/StaticMesh.h"
-#include "Engine/StaticMeshActor.h"
+#include "Engine/SkyLight.h"
+#include "Engine/TextureCube.h"
 #include "Engine/World.h"
-#include "GameFramework/PlayerController.h"
-#include "Materials/MaterialInstanceDynamic.h"
-#include "Materials/MaterialInterface.h"
+#include "TestOption.h"
 #include "UObject/ConstructorHelpers.h"
 
 AXpiredGameMode::AXpiredGameMode()
 {
 	// No pawn, which would bring a camera and a shape of its own.
 	DefaultPawnClass = nullptr;
-
-	// Packaging takes along only what something refers to. A path in a text is no reference, but
-	// what a constructor loads in this way is.
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Mesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Material(
-		TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
-	BoxMesh = Mesh.Object;
-	BoxMaterial = Material.Object;
+	PlayerControllerClass = ABattleController::StaticClass();
+	HUDClass = ABattleHud::StaticClass();
+	// Packaging takes it along because a constructor loads it.
+	static ConstructorHelpers::FObjectFinder<UTextureCube> Texture(
+		TEXT("/Engine/EngineResources/GrayLightTextureCube.GrayLightTextureCube"));
+	Gray = Texture.Object;
 }
 
 void AXpiredGameMode::BeginPlay()
 {
 	Super::BeginPlay();
-	PlaceBox();
-	PlaceLight();
-	PlaceCamera();
+	PlaceLights();
+	ABattleController* Player = CastChecked<ABattleController>(GetWorld()->GetFirstPlayerController());
+	Player->BattleScene = GetWorld()->SpawnActor<ABattleScene>();
+	Player->BattleCamera = GetWorld()->SpawnActor<ABattleCamera>();
+	Player->SetViewTarget(Player->BattleCamera);
+	if (!TestOption(TEXT("Steps=")).IsEmpty())
+	{
+		GetWorld()->SpawnActor<ABattleChecker>();
+	}
+	// Otherwise, a program sends the requests, and a battle of our own would close the one that it plays.
+	else if (TestOption(TEXT("Requests=")).IsEmpty())
+	{
+		Player->NewBattle();
+	}
 }
 
-void AXpiredGameMode::PlaceBox()
+void AXpiredGameMode::PlaceLights()
 {
-	AStaticMeshActor* Box = GetWorld()->SpawnActor<AStaticMeshActor>();
-	// Unreal refuses to give a mesh to an actor that is not movable once the game runs.
-	Box->SetMobility(EComponentMobility::Movable);
-	UStaticMeshComponent* Shape = Box->GetStaticMeshComponent();
-	Shape->SetStaticMesh(BoxMesh);
-	// unreal/picture.py looks for this orange.
-	Shape->CreateDynamicMaterialInstance(0, BoxMaterial)
-		->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.0f, 0.25f, 0.02f));
-}
+	ADirectionalLight* Sun = GetWorld()->SpawnActor<ADirectionalLight>();
+	Sun->SetMobility(EComponentMobility::Movable);
+	// From this angle, each side of a box gets another amount of light, so that one can tell them apart. An
+	// angle given to SpawnActor would be added to the one that every new light of this kind has already.
+	Sun->SetActorRotation(FRotator(-55.0, 25.0, 0.0));
+	Sun->GetLightComponent()->SetIntensity(1.5f);
 
-void AXpiredGameMode::PlaceLight()
-{
-	ADirectionalLight* Light = GetWorld()->SpawnActor<ADirectionalLight>();
+	// The same light from everywhere, so that nothing is black in the shadow.
+	ASkyLight* Sky = GetWorld()->SpawnActor<ASkyLight>();
+	USkyLightComponent* Light = Sky->GetLightComponent();
 	Light->SetMobility(EComponentMobility::Movable);
-	// The camera sees the top and two sides of the box. From this angle, each of them gets another
-	// amount of light, so that one can tell them apart. An angle given to SpawnActor would be added to
-	// the one that every new light of this kind has already.
-	Light->SetActorRotation(FRotator(-50.0, 20.0, 0.0));
-	// Lux. The usual 10 turn the orange into white, because the camera does not adapt to the light.
-	Light->GetLightComponent()->SetIntensity(3.0f);
-}
-
-void AXpiredGameMode::PlaceCamera()
-{
-	// Centimeters, and the box is 100 wide with its middle at zero.
-	const FVector Place(-250.0, -250.0, 220.0);
-	ACameraActor* Camera = GetWorld()->SpawnActor<ACameraActor>(Place, (-Place).Rotation());
-	// Otherwise, black bars fill a window that is not 16 to 9.
-	Camera->GetCameraComponent()->SetConstraintAspectRatio(false);
-	GetWorld()->GetFirstPlayerController()->SetViewTarget(Camera);
+	Light->SourceType = SLS_SpecifiedCubemap;
+	Light->SetCubemap(Gray);
+	Light->SetIntensity(0.65f);
 }

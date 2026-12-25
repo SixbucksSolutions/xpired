@@ -1,0 +1,60 @@
+#pragma once
+
+#include "Dom/JsonObject.h"
+#include "GameFramework/Actor.h"
+
+#include "BattleChecker.generated.h"
+
+class ABattleController;
+
+/**
+ * Lets a program play in the finished game and see what a player would see. It is only there when the game is
+ * started with `-Steps=FILE -Report=FILE`. Each line of the first file is one step:
+ *
+ *   {"begin":{"load":{...}}}      Begin a battle with this request.
+ *   {"show_at":1}                 Show the battle as it was after so many events.
+ *   {"show_later":true}           Show each event after that.
+ *   {"look":{"middle":[x,y,z],"yaw":-60,"pitch":35,"distance":1600}}   Move the camera.
+ *   {"click":[x,y,z]}             Click where the camera shows this point of the world, in centimeters.
+ *   {"key":"Enter"}               Press a key.
+ *   {"picture":"FILE.png"}        Save a picture of the window.
+ *
+ * With `"at_once":true` in it, a step does not wait until the events before it are shown.
+ *
+ * The report has a line for each step, with the longest pause after it, and one for each event that is shown,
+ * with everything that stands on the screen then. unreal/screen.py compares it with what should be there. The game quits after the last step.
+ */
+UCLASS()
+class ABattleChecker : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ABattleChecker();
+	virtual void BeginPlay() override;
+	virtual void Tick(float Seconds) override;
+
+private:
+	void Take(const FJsonObject& Step);
+	void Click(const FVector& Point);
+	void TakePicture(const FString& File);
+	void Write(const TCHAR* What, const FString& Json);
+	void WriteScreen();
+
+	ABattleController* Player = nullptr;
+	FString Report;
+	TArray<TSharedPtr<FJsonObject>> Steps;
+	int32 Next = 0;
+	/** The step that everything on the screen came from. Its events may be shown long after it was taken. */
+	int32 Current = 0;
+	/** Whether the report still needs the line for that step. */
+	bool bIsUnderWay = false;
+	/** A key reaches the game one frame later, and so does the new view of a camera that has moved. */
+	int32 FramesToWait = 0;
+	/** The longest pause since the step began, in seconds: this is what a player feels. */
+	double LongestFrame = 0.0;
+	double LastTick = 0.0;
+	bool bWaitsForFile = false;
+	/** How much of this frame went into the report. No player has to wait for that. */
+	double SecondsToWrite = 0.0;
+};
