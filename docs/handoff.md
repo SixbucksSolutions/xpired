@@ -1,6 +1,6 @@
 # Handoff
 
-**December 24, 2026**
+**December 25, 2026**
 
 This is for the session that takes over as architect. It holds only what is not written down elsewhere. Read
 [AGENTS.md](../AGENTS.md) first, and what it points to. The Xpired board has the work.
@@ -9,8 +9,11 @@ Delete what is done or has moved to a better place, and the whole file when noth
 
 ## Where things stand
 
-- **Next: Sprint Planning (#80), on the morning of December 25, 2026,** with Terry, Mara and the architect. It is the only card in Ready For
-  Work, and has [a handoff of its own](handoff-0080.md). Read that one before you begin.
+- **Next: Sprint01 (#158),** which Sprint Planning (#80) worked out on December 25, 2026. At its end, Terry plays a whole battle in Unreal Engine 5 against
+  the bots. The epic has the turns, the order and who builds what. **Nothing starts before Terry gives the word for turn 1.** Look on the board whether that has happened.
+- **What turn 1 needs:** #160 and #139 run on our usual host and can start at once. #159 runs on Terry's laptop. The keeper installs two things there first (the comments on #80 say which), and
+  waits for Terry's yes in the keeper's own session.
+- **After the stories come PSC010 to PSC060,** which #174 keeps track of. [AGENTS.md](../AGENTS.md#after-every-sprint) has the steps. They hold up the planning of Sprint02 (#175).
 - The sim engine in Rust makes every map, plays by every rule and has the bots. The `SimMediator` runs the
   turns, saves, loads and writes logs. The browser game still runs on Python.
 - **The tech debt sprint (#79) is done,** and Terry has accepted all of its cards.
@@ -18,20 +21,16 @@ Delete what is done or has moved to a better place, and the whole file when noth
   test which mistake makes it fail.
 - **#78 and #102 are done,** and Terry approved both on December 24. All comments and all engineering documents are written for
   [an intern](../WRITING.md#the-intern) now. [rules.md](rules.md) got 12 rules that were only in the code before, and #102 lists them.
-- **Cards in Backlog that came out of that:** two small mistakes (#94, #95), questions about rules and numbers (#97 to #100),
-  odd spots in the code (#101), and a package for standard algorithms (#103). Terry said on December 24 that nobody needs to start
-  one of them now.
-- **Unreal Engine 5 takes the place of the web page as soon as possible** (#134, #136). The page gets no new features. #74 is much smaller
-  now.
+- **Backlog was groomed on December 25, 2026.** Four cards went, and about 15 were corrected.
+- **Unreal Engine 5 takes the place of the web page as soon as possible** (#134, #136). The page gets no new features. #74 is only the third
+  choice, in case that Unreal works neither on the laptop nor on a leased host.
 - **The first try with Unreal worked (#150).** A script in Python, attached to that card, plays a recorded battle with boxes in the editor
   on Terry's laptop. It MUST NOT become the real thing: it gets the whole recording, with the seed and every alien, and Python in Unreal
-  works only in the editor. Mara and the architect would both try next whether Unreal can use the `SimMediator`: click a tile, and
-  somebody walks. Terry decides that in Sprint Planning.
+  works only in the editor. The first real steps are #159 to #161.
 - [How Xpired is built](architecture.md#how-it-is-tested) says what the tests are for. The programs that make
   mistakes on purpose, in hundreds of copies, are on #77. So are the briefs for the agents of the last sprint, which worked well, and
   programs that compare two versions of the sim engine battle by battle.
-- #74 needs an Adapter, and probably a little more: the browser asks for all events once a battle is over, and
-  the `SimMediator` has no function that gives them.
+- The `SimMediator` shows a battle of two bots to nobody, and cannot give all events once a battle is over. #177 is for that, and #136 waits for it.
 - `battles`, the program to try out the `SimMediator`, calls its build `0.1.0` in the log. A real game has to say
   exactly which build it is.
 
@@ -44,10 +43,9 @@ Delete what is done or has moved to a better place, and the whole file when noth
 - **Say when a request turns out differently than expected.** Terry first asked to purge comments, and there are more of them now. The
   last comments on #78 say so, and why.
 - Terry often writes from a phone, in a few words, while you work. File the card or answer first, and then go on.
-- Terry allowed up to 16 agents at a time and two levels deep for #78, with 8 processors. [AGENTS.md](../AGENTS.md) says 8 and one level, so
-  ask again.
+- **A message from Terry that arrives while you work can change the one before it.** Terry thinks aloud, so read all of them before you act.
 - Mara is our team's L7 principal, and gives a second opinion. She runs at Opus/xhigh, in a session of her own that Terry asks for. A new one starts with
-  [her last notes](<L7-L8 Review/L7 - 2026-12-24 - results of the tech debt paydown.md>), and ends by writing new ones there with the day in the
+  the newest file in the folder [L7-L8 Review](<L7-L8 Review>), and ends by writing new ones there with the day in the
   name. Ask her without giving your own answer first, and settle a disagreement with her before you write
   anything down.
 - **In a meeting, take one topic at a time:** a few sentences, what speaks against it, and one question. Long lists are too much. Terry cannot
