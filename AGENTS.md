@@ -218,7 +218,7 @@ The architect plans, reviews and merges, and other agents build.
 
 ### After every sprint
 
-The ceremonies begin when everything is built and the demo is done, and the next Sprint Planning waits for them.
+The Post Sprint Ceremonies (PSC) begin when everything is built and the demo is done, and the next Sprint Planning waits for them.
 
 1. **Look alone.** The architect and Mara, our L7, read the new code, and neither hears first what the other found. At the same time,
    an agent who did not write it hunts for weak tests with mistakes on purpose, first where nothing else checks us.
@@ -226,6 +226,10 @@ The ceremonies begin when everything is built and the demo is done, and the next
    for now, for Backlog or for never. Last comes a look back: what went wrong in how we worked, and which rule changes?
 3. **One cleanup, of two turns at most.** Its list is closed, and the rest goes to Backlog. The documents come last, and somebody new to
    them tries every step. At the very end, all checks MUST pass on Linux/arm64, Linux/amd64 and Windows/amd64.
+
+Each has a number, and the title of its card begins with it, as in `PSC010: `. The numbers go up by ten, like lines in BASIC, so that
+a new step fits in between: PSC010 is reading alone, PSC020 the hunt, PSC030 the meeting, PSC040 the cleanup, and PSC050 the documents
+with the checks on every platform.
 
 About every third sprint, a big pass comes on top: all comments, all documents, the posters, and a full paydown of tech debt.
 
