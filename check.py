@@ -128,9 +128,9 @@ CHECKS = (
     Check("Viewer types", VIEWER, "npm run --silent typecheck"),
     Check("Viewer tests", VIEWER, "npm run --silent test"),
 )
-# This one runs before all the others. Several of them build the finished library and then load it. If
-# they began with an empty folder, one of them would build it again while another one uses it, and
-# Windows does not allow that.
+# This one runs before all the others. Several of them build the finished library and then load it.
+# If they began with an empty folder, one of them would build it again while another one uses it,
+# and Windows does not allow that.
 FINISHED = Check("Finished Rust", ENGINE, "cargo build --quiet --locked --release --workspace")
 # How long loading takes can only be measured when nothing else keeps the processors busy. So this
 # one runs alone, after all the others.
