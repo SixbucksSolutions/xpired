@@ -220,8 +220,9 @@ The architect plans, reviews and merges, and other agents build.
 
 The Post Sprint Ceremonies (PSC) begin when everything is built and the demo is done, and the next Sprint Planning waits for them.
 
-1. **Look alone.** The architect and Mara, our L7, read the new code, and neither hears first what the other found. At the same time,
-   an agent who did not write it hunts for weak tests with mistakes on purpose, first where nothing else checks us.
+1. **Look alone.** The architect and Mara, our L7, read the new code, and neither hears first what the other found. Only then does
+   an agent who did not write it hunt for weak tests, with mistakes on purpose. What the two found says where to look first, and after
+   that come the places where nothing else checks us.
 2. **One meeting with Terry.** It begins with a walk through what was built, and Terry's questions. Then come the findings, and each is
    for now, for Backlog or for never. Last comes a look back: what went wrong in how we worked, and which rule changes?
 3. **One cleanup, of two turns at most.** Its list is closed, and the rest goes to Backlog. The documents come last, and somebody new to
@@ -229,7 +230,7 @@ The Post Sprint Ceremonies (PSC) begin when everything is built and the demo is 
 
 A sprint has two parts: first all stories, and then all PSCs. A PSC has no turn and no story number. The title of its card begins with
 a number of its own instead, as in `PSC010: Read the new code, each alone`. The numbers go up by ten, like lines in BASIC, so that a
-new step fits in between: PSC010 is reading alone, PSC020 the hunt, PSC030 the meeting, PSC040 the cleanup, and PSC050 the documents
+new step fits in between, and each PSC waits for the one before: PSC010 is reading alone, PSC020 the hunt, PSC030 the meeting, PSC040 the cleanup, and PSC050 the documents
 with the checks on every platform.
 
 About every third sprint, a big pass comes on top: all comments, all documents, the posters, and a full paydown of tech debt.
