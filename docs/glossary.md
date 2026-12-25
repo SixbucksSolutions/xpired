@@ -65,8 +65,13 @@ What the player sees and clicks. UI is short for user interface. For now, it is 
 
 ### Adapter
 
-A translator between the UI subsystem and the `SimMediator`. A click arrives as text over the network, and the Adapter calls the right
-function.
+A translator between a UI subsystem and the `SimMediator`, when the two are written in different languages. It decides nothing. It takes text
+in JSON, calls the right function, and gives the answer back as text. There is one for each kind of UI subsystem:
+
+- **For Unreal Engine 5,** it is a library that the game calls directly, like any other function in C++. It is in
+  [`engine/adapter`](../engine/adapter), and [this](architecture.md#how-a-program-in-c-calls-her) is how to use it.
+- **For the browser,** the text comes over the network. That is [`server.py`](../src/xpired/server.py), and it calls `games.py`, because the
+  browser game does not use the `SimMediator` yet.
 
 ## In a battle
 

@@ -1,0 +1,93 @@
+[package]
+name = "xpired-adapter"
+version = "0.1.0"
+description = "The library with which a game in C++, such as one in Unreal Engine 5, plays the battles of Xpired"
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# A game gets the `cdylib`, which is a DLL on Windows. docs/architecture.md#why-it-is-a-dll says why. The
+# `lib` is what the tests here link to.
+#
+# How a finished build is made is not in this file, because Cargo reads `[profile.release]` only in
+# engine/Cargo.toml. The settings there, such as `debug` and `trim-paths`, hold for this library too.
+[lib]
+crate-type = ["cdylib", "lib"]
+
+# docs/adr/0007-rust-for-the-wave-2-engine.md#crates says why each of these is here.
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+uuid = { version = "1.30.0", default-features = false, features = ["serde"] }
+xpired-engine = { path = ".." }
+xpired-mediator = { path = "../mediator" }
+
+[features]
+# Adds a request that panics on purpose. The tests turn it on, and nothing else does. A finished build with
+# it does not compile, so a game cannot get it.
+panics-for-tests = []
+
+[dev-dependencies]
+cc = "1.16.0"
+xpired-adapter = { path = ".", features = ["panics-for-tests"] }
+
+# This is the only package that may use `unsafe`. The others get their rules from engine/Cargo.toml, where
+# `forbid` cannot be undone in the code. Cargo lets a package take all of those rules or none, so this is a
+# copy of them without the reasons, which are there. The only difference is that `unsafe_code` is `deny`:
+# each place in the code has to say that it needs it. `test_lints.py` in `tests` compares the two.
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+cargo = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+restriction = { level = "warn", priority = -1 }
+blanket_clippy_restriction_lints = "allow"
+implicit_return = "allow"
+pub_with_shorthand = "allow"
+question_mark_used = "allow"
+self_named_module_files = "allow"
+separated_literal_suffix = "allow"
+arithmetic_side_effects = "allow"
+default_numeric_fallback = "allow"
+integer_division = "allow"
+integer_division_remainder_used = "allow"
+disallowed_methods = "allow"
+disallowed_types = "allow"
+exhaustive_enums = "allow"
+exhaustive_structs = "allow"
+missing_inline_in_public_items = "allow"
+missing_trait_methods = "allow"
+std_instead_of_alloc = "allow"
+std_instead_of_core = "allow"
+arbitrary_source_item_ordering = "allow"
+min_ident_chars = "allow"
+missing_docs_in_private_items = "allow"
+multiple_inherent_impl = "allow"
+must_use_without_reason = "allow"
+pattern_type_mismatch = "allow"
+rest_pattern_accessible_field = "allow"
+shadow_reuse = "allow"
+single_call_fn = "allow"
+tests_outside_test_module = "allow"
+
+[lints.rust]
+unsafe_code = "deny"
+ambiguous_negative_literals = "warn"
+elided_lifetimes_in_paths = "warn"
+explicit_outlives_requirements = "warn"
+let_underscore_drop = "warn"
+missing_copy_implementations = "warn"
+missing_debug_implementations = "warn"
+non_ascii_idents = "warn"
+redundant_imports = "warn"
+redundant_lifetimes = "warn"
+single_use_lifetimes = "warn"
+trivial_casts = "warn"
+trivial_numeric_casts = "warn"
+unit_bindings = "warn"
+unnameable_types = "warn"
+unreachable_pub = "warn"
+unused_lifetimes = "warn"
+unused_qualifications = "warn"
+variant_size_differences = "warn"
