@@ -76,7 +76,7 @@ same, the page is deleted, together with its server in Python, and it MUST NOT c
 needs to keep working. Until then, a small server in Rust MAY take the place of the one in Python, if the page itself does not change
 (#0074).
 
-**So far, the game in Unreal shows a battle in basic shapes, and a soldier walks, shoots or uses a door with a click.** It is in
+**So far, one can play a whole battle in Unreal, in basic shapes: walk, shoot, use a door, reload, and win or lose.** It is in
 [`unreal`](../unreal), and uses the [Adapter](#how-a-program-in-c-calls-her). On Windows, with Rust, Unreal Engine 5.9, the Microsoft C++ compiler and the
 .NET Framework SDK 4.8.1, one command builds the library and the game, and [checks the finished game](#how-the-game-in-unreal-is-checked):
 
@@ -88,19 +88,20 @@ When the game starts from a new folder for the first time, the firewall of Windo
 you can block them. The command does not wait for your answer, and passes with them blocked. Every development build of Unreal opens a port for a tool that measures speed, and there is no switch
 for it. A Shipping build, which is the kind that players get, does not open one.
 
-After that, this starts the game with a new battle, on the right half of the monitor on which the mouse is:
+After that, this starts the game on the right half of the monitor on which the mouse is. It goes on with the last battle, or begins a new one when that is over:
 
 ```powershell
 uv run python unreal/start.py
 ```
 
-The keys stand at the bottom of the window. The code has three parts, and each can be changed without the others:
+At the bottom of the window is a button for everything that the player can do now, with its key, and below them are the keys of the camera. The code has three parts, and each can be changed without the others:
 
 - [`BattleScene.cpp`](../unreal/Source/Xpired/BattleScene.cpp) draws. It puts each thing of a [scene](glossary.md#scene) in its place, takes it away, and
   remembers only what is on the screen. Which shape and color each kind of thing has is in [`Styles.cpp`](../unreal/Source/Xpired/Styles.cpp), and
   [`Shapes.cpp`](../unreal/Source/Xpired/Shapes.cpp) builds the shapes, with a dark line along every edge.
 - [`BattleController.cpp`](../unreal/Source/Xpired/BattleController.cpp) takes the clicks and the keys, sends the orders, and shows the events one after the
-  other. As long as some are left, nobody can give another order. It asks the library which order a click means.
+  other. As long as some are left, nobody can give another order. It asks the library which order a click means, and where a soldier can walk, whom they
+  can shoot and with which chance comes from there too. One table in it has every button, with its key and what it does.
 - [`BattleCamera.cpp`](../unreal/Source/Xpired/BattleCamera.cpp) is the camera, with its own keys.
 
 [Colors of the 3D graphics](colors.md) says which color everything gets, and why. Nothing in the game has a light, so that each color is on the screen exactly
@@ -125,13 +126,14 @@ No test in `check.py` sees what Unreal shows. So `unreal/build.py` lets a progra
    [`compare.py`](../unreal/compare.py) compares the two. That goes over whole battles, with the turns of the bots.
 3. **A click takes the same way as one with a mouse:** from a point in the window, through the camera, to a thing. [`player.py`](../unreal/player.py) plays a
    battle outside first and plans where to click, on slopes, upper floors and doors too. The game has to hit the same thing, and to get the same order from it.
-   A click on a ladder has to go through it.
+   A click on a ladder has to go through it. Each battle goes on until it is over, and then another program opens the save and has to find the same battle.
 4. **[`pictures.py`](../unreal/pictures.py) looks for good moments,** such as an alien beside a bush, and takes a picture of each, in two sizes. In the picture itself, it measures the
    [contrast](https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio) of everything that is in front with what is behind it: at least 7 to 1 for units, markers and texts,
    at least 3 to 1 for everything else that is in view, and at least 2 to 1 for what is out of view. The lines around a thing count too, and for an alien
    only they do. No text may lie on another one, or outside of the window.
-5. **Things that should never happen are tried too:** a missing file, a crash in the library, an answer that is no JSON, and a click when nobody of the team
-   is alive. The player has to read what is wrong, and the game goes on whenever it can.
+5. **Things that should never happen are tried too:** a missing file, a crash in the library, an answer that is no JSON, a save of another version, one that
+   cannot be written, and a click when nobody of the team is alive. The player has to read what is wrong, and the game goes on whenever it can. Before
+   something is lost, it asks.
 
 Whether somebody understands a picture at a glance, no program can say. The pictures are in `unreal/Saved/screen`, so look at them after a change.
 

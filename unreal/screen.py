@@ -7,12 +7,12 @@ compare.py compares the two.
 """
 
 import json
-import re
 import shutil
 import subprocess
 import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
+from hashlib import sha256
 from itertools import count
 from pathlib import Path
 from typing import Any
@@ -42,7 +42,7 @@ from pictures import (
     find_somebody_who_aims,
     steps_for,
 )
-from player import Player
+from player import BELLY, Player
 from programs import ENGINE, SAVED, UNREAL, build_library, play
 from view import View
 
@@ -249,12 +249,6 @@ def message_of(library: Outside, request: Thing) -> str:
     return json.loads(library.ask(json.dumps(request)))["problem"]["message"]
 
 
-def expect_lines(what: str, done: list[Done], expected: dict[int, str]) -> None:
-    for number, line in expected.items():
-        if done[number].line != line:
-            sys.exit(f"{what}, the player reads {done[number].line!r}, and not {line!r}.")
-
-
 def check_after_a_panic(battle_id: str) -> None:
     """Let the library panic, and go on with one click on a button."""
     build_library("--features", "panics-for-tests")
@@ -277,13 +271,19 @@ def check_after_a_panic(battle_id: str) -> None:
     print("After a panic, one click on a button goes on with the last save.")
 
 
+def checksum_of(text: bytes) -> bytes:
+    return sha256(text).hexdigest().encode()
+
+
 def check_what_does_not_work(library: Outside, battle_id: str, old: str) -> None:
     """Load a save of another version, and lose one that cannot be written."""
     save = FOLDER / "saves" / old / "save.jsonl"
-    text = save.read_text(encoding="utf-8")
-    other = re.sub(r'"format":\d+', '"format":1', text, count=1)
+    *_, last = lines = save.read_bytes().splitlines(keepends=True)
+    above = b"".join([b'{"format":1}\n', *lines[1:-1]])
+    # With the checksum of the new bytes. Otherwise, the save would be damaged, and not old.
+    other = above + last.replace(checksum_of(b"".join(lines[:-1])), checksum_of(above))
     for folder in ("saves", "outside"):
-        (FOLDER / folder / old / "save.jsonl").write_text(other, encoding="utf-8", newline="\n")
+        (FOLDER / folder / old / "save.jsonl").write_bytes(other)
     begin = {"load": load(battle_id, orders=0)}
     end = {"key": "Enter"}
     # The library writes a new save into a file with this name first, and a folder has the name now.
@@ -292,7 +292,9 @@ def check_what_does_not_work(library: Outside, battle_id: str, old: str) -> None
     steps = [{"begin": begin}, {"begin": {"load": load(old)}}, end, {"key": "N"}, end]
     done = run_steps("trouble", [*steps, {"button": "N"}, {"button": "Y"}], WINDOW)
     blocked.rmdir()
-    expect_lines("After an old save", done, {1: message_of(library, {"load": load(old)})})
+    message = message_of(library, {"load": load(old)})
+    if "older version" not in message or done[1].line != message:
+        sys.exit(f"Of an old save, the player reads {done[1].line!r}, and not {message!r}.")
     _, _, lost, asked, went_on, again, new = done
     if "could not be saved" not in lost.state["news"]:
         sys.exit("Nobody tells the player that the battle could not be saved.")
@@ -348,34 +350,41 @@ def check_camera(battle_id: str) -> None:
     print("The keys of the camera move it where they should.")
 
 
-def find_ladder(library: Outside, battles: list[str]) -> tuple[str, Thing]:
-    """Return a battle with a ladder on its map, and the ladder."""
+def find_in_a_scene(
+    library: Outside, battles: list[str], what: str, kind: str
+) -> tuple[str, Thing]:
+    """Return a battle that has a thing in its last scene, and the thing."""
     for battle_id in battles:
         library.answer("load", **load(battle_id))
         about = {"battle_id": battle_id, "team": TEAM}
         known = library.answer("update", **about, known=0)["known"]
-        for link in library.answer("scene", **about, known=known)["scene"]["links"]:
-            if link["kind"] == "ladder":
-                return battle_id, link
-    sys.exit("No battle has a ladder.")
+        for thing in library.answer("scene", **about, known=known)["scene"][what]:
+            if thing.get("kind", kind) == kind:
+                return battle_id, thing
+    sys.exit(f"No battle ends with a {kind} on its map.")
 
 
-def check_clicks_on_a_ladder(library: Outside, battles: list[str]) -> None:
-    """Click all over a ladder, and check that this hits what is behind it."""
-    battle_id, ladder = find_ladder(library, battles)
+def check_clicks_through(library: Outside, battles: list[str]) -> None:
+    """Click all over a ladder and a marker, and check that this hits what is behind them."""
+    in_ladder, ladder = find_in_a_scene(library, battles, "links", "ladder")
     ends = [middle_of(ladder[end]["at"], ladder[end]["height"]) for end in ("a", "b")]
-    x, y, z = (sum(each) / 2 for each in zip(*ends, strict=True))
-    steps: list[Thing] = [{"begin": {"load": load(battle_id)}}]
-    for yaw in (0, 90, 180, 270):
-        steps.append({"look": View((x, y, z), yaw, 20, 600).as_step()})
-        # Its rungs are 40 centimeters apart, and it is 70 wide.
-        for beside in range(-40, 41, 8):
-            at = (x + beside, y, z + beside) if yaw % 180 else (x, y + beside, z + beside)
-            steps.append({"click": at})
-    done = run_steps("ladder", steps, WINDOW)
-    if any('"link"' in json.dumps(each.click) for each in done):
-        sys.exit("A click hits a ladder, and not what is behind it.")
-    print("A click goes through a ladder.")
+    middle = [sum(each) / 2 for each in zip(*ends, strict=True)]
+    in_marker, marker = find_in_a_scene(library, battles, "markers", "marker")
+    # A marker is as high as somebody who stands there.
+    x, y, z = middle_of(marker["at"], marker["height"])
+    places = [("link", in_ladder, middle), ("marker", in_marker, [x, y, z + BELLY])]
+    for name, battle_id, (x, y, z) in places:
+        steps: list[Thing] = [{"begin": {"load": load(battle_id)}}]
+        for yaw in (0, 90, 180, 270):
+            steps.append({"look": View((x, y, z), yaw, 20, 600).as_step()})
+            # The rungs of a ladder are 40 centimeters apart, and it is 70 wide.
+            for beside in range(-40, 41, 8):
+                at = (x + beside, y, z + beside) if yaw % 180 else (x, y + beside, z + beside)
+                steps.append({"click": at})
+        done = run_steps(f"through-{name}", steps, WINDOW)
+        if any(f'"{name}"' in json.dumps(each.click) for each in done):
+            sys.exit(f"A click hits a {name}, and not what is behind it.")
+    print("A click goes through a ladder, and through a marker.")
 
 
 def check_new_battle(library: Outside) -> None:
@@ -383,10 +392,10 @@ def check_new_battle(library: Outside) -> None:
     unknown = {"load": load("00000000-0000-4000-8000-000000000000")}
     before = set((FOLDER / "saves").iterdir())
     new, failed = run_steps("new", [{"key": "N"}, {"begin": unknown}], WINDOW)
-    [folder] = set((FOLDER / "saves").iterdir()) - before
-    if not new.screens or not new.screens[-1]["pieces"]:
+    folders = set((FOLDER / "saves").iterdir()) - before
+    if len(folders) != 1 or not new.screens or not new.screens[-1]["pieces"]:
         sys.exit("The key N does not begin a new battle.")
-    expect_no_seed(folder / "save.jsonl", FOLDER)
+    expect_no_seed(folders.pop() / "save.jsonl", FOLDER)
     problem = json.loads(library.ask(json.dumps(unknown)))["problem"]
     if failed.line != problem["message"]:
         sys.exit(f"Of the problem {problem}, the player reads {failed.line!r}.")
@@ -471,7 +480,7 @@ def check() -> None:
     check_clicks(library, played, colors)
     check_pictures(library, [names[name] for name in names if name.startswith(PLAYED[0])])
     check_camera(names["seed-9"])
-    check_clicks_on_a_ladder(library, list(names.values()))
+    check_clicks_through(library, list(names.values()))
     check_new_battle(library)
     check_without_soldiers(library, names["both-teams-dead"])
     check_answers_without_json()

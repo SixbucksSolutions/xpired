@@ -23,9 +23,10 @@ class ABattleController;
  *
  * With `"at_once":true` in it, a step does not wait until the events before it are shown.
  *
- * The report has two lines for each step: one with the longest pause after it and where the camera is, and one with what the player can do when
- * everything is shown. It also has one for each event that is shown,
- * with everything that stands on the screen then. unreal/screen.py compares it with what should be there. The game quits after the last step.
+ * The report has two lines for each step: one with the longest pause after it and where the camera is, and one with
+ * what the player can do when everything is shown. It also has one for each event that is shown, with everything
+ * that stands on the screen then. unreal/screen.py compares it with what should be there. The game quits after the
+ * last step.
  */
 UCLASS()
 class ABattleChecker : public AActor
