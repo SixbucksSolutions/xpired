@@ -4,6 +4,10 @@
 //! an error. A panic is something else: a mistake in our own code, which nobody could plan for.
 //! `docs/adr/0007-rust-for-the-wave-2-engine.md#what-follows-for-our-code` says that it still MUST NOT
 //! end the game.
+//!
+//! This is public only for the Adapter, the library with which a program in C++ calls the
+//! `SimMediator`. The Adapter catches the panics of her own code and of its own. **A game in Rust does
+//! not need any of this.** She catches the panics of the sim engine by herself.
 
 use std::any::Any;
 use std::backtrace::Backtrace;
@@ -17,9 +21,9 @@ use crate::log::CodeLocation;
 #[cfg(panic = "abort")]
 compile_error!("A panic of the sim engine has to be caught, so it must not end the program.");
 
-/// The sim engine made a mistake and stopped.
+/// Our own code made a mistake and stopped.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct Crash {
+pub struct Crash {
     /// What it said.
     pub message: String,
     /// Is `None` when nothing panicked, or when another panic hook has taken the place of ours.
@@ -37,6 +41,8 @@ static HOOK: Once = Once::new();
 
 /// Do some work, and return an error if it panics.
 ///
+/// The work can call `catch` itself. A panic goes to the innermost one around it.
+///
 /// A panic ends one function after the other and drops what each of them owns, until the thread
 /// ends. `catch_unwind` stops that here. So a mistake in the sim engine costs one battle, and the
 /// game goes on.
@@ -48,7 +54,11 @@ static HOOK: Once = Once::new();
 ///
 /// When `catch_unwind` returns, the functions that led to the panic have ended, and nobody can find
 /// out any more which they were. Only a panic hook runs before that, so `add_hook` adds one.
-pub(crate) fn catch<Answer, Work>(work: Work) -> Result<Answer, Crash>
+///
+/// # Errors
+///
+/// A [`Crash`] when the work panicked.
+pub fn catch<Answer, Work>(work: Work) -> Result<Answer, Crash>
 where
     Work: FnOnce() -> Answer + UnwindSafe,
 {
@@ -57,9 +67,10 @@ where
     if !thread::panicking() {
         HOOK.call_once(add_hook);
     }
-    IS_CATCHING.set(true);
+    // When this `catch` is inside another one, that one still has to notice what panics later.
+    let is_inside = IS_CATCHING.replace(true);
     let done = catch_unwind(work);
-    IS_CATCHING.set(false);
+    IS_CATCHING.set(is_inside);
     done.map_err(|said| Crash {
         message: message_in(&*said),
         location: LOCATION.take(),
@@ -98,5 +109,5 @@ fn location_of(info: &PanicHookInfo<'_>) -> Option<CodeLocation> {
 fn message_in(said: &(dyn Any + Send)) -> String {
     let text = said.downcast_ref::<&str>().copied();
     let text = text.or_else(|| said.downcast_ref::<String>().map(String::as_str));
-    text.unwrap_or("The sim engine did not say why.").to_owned()
+    text.unwrap_or("The code did not say why.").to_owned()
 }

@@ -74,7 +74,9 @@ most complicated rules, so they were the riskiest part. It gave the same answers
 - With the setting `panic = "abort"`, a panic does end the program at once, and nobody can catch it. So no build may use that.
 - The sim engine MUST NOT use `unsafe`. That is a word in Rust with which somebody tells the compiler "I have checked this
   myself, let me". Calls between Rust and C++ need it, because the compiler cannot see the other side. So the thin layer
-  for Unreal MUST be a package of its own, and only that one may have it.
+  for Unreal MUST be a package of its own, and only that one may have it. That is the [Adapter](../architecture.md#how-a-program-in-c-calls-her).
+- A panic MUST NOT get as far as C++, because Rust ends the program then. So the Adapter has a `catch_unwind` of its own around everything. It
+  catches what the `SimMediator` does not, such as a mistake in her own code.
 
 **Nobody changes or sees what they should not.**
 
@@ -112,7 +114,7 @@ Apache-2.0 do, and "or" means that we can choose. Ask before you take one with a
 The versions are those of December 2026.
 
 **We use these.** The sim engine takes serde and serde_json, which makes 11 crates with everything those need
-themselves. With the `SimMediator` it is 22. Fewer are better, because each one can have mistakes too.
+themselves. With the `SimMediator` it is 22, and the Adapter needs no more. Fewer are better, because each one can have mistakes too.
 
 | For | Crate | License | Take it? |
 | --- | --- | --- | --- |
@@ -120,6 +122,7 @@ themselves. With the `SimMediator` it is 22. Fewer are better, because each one 
 | Tests with random input, which can be repeated | [proptest](https://crates.io/crates/proptest) 1.12.0 | MIT or Apache-2.0 | **Yes**, for tests only. It makes up thousands of maps. When a test fails on one, it looks for a simpler map that fails too, so that somebody can see what is wrong. |
 | SHA2-256 | [sha2](https://crates.io/crates/sha2) 0.11.3 | MIT or Apache-2.0 | **Yes**, for the `SimMediator` only. It makes the [checksums](../architecture.md#what-a-save-holds) of a save. The standard library of Rust has a hash for its hash maps only, which is another one in every run. |
 | The ID of a battle | [uuid](https://crates.io/crates/uuid) 1.30.0 | Apache-2.0 or MIT | **Yes**, for the `SimMediator` only. It takes random numbers from the system, which the sim engine must not do. |
+| Finding the compiler for C++ | [cc](https://crates.io/crates/cc) 1.16.0 | MIT or Apache-2.0 | **Yes**, for the tests of the Adapter only. They build a small program in C++. On Windows, the compiler is in no fixed place, and this crate knows how to find it. |
 | The random seed of a battle | [getrandom](https://crates.io/crates/getrandom) 0.4.4 | MIT or Apache-2.0 | **Yes**, for the `SimMediator` only. It asks the system for a random number. uuid uses it for the same reason, so nothing new comes along. |
 
 **We looked at these, and do not use them now.**
@@ -140,4 +143,4 @@ themselves. With the `SimMediator` it is 22. Fewer are better, because each one 
 | Measuring speed | [criterion](https://crates.io/crates/criterion), [divan](https://crates.io/crates/divan) | MIT or Apache-2.0 | Not yet. `compare_speed.py` and a small program are enough so far. |
 | TypeScript types | [ts-rs](https://crates.io/crates/ts-rs) 12.0.1 | MIT | Later, when the browser game uses Rust. Python makes the types until then. [specta](https://crates.io/crates/specta) and [typeshare](https://crates.io/crates/typeshare) are the alternatives. |
 | Calling Rust from Python | [pyo3](https://crates.io/crates/pyo3) 0.30.1 | MIT or Apache-2.0 | Not yet. It supports Python 3.15. For the comparison, one line of JSON for each question is simpler, and most of the time goes to Python anyway. |
-| Calling Rust from C++ | [cbindgen](https://crates.io/crates/cbindgen) 0.29.4, [cxx](https://crates.io/crates/cxx) 1.0.206 | MPL-2.0; MIT or Apache-2.0 | Decide in the graphics test (#0021). cbindgen only writes a file while we build and does not become part of the game, so its license is fine. |
+| Calling Rust from C++ | [cbindgen](https://crates.io/crates/cbindgen) 0.29.4, [cxx](https://crates.io/crates/cxx) 1.0.206 | MPL-2.0; MIT or Apache-2.0 | No. cbindgen writes the header from the code in Rust. Ours has four functions and is mostly explanation, so we write it by hand, and a test tries every example in it. cxx lets both languages use the types of the other, and then they have to be built together. JSON needs neither. |
