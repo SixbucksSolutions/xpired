@@ -9,12 +9,15 @@ Delete what is done or has moved to a better place, and the whole file when noth
 
 ## Where things stand
 
+- **Next: Sprint Planning (#80), on the morning of December 25, 2026,** with Terry, Mara and the architect. It is the only card in Ready For
+  Work, and its comments have the input for the meeting. Wake Mara's session if it still exists. Otherwise ask Terry for a new one at
+  Opus/xhigh, which begins with [her last notes](<L7-L8 Review/L7 - 2026-12-24 - results of the tech debt paydown.md>).
 - The sim engine in Rust makes every map, plays by every rule and has the bots. The `SimMediator` runs the
   turns, saves, loads and writes logs. The browser game still runs on Python.
 - **The tech debt sprint (#79) is done,** and Terry has accepted all of its cards. Sprint Planning (#80) is next. Nothing is planned for the
   next sprint before that meeting, and #80 has Mara's ideas for it.
 - **A hunt went through 348 tests and rare battles, and 72 of them were weak.** The lists on #138, #151, #152 and #153 say for each
-  test which mistake makes it fail. #77 has the programs that make mistakes on purpose.
+  test which mistake makes it fail.
 - **#78 and #102 are done,** and Terry approved both on December 24. All comments and all engineering documents are written for
   [an intern](../WRITING.md#the-intern) now. [rules.md](rules.md) got 12 rules that were only in the code before, and #102 lists them.
 - **Cards in Backlog that came out of that:** two small mistakes (#94, #95), questions about rules and numbers (#97 to #100),
@@ -27,7 +30,8 @@ Delete what is done or has moved to a better place, and the whole file when noth
   works only in the editor. Mara and the architect would both try next whether Unreal can use the `SimMediator`: click a tile, and
   somebody walks. Terry decides that in Sprint Planning.
 - [How Xpired is built](architecture.md#how-it-is-tested) says what the tests are for. The programs that make
-  mistakes on purpose, in hundreds of copies, are on #77.
+  mistakes on purpose, in hundreds of copies, are on #77. So are the briefs for the agents of the last sprint, which worked well, and
+  programs that compare two versions of the sim engine battle by battle.
 - #74 needs an Adapter, and probably a little more: the browser asks for all events once a battle is over, and
   the `SimMediator` has no function that gives them.
 - `battles`, the program to try out the `SimMediator`, calls its build `0.1.0` in the log. A real game has to say
