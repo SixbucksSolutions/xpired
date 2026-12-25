@@ -6,7 +6,7 @@ good enough. Read the one about the part that you are going to change.
 
 | ADR | What it is about | Read it before you |
 | --- | --- | --- |
-| [0001](0001-strict-sane-linting.md) | How strict our linters are | Turn a lint rule off |
+| [0001](0001-strict-sane-linting.md) | How strict our linters and compilers are | Turn a lint rule or a warning off |
 | [0003](0003-python-engine-as-witness.md) | Why every rule is written twice | Change a rule of the game |
 | [0004](0004-map-format.md) | How a map is described | Read a saved map, or add a kind of ground or obstacle |
 | [0005](0005-sight-with-real-heights.md) | How Python works out quickly who sees whom | Touch `sight.py` |
