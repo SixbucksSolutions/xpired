@@ -105,6 +105,9 @@ folder keeps its older name, `XSpired`.
   TypeScript 7.x, Rust, the Microsoft C++ compiler and the rest. Update them
   before starting work that needs them. `typescript-eslint` does not support TypeScript 7
   yet, so the viewer uses Oxlint with `oxlint-tsgolint`, plus Prettier.
+- Our C++ MUST be C++20, which is the newest finished standard that Unreal Engine 5.9 allows. For the game in Unreal, the Microsoft compiler
+  SHOULD be the newest that Epic supports for our version of Unreal, which can be older than the newest stable one. When a new version of Unreal
+  allows a newer finished standard, move to that.
 - The version of Rust is pinned in [rust-toolchain.toml](rust-toolchain.toml), as Python's is in
   `.python-version`. Moving to a new version MUST be a commit of its own. Before it is merged,
   `check.py`, `tests/check_fingerprints.py --python` and `tests/compare_fights.py --long` MUST pass.

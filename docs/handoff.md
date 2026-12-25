@@ -9,7 +9,7 @@ Delete what is done or has moved to a better place, and the whole file when noth
 
 ## Where things stand
 
-- **Sprint01 (#0158) is under way.** At its end, Terry plays a whole battle in Unreal Engine 5 against the bots. Turns 1 and 2 are merged, and Terry gave the word for all the
+- **Sprint01 (#0158) is under way.** At its end, Terry plays a whole battle in Unreal Engine 5 against the bots. Turns 1 and 2 and the first story of turn 3 are merged, and Terry gave the word for all the
   others. The epic has the turns, the order and who builds what, and [a handoff of its own](handoff-0158.md) has what the cards do not say.
 - **After the stories come PSC005 to PSC060,** which #0174 keeps track of. [AGENTS.md](../AGENTS.md#after-every-sprint) has the steps. They hold up the planning of Sprint02 (#0175).
 - The sim engine in Rust makes every map, plays by every rule and has the bots. The `SimMediator` runs the
@@ -23,7 +23,7 @@ Delete what is done or has moved to a better place, and the whole file when noth
 - **Unreal Engine 5 takes the place of the web page as soon as possible** (#0134, #0136). The page gets no new features. #0074 is only the third
   choice, in case that Unreal works neither on the laptop nor on a leased host.
 - **The script from the first try with Unreal (#0150) MUST NOT become the real thing:** it gets the whole recording, with the seed and every alien, and Python in Unreal
-  works only in the editor. The real game is in [`unreal`](../unreal), and plays battles that nobody can see yet.
+  works only in the editor. The real game is in [`unreal`](../unreal). It shows a battle, and a soldier walks, shoots or uses a door with a click.
 - [How Xpired is built](architecture.md#how-it-is-tested) says what the tests are for. The programs that make
   mistakes on purpose, in hundreds of copies, are on #0077. So are the briefs for the agents of the last sprint, which worked well, and
   programs that compare two versions of the sim engine battle by battle.
