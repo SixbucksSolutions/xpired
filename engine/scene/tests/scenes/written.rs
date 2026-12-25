@@ -116,6 +116,26 @@ fn whoever_dies_on_a_roof_that_falls_lies_on_the_ground() {
 }
 
 #[test]
+fn a_body_stays_where_it_was_when_there_is_not_even_ground_below() {
+    let roof = upstairs(4, 4, 1);
+    let mut map = hut(12);
+    let hole = at(4, 4);
+    map.tiles.retain(|tile| tile.at != hole);
+    for building in &mut map.structures {
+        building.tiles.retain(|&tile| tile != hole);
+    }
+    let units = vec![soldier(1, at(0, 4)), alien(2, at(11, 11)), alien(9, roof)];
+    let mut fight = Fight::new(map, units, &[]);
+    fight.throw(1, at(3, 4));
+    fight.end_turn();
+    fight.end_turn();
+    let scene = scene(&fight, TeamId::Aliens);
+    let unit = scene.units.get(&9);
+    let place = unit.map(|unit| (unit.at, unit.height, unit.is_dead));
+    assert_eq!(place, Some((roof, STOREY, true)));
+}
+
+#[test]
 fn a_shot_out_of_the_dark_leaves_no_marker_and_names_nobody() {
     // The alien sees 10 tiles far, and the soldier only 3.
     let mut blind = soldier(1, at(0, 0));

@@ -5,10 +5,10 @@
 
 use std::collections::BTreeMap;
 
-use xpired_engine::events::{EndReason, Event, Order, ShotResult, TeamId};
-use xpired_engine::map_data::Position;
+use xpired_engine::events::{EndReason, Event, Order, ShotResult, TeamId, UNKNOWN_UNIT};
 
 use crate::story::{Story, refuse};
+use crate::things::Building;
 
 impl Story {
     /// Say in words what an event means, or `None` when the player does not want to read about it. This
@@ -58,12 +58,13 @@ impl Story {
             }
             Event::BuildingWeakened { building, team } => format!(
                 "About to collapse: {}. It comes down when the {} end their turn.",
-                self.building_name(*building),
+                self.standing_building(*building).name,
                 plural(*team)
             ),
             Event::BuildingCollapsed { building, .. } => {
-                let name = self.building_name(*building);
-                format!("Collapsed: {name}.{}", self.last_seen_in(*building))
+                let building = self.standing_building(*building);
+                let last_seen = self.last_seen_in(building);
+                format!("Collapsed: {}.{last_seen}", building.name)
             }
             Event::DoorUsed {
                 unit,
@@ -121,31 +122,53 @@ impl Story {
         }
     }
 
+    /// Whenever a team is told an ID, it knows who that is. In all battles that the tests compare with the sim
+    /// engine, no text needs the name of anybody else who is not in the scene. So that would be a mistake of
+    /// ours, and it must not look like somebody out of view.
+    #[expect(
+        clippy::panic,
+        reason = "The sim engine hides whom a team does not know"
+    )]
     fn name(&self, unit: u32) -> &str {
-        let unit = self.scene.units.get(&unit);
-        unit.map_or("Somebody out of view", |unit| &unit.name)
+        if unit == UNKNOWN_UNIT {
+            return "Somebody out of view";
+        }
+        let Some(unit) = self.scene.units.get(&unit) else {
+            panic!("An event names unit {unit}, whom the team does not see.")
+        };
+        &unit.name
     }
 
+    #[expect(
+        clippy::panic,
+        reason = "Everybody knows the map, and learns of everything that breaks"
+    )]
     fn kind(&self, obstacle: u32) -> &str {
-        let obstacle = self.scene.obstacles.get(&obstacle);
-        obstacle.map_or("obstacle", |obstacle| &obstacle.kind)
+        let Some(there) = self.scene.obstacles.get(&obstacle) else {
+            panic!("An event names obstacle {obstacle}, which is not there.")
+        };
+        &there.kind
     }
 
-    fn building_name(&self, number: usize) -> &str {
-        let building = self.scene.buildings.get(&number);
-        building.map_or("building", |building| &building.name)
+    #[expect(
+        clippy::panic,
+        reason = "Everybody knows the map, and learns of every building that falls"
+    )]
+    fn standing_building(&self, number: usize) -> &Building {
+        let Some(building) = self.scene.buildings.get(&number) else {
+            panic!("An event names building {number}, which is not there.")
+        };
+        building
     }
 
     /// Say who may have died in a building that comes down, or nothing when it had no marker.
     ///
     /// This goes by the markers alone. So it is the same whether or not somebody was still in there, and
     /// the player cannot tell. Whoever is seen dying has an event of their own.
-    fn last_seen_in(&self, number: usize) -> String {
-        let building = self.scene.buildings.get(&number);
-        let tiles: &[Position] = building.map_or(&[], |building| &building.tiles);
+    fn last_seen_in(&self, building: &Building) -> String {
         let mut inside: BTreeMap<TeamId, usize> = BTreeMap::new();
         let markers = self.scene.markers.values();
-        for marker in markers.filter(|marker| tiles.contains(&marker.at)) {
+        for marker in markers.filter(|marker| building.tiles.contains(&marker.at)) {
             *inside.entry(marker.team).or_default() += 1;
         }
         let said = inside.into_iter().map(|(team, count)| match (team, count) {

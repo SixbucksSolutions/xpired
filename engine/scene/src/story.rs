@@ -3,8 +3,8 @@
 //! The sim engine has applied every rule already. This only writes down what the events say, such as the
 //! health that somebody has left.
 
-use xpired_engine::battle::terrain_grid::{Spot, TerrainGrid};
-use xpired_engine::events::{Event, TeamBriefing, TeamId, UnitSetup};
+use xpired_engine::battle::terrain_grid::TerrainGrid;
+use xpired_engine::events::{Event, TeamBriefing, TeamId, UNKNOWN_UNIT, UnitSetup};
 use xpired_engine::map_data::{MapData, ObstacleData, Position};
 
 use crate::things::{Building, Link, Marker, Obstacle, Place, Scene, Tile, Turn, Unit};
@@ -45,24 +45,34 @@ impl Ground {
         }
     }
 
-    /// Return how high the middle of a tile is, or `None` when there is no such tile.
-    fn middle(&self, tile: Position) -> Option<i32> {
-        self.grid.spot(tile).map(Spot::middle)
+    /// Return a tile, with how high its middle is, or `None` when there is no such tile.
+    fn place(&self, at: Position) -> Option<Place> {
+        let height = self.grid.spot(at)?.middle();
+        Some(Place { at, height })
     }
 
-    /// Return the tile on which somebody comes to rest: their own one, or the next one below when that one
-    /// is gone.
+    /// The same for a tile that has to be there.
+    #[expect(
+        clippy::panic,
+        reason = "The sim engine puts nobody where no tile is, and accepts no such map"
+    )]
+    fn standing_place(&self, at: Position) -> Place {
+        self.place(at)
+            .unwrap_or_else(|| panic!("Something stands at {at:?}, where no tile is."))
+    }
+
+    /// Return the tile on which a body comes to rest: its own one, or the next one below when that one is
+    /// gone.
     ///
     /// **This is no rule, and only about drawing.** For the rules, whoever died on a floor stays where the
     /// floor was. A picture would show them in the air.
-    fn resting_place(&self, at: Position) -> Place {
+    ///
+    /// It is `None` when there is nothing below, not even ground. Our own maps have ground everywhere, but
+    /// the rules allow a map with a hole in it, and a building over that hole.
+    fn resting_place(&self, at: Position) -> Option<Place> {
         let below = self.grid.column(at.x, at.y).iter();
         let mut below = below.filter(|spot| spot.position().level <= at.level);
-        let spot = below.next_back();
-        Place {
-            at: spot.map_or(at, Spot::position),
-            height: spot.map_or(0, Spot::middle),
-        }
+        self.place(below.next_back()?.position())
     }
 
     /// Return where an obstacle stands and how high it reaches.
@@ -73,11 +83,16 @@ impl Ground {
         } else {
             data.height
         };
-        // The sim engine has a height for every edge with a wall, apart from one case: its level has not
-        // a single tile that does not slope. The wall is in nobody's way then, and is drawn at 0.
+        // Two maps that the rules allow, and that we do not make, have something without a height. It is
+        // in nobody's way then, and is drawn at 0. One has a wall between two holes on a level without a
+        // single tile that does not slope. The other has a support on an upper floor, which turns into
+        // rubble when that floor is gone.
         let on_edge = data.edge.and_then(|edge| self.grid.side(edge));
         let on_edge = on_edge.map(|side| side.surface);
-        let on_tiles = data.tiles.iter().filter_map(|&tile| self.middle(tile));
+        let on_tiles = data
+            .tiles
+            .iter()
+            .filter_map(|&tile| Some(self.place(tile)?.height));
         let foot = on_edge.or_else(|| on_tiles.clone().min()).unwrap_or(0);
         let highest = on_edge.or_else(|| on_tiles.max()).unwrap_or(0);
         (foot, highest + height)
@@ -107,13 +122,24 @@ impl Ground {
         }
     }
 
+    #[expect(
+        clippy::panic,
+        reason = "The sim engine accepts no map with a letter that means nothing"
+    )]
+    fn terrain(&self, letter: char) -> &str {
+        let mut terrain = self.map.terrain.iter();
+        let terrain = terrain.find(|terrain| terrain.letter == letter);
+        let Some(terrain) = terrain else {
+            panic!("No terrain has the letter {letter:?}.")
+        };
+        &terrain.name
+    }
+
     fn tiles(&self) -> impl Iterator<Item = (Position, Tile)> {
         self.map.tiles.iter().map(|tile| {
-            let mut terrain = self.map.terrain.iter();
-            let terrain = terrain.find(|terrain| terrain.letter == tile.terrain);
             let drawn = Tile {
                 at: tile.at,
-                terrain: terrain.map_or_else(String::new, |terrain| terrain.name.clone()),
+                terrain: self.terrain(tile.terrain).to_owned(),
                 height: tile.height,
                 up: tile.up,
                 rise: tile.rise,
@@ -124,16 +150,15 @@ impl Ground {
     }
 
     fn links(&self) -> impl Iterator<Item = (usize, Link)> {
-        let place = |at| self.middle(at).map(|height| Place { at, height });
         let links = self.map.links.iter().enumerate();
-        links.filter_map(move |(number, link)| {
+        links.map(|(number, link)| {
             let drawn = Link {
                 number,
                 kind: link.kind.clone(),
-                a: place(link.a)?,
-                b: place(link.b)?,
+                a: self.standing_place(link.a),
+                b: self.standing_place(link.b),
             };
-            Some((number, drawn))
+            (number, drawn)
         })
     }
 
@@ -160,7 +185,7 @@ impl Ground {
     }
 
     fn unit(&self, setup: &UnitSetup, hp: i32, overwatch: bool) -> Unit {
-        let Place { at, height } = self.resting_place(setup.position);
+        let Place { at, height } = self.standing_place(setup.position);
         Unit {
             id: setup.id,
             name: setup.name.clone(),
@@ -210,16 +235,14 @@ impl Story {
             }
             Event::UnitLost { unit, .. } => self.lose(*unit),
             Event::ShotFired { unit, reaction, .. } => {
-                // The team may not know who it was, and then there is nobody with this ID.
-                if *reaction && let Some(shooter) = self.scene.units.get_mut(unit) {
-                    shooter.overwatch = false;
+                if *reaction && *unit != UNKNOWN_UNIT {
+                    self.unit(*unit).overwatch = false;
                 }
             }
             Event::ObstacleDamaged { obstacle, hp, .. } => {
+                self.obstacle(*obstacle).hp = *hp;
                 if *hp == 0 {
                     self.scene.obstacles.remove(obstacle);
-                } else {
-                    self.obstacle(*obstacle).hp = *hp;
                 }
             }
             Event::DoorUsed { door, is_open, .. } => {
@@ -321,19 +344,21 @@ impl Story {
     }
 
     fn move_unit(&mut self, unit: u32, to: Position) {
-        let Place { at, height } = self.ground().resting_place(to);
+        let Place { at, height } = self.ground().standing_place(to);
         let unit = self.unit(unit);
         unit.at = at;
         unit.height = height;
     }
 
-    /// Take note which tiles are in view. What was on a floor that has just fallen goes out of view after
-    /// it is gone, and then there is nothing to note.
+    /// Take note which tiles are in view.
     fn look(&mut self, tiles: &[u32], in_view: bool) {
         for &number in tiles {
             let at = self.ground().position(number);
             if let Some(tile) = self.scene.tiles.get_mut(&at) {
                 tile.in_view = in_view;
+            } else {
+                // A floor that has just fallen goes out of view after it is gone.
+                assert!(!in_view, "A team sees {at:?}, where no tile is.");
             }
         }
     }
@@ -366,16 +391,25 @@ impl Story {
     /// Take a building down. Its floors above the ground, its links and its obstacles go, and the event has
     /// the rubble. The markers on its tiles go too, and nobody may tell from that whether somebody died
     /// (`docs/rules.md#what-a-team-knows`).
+    #[expect(
+        clippy::panic,
+        reason = "Everybody knows the map, and a building falls only once"
+    )]
     fn collapse(&mut self, number: usize, rubble: &[ObstacleData]) {
-        let Self { scene, ground, .. } = self;
-        let Some(fallen) = scene.buildings.remove(&number) else {
-            return;
+        let Self {
+            scene,
+            ground: Some(ground),
+            ..
+        } = self
+        else {
+            panic!("A building collapsed before the briefing.")
         };
-        let Some(ground) = ground else {
-            return;
+        let fallen = scene.buildings.remove(&number);
+        let structure = ground.map.structures.get(number);
+        let (Some(fallen), Some(structure)) = (fallen, structure) else {
+            panic!("Building {number} collapsed, which is not there.")
         };
-        let obstacles = ground.map.structures.get(number);
-        for id in obstacles.map_or(&[][..], |structure| &structure.obstacles) {
+        for id in &structure.obstacles {
             scene.obstacles.remove(id);
         }
         ground.grid.collapse(number);
@@ -393,10 +427,10 @@ impl Story {
             scene.obstacles.insert(data.id, ground.obstacle(data));
         }
         for unit in scene.units.values_mut() {
-            Place {
-                at: unit.at,
-                height: unit.height,
-            } = ground.resting_place(unit.at);
+            // Over a hole in the ground, a body stays where it was.
+            if let Some(place) = ground.resting_place(unit.at) {
+                (unit.at, unit.height) = (place.at, place.height);
+            }
         }
     }
 }

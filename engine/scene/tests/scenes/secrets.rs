@@ -1,9 +1,9 @@
-//! What must never get in here, because no team learns it.
+//! What must never get in here. It stops loudly, and does not go on with a guess.
 
 use xpired_engine::events::{Event, TeamId};
 use xpired_scene::showing::{changes_since, scene_after};
 
-use crate::helpers::{alien, at, field, setup, soldier};
+use crate::helpers::{Fight, alien, at, field, setup, soldier};
 
 #[test]
 #[should_panic(expected = "This event gives away more than a team may know.")]
@@ -20,4 +20,38 @@ fn an_enemy_is_never_only_an_id() {
         unit: 2,
     };
     drop(changes_since(&[spotted], 0));
+}
+
+/// Give a team its briefing, and then an event that cannot be about its battle.
+fn after_the_briefing(event: Event) {
+    let units = vec![soldier(1, at(0, 0)), alien(2, at(7, 0))];
+    let mut learned = Fight::new(field(8, 1, vec![]), units, &[]).learned_by(TeamId::Soldiers);
+    learned.truncate(1);
+    learned.push(event);
+    drop(changes_since(&learned, 0));
+}
+
+#[test]
+#[should_panic(expected = "An event names unit 77, whom the team does not see.")]
+fn a_mistake_does_not_look_like_somebody_out_of_view() {
+    after_the_briefing(Event::Reloaded { unit: 77 });
+}
+
+#[test]
+#[should_panic(expected = "An event names building 5, which is not there.")]
+fn a_building_that_is_not_there_cannot_collapse() {
+    after_the_briefing(Event::BuildingCollapsed {
+        building: 5,
+        rubble: Vec::new(),
+    });
+}
+
+#[test]
+#[should_panic(expected = "An event names obstacle 5, which is not there.")]
+fn an_obstacle_that_is_not_there_cannot_break() {
+    after_the_briefing(Event::ObstacleDamaged {
+        obstacle: 5,
+        amount: 1,
+        hp: 0,
+    });
 }
