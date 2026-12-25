@@ -9,9 +9,9 @@ only what the cards do not say. [AGENTS.md](../AGENTS.md) and [handoff.md](hando
 
 ## Where it stands
 
-- **Nothing has been built.** Every story is in Ready For Work, apart from #0168, which waits for agentspace 1.15 in Needs Terry.
-- **You need Terry's word for turn 1.** It may be in the prompt that you began with. If it is not there and not on #0158, ask.
-- **The laptop is ready for #0159.** The compiler that Epic prefers and the targeting packs for .NET Framework are installed. The newest comment on the card has the versions, and one thing to watch in the first build.
+- **Turn 1 is built and merged:** the Adapter (#0160), everybody inside dies (#0139), the preview that knows the glass (#0094, which Terry took in as Sprint01-T01-S04) and the
+  box in Unreal (#0159). The last comments on the cards say what the next reader needs.
+- **Turn 2 waits for Terry's word.** It is #0161 on the laptop, and #0162 and #0163 on our usual host. #0168 waits for agentspace 1.15, in Needs Terry.
 - **Mara's session is archived.** Terry asks for a new one when PSC010 begins. She has written down what she would ask about each story, in
   [her notes](<L7-L8 Review/L7 - 2026-12-25 - Sprint Planning.md>). **Read that table before you brief an agent,** because the questions help whoever builds it too.
 
@@ -25,27 +25,27 @@ laptop builds.
 - **Before PSC010, ask Terry for the size again.** The XL is enough for reading and for the hunt. If the cleanup (#0171) gets about five stories at a time, that takes a 2XL, m9g.8xlarge, with 32 processors
   and 128 GB.
 
-## Turn 1
+## Turn 2
 
 | Story | Where | What to know before you brief it |
 | --- | --- | --- |
-| #0160, the Adapter | Usual host | The card leaves open whether Unreal gets a static library or a DLL. [ADR0006](adr/0006-old-saves-keep-working.md) wants one sim engine for each version later, which speaks for a DLL. Let the agent bring both to you, with what speaks against each. A panic in the Adapter itself needs a `catch_unwind` of its own, because the `SimMediator` catches only those of the sim engine. |
-| #0139, everybody inside dies | Usual host | It changes `Blast` in `engine/src/choices.rs`, which is the preview of a grenade. The web page has to keep working, and `viewer/src/collapse.ts` works out by itself where people and markers land. So the page needs the smallest change that makes its tests right again, and nothing more. |
-| #0159, a box in Unreal | Terry's laptop | Its comments have what the web says about agents in Unreal, and how to look into the editor. Nothing of the Unreal project is pushed before Terry has decided what may go into a public repository. |
+| #0161, a battle in the built game | Laptop, the same session | The last comment on #0160 has a list of what to try. Nobody has loaded the DLL in Unreal yet. |
+| #0162, what stands where | Usual host | `Blast` has `buildings` now, and no event says whose markers went when a building falls. |
+| #0163, the comparison with `games.py` | Usual host | It has to notice a mistake on purpose, or nobody knows whether it can find anything. |
 
-- **#0160 and #0139 run side by side,** each in a worktree of its own. Give each agent 6 processors, `taskset -c 0-5` and `taskset -c 6-11`, and keep
-  12 to 15 for yourself, so that you can review and run the checks while they build.
-- **They touch different files, with one trap.** #0139 raises both `FORMAT`s and writes all saved battles again. So the test of the Adapter SHOULD compare with what Rust answers at that moment, and not with a file.
-- **When you review #0160, try mistakes on purpose yourself.** The hunt for weak tests comes only after the demo, and by then Unreal is built on top of the Adapter.
-- **#0139 is the first card that counts for [ADR0003](adr/0003-python-engine-as-witness.md#when-to-reopen).** Write on it what the comparison with Python found.
+- **Give each agent on the usual host 6 processors,** `taskset -c 0-5` and `taskset -c 6-11`, and keep 12 to 15 for yourself.
+- **Count for [ADR0003](adr/0003-python-engine-as-witness.md#when-to-reopen):** 2 cards in a row found nothing, #0139 and #0094.
+- **When you review, try mistakes on purpose yourself.** In turn 1, that found tests missing in the work of two of the three agents.
 
 ## The session on the laptop
 
-You cannot start it from here. Terry or the keeper does, in the checkout of Xpired on the laptop. All stories in Unreal go to this one session, one after the other.
+It is called "Xpired #0159: a box in Unreal, one command", runs at Opus/high, and gets all stories in Unreal, one after the other. Terry has turned on Remote Control for it, so
+`SendMessage` reaches it directly. It sees nothing of what you say to Terry.
 
-1. Ask the keeper to start it for #0159, and to raise it to Opus/high before it does anything. A session that the keeper starts gets Sonnet/medium.
-2. Its brief says what every agent is told, with one difference: it pushes its own branch, and only that one, because you cannot see its files otherwise.
-3. Talk to it with `SendMessage`. It sees nothing of what you say to Terry.
+- **What it may push:** our own text files, to a branch of its own. Terry said yes to that on December 25, 2026. A built game goes nowhere, and #0178 has what that would take.
+- **Nothing of Epic's gets into the repository.** Look at the files that resemble Epic's templates before the first push, because a push cannot be taken back.
+- **"Python timing" fails there now and then,** at 0.5 to 0.8 seconds. Terry allowed pushes of `sprint01/unreal-box` without it. For another branch, ask again.
+- The keeper runs tests on Windows when you ask, in a worktree of its own. Tell both of them when one measures times.
 
 Terry says that the laptop is always in play, so nobody has to agree on a time first. It has 14 cores and 64 GB of memory. Only its graphics card is weak, so the lowest settings are right, and `scalability 0` worked in the first try.
 

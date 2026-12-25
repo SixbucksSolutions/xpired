@@ -9,9 +9,8 @@ Delete what is done or has moved to a better place, and the whole file when noth
 
 ## Where things stand
 
-- **Next: Sprint01 (#0158),** which Sprint Planning (#0080) worked out on December 25, 2026. At its end, Terry plays a whole battle in Unreal Engine 5 against
-  the bots. The epic has the turns, the order and who builds what, and [a handoff of its own](handoff-0158.md) has what the cards do not say. **Nothing starts before Terry gives the word for turn 1.** Look on the board whether that has happened.
-- **What turn 1 needs:** #0160 and #0139 run on our usual host and can start at once. #0159 runs on Terry's laptop. What it needs is installed there.
+- **Sprint01 (#0158) is under way.** At its end, Terry plays a whole battle in Unreal Engine 5 against the bots. Turn 1 is merged, and **turn 2 starts only when Terry gives the
+  word.** The epic has the turns, the order and who builds what, and [a handoff of its own](handoff-0158.md) has what the cards do not say.
 - **After the stories come PSC010 to PSC060,** which #0174 keeps track of. [AGENTS.md](../AGENTS.md#after-every-sprint) has the steps. They hold up the planning of Sprint02 (#0175).
 - The sim engine in Rust makes every map, plays by every rule and has the bots. The `SimMediator` runs the
   turns, saves, loads and writes logs. The browser game still runs on Python.
@@ -23,9 +22,8 @@ Delete what is done or has moved to a better place, and the whole file when noth
 - **Backlog was groomed on December 25, 2026.** Four cards went, and about 15 were corrected.
 - **Unreal Engine 5 takes the place of the web page as soon as possible** (#0134, #0136). The page gets no new features. #0074 is only the third
   choice, in case that Unreal works neither on the laptop nor on a leased host.
-- **The first try with Unreal worked (#0150).** A script in Python, attached to that card, plays a recorded battle with boxes in the editor
-  on Terry's laptop. It MUST NOT become the real thing: it gets the whole recording, with the seed and every alien, and Python in Unreal
-  works only in the editor. The first real steps are #0159 to #0161.
+- **The script from the first try with Unreal (#0150) MUST NOT become the real thing:** it gets the whole recording, with the seed and every alien, and Python in Unreal
+  works only in the editor. The real game is in [`unreal`](../unreal), and shows one box so far.
 - [How Xpired is built](architecture.md#how-it-is-tested) says what the tests are for. The programs that make
   mistakes on purpose, in hundreds of copies, are on #0077. So are the briefs for the agents of the last sprint, which worked well, and
   programs that compare two versions of the sim engine battle by battle.
@@ -92,8 +90,8 @@ same everywhere. The last code of the sprint is `79cd660`.
 [The rules](rules.md#where-both-sim-engines-are-wrong) have those about the rules.
 
 - A battle that is over and could not be saved cannot be saved later (#0155).
-- Load times in Python are close to the limit on the largest maps made for testing. The slowest one that we know
-  takes about 0.4 seconds on Terry's laptop.
+- Load times in Python are above the limit now and then on Terry's laptop, with the largest maps made for testing: 0.5 to 0.8
+  seconds, also on `main`. On our hosts, they pass. The page that needs them is going away, and Rust is much faster.
 - Woods in the outback never get the name "among the gum trees", because that takes two of them and the theme
   allows one.
 - Bots know how to use stairs but seldom do: 7 times in 600 battles.
