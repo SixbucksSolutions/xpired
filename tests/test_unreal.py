@@ -1,9 +1,13 @@
+import json
+import runpy
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 from PIL import Image, ImageDraw
 
+from build import listed_by_older_launcher, run
 from picture import what_is_wrong
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -76,6 +80,33 @@ def test_a_flat_rectangle_fails(tmp_path: Path) -> None:
 def test_a_box_without_light_and_shade_fails(tmp_path: Path) -> None:
     wrong = what_is_wrong(saved(tmp_path, (TOP, LIGHT), (LEFT, LIGHT), (RIGHT, LIGHT)))
     assert wrong == "Shades of orange: 1. A box shows 3 sides."
+
+
+def test_the_command_says_that_it_needs_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "platform", "linux")
+    # Now importing it fails, as it does on every other system.
+    monkeypatch.setitem(sys.modules, "winreg", None)
+    with pytest.raises(SystemExit, match=r"This builds the game on Windows only\."):
+        runpy.run_path(str(ROOT / "unreal/build.py"), run_name="__main__")
+
+
+def test_the_list_of_the_older_launcher_is_read(tmp_path: Path) -> None:
+    assert listed_by_older_launcher(tmp_path) == []
+    file = tmp_path / "Epic/UnrealEngineLauncher/LauncherInstalled.dat"
+    file.parent.mkdir(parents=True)
+    installed = [
+        {"AppName": "UE_5.8", "InstallLocation": "D:/Epic/UE_5.8"},
+        {"AppName": "UE_5.9", "InstallLocation": "D:/Epic/UE_5.9"},
+        {"AppName": "UE_5.9_Samples", "InstallLocation": "D:/Epic/Samples"},
+    ]
+    file.write_text(json.dumps({"InstallationList": installed}), encoding="utf-8")
+    assert listed_by_older_launcher(tmp_path) == [Path("D:/Epic/UE_5.9")]
+
+
+def test_a_program_that_takes_too_long_ends_with_a_sentence(tmp_path: Path) -> None:
+    forever = [sys.executable, "-c", "import time; time.sleep(60)"]
+    with pytest.raises(SystemExit, match=r"^It took too long\.$"):
+        run(forever, tmp_path / "log", 1, "It took too long.")
 
 
 def test_the_unreal_project_is_only_small_text() -> None:
