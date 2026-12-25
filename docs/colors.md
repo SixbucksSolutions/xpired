@@ -30,30 +30,34 @@ free color that has the least contrast there, with its fill or its outline.
 
 | Pinned | Color | Luminance | Weakest figure on it |
 | --- | --- | --- | --- |
-| grass | `#074403` | 0.042 | 7.4 to 1 |
-| crops | `#393f00` | 0.044 | 7.2 to 1 |
-| water | `#00336b` | 0.034 | 8.1 to 1 |
-| street | `#282b2f` | 0.024 | 9.2 to 1 |
-| pavement | `#383c3f` | 0.044 | 7.2 to 1 |
-| dirt | `#47290e` | 0.030 | 8.5 to 1 |
-| floor | `#4b381c` | 0.044 | 7.2 to 1 |
-| roof | `#541911` | 0.026 | 8.9 to 1 |
-| sand | `#b79d65` | 0.350 | 7.5 to 1 |
-| snow | `#aeb6bc` | 0.460 | 9.6 to 1 |
-| wall | `#b6b1a7` | 0.440 | 9.2 to 1 |
-| stone | `#989ca0` | 0.330 | 7.2 to 1 |
-| metal | `#8eaec2` | 0.400 | 8.5 to 1 |
-| wood | `#c59061` | 0.325 | 7.1 to 1 |
-| door | `#e08256` | 0.325 | 7.1 to 1 |
-| glass | `#90d3df` | 0.580 | 11.9 to 1 |
-| bush or tree | `#5fb45b` | 0.360 | 7.7 to 1 |
-| soldier | `#a9d5fb` | 0.630 |  |
-| warning | `#fecf3f` | 0.660 |  |
-| text | `#f9f9f9` | 0.950 |  |
+| Grass | `#074403` | 0.042 | 7.4 to 1 |
+| Crops | `#393f00` | 0.044 | 7.2 to 1 |
+| Water | `#00336b` | 0.034 | 8.1 to 1 |
+| Street | `#282b2f` | 0.024 | 9.2 to 1 |
+| Pavement | `#383c3f` | 0.044 | 7.2 to 1 |
+| Dirt | `#47290e` | 0.030 | 8.5 to 1 |
+| Floor | `#4b381c` | 0.044 | 7.2 to 1 |
+| Roof | `#541911` | 0.026 | 8.9 to 1 |
+| Sand | `#b79d65` | 0.350 | 7.5 to 1 |
+| Snow | `#aeb6bc` | 0.460 | 9.6 to 1 |
+| Wall | `#b6b1a7` | 0.440 | 9.2 to 1 |
+| Stone | `#989ca0` | 0.330 | 7.2 to 1 |
+| Metal | `#8eaec2` | 0.400 | 8.5 to 1 |
+| Wood | `#c59061` | 0.325 | 7.1 to 1 |
+| Door | `#e08256` | 0.325 | 7.1 to 1 |
+| Glass | `#90d3df` | 0.580 | 11.9 to 1 |
+| Bush or tree | `#5fb45b` | 0.360 | 7.7 to 1 |
+| Soldier | `#a9d5fb` | 0.630 |  |
+| Warning | `#fecf3f` | 0.660 |  |
+| Text | `#f9f9f9` | 0.950 |  |
 
-- `street` is also for cobbles, `water` for creeks and fords, `dirt` for mud and tracks, and `floor` for decks and stairs. `metal` is also for vehicles.
-- `warning` comes in stripes with the color of the outline, like the tape around a building site. `text` stands on a plate in the color of the outline.
+- Street is also for cobbles, water for creeks and fords, dirt for mud and tracks, and floor for decks and stairs. Metal is also for vehicles.
+- A warning comes in stripes with the color of the outline, like the tape around a building site. Text stands on a plate in the color of the outline.
 - Tiles to walk to have a frame in the color of the soldiers.
+
+## The font
+
+Everything that a player reads is in Inter, in the game too. A number says what it means: "65% to hit", and not "65%".
 
 ## Free colors
 
@@ -75,7 +79,8 @@ apart.** Everything that bright looks alike to somebody who does not see all col
 
 ## Change something
 
-[`colors.py`](pictures/colors.py) makes both tables and the picture. Change the pinned colors at its top, run it, and copy the tables to this page:
+[`colors.py`](pictures/colors.py) makes both tables and the picture. Change the pinned colors at its top, run it, and copy the tables to this page. It needs
+the font Inter, as its first lines say:
 
 ```bash
 uv run --script docs/pictures/colors.py

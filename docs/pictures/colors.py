@@ -5,13 +5,15 @@
 """Work out the free colors of the 3D graphics, and draw them on every kind of ground.
 
 `uv run --script docs/pictures/colors.py` prints the table for docs/colors.md, and writes colors.png
-beside this file. docs/colors.md says what all of this is for.
+beside this file. docs/colors.md says what all of this is for. It needs the font Inter, which
+`apt install fonts-inter` puts where this looks for it. Name another folder if it is not there.
 
 A color is worked out in OKLab, where the distance between two colors is about how different they
 look to people. The four matrices after it show the same color to people who see colors differently
 (Machado, Oliveira and Fernandes, 2009).
 """
 
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -85,6 +87,7 @@ SIGNS: dict[str, Tone] = {
     "text": (0.0, 0, 0.95),
 }
 INK = "#080a0e"
+FONTS = Path(sys.argv[1] if len(sys.argv) > 1 else "/usr/share/fonts/opentype/inter")
 MOST_FREE = 6
 # From this luminance on, a color has 7 to 1 on every dark ground.
 DIMMEST = 0.62
@@ -161,22 +164,50 @@ def spread(count: int, between: Color, to_pinned: Color) -> tuple[float, list[in
     return best
 
 
-def draw(pinned: dict[str, Color], figures: dict[str, Color]) -> None:
-    wide, high, left = 118, 72, 150
-    font = ImageFont.load_default(15)
-    picture = Image.new("RGB", (left + wide * len(figures), high * len(pinned)), INK)
+def draw(pinned: dict[str, Color], figures: dict[str, str]) -> None:
+    """Draw every figure on every pinned color, in the shape that it has in a battle."""
+    wide, high, left = 260, 150, 330
+    regular = ImageFont.truetype(FONTS / "Inter-Medium.otf", 28)
+    bold = ImageFont.truetype(FONTS / "Inter-SemiBold.otf", 30)
+    shapes = ["alien", "tile to walk to", "soldier", "warning", "text"]
+    picture = Image.new("RGB", (left + wide * len(shapes), high * (len(pinned) + 1)), INK)
     pen = ImageDraw.Draw(picture)
-    for row, (name, ground) in enumerate(pinned.items()):
-        top = row * high
+    for column, shape in enumerate(shapes):
+        x = left + column * wide + wide // 2
+        pen.text((x, high // 2), shape.capitalize(), fill="white", font=bold, anchor="mm")
+    for row, (name, ground) in enumerate(pinned.items(), start=1):
+        top, y = row * high, row * high + high // 2
         pen.rectangle([left, top, picture.width, top + high], fill=written(ground))
-        pen.text((10, top + 16), f"{name}\n{written(ground)}", fill="white", font=font)
-        for column, (what, color) in enumerate(figures.items()):
-            x, y = left + column * wide + wide // 2, top + high // 2
-            pen.rounded_rectangle(
-                [x - 48, y - 18, x + 48, y + 18], 6, fill=written(color), outline=INK, width=5
-            )
-            pen.text((x, y), what, fill=INK, font=font, anchor="mm")
-    picture.save(Path(__file__).with_suffix(".png"))
+        pen.text((28, y - 20), name.capitalize(), fill="white", font=bold, anchor="lm")
+        pen.text((28, y + 20), written(ground), fill="white", font=regular, anchor="lm")
+        middles = [left + column * wide + wide // 2 for column in range(len(shapes))]
+        alien, tile, soldier, warning, text = middles
+
+        corners = [(alien, y - 54), (alien + 54, y + 44), (alien - 54, y + 44)]
+        pen.polygon(corners, fill=figures["alien"])
+        pen.line([*corners, *corners[:2]], fill=INK, width=11, joint="curve")
+
+        frame = [tile - 60, y - 54, tile + 60, y + 54]
+        pen.rectangle(frame, outline=INK, width=22)
+        inner = [frame[0] + 6, frame[1] + 6, frame[2] - 6, frame[3] - 6]
+        pen.rectangle(inner, outline=figures["soldier"], width=10)
+
+        body = [soldier - 34, y - 48, soldier + 34, y + 48]
+        pen.rectangle(body, fill=figures["soldier"], outline=INK, width=10)
+
+        pen.rectangle([warning - 84, y - 28, warning + 84, y + 28], fill=INK)
+        for start in range(warning - 78, warning + 60, 36):
+            stripe = [
+                (start, y + 22),
+                (start + 18, y + 22),
+                (start + 32, y - 22),
+                (start + 14, y - 22),
+            ]
+            pen.polygon(stripe, fill=figures["warning"])
+
+        pen.rounded_rectangle([text - 98, y - 30, text + 98, y + 30], 8, fill=INK)
+        pen.text((text, y), "65% to hit", fill=figures["text"], font=bold, anchor="mm")
+    picture.save(Path(__file__).with_suffix(".png"), optimize=True)
 
 
 def main() -> None:
@@ -214,8 +245,8 @@ def main() -> None:
             for each in figures.values()
         )
         on_it = "" if name in signs else f"{weakest:.1f} to 1"
-        print(f"| {name} | `{written(color)}` | {light:.3f} | {on_it} |")
-    draw(pinned, figures)
+        print(f"| {name.capitalize()} | `{written(color)}` | {light:.3f} | {on_it} |")
+    draw(pinned, {name: written(color) for name, color in figures.items()})
 
 
 if __name__ == "__main__":
