@@ -77,7 +77,7 @@ needs to keep working. Until then, a small server in Rust MAY take the place of 
 
 **So far, the game in Unreal shows one box.** It is in [`unreal`](../unreal), and knows nothing about battles yet.
 The [Adapter](#how-a-program-in-c-calls-her) is ready for it, and nobody has put the two together. On Windows, with Unreal
-Engine 5.9 and the Microsoft C++ compiler, one command builds it, starts it, and checks a picture of what it shows:
+Engine 5.9, the Microsoft C++ compiler and the .NET Framework SDK 4.8.1, one command builds it, starts it, and checks a picture of what it shows:
 
 ```bash
 uv run python unreal/build.py

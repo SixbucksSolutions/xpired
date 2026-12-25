@@ -2,7 +2,7 @@
 
     uv run python unreal/build.py
 
-It needs Windows, Unreal Engine 5.9, and the Microsoft C++ compiler.
+It needs Windows, Unreal Engine 5.9, the Microsoft C++ compiler, and the .NET Framework SDK 4.8.1.
 The picture, the finished game and the logs are in unreal/Saved, which Git ignores.
 """
 
