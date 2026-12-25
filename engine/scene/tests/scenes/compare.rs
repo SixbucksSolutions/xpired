@@ -6,8 +6,9 @@ use std::thread::{self, ScopedJoinHandle};
 
 use xpired_engine::battle::Battle;
 use xpired_engine::events::{BattleSetup, Event, Order, Outcome, TeamId, UNKNOWN_UNIT};
+use xpired_engine::map_data::{Edge, Position, WEST_EDGE};
 use xpired_scene::showing::{Change, changes_since, scene_after};
-use xpired_scene::things::{Scene, Turn};
+use xpired_scene::things::{Link, Scene, Turn};
 
 use crate::Tested;
 use crate::battles::{at_random, of_bots, saved};
@@ -219,6 +220,27 @@ fn count_scene(
     let open = scene.obstacles.values();
     let open = open.filter(|each| each.is_open == Some(true));
     count(counts, "Open doors", open.count());
+    let edges = scene.obstacles.values().filter_map(|each| each.edge);
+    let is_over_a_hole = |edge: &Edge| {
+        let (x, y, level) = (edge.x, edge.y, edge.level);
+        let tile = Position { x, y, level };
+        let west = Position { x: x - 1, ..tile };
+        let north = Position { y: y - 1, ..tile };
+        let other = if edge.axis == WEST_EDGE { west } else { north };
+        ![tile, other].iter().any(|at| scene.tiles.contains_key(at))
+    };
+    let over_a_hole = edges.filter(is_over_a_hole);
+    count(
+        counts,
+        "Walls beside no tile of their level",
+        over_a_hole.count(),
+    );
+    let is_seen = |link: &&Link| link.in_view;
+    count(
+        counts,
+        "Links in view",
+        scene.links.values().filter(is_seen).count(),
+    );
     let fallen = battle.fallen();
     let deeper = fallen.filter(|fallen| battle.grid().spot(fallen.position()).is_none());
     count(counts, "Dead whose floor is gone", deeper.count());
@@ -299,6 +321,8 @@ fn a_scene_is_what_is_true_in_many_battles() -> Tested {
         ("Shots out of the dark", 500),
         ("Grenades out of the dark", 100),
         ("Open doors", 1_000),
+        ("Walls beside no tile of their level", 1_000),
+        ("Links in view", 1_000),
         ("Enemies on overwatch", 100),
         ("Markers compared with the sim engine", 10_000),
         ("Markers of those who gave themselves away", 100),

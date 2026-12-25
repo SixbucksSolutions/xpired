@@ -4,10 +4,11 @@
 //! health that somebody has left.
 
 use std::collections::BTreeMap;
+use std::iter;
 
 use xpired_engine::battle::terrain_grid::TerrainGrid;
 use xpired_engine::events::{Event, TeamBriefing, TeamId, UNKNOWN_UNIT, UnitSetup};
-use xpired_engine::map_data::{MapData, ObstacleData, Position, WEST_EDGE};
+use xpired_engine::map_data::{DIRECTIONS, MapData, ObstacleData, Position, WEST_EDGE};
 
 use crate::things::{Building, Link, Marker, Obstacle, Place, Scene, Tile, Turn, Unit};
 
@@ -218,7 +219,7 @@ fn small(number: u32) -> i32 {
 
 /// Say whether an obstacle is drawn as one in view. [`Obstacle::in_view`] has what that means.
 fn is_in_view(obstacle: &Obstacle, tiles: &Tiles) -> bool {
-    let beside = obstacle.edge.map(|edge| {
+    let beside_edge = obstacle.edge.map(|edge| {
         let (x, y, level) = (edge.x, edge.y, edge.level);
         let tile = Position { x, y, level };
         let (dx, dy) = if edge.axis == WEST_EDGE {
@@ -228,10 +229,14 @@ fn is_in_view(obstacle: &Obstacle, tiles: &Tiles) -> bool {
         };
         [tile, tile.beside(dx, dy)]
     });
-    let places = obstacle.tiles.iter().chain(beside.iter().flatten());
+    let around_tiles = obstacle.tiles.iter().flat_map(|&tile| {
+        let beside = DIRECTIONS.map(|(dx, dy)| tile.beside(dx, dy));
+        iter::once(tile).chain(beside)
+    });
+    let places = around_tiles.chain(beside_edge.into_iter().flatten());
     let highest = places.clone().map(|at| at.level).max().unwrap_or(0);
     let mut from_the_top = (0..=highest).filter_map(|down| {
-        let there = places.clone().filter_map(|&at| {
+        let there = places.clone().filter_map(|at| {
             let level = at.level - down;
             tiles.get(&Position { level, ..at })
         });

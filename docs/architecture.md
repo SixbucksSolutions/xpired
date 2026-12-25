@@ -222,8 +222,8 @@ is rubble, and markers disappear. If Unreal had to know that, only somebody with
 has three requests for it: `scene`, `changes` and `click`.
 
 - **It is not in the sim engine,** which does not know how a battle is drawn, and the `SimMediator` does not know about it either.
-- **It remembers nothing.** Each request goes through all events of the battle again, from the first one on. That sounds slow, and takes about 10
-  milliseconds in the longest battle. For that, nothing can be out of date after loading a save.
+- **It remembers nothing.** Each request goes through all events of the battle again, from the first one on. That sounds slow, and takes at most
+  about 15 milliseconds in the longest battle. For that, nothing can be out of date after loading a save.
 - **It compares the scene before and after each event,** and returns what differs. So nobody has to write down for each kind of event what it changes,
   and nobody can forget something there.
 - **It gets only what the team has learned.** The two events that no team ever gets make it panic.

@@ -87,8 +87,11 @@ pub struct Obstacle {
     pub is_open: Option<bool>,
     /// The tile that a door swings into.
     pub swings_into: Option<Position>,
-    /// Whether to draw it as something in view. That is so when the team sees one of its `tiles`, or one of
-    /// the two tiles beside its `edge`.
+    /// Whether to draw it as something in view. That is so when the team sees one of the two tiles beside its
+    /// `edge`, or one of its `tiles` or of those that share an edge with them. A corner is not enough.
+    ///
+    /// Why its own tiles are not enough: the near side of a high crate blocks the sight to the tile that the
+    /// crate stands on. So whoever stands right in front of it would see it as something out of view.
     ///
     /// **This is no rule, and only about drawing.** Everybody knows every obstacle from the start, and
     /// learns of everything that breaks, in view or not.

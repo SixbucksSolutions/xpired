@@ -65,33 +65,32 @@ fn edges_in_view(battle: &Battle, team: TeamId) -> BTreeMap<Edge, bool> {
     edges
 }
 
-/// Say whether an obstacle is in view, and start again one level lower while none of its tiles is there.
-fn is_in_view(
-    battle: &Battle,
-    team: TeamId,
-    obstacle: &RealObstacle,
-    edges: &BTreeMap<Edge, bool>,
-) -> bool {
-    let (mut edge, mut tiles) = (obstacle.data().edge, obstacle.data().tiles.clone());
-    loop {
-        if let Some(&sees) = edge.and_then(|edge| edges.get(&edge)) {
-            return sees;
+/// Say whether an obstacle is in view. It is on its edge, or on the edges of all its tiles, and one of those
+/// has a tile in view beside it. Without any tile there, the same edges one level lower count.
+fn is_in_view(obstacle: &RealObstacle, edges: &BTreeMap<Edge, bool>) -> bool {
+    let data = obstacle.data();
+    let around = |&tile| DIRECTIONS.map(|(dx, dy)| Edge::beside(tile, dx, dy));
+    let mut on: Vec<Edge> = data
+        .tiles
+        .iter()
+        .flat_map(around)
+        .chain(data.edge)
+        .collect();
+    while !on.is_empty() {
+        let beside: Vec<bool> = on
+            .iter()
+            .filter_map(|edge| edges.get(edge))
+            .copied()
+            .collect();
+        if !beside.is_empty() {
+            return beside.contains(&true);
         }
-        tiles.retain(|tile| tile.level >= 0);
-        if tiles.iter().any(|&tile| battle.grid().spot(tile).is_some()) {
-            return tiles.iter().any(|&tile| battle.known(team).sees(tile));
-        }
-        edge = edge.filter(|edge| edge.level > 0);
-        if edge.is_none() && tiles.is_empty() {
-            return false;
-        }
-        for level in edge.iter_mut().map(|edge| &mut edge.level) {
-            *level -= 1;
-        }
-        for tile in &mut tiles {
-            tile.level -= 1;
+        on.retain(|edge| edge.level > 0);
+        for edge in &mut on {
+            edge.level -= 1;
         }
     }
+    false
 }
 
 fn obstacles(battle: &Battle, team: TeamId) -> BTreeMap<u32, Obstacle> {
@@ -110,7 +109,7 @@ fn obstacles(battle: &Battle, team: TeamId) -> BTreeMap<u32, Obstacle> {
             tiles: data.tiles.clone(),
             is_open: obstacle.is_open(),
             swings_into: data.swings_into,
-            in_view: is_in_view(battle, team, obstacle, &edges),
+            in_view: is_in_view(obstacle, &edges),
         };
         (data.id, drawn)
     });
