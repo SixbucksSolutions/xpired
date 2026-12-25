@@ -9,9 +9,10 @@ only what the cards do not say. [AGENTS.md](../AGENTS.md) and [handoff.md](hando
 
 ## Where it stands
 
-- **Turn 1 is built and merged:** the Adapter (#0160), everybody inside dies (#0139), the preview that knows the glass (#0094, which Terry took in as Sprint01-T01-S04) and the
-  box in Unreal (#0159). The last comments on the cards say what the next reader needs.
-- **Turn 2 is under way,** with Terry's word: #0161 on the laptop, and #0162 and #0163 on our usual host, in worktrees of their own. #0168 waits for agentspace 1.15, in Needs Terry.
+- **Turns 1 and 2 are built and merged.** The last comments on the cards say what the next reader needs. A battle plays inside the built game in Unreal, and gives the same answers as outside.
+- **Terry gave the word for everything up to the end of turn 6,** #0164 to #0167. Only something fatal stops the work. Nobody waits until Terry has played: whatever only a person
+  can judge goes onto #0181, PSC005, which is the demo at the end.
+- **#0168 waits** for agentspace 1.15, in Needs Terry. Its host needs MSVC 14.50 and the .NET Framework SDK 4.8.1 too.
 - **Mara's session is archived.** Terry asks for a new one when PSC010 begins. She has written down what she would ask about each story, in
   [her notes](<L7-L8 Review/L7 - 2026-12-25 - Sprint Planning.md>). **Read that table before you brief an agent,** because the questions help whoever builds it too.
 
@@ -25,17 +26,15 @@ laptop builds.
 - **Before PSC010, ask Terry for the size again.** The XL is enough for reading and for the hunt. If the cleanup (#0171) gets about five stories at a time, that takes a 2XL, m9g.8xlarge, with 32 processors
   and 128 GB.
 
-## Turn 2
+## Turns 3 to 6
 
-| Story | Where | What to know before you brief it |
-| --- | --- | --- |
-| #0161, a battle in the built game | Laptop, the same session | The last comment on #0160 has a list of what to try. Nobody has loaded the DLL in Unreal yet. |
-| #0162, what stands where | Usual host | `Blast` has `buildings` now, and no event says whose markers went when a building falls. |
-| #0163, the comparison with `games.py` | Usual host | It has to notice a mistake on purpose, or nobody knows whether it can find anything. |
+All four stories go to the session on the laptop, one after the other. It begins the next one on top of its own branch, while the architect still reads the last one.
 
-- **Give each agent on the usual host 6 processors,** `taskset -c 0-5` and `taskset -c 6-11`, and keep 12 to 15 for yourself.
+- **The big question is whether agents can make a battle look good** without the editor and with only text in the repository. #0164 is the first story that can say something about it.
+- **What Unreal draws comes from `scene` and `changes`,** and what a click means from `click`. When something is missing there, it gets changed in Rust, and nobody works around it in C++.
+- **The camera and the orders are in files of their own,** so that #0165 and #0166 could be worked on side by side.
 - **Count for [ADR0003](adr/0003-python-engine-as-witness.md#when-to-reopen):** 2 cards in a row found nothing, #0139 and #0094.
-- **When you review, try mistakes on purpose yourself.** In turn 1, that found tests missing in the work of two of the three agents.
+- **When you review, try mistakes on purpose yourself.** In turns 1 and 2, that found missing tests in the work of three of the five agents.
 
 ## The session on the laptop
 
@@ -48,10 +47,6 @@ It is called "Xpired #0159: a box in Unreal, one command", runs at Opus/high, an
 - The keeper runs tests on Windows when you ask, in a worktree of its own. Tell both of them when one measures times.
 
 Terry says that the laptop is always in play, so nobody has to agree on a time first. It has 14 cores and 64 GB of memory. Only its graphics card is weak, so the lowest settings are right, and `scalability 0` worked in the first try.
-
-## After turn 2
-
-#0161 is the point where we stop and decide. Bring Terry the numbers, what speaks for going on, and what speaks against it. If we go on, ask whether #0074 can be archived.
 
 ## What I learned today
 

@@ -223,21 +223,23 @@ The architect plans, reviews and merges, and other agents build.
 
 ### After every sprint
 
-The Post Sprint Ceremonies (PSC) begin when everything is built and the demo is done, and the next Sprint Planning waits for them.
+The Post Sprint Ceremonies (PSC) begin when everything is built, and the next Sprint Planning waits for them.
 
-1. **Look alone.** The architect and Mara, our L7, read the new code, and neither hears first what the other found. Only then does
+1. **The demo.** Terry plays what the sprint has built, and says what works and what does not. During the sprint, no story waits for
+   that. Whatever only playing can answer goes onto the card of the demo, with how to try it, and work goes on.
+2. **Look alone.** The architect and Mara, our L7, read the new code, and neither hears first what the other found. Only then does
    an agent who did not write it hunt for weak tests, with mistakes on purpose. What the two found says where to look first, and after
    that come the places where nothing else checks us.
-2. **One meeting with Terry.** It begins with a walk through what was built, and Terry's questions. Then come the findings, and each is
+3. **One meeting with Terry.** It begins with a walk through what was built, and Terry's questions. Then come the findings, and each is
    for now, for Backlog or for never. Last comes a look back: what went wrong in how we worked, and which rule changes?
-3. **One cleanup, of two turns at most.** Its list is closed, and the rest goes to Backlog. The documents come last, and somebody new to
+4. **One cleanup, of two turns at most.** Its list is closed, and the rest goes to Backlog. The documents come last, and somebody new to
    them tries every step. At the very end, all checks MUST pass on Linux/arm64, Linux/amd64 and Windows/amd64.
-4. **Groom the Backlog.** An agent reads every card in it: is it still true, is it still wanted, and does it wait for the right card?
+5. **Groom the Backlog.** An agent reads every card in it: is it still true, is it still wanted, and does it wait for the right card?
    The architect corrects the cards. What is done or OBE gets archived when Terry has said yes, and its first line says what overtook it.
 
 A sprint has two parts: first all stories, and then all PSCs. A PSC has no turn and no story number. The title of its card begins with
 a number of its own instead, as in `PSC010: Read the new code, each alone`. The numbers go up by ten, like lines in BASIC, so that a
-new step fits in between, and each PSC waits for the one before: PSC010 is reading alone, PSC020 the hunt, PSC030 the meeting,
+new step fits in between, and each PSC waits for the one before: PSC005 is the demo, PSC010 is reading alone, PSC020 the hunt, PSC030 the meeting,
 PSC040 the cleanup, PSC050 the documents with the checks on every platform, and PSC060 the Backlog.
 
 About every third sprint, a big pass comes on top: all comments, all documents, the posters, and a full paydown of tech debt.
