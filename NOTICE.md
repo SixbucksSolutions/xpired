@@ -55,7 +55,11 @@ Each of these has a license of its own, and belongs to the people who made it. *
   [SIL Open Font License 1.1](https://openfontlicense.org/).
 - **Claude,** the AI by Anthropic. It wrote most of the code and the documents here.
 
-## Did we forget you, or get something wrong?
+## Is something of yours in here?
 
-We are sorry, and want to put it right. Please
+We wrote this page in good faith, and looked up who owns what as well as we could. Still, we may have forgotten you, or
+have something wrong.
+
+**If something in this repository is yours, or comes too close to it, and you want it changed or gone, tell us.** We are
+happy to do that, and nobody needs a lawyer for it. Please
 [open an issue](https://github.com/SixbucksSolutions/xpired/issues/new).
