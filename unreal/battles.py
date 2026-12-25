@@ -149,12 +149,17 @@ def check_the_same_battle() -> None:
     expect_no_seed(save, FOLDER)
 
 
+def write_longest_battles(folder: Path) -> list[str]:
+    """Write a save of the longest battles that the rules allow, and return their IDs."""
+    command = [sys.executable, LONGEST_BATTLES, folder]
+    made = subprocess.run(command, check=True, capture_output=True, encoding="utf-8")  # noqa: S603  Our own
+    return made.stdout.split()
+
+
 def check_the_longest_battles() -> None:
     folder = FOLDER / "longest" / SAVES
     folder.mkdir(parents=True)
-    command = [sys.executable, LONGEST_BATTLES, folder]
-    made = subprocess.run(command, check=True, capture_output=True, encoding="utf-8")  # noqa: S603  Our own
-    ids = made.stdout.split()
+    ids = write_longest_battles(folder)
     requests = [request for each in ids for request in (load(each), UPDATE)]
     played = play_inside("longest", requests)
     if played.exit_code or any(map(kind, played.answers)) or len(played.answers) != len(requests):

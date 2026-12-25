@@ -17,11 +17,12 @@ class ABattleController;
  *   {"look":{"middle":[x,y,z],"yaw":-60,"pitch":35,"distance":1600}}   Move the camera.
  *   {"click":[x,y,z]}             Click where the camera shows this point of the world, in centimeters.
  *   {"key":"Enter"}               Press a key.
+ *   {"hold":"W"}                  Hold a key down for some frames.
  *   {"picture":"FILE.png"}        Save a picture of the window.
  *
  * With `"at_once":true` in it, a step does not wait until the events before it are shown.
  *
- * The report has a line for each step, with the longest pause after it, and one for each event that is shown,
+ * The report has a line for each step, with the longest pause after it and where the camera is, and one for each event that is shown,
  * with everything that stands on the screen then. unreal/screen.py compares it with what should be there. The game quits after the last step.
  */
 UCLASS()
@@ -37,6 +38,7 @@ public:
 private:
 	void Take(const FJsonObject& Step);
 	void Click(const FVector& Point);
+	void Press(const FString& Key, EInputEvent Event);
 	void TakePicture(const FString& File);
 	void Write(const TCHAR* What, const FString& Json);
 	void WriteScreen();
@@ -53,6 +55,8 @@ private:
 	int32 FramesToWait = 0;
 	/** The longest pause since the step began, in seconds: this is what a player feels. */
 	double LongestFrame = 0.0;
+	/** The key that is held down. */
+	FString Held;
 	double LastTick = 0.0;
 	bool bWaitsForFile = false;
 	/** How much of this frame went into the report. No player has to wait for that. */

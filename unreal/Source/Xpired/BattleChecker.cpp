@@ -60,8 +60,15 @@ void ABattleChecker::Tick(float Seconds)
 	if (bIsUnderWay)
 	{
 		bIsUnderWay = false;
+		if (!Held.IsEmpty())
+		{
+			Press(Held, IE_Released);
+			Held.Reset();
+		}
+		const FView& View = Player->BattleCamera->GetView();
 		const TArray<FString>& Lines = Player->GetLines();
-		Write(TEXT("after"), FString::Printf(TEXT("{\"longest_frame_ms\":%.1f,\"line\":%s}"), LongestFrame * 1000,
+		Write(TEXT("after"), FString::Printf(TEXT("{\"longest_frame_ms\":%.1f,\"view\":[%f,%f,%f,%f,%f],\"line\":%s}"),
+			LongestFrame * 1000, View.Middle.X, View.Middle.Y, View.Yaw, View.Pitch, View.Distance,
 			*EscapeJsonString(Lines.IsEmpty() ? FString() : Lines.Last())));
 	}
 	const bool bIsLast = Next == Steps.Num();
@@ -127,15 +134,24 @@ void ABattleChecker::Take(const FJsonObject& Step)
 	}
 	else if (Step.TryGetStringField(TEXT("key"), Text))
 	{
-		for (const EInputEvent Event : {IE_Pressed, IE_Released})
-		{
-			Player->InputKey(FInputKeyEventArgs::CreateSimulated(FKey(*Text), Event, Event == IE_Pressed ? 1.0f : 0.0f));
-		}
+		Press(Text, IE_Pressed);
+		Press(Text, IE_Released);
+	}
+	else if (Step.TryGetStringField(TEXT("hold"), Text))
+	{
+		Press(Text, IE_Pressed);
+		Held = Text;
+		FramesToWait = 10;
 	}
 	else if (Step.TryGetStringField(TEXT("picture"), Text))
 	{
 		TakePicture(Text);
 	}
+}
+
+void ABattleChecker::Press(const FString& Key, EInputEvent Event)
+{
+	Player->InputKey(FInputKeyEventArgs::CreateSimulated(FKey(*Key), Event, Event == IE_Pressed ? 1.0f : 0.0f));
 }
 
 void ABattleChecker::Click(const FVector& World)

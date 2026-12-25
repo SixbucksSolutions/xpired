@@ -16,12 +16,13 @@ from itertools import count
 from pathlib import Path
 from typing import Any
 
-from battles import expect_no_seed
+from battles import LOAD_LIMIT_MS, expect_no_seed, write_longest_battles
 from compare import TEAM, Colors, ScreenError, Thing, check_colors, compare, expect
 from outside import Outside
 from pictures import check_picture, find_moments, steps_for
 from player import Player
 from programs import ENGINE, SAVED, play
+from view import View
 
 FOLDER = SAVED / "screen"
 SAVES_TO_SHOW = ENGINE.parent / "tests/saves_to_show.py"
@@ -30,9 +31,23 @@ PLAYERS = {"soldiers": "person", "aliens": "hunter_bot"}
 # and full of stairs, ladders, doors and slopes.
 # The others are of the usual size.
 PLAYED = ("seed", "rough")
+# For each key, which number of the view it changes, as in `Done.view`, and in which direction. The
+# camera looks east, so forward is X, and right is Y.
+CAMERA_KEYS = {
+    "W": (0, 1),
+    "S": (0, -1),
+    "D": (1, 1),
+    "A": (1, -1),
+    "E": (2, 1),
+    "Q": (2, -1),
+    "R": (3, 1),
+    "F": (3, -1),
+    "MouseScrollUp": (4, -1),
+    "MouseScrollDown": (4, 1),
+}
+START_VIEW = View((2000, 2000, 0), 0, 40, 2000)
+CAMERA_SHAKE = 0.01
 WINDOW = "-windowed -ResX=1280 -ResY=720"
-# How long a player may wait for the beginning of a battle, as in tests/test_games.py
-LIMIT_MS = 500
 
 
 @dataclass
@@ -43,6 +58,8 @@ class Done:
     click: Thing = field(default_factory=dict[str, Any])
     # In milliseconds. This is what somebody feels who plays.
     longest_frame: float | None = None
+    # Of the camera: the two numbers of its middle, its yaw, its pitch and its distance
+    view: list[float] = field(default_factory=list[float])
     # The newest line that the player can read
     line: str = ""
 
@@ -74,8 +91,9 @@ def run_steps(name: str, steps: list[Thing], options: str) -> list[Done]:
             step.screens.append(each["screen"])
         else:
             step.click = each.get("click", step.click)
-            step.longest_frame = each.get("after", {}).get("longest_frame_ms", step.longest_frame)
-            step.line = each.get("after", {}).get("line", step.line)
+            if after := each.get("after"):
+                step.longest_frame, step.view = after["longest_frame_ms"], after["view"]
+                step.line = after["line"]
     if code or any(step.longest_frame is None for step in done):
         sys.exit(f"The game ended with {code} before the last step. {log} says why.")
     return done
@@ -168,6 +186,22 @@ def check_pictures(library: Outside, battles: list[str]) -> None:
     print(f"Look at them in {FOLDER}.")
 
 
+def check_camera(battle_id: str) -> None:
+    """Check that each key moves the camera to where BattleHud.cpp tells the player."""
+    steps: list[Thing] = [{"begin": {"load": load(battle_id)}}]
+    for key in CAMERA_KEYS:
+        steps += [{"look": START_VIEW.as_step()}, {"hold": key}]
+    done = run_steps("camera", steps, WINDOW)
+    for (key, (number, direction)), before, after in zip(
+        CAMERA_KEYS.items(), done[1::2], done[2::2], strict=True
+    ):
+        moved = [there - here for here, there in zip(before.view, after.view, strict=True)]
+        others = [each for at, each in enumerate(moved) if at != number]
+        if moved[number] * direction <= 0 or any(abs(each) > CAMERA_SHAKE for each in others):
+            sys.exit(f"The key {key} moved the camera by {moved}.")
+    print("The keys of the camera move it where they should.")
+
+
 def check_new_battle(library: Outside) -> None:
     """Begin a new battle with its key, and then load one that does not exist."""
     unknown = {"load": load("00000000-0000-4000-8000-000000000000")}
@@ -195,10 +229,18 @@ def say_how_long(steps: list[Thing], done: list[Done]) -> None:
         "Enter": "for the turn of the bots",
         "SpaceBar": "to skip what they did",
     }
+    # That it is fast enough is checked with the longest battles.
     said = ", ".join(f"{longest[what]:.0f} ms {name}" for what, name in names.items())
     print(f"The longest pauses: {said}.")
-    if longest["begin"] >= LIMIT_MS:
-        sys.exit(f"That is too slow. To begin a battle MUST take less than {LIMIT_MS} ms.")
+
+
+def check_the_longest_battles() -> None:
+    ids = write_longest_battles(FOLDER / "saves")
+    done = run_steps("longest", [{"begin": {"load": load(each)}} for each in ids], WINDOW)
+    slowest = max(step.longest_frame or 0 for step in done)
+    print(f"To load and draw the longest battle there is takes {slowest:.0f} ms.")
+    if slowest >= LOAD_LIMIT_MS:
+        sys.exit(f"That is too slow. It MUST be less than {LOAD_LIMIT_MS} ms.")
 
 
 def check() -> None:
@@ -214,7 +256,9 @@ def check() -> None:
     played = [names[name] for name in names if name.startswith(PLAYED)]
     check_clicks(library, played, colors)
     check_pictures(library, [names[name] for name in names if name.startswith(PLAYED[0])])
+    check_camera(names["seed-9"])
     check_new_battle(library)
+    check_the_longest_battles()
     try:
         check_colors(colors)
     except ScreenError as wrong:
