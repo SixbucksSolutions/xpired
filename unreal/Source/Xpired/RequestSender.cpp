@@ -30,8 +30,5 @@ void URequestSender::Initialize(FSubsystemCollectionBase& Collection)
 		}
 	}
 	FFileHelper::SaveStringToFile(Answers, *To, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
-	if (TestOption(TEXT("Picture=")).IsEmpty())
-	{
-		FPlatformMisc::RequestExit(/* Force */ false);
-	}
+	FPlatformMisc::RequestExit(/* Force */ false);
 }

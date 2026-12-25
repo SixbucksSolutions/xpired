@@ -1,0 +1,394 @@
+"""Take pictures of the game at some moments, and check in them how easy it is to see everything.
+
+Everything else reads from the game where its things are. Only a picture shows whether the camera
+sees them at all, and in which color. docs/colors.md says how much contrast is needed. The pictures
+are also for people. A program cannot say whether somebody understands a picture at a glance.
+"""
+
+from collections import Counter
+from collections.abc import Callable, Iterator
+from itertools import dropwhile, islice
+from math import dist
+from pathlib import Path
+from random import Random
+from typing import NamedTuple
+
+from PIL import Image
+
+from compare import (
+    TEAM,
+    TEAM_COLORS,
+    TILE,
+    ScreenError,
+    Thing,
+    expect,
+    level_of,
+    lines_of,
+    middle_of,
+)
+from contrast import HIGHEST_CONTRAST, Color, color_of, contrast, luminance
+from outside import Outside
+from player import BELLY, solid_boxes
+from view import Point, View, clear_view, is_in_the_way
+
+# Left, top, right and bottom, in pixels
+type Plate = tuple[int, int, int, int]
+
+# Each channel of a color goes up to 255. The first is for what was rounded. The second is how far
+# away everything else has to be from the color of a team.
+SAME, OTHER = 3, 40
+# Pixels around the point that is looked at
+AROUND = 4
+# How far to look for the line around a thing, and how many pixels of one color are more than the
+# mix of two colors at an edge
+FARTHEST_LINE = 400
+# The thinnest line around a figure, in centimeters, as in BattleScene.cpp. Far away it gets so thin
+# that all of its pixels are mixed with others. This is how many it needs to be found for sure.
+THINNEST_LINE, WIDE_ENOUGH = 6, 3
+# Whoever is nearer than this to the left or right side of the window can be cut off.
+NEAR_THE_EDGE = 60
+WIDER_THAN_AN_EDGE = 2
+DARK_LINE = 0.01
+
+# The least contrast in all pictures: what WCAG calls AAA for whoever fights and for texts, and what
+# it asks of everything that is no text. The first is 7 in all rows of docs/colors.md too. What is
+# out of view matters less, but one still has to see the walls there.
+FIGURES, THINGS, OUT_OF_VIEW, TEXTS = 7.0, 3.0, 2.0, 7.0
+
+
+class Contrasts(NamedTuple):
+    """The worst that a picture has, each with what it is between."""
+
+    figures: tuple[float, str]
+    things: tuple[float, str]
+    out_of_view: tuple[float, str]
+    texts: tuple[float, str]
+
+
+class Moment(NamedTuple):
+    name: str
+    battle_id: str
+    known: int
+    scene: Thing
+    # Who is in the middle, which can be the marker of somebody
+    unit: Thing
+    view: View
+
+
+def near(unit: Thing, scene: Thing, kinds: set[str], tiles: float) -> int:
+    """Count the obstacles of some kinds near a unit, on its floor. No kinds means all of them."""
+    count = 0
+    for obstacle in scene["obstacles"]:
+        x, y, level = (obstacle["edge"] or obstacle["tiles"][0])[:3]
+        is_near = level == unit["at"][2] and dist((x, y), unit["at"][:2]) <= tiles
+        count += is_near and (not kinds or obstacle["kind"] in kinds)
+    return count
+
+
+def enemies(unit: Thing, scene: Thing, tiles: float) -> int:
+    return sum(
+        other["team"] != unit["team"] and dist(other["at"], unit["at"]) <= tiles
+        for other in scene["units"]
+        if not other["is_dead"]
+    )
+
+
+def is_marker(unit: Thing) -> bool:
+    return "hp" not in unit
+
+
+def beside_bushes(unit: Thing, scene: Thing) -> float:
+    return (unit["team"] != TEAM) * near(unit, scene, {"bush", "hedge", "tree"}, 2.5)
+
+
+def upstairs(unit: Thing, scene: Thing) -> float:
+    return (unit["team"] == TEAM and unit["at"][2] > 0) * (1 + near(unit, scene, set(), 3))
+
+
+def inside(unit: Thing, scene: Thing) -> float:
+    above = [*unit["at"][:2], 1]
+    has_roof = any(tile["at"] == above for tile in scene["tiles"])
+    is_there = unit["team"] == TEAM and unit["at"][2] == 0 and has_roof
+    return is_there * (1 + near(unit, scene, set(), 3))
+
+
+def on_a_hill(unit: Thing, scene: Thing) -> float:
+    is_there = unit["at"][2] == 0 and unit["height"] > 0 and not is_marker(unit)
+    return is_there * (unit["height"] + enemies(unit, scene, 9))
+
+
+def in_a_fight(unit: Thing, scene: Thing) -> float:
+    if unit["team"] != TEAM or not enemies(unit, scene, 6):
+        return 0
+    return enemies(unit, scene, 6) + near(unit, scene, set(), 1.5) / 10
+
+
+def was_seen(unit: Thing, scene: Thing) -> float:
+    return is_marker(unit) * (1 + near(unit, scene, set(), 3))
+
+
+# Each says how good a moment is for its picture, or 0 when it is none.
+SCORES: dict[str, Callable[[Thing, Thing], float]] = {
+    "bushes": beside_bushes,
+    "upstairs": upstairs,
+    "inside": inside,
+    "hill": on_a_hill,
+    "fight": in_a_fight,
+    "marker": was_seen,
+}
+
+
+def belly_of(unit: Thing) -> Point:
+    x, y, z = middle_of(unit["at"], unit["height"])
+    return x, y, z + BELLY
+
+
+def find_moments(library: Outside, loads: list[Thing]) -> Iterator[Moment]:
+    """Look for the best moment for each picture in some finished battles.
+
+    `loads` has the request that loads each of them.
+    """
+    best: dict[str, tuple[float, str, int, Thing, Thing]] = {}
+    for load in loads:
+        battle_id = library.answer("load", **load)["battle_id"]
+        about = {"battle_id": battle_id, "team": TEAM}
+        last = library.answer("update", **about, known=0)["known"]
+        # Moments right after each other look nearly the same.
+        for known in range(1, last + 1, 5):
+            scene = library.answer("scene", **about, known=known)["scene"]
+            for unit in [*scene["units"], *scene["markers"]]:
+                for name, score_of in SCORES.items():
+                    score = 0 if unit.get("is_dead") else score_of(unit, scene)
+                    if score > best.get(name, (0,))[0]:
+                        best[name] = (score, battle_id, known, scene, unit)
+    choose = Random(1)  # noqa: S311  Always the same choices
+    for name in SCORES:
+        if name not in best:
+            raise ScreenError(f"no battle has a moment for the picture {name!r}")
+        _, battle_id, known, scene, unit = best[name]
+        others = [
+            box for on, box in solid_boxes(scene, unit["at"][2]) if on != {"unit": unit.get("id")}
+        ]
+        view = clear_view(belly_of(unit), others, choose, (1500, 1900))
+        if view is None:
+            raise ScreenError(f"nobody can see the middle of the picture {name!r}")
+        yield Moment(name, battle_id, known, scene, unit, view)
+
+
+def steps_for(moment: Moment, begin: Thing, file: Path) -> list[Thing]:
+    """Return what the game has to do for a picture."""
+    level = moment.unit["at"][2]
+    highest = max(tile["at"][2] for tile in moment.scene["tiles"])
+    floors = [{"key": "PageDown"}] * highest + [{"key": "PageUp"}] * level
+    show = [{"begin": begin}, {"show_at": moment.known}, {"look": moment.view.as_step()}]
+    return [*show, *floors, {"picture": file.as_posix()}]
+
+
+class Seen(NamedTuple):
+    """Something that has to be in a picture when nothing is in front of it."""
+
+    on: Thing
+    name: str
+    at: Point
+    # Of a unit or a marker
+    team: str | None = None
+    in_view: bool = True
+
+
+def everything_to_see(scene: Thing, highest: int) -> Iterator[Seen]:
+    for unit in scene["units"]:
+        if not unit["is_dead"]:
+            yield Seen({"unit": unit["id"]}, unit["name"], belly_of(unit), unit["team"])
+    for marker in scene["markers"]:
+        yield Seen({"marker": marker["unit"]}, "a marker", belly_of(marker), marker["team"])
+    for obstacle in scene["obstacles"]:
+        if level_of("obstacles", obstacle) <= highest:
+            for at in obstacle["tiles"]:
+                top = max(obstacle["top"], obstacle["foot"] + 1)
+                middle = middle_of(at, (obstacle["foot"] + top) / 2)
+                on = {"obstacle": obstacle["id"]}
+                yield Seen(on, obstacle["kind"], middle, in_view=obstacle["in_view"])
+    for tile in scene["tiles"]:
+        if tile["at"][2] <= highest:
+            middle = middle_of(tile["at"], tile["height"] + tile["rise"] / 2)
+            yield Seen({"tile": tile["at"]}, tile["terrain"], middle, in_view=tile["in_view"])
+
+
+def covers(scene: Thing, highest: int) -> Iterator[tuple[Thing, tuple[Point, Point]]]:
+    """Return a box around everything that could be in front of something else."""
+    yield from solid_boxes(scene, highest)
+    # A click goes through these, and a look does not.
+    for marker in scene["markers"]:
+        x, y, z = middle_of(marker["at"], marker["height"])
+        yield {"marker": marker["unit"]}, ((x - 70, y - 70, z), (x + 70, y + 70, z + 200))
+    for body in scene["units"]:
+        if body["is_dead"]:
+            x, y, z = middle_of(body["at"], body["height"])
+            yield {}, ((x - 80, y - 80, z), (x + 80, y + 80, z + 30))
+    for link in scene["links"]:
+        ends = [middle_of(link[end]["at"], link[end]["height"]) for end in ("a", "b")]
+        (west, east), (north, south), (foot, top) = (
+            sorted(each) for each in zip(*ends, strict=True)
+        )
+        wide = TILE / 2
+        yield {}, ((west - wide, north - wide, foot), (east + wide, south + wide, top))
+
+
+def difference(one: Color, other: Color) -> int:
+    return max(abs(here - there) for here, there in zip(one, other, strict=True))
+
+
+def pixels(part: Image.Image) -> Counter[Color]:
+    """Count how often each color is in a picture."""
+    return Counter(zip(*[iter(part.tobytes())] * 3, strict=True))
+
+
+def color_at(picture: Image.Image, x: float, y: float, *, is_figure: bool) -> Color:
+    """Return the most common color around a pixel.
+
+    Of a thing or a tile, that is the color of a face, even if the pixel is right on one of the dark
+    lines between them. A marker is dark itself.
+    """
+    across, down = round(x), round(y)
+    part = picture.crop((across - AROUND, down - AROUND, across + AROUND + 1, down + AROUND + 1))
+    colors = pixels(part).most_common()
+    return next(
+        (color for color, _ in colors if is_figure or luminance(color) > DARK_LINE), colors[0][0]
+    )
+
+
+def colors_beside(picture: Image.Image, x: float, y: float, step: int) -> Iterator[Color]:
+    """Return one color after the other on the way to the left or right, without mixed ones."""
+    row = round(y)
+    last, wide = (0, 0, 0), 0
+    for number in range(FARTHEST_LINE):
+        across = round(x) + step * number
+        if not 0 <= across < picture.width:
+            return
+        red, green, blue = picture.crop((across, row, across + 1, row + 1)).tobytes()
+        here = (red, green, blue)
+        wide = wide + 1 if difference(here, last) <= SAME else 1
+        last = here
+        if wide == WIDER_THAN_AN_EDGE:
+            yield here
+
+
+def lines_around(
+    picture: Image.Image, seen: Seen, at: tuple[float, float], color: Color
+) -> list[Color]:
+    """Return the colors of the lines around a thing, or nothing when nobody can see them."""
+    for step in (-1, 1):
+        beside = colors_beside(picture, *at, step)
+        if not seen.team:
+            if line := next((each for each in beside if luminance(each) <= DARK_LINE), None):
+                return [line]
+            continue
+        wanted = lines_of(seen.team, is_marker="marker" in seen.on)
+        # First comes the thing itself.
+        outside = dropwhile(lambda each: difference(each, color) <= SAME, beside)
+        there = list(islice(outside, len(wanted)))
+        if len(there) == len(wanted) and all(
+            difference(each, color_of(line)) <= SAME
+            for each, line in zip(there, wanted, strict=True)
+        ):
+            return there
+    return []
+
+
+def check_colors(seen: Seen, color: Color, where: str) -> None:
+    """Check that everybody has the color of their team, and nothing else looks like that."""
+    if "marker" in seen.on:
+        # The color of its team is a line around it.
+        return
+    for team, wanted in TEAM_COLORS.items():
+        distance = difference(color, color_of(wanted))
+        if team == seen.team:
+            expect(distance <= SAME, f"{where}, and {color} is not the color of the {team}")
+        else:
+            expect(distance >= OTHER, f"{where}, and {color} looks like one of the {team}")
+
+
+def check_texts(picture: Image.Image, plates: list[Plate]) -> tuple[float, str]:
+    """Return the worst contrast of a text with its plate."""
+    worst = (HIGHEST_CONTRAST, "no text")
+    for number, plate in enumerate(plates):
+        left, top, right, bottom = plate
+        is_inside = left >= 0 and top >= 0 and right <= picture.width and bottom <= picture.height
+        expect(is_inside, f"the text at {plate} is not inside of the window")
+        for other in plates[:number]:
+            is_apart = (
+                right <= other[0] or left >= other[2] or bottom <= other[1] or top >= other[3]
+            )
+            expect(is_apart, f"the texts at {plate} and {other} lie on each other")
+        # Without its edges, where the plate mixes with what is behind it
+        part = picture.crop((left + 2, top + 2, right - 2, bottom - 2))
+        counts = pixels(part)
+        [(common, _)] = counts.most_common(1)
+        # A single pixel says nothing.
+        brightest = max((color for color, count in counts.items() if count > 1), key=luminance)
+        worst = min(worst, (contrast(common, brightest), f"the text at {plate} and its plate"))
+    return worst
+
+
+def check_picture(
+    file: Path, moment: Moment, plates: list[Plate], size: tuple[int, int]
+) -> Contrasts:
+    """Check everything that a picture has to show, and return the worst contrasts in it."""
+    with Image.open(file) as opened:
+        picture = opened.convert("RGB")
+    expect(picture.size == size, f"{file} is {picture.size} large, and not {size}")
+    highest = moment.unit["at"][2]
+    boxes = list(covers(moment.scene, highest))
+    camera = moment.view.camera()
+    # By their names, and whether they are in view
+    grounds: dict[tuple[str, bool], Color] = {}
+    # What stands there, its brightest and its darkest color
+    standing: list[tuple[Seen, str, Color, Color]] = []
+    for seen in everything_to_see(moment.scene, highest):
+        at = moment.view.on_screen(seen.at, picture.size)
+        if not at or any(is_on(at, plate) for plate in plates):
+            continue
+        if any(is_in_the_way(box, camera, seen.at) for other, box in boxes if other != seen.on):
+            continue
+        color = color_at(picture, *at, is_figure=bool(seen.team))
+        if "tile" in seen.on:
+            grounds[seen.name, seen.in_view] = color
+            continue
+        name = f"{seen.name} at {at[0]:.0f}, {at[1]:.0f}"
+        check_colors(seen, color, f"{file} shows {name}")
+        lines = lines_around(picture, seen, at, color)
+        is_near_the_edge = min(at[0], picture.width - at[0]) < NEAR_THE_EDGE
+        width = THINNEST_LINE * moment.view.pixels_per_centimeter(seen.at, picture.width)
+        can_be_missing = is_near_the_edge or width < WIDE_ENOUGH
+        expect(bool(lines) or can_be_missing, f"{file} shows {name} without the lines around it")
+        if lines:
+            # An alien stands out because of its white line, and not because of its red.
+            is_red = seen.team not in (None, TEAM)
+            shades = lines if is_red else [color, *lines]
+            bright, dark = max(shades, key=luminance), min(shades, key=luminance)
+            standing.append((seen, name, bright, dark))
+    worst: dict[str, tuple[float, str]] = {
+        "figures": (HIGHEST_CONTRAST, "nobody"),
+        "things": (HIGHEST_CONTRAST, "nothing"),
+        "out_of_view": (HIGHEST_CONTRAST, "nothing"),
+    }
+    for seen, name, bright, dark in standing:
+        limit = "figures" if seen.team else "things" if seen.in_view else "out_of_view"
+        found = [(contrast(bright, dark), f"{name} and its line")]
+        for (ground, in_view), there in grounds.items():
+            # All tiles beside a thing out of view are out of view too.
+            if seen.in_view or not in_view:
+                where = f"{ground} {'in view' if in_view else 'out of view'}"
+                best = max(contrast(bright, there), contrast(dark, there))
+                found.append((best, f"{name} and {where}"))
+        worst[limit] = min(worst[limit], *found)
+    expect(any(seen.team for seen, *_ in standing), f"{file} does not show anybody")
+    expect(not all(seen.team for seen, *_ in standing), f"{file} does not show any things")
+    all_of_them = [*worst.values(), check_texts(picture, plates)]
+    return Contrasts(*((least, f"{what}, in {file.name}") for least, what in all_of_them))
+
+
+def is_on(at: tuple[float, float], plate: Plate) -> bool:
+    return plate[0] - AROUND <= at[0] <= plate[2] + AROUND and (
+        plate[1] - AROUND <= at[1] <= plate[3] + AROUND
+    )

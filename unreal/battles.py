@@ -4,7 +4,6 @@ build.py asks this after every build. The game gets a file with requests for the
 writes down every answer (RequestSender.h). Nothing is drawn, so this takes a few seconds.
 """
 
-import ctypes
 import json
 import re
 import shutil
@@ -13,6 +12,7 @@ import sys
 from pathlib import Path
 from typing import Any, NamedTuple
 
+from outside import Outside
 from programs import ENGINE, GAME, SAVED, build_library, play
 
 FOLDER = SAVED / "battles"
@@ -76,23 +76,9 @@ def play_inside(name: str, requests: list[dict[str, Any]], library: Path | None 
 
 def play_outside(saves: Path, battle_id: str, requests: list[dict[str, Any]]) -> list[str]:
     """Send some requests to the same library from Python, without the game."""
-    library = ctypes.CDLL(str(GAME.with_name(FINISHED.name)))
-    # A pointer and not `c_char_p`, which Python would turn into a text at once. Then nobody could
-    # give it back.
-    library.xpired_new.restype = library.xpired_ask.restype = ctypes.c_void_p
-
-    def take(answer: int) -> str:
-        text = ctypes.string_at(answer).decode()
-        library.xpired_free_text(ctypes.c_void_p(answer))
-        return text
-
-    adapter = ctypes.c_void_p()
-    take(library.xpired_new(str(saves).encode(), b"unreal/battles.py", ctypes.byref(adapter)))
-    answers: list[str] = []
-    for request in requests:
-        asked = line(request).replace("BATTLE_ID", battle_id)
-        answers.append(take(library.xpired_ask(adapter, asked.encode())))
-    library.xpired_free(adapter)
+    library = Outside(saves)
+    answers = [library.ask(line(each).replace("BATTLE_ID", battle_id)) for each in requests]
+    library.close()
     return answers
 
 
@@ -118,6 +104,18 @@ def files_with(text: str, folder: Path) -> list[Path]:
     wanted = [text.encode("utf-8"), text.encode("utf-16-le")]
     files = [file for file in sorted(folder.rglob("*")) if file.is_file()]
     return [file for file in files if any(each in file.read_bytes() for each in wanted)]
+
+
+def expect_no_seed(save: Path, folder: Path) -> None:
+    """Fail when the seed of a battle is where a player could find it."""
+    setup = json.loads(save.read_text(encoding="utf-8").split("\n")[2])
+    seed = setup["battle_setup"]["seed"]
+    # The game's own folder has what Unreal writes without being asked.
+    found = files_with(seed, folder) + files_with(seed, GAME.parents[2] / "Saved")
+    if save not in found:
+        sys.exit("The search for the seed does not even find it in the save, where it has to be.")
+    if elsewhere := [file for file in found if file.name not in {"save.jsonl", "log.jsonl"}]:
+        sys.exit(f"The seed is where a player could find it: {elsewhere}")
 
 
 def milliseconds(log: str) -> list[tuple[float, float]]:
@@ -148,22 +146,20 @@ def check_the_same_battle() -> None:
     letters = sum(map(len, outside))
     print(f"A battle in the game went as it does outside, in {letters:,} letters.")
 
-    setup = json.loads(save.read_text(encoding="utf-8").split("\n")[2])
-    seed = setup["battle_setup"]["seed"]
-    # The game's own folder has what Unreal writes without being asked.
-    found = files_with(seed, FOLDER) + files_with(seed, GAME.parents[2] / "Saved")
-    if save not in found:
-        sys.exit("The search for the seed does not even find it in the save, where it has to be.")
-    if elsewhere := [file for file in found if file.name not in {"save.jsonl", "log.jsonl"}]:
-        sys.exit(f"The seed is where a player could find it: {elsewhere}")
+    expect_no_seed(save, FOLDER)
+
+
+def write_longest_battles(folder: Path) -> list[str]:
+    """Write a save of the longest battles that the rules allow, and return their IDs."""
+    command = [sys.executable, LONGEST_BATTLES, folder]
+    made = subprocess.run(command, check=True, capture_output=True, encoding="utf-8")  # noqa: S603  Our own
+    return made.stdout.split()
 
 
 def check_the_longest_battles() -> None:
     folder = FOLDER / "longest" / SAVES
     folder.mkdir(parents=True)
-    command = [sys.executable, LONGEST_BATTLES, folder]
-    made = subprocess.run(command, check=True, capture_output=True, encoding="utf-8")  # noqa: S603  Our own
-    ids = made.stdout.split()
+    ids = write_longest_battles(folder)
     requests = [request for each in ids for request in (load(each), UPDATE)]
     played = play_inside("longest", requests)
     if played.exit_code or any(map(kind, played.answers)) or len(played.answers) != len(requests):

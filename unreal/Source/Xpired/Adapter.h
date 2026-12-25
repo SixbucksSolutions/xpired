@@ -12,7 +12,7 @@ struct FAnswer
 {
 	/** Exactly as it came. */
 	FString Text;
-	/** The same, ready to be read. It has either `answer` or `problem`. */
+	/** The same, ready to be read. It is never null, and has either `answer` or `problem`. */
 	TSharedPtr<FJsonObject> Json;
 };
 

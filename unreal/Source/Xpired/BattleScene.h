@@ -1,0 +1,163 @@
+#pragma once
+
+#include "Components/StaticMeshComponent.h"
+#include "Dom/JsonObject.h"
+#include "GameFramework/Actor.h"
+#include "Shapes.h"
+
+#include "BattleScene.generated.h"
+
+class UMaterialInstanceDynamic;
+class UMaterialInterface;
+class UStaticMesh;
+
+/** One simple shape on the screen. A thing of a scene, such as a wall or a unit, has one or more of them. */
+UCLASS()
+class UPiece : public UStaticMeshComponent
+{
+	GENERATED_BODY()
+
+public:
+	/** Which list of the scene the thing is in, such as "units". */
+	FString List;
+	/** The key of the thing in that list, in JSON. */
+	FString Key;
+	/** Pieces above the highest level that the player wants to see are hidden. */
+	int32 Level = 0;
+	/** A click goes through a piece without this, and hits what is behind it. */
+	bool bCanBeClicked = true;
+	/** Whether it is the line around another piece. */
+	bool bIsOutline = false;
+
+	/** Nobody can click what they do not see. */
+	void ShowUpTo(int32 HighestLevel);
+};
+
+/** A line around a figure. */
+struct FLine
+{
+	uint32 Color;
+	/** In centimeters */
+	double Width;
+};
+
+/** Everything that is remembered about a thing on the screen. */
+USTRUCT()
+struct FThing
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	TArray<TObjectPtr<UPiece>> Pieces;
+
+	/** The middle of what one stands on, or the feet. */
+	FVector Place = FVector::ZeroVector;
+	/** What to write above it, or nothing. */
+	FString Label;
+	/** For a row of small bars below the label. Without any, both are 0. */
+	int32 Health = 0;
+	int32 FullHealth = 0;
+	// Only for a unit
+	FString Team;
+	int32 Level = 0;
+	bool bIsDead = false;
+};
+
+/**
+ * Draws a battle. It puts the things of a scene in their places and takes them away, exactly as the library
+ * says. engine/adapter/include/xpired_adapter.h describes every kind of thing in its part 6. This knows no rule and
+ * no event, and remembers only what is on the screen.
+ */
+UCLASS()
+class ABattleScene : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ABattleScene();
+
+	/** Centimeters. A tile is as long as a storey is high, more or less. */
+	static constexpr double TileLength = 200.0;
+	/** How many centimeters one step on the library's scale of heights is. A storey has 8. */
+	static constexpr double Step = 30.0;
+
+	/** Take everything away, and draw this scene. */
+	void Show(const FJsonObject& Scene);
+	/** Take away what is `gone`, and draw what has `changed`. */
+	void Change(const FJsonObject& Change);
+	/** Hide everything above this level, apart from units and markers. It stays between the ground and the highest level that there is. */
+	void SetHighestLevel(int32 Level);
+	int32 GetHighestLevel() const { return HighestLevel; }
+	/** Put the ring that marks who gets the orders under this unit. */
+	void Choose(const FString& Unit);
+
+	/** All units and markers, by their list and key, such as "units 3". */
+	const TMap<FString, FThing>& GetThings() const { return Things; }
+	const FThing* FindUnit(const FString& Unit) const { return Things.Find(TEXT("units ") + Unit); }
+
+	/** Say what really stands on the screen, read from the pieces themselves: a list in JSON. */
+	FString Describe() const;
+	/** Say which text belongs above which thing: a list in JSON. */
+	FString DescribeLabels() const;
+
+private:
+	void Put(const FString& List, const FJsonObject& Thing);
+	void TakeAway(const FString& Name);
+	/** Put the ring under who is chosen, and a pole under everybody whose floor is hidden. */
+	void PlaceSigns();
+
+	void PutTile(const FJsonObject& Tile);
+	void PutObstacle(const FJsonObject& Obstacle);
+	void PutOnEdge(const FJsonObject& Obstacle, const TArray<int32>& Edge);
+	void PutLink(const FJsonObject& Link);
+	void PutBuilding(const FJsonObject& Building);
+	void PutUnit(const FJsonObject& Unit);
+	void PutMarker(const FJsonObject& Marker);
+
+	/** Add a shape to the thing that is being put in its place. */
+	void Add(EShape Shape, uint32 Color, const FVector& Middle, const FVector& Size);
+	void AddBox(uint32 Color, const FVector& Low, const FVector& High, double LineWidth = 3.0);
+	/** Two posts and a bar on top, for what people see through. */
+	void AddFrame(uint32 Color, const FVector& Low, const FVector& High);
+	/** Add a part of somebody whom the player has to find at once: one color from every side, and lines around it, from the inner one to the outer one. */
+	void AddFigure(EShape Shape, uint32 Color, const FVector& Middle, const FVector& Size, TConstArrayView<FLine> Lines);
+	void AddAlien(uint32 Color, TConstArrayView<FLine> Lines, const FVector& Feet);
+	/** Add a line around a shape, so wide that it can be seen outside of the ones before it. */
+	void AddOutline(EShape Shape, uint32 Color, const FVector& Middle, const FVector& Size, double Width);
+
+	/** Put a mesh of this shape and size there, still without a color. `Rise` and `Up` are for a wedge. */
+	UPiece* Place(EShape Shape, const FVector& Size, double LineWidth, const FVector& Middle, double Rise = 0.0, int32 Up = 0);
+	void PaintFaces(UPiece& Piece, uint32 Color, bool bHasShade = true);
+	/** The material for a color, with this much of its luminance in percent. */
+	UMaterialInstanceDynamic* Paint(uint32 Color, int32 Light = 100);
+
+	UPROPERTY()
+	TMap<FString, FThing> Things;
+
+	/** One for each color, so that Unreal can draw all things of one color together. */
+	UPROPERTY()
+	TMap<FIntPoint, TObjectPtr<UMaterialInstanceDynamic>> Paints;
+
+	/** One for each shape and size */
+	TMap<FShapeSize, UStaticMesh*> Meshes;
+	/** The same ones. Unreal throws away what no property refers to. */
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMesh>> KeptMeshes;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> Material;
+
+	/** What belongs to no thing of the scene, and changes with what the player does. */
+	UPROPERTY()
+	FThing Signs;
+
+	FString Chosen;
+	int32 HighestLevel = 0;
+
+	// Of the thing that is being put in its place
+	FThing* Current = nullptr;
+	FString CurrentList;
+	FString CurrentKey;
+	int32 CurrentLevel = 0;
+	bool bCanBeClicked = true;
+};

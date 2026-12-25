@@ -1,94 +1,86 @@
 import json
+import re
 import runpy
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
-from PIL import Image, ImageDraw
 
 from battles import difference, files_with
 from build import listed_by_older_launcher
-from picture import what_is_wrong
+from compare import DARK, TEAM_COLORS, WHITE
+from contrast import color_of, contrast
 from programs import UNREAL, run
+from view import Point, View, is_in_the_way
 
 ROOT = Path(__file__).resolve().parent.parent
-SIZE = (320, 180)
-# As in the real picture, where the two brighter sides are nearly the same
-LIGHT, MIDDLE, DARK = (248, 180, 54), (240, 163, 45), (175, 86, 16)
-# A cube seen from above and from a corner: its top, its left side and its right side
-TOP = [(160, 40), (210, 62), (160, 84), (110, 62)]
-LEFT = [(110, 62), (160, 84), (160, 140), (110, 118)]
-RIGHT = [(160, 84), (210, 62), (210, 118), (160, 140)]
-
-type Color = tuple[int, int, int]
 # Bigger ones stay out of the repository. Text of our own is far below that.
 LARGEST_FILE = 200_000
 
 
-def saved(
-    folder: Path, *sides: tuple[list[tuple[int, int]], Color], around: Color = (0, 0, 0)
-) -> Path:
-    picture = Image.new("RGB", SIZE, around)
-    draw = ImageDraw.Draw(picture)
-    for corners, color in sides:
-        draw.polygon(corners, fill=color)
-    file = folder / "picture.png"
-    picture.save(file)
-    return file
+GAME_DATA = ROOT / "engine/data/game.json"
+STYLES = UNREAL / "Source/Xpired/Styles.cpp"
+# What docs/colors.md calls some of them in its table, and what they are called in Styles.h
+PINNED = {"Bush or tree": "Bush"}
 
 
-@pytest.mark.parametrize("around", [(0, 0, 0), (90, 140, 220)])
-def test_a_box_passes_on_any_background(tmp_path: Path, around: Color) -> None:
-    file = saved(tmp_path, (TOP, LIGHT), (LEFT, MIDDLE), (RIGHT, DARK), around=around)
-    assert what_is_wrong(file) is None
+def colors_in_the_game() -> dict[str, str]:
+    header = STYLES.with_suffix(".h").read_text(encoding="utf-8")
+    return dict(re.findall(r"constexpr uint32 (\w+) = 0x(\w{6});", header))
 
 
-def test_a_black_picture_fails(tmp_path: Path) -> None:
-    assert what_is_wrong(saved(tmp_path)) == "The picture is black."
+def test_every_tile_and_obstacle_has_a_style() -> None:
+    data = json.loads(GAME_DATA.read_text(encoding="utf-8"))
+    things = [data["parapet"], *data["terrain"], *data["walls"].values(), *data["blocks"].values()]
+    source = STYLES.read_text(encoding="utf-8")
+    styles = dict(re.findall(r'\{TEXT\("(.+?)"\), \{Colors::(\w+)', source))
+    assert {thing["name"] for thing in things} - styles.keys() == set()
+    assert set(styles.values()) <= colors_in_the_game().keys()
 
 
-def test_a_picture_without_a_box_fails(tmp_path: Path) -> None:
-    wrong = what_is_wrong(saved(tmp_path, around=(90, 140, 220)))
-    assert wrong is not None
-    assert wrong.startswith("0.0% of the picture is orange.")
+def test_the_game_has_the_colors_of_the_document() -> None:
+    document = (ROOT / "docs/colors.md").read_text(encoding="utf-8")
+    pinned = {
+        PINNED.get(name, name): color
+        for name, color in re.findall(
+            r"^\| ([A-Z][a-z ]+?) \| `#(\w{6})` \|", document, re.MULTILINE
+        )
+    }
+    [outline] = re.findall(r"The outline is `#(\w{6})`", document)
+    in_the_game = colors_in_the_game()
+    assert in_the_game == {**pinned, "Outline": outline}
+    names = {"soldiers": "Soldier", "aliens": "Alien"}
+    assert {team: in_the_game[name].upper() for team, name in names.items()} == TEAM_COLORS
+    assert (outline.upper(), pinned["Text"].upper()) == (DARK, WHITE)
+
+
+def test_the_contrast_is_that_of_wcag() -> None:
+    white, black = color_of("ffffff"), color_of("000000")
+    assert contrast(white, black) == contrast(black, white) == pytest.approx(21)
+    assert contrast(white, white) == 1
+    # This gray is well known, because it is the brightest that still has 4.5 to 1 on white.
+    assert contrast(color_of("767676"), white) == pytest.approx(4.54, abs=0.01)
+
+
+def test_a_view_shows_its_middle_in_the_middle() -> None:
+    view = View((500, 700, 40), 30, 35, 1200)
+    assert view.on_screen((500, 700, 40), (1280, 720)) == pytest.approx((640, 360))
+    # The camera looks from the southwest, because Y grows to the south.
+    higher = view.on_screen((500, 700, 140), (1280, 720))
+    assert higher is not None
+    assert higher[0] == pytest.approx(640)
+    assert higher[1] < 360
+    assert view.on_screen(view.camera(), (1280, 720)) is None
 
 
 @pytest.mark.parametrize(
-    "colors",
-    [
-        [(200, 200, 200), (140, 140, 140), (80, 80, 80)],
-        [(230, 30, 110), (170, 20, 75), (100, 10, 40)],
-    ],
-    ids=["gray", "pink"],
+    ("end", "expected"),
+    [((10, 0, 0), True), ((3, 0, 0), False), ((10, 9, 0), False), ((0, 0, 5), False)],
+    ids=["through it", "ends before it", "past it", "another way"],
 )
-def test_a_box_in_another_color_fails(tmp_path: Path, colors: list[Color]) -> None:
-    wrong = what_is_wrong(saved(tmp_path, *zip([TOP, LEFT, RIGHT], colors, strict=True)))
-    assert wrong is not None
-    assert wrong.startswith("0.0% of the picture is orange.")
-
-
-def test_a_picture_full_of_orange_fails(tmp_path: Path) -> None:
-    wrong = what_is_wrong(saved(tmp_path, around=LIGHT))
-    assert wrong is not None
-    assert wrong.startswith("100.0% of the picture is orange.")
-
-
-def test_a_flat_rectangle_fails(tmp_path: Path) -> None:
-    rectangle = [(60, 60), (260, 60), (260, 120), (60, 120)]
-    wrong = what_is_wrong(saved(tmp_path, (rectangle, LIGHT)))
-    assert wrong == "The orange is a flat rectangle, and not a box seen from a corner."
-
-
-def test_a_box_without_light_and_shade_fails(tmp_path: Path) -> None:
-    wrong = what_is_wrong(saved(tmp_path, (TOP, LIGHT), (LEFT, LIGHT), (RIGHT, LIGHT)))
-    assert wrong == "Shades of orange: 1. A box shows 3 sides."
-
-
-def test_nearly_the_same_shade_does_not_count_as_another_side(tmp_path: Path) -> None:
-    nearly_middle = (MIDDLE[0] + 1, MIDDLE[1], MIDDLE[2])
-    wrong = what_is_wrong(saved(tmp_path, (TOP, LIGHT), (LEFT, MIDDLE), (RIGHT, nearly_middle)))
-    assert wrong == "Shades of orange: 2. A box shows 3 sides."
+def test_a_box_is_in_the_way(end: Point, expected: bool) -> None:  # noqa: FBT001  The table says it
+    assert is_in_the_way(((4, -1, -1), (6, 1, 1)), (0, 0, 0), end) == expected
 
 
 def test_the_command_says_that_it_needs_windows(monkeypatch: pytest.MonkeyPatch) -> None:

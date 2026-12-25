@@ -1,10 +1,10 @@
-"""Build and package the Unreal game, start it, and check what it shows and how it plays.
+"""Build and package the Unreal game, and check how it plays and what it shows.
 
     uv run python unreal/build.py
 
 It needs Windows, Rust, Unreal Engine 5.9, the Microsoft C++ compiler, and the .NET Framework SDK
 4.8.1.
-The picture, the finished game and the logs are in unreal/Saved, which Git ignores.
+The pictures, the finished game and the logs are in unreal/Saved, which Git ignores.
 """
 
 import json
@@ -15,12 +15,10 @@ import time
 from pathlib import Path
 
 import battles
-from picture import what_is_wrong
-from programs import SAVED, UNREAL, build_library, play, run
+import screen
+from programs import SAVED, UNREAL, build_library, run
 
-PICTURE = SAVED / "box.png"
 BUILD_LOG = SAVED / "build.log"
-GAME_LOG = SAVED / "game.log"
 
 VERSION = "5.9"
 BUILD_TOOL = "Engine/Build/BatchFiles/RunUAT.bat"
@@ -92,14 +90,6 @@ def build(unreal: Path) -> None:
         sys.exit(f"The build failed. {BUILD_LOG} says why.")
 
 
-def take_picture() -> None:
-    # Otherwise the picture of an earlier build could pass for this one.
-    PICTURE.unlink(missing_ok=True)
-    code = play(f'-Picture="{PICTURE}" -windowed -ResX=1280 -ResY=720', GAME_LOG)
-    if code or not PICTURE.exists():
-        sys.exit(f"The game ended with {code} and left no picture. {GAME_LOG} says why.")
-
-
 def main() -> None:
     unreal = installed_unreal()
     SAVED.mkdir(exist_ok=True)
@@ -108,12 +98,9 @@ def main() -> None:
     build(unreal)
     built = time.monotonic()
     print(f"Built and packaged in {built - started:.0f} seconds.")
-    take_picture()
-    print(f"Started, and took a picture, in {time.monotonic() - built:.0f} seconds.")
-    if wrong := what_is_wrong(PICTURE):
-        sys.exit(f"{wrong} See {PICTURE}.")
-    print(f"The box is there: {PICTURE}")
     battles.check()
+    screen.check()
+    print(f"Checked in {time.monotonic() - built:.0f} seconds.")
 
 
 if __name__ == "__main__":

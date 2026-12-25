@@ -1,0 +1,377 @@
+"""Check that the finished game shows what there is to show, and that a click hits what it seems to.
+
+build.py asks this after every build, because no other test sees what Unreal shows. The game gets a
+file with steps, and after each event it writes down everything that stands on its screen
+(BattleChecker.h). A program outside asks the same library for the scene at that moment, and
+compare.py compares the two.
+"""
+
+import json
+import shutil
+import subprocess
+import sys
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from itertools import count
+from pathlib import Path
+from typing import Any
+
+from battles import LOAD_LIMIT_MS, expect_no_seed, write_longest_battles
+from compare import (
+    TEAM,
+    Colors,
+    ScreenError,
+    Thing,
+    check_colors,
+    compare,
+    expect,
+    middle_of,
+)
+from contrast import HIGHEST_CONTRAST
+from outside import Outside
+from pictures import (
+    FIGURES,
+    OUT_OF_VIEW,
+    TEXTS,
+    THINGS,
+    Contrasts,
+    check_picture,
+    find_moments,
+    steps_for,
+)
+from player import Player
+from programs import ENGINE, SAVED, UNREAL, play
+from view import View
+
+FOLDER = SAVED / "screen"
+SAVES_TO_SHOW = ENGINE.parent / "tests/saves_to_show.py"
+PLAYERS = {"soldiers": "person", "aliens": "hunter_bot"}
+# Somebody plays these with clicks from the beginning until they are over. The rough ones are small,
+# and full of stairs, ladders, doors and slopes.
+# The others are of the usual size.
+PLAYED = ("seed", "rough")
+# For each key, which number of the view it changes, as in `Done.view`, and in which direction. The
+# camera looks east, so forward is X, and right is Y.
+CAMERA_KEYS = {
+    "W": (0, 1),
+    "S": (0, -1),
+    "D": (1, 1),
+    "A": (1, -1),
+    "E": (2, 1),
+    "Q": (2, -1),
+    "R": (3, 1),
+    "F": (3, -1),
+    "MouseScrollUp": (4, -1),
+    "MouseScrollDown": (4, 1),
+}
+START_VIEW = View((2000, 2000, 0), 0, 40, 2000)
+CAMERA_SHAKE = 0.01
+WINDOW = "-windowed -ResX=1280 -ResY=720"
+# The right half of the monitor on which we show the game, and a small window. Every text has to fit
+# into both.
+PICTURE_SIZES = [(1720, 1440), (1280, 720)]
+
+
+@dataclass
+class Done:
+    """What the game wrote for one step."""
+
+    screens: list[Thing] = field(default_factory=list[Thing])
+    click: Thing = field(default_factory=dict[str, Any])
+    # In milliseconds. This is what somebody feels who plays.
+    longest_frame: float | None = None
+    # Of the camera: the two numbers of its middle, its yaw, its pitch and its distance
+    view: list[float] = field(default_factory=list[float])
+    # The newest line that the player can read
+    line: str = ""
+    # Where the texts are in a picture
+    plates: list[tuple[int, int, int, int]] = field(default_factory=list[Any])
+
+
+def write_saves(folder: Path) -> dict[str, str]:
+    command = [sys.executable, SAVES_TO_SHOW, folder]
+    made = subprocess.run(command, check=True, capture_output=True, encoding="utf-8")  # noqa: S603  Our own
+    return json.loads(made.stdout)
+
+
+def load(battle_id: str, **more: int) -> Thing:
+    return {"battle_id": battle_id, "players": PLAYERS, **more}
+
+
+def run_steps(name: str, steps: list[Thing], options: str) -> list[Done]:
+    """Let the game do the steps, and return what it wrote for each."""
+    folder = FOLDER / name
+    folder.mkdir()
+    asked, report, log = folder / "steps.jsonl", folder / "report.jsonl", folder / "game.log"
+    asked.write_text("".join(json.dumps(step) + "\n" for step in steps), encoding="utf-8")
+    files = f'-Steps="{asked}" -Report="{report}" -Saves="{FOLDER / "saves"}"'
+    code = play(f"{files} {options}", log)
+    done = [Done() for _ in steps]
+    lines = report.read_text(encoding="utf-8").splitlines() if report.exists() else []
+    for each in map(json.loads, lines):
+        number: int = each.pop("step")
+        step = done[number]
+        if "screen" in each:
+            step.screens.append(each["screen"])
+        else:
+            step.click = each.get("click", step.click)
+            step.plates = each.get("picture", {}).get("plates", step.plates)
+            if after := each.get("after"):
+                step.longest_frame, step.view = after["longest_frame_ms"], after["view"]
+                step.line = after["line"]
+    if code or any(step.longest_frame is None for step in done):
+        sys.exit(f"The game ended with {code} before the last step. {log} says why.")
+    # Unreal goes on after some mistakes in our code. The player only sees that it takes longer, or
+    # that something is missing.
+    for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+        if ": Error: " in line or "LogJson: Warning: " in line:
+            sys.exit(f"The game wrote an error into {log}: {line}")
+    return done
+
+
+def check_battle(library: Outside, battle_id: str, screens: list[Thing], colors: Colors) -> None:
+    """Compare every screen of a battle with the scene outside. The battle has to be open."""
+    about = {"battle_id": battle_id, "team": TEAM}
+    changes = library.answer("changes", **about, known=0)["changes"]
+    for screen in screens:
+        shown = screen["shown"]
+        now = library.answer("scene", **about, known=shown)
+        try:
+            compare(screen, now["scene"], colors)
+            turn = now["turn"] and f"Turn {now['turn']['number']} of the {now['turn']['team']}"
+            expect(screen["turn"] == (turn or ""), f"it says {screen['turn']!r}, and not {turn!r}")
+            text = changes[shown - 1]["text"]
+            # The battle was opened there, and nobody has to be told what was before.
+            is_told = shown == screens[0]["shown"] or text is None or screen["line"] == text
+            expect(is_told, f"it says {screen['line']!r}, and not {text!r}")
+        except ScreenError as wrong:
+            sys.exit(
+                f"After {shown} events of the battle {battle_id}, the screen is wrong: {wrong}"
+            )
+
+
+def check_saved_battles(library: Outside, battles: list[str], colors: Colors) -> None:
+    """Show each saved battle event by event."""
+    steps: list[Thing] = []
+    for battle_id in battles:
+        steps += [{"begin": {"load": load(battle_id)}}, {"show_at": 1}, {"show_later": True}]
+    done = run_steps("saved", steps, f"{WINDOW} -RenderOffscreen")
+    events = 0
+    for first, battle_id in zip(count(0, 3), battles, strict=False):
+        library.answer("load", **load(battle_id))
+        known = library.answer("update", battle_id=battle_id, team=TEAM, known=0)["known"]
+        screens = done[first + 1].screens + done[first + 2].screens
+        if [screen["shown"] for screen in screens] != list(range(1, known + 1)):
+            sys.exit(f"The game did not show every event of the battle {battle_id}.")
+        check_battle(library, battle_id, screens, colors)
+        events += known
+    print(f"The screen was right after each of {events} events in {len(battles)} saved battles.")
+
+
+def check_clicks(library: Outside, battles: list[str], colors: Colors) -> None:
+    """Play some battles with clicks. For each, the camera is somewhere else, and mostly low."""
+    steps: list[Thing] = []
+    played: list[tuple[int, Player]] = []
+    for battle_id in battles:
+        library.answer("load", **load(battle_id, orders=0))
+        player = Player(library, battle_id)
+        player.play()
+        played.append((len(steps), player))
+        steps += [{"begin": {"load": load(battle_id, orders=0)}}, *player.steps]
+    # In a window, as for a player
+    done = run_steps("clicks", steps, WINDOW)
+    hits: Counter[str] = Counter()
+    events = 0
+    for first, player in played:
+        for number, expected in player.expected.items():
+            clicked = done[first + number].click
+            if any(clicked[what] != value for what, value in expected.items()):
+                sys.exit(f"Step {first + number} clicked {clicked}, and not {expected}.")
+        hits += player.hits
+        mine = done[first : first + len(player.steps) + 1]
+        screens = [screen for step in mine for screen in step.screens]
+        if screens[-1]["shown"] != player.known:
+            sys.exit(f"The game showed {screens[-1]['shown']} events, and not {player.known}.")
+        library.answer("load", **load(player.battle_id))
+        check_battle(library, player.battle_id, screens, colors)
+        events += len(screens)
+    print("Clicks: " + ", ".join(f"{number} on {what}" for what, number in hits.most_common()))
+    print(f"Each hit the right thing, and the screen was right after each of {events} events.")
+    say_how_long(steps, done)
+
+
+def check_pictures(library: Outside, battles: list[str]) -> None:
+    """Take pictures in the battles that the game has just played."""
+    worst = Contrasts(*[(HIGHEST_CONTRAST, "nothing")] * 4)
+    try:
+        moments = list(find_moments(library, [load(each) for each in battles]))
+        for wide, high in PICTURE_SIZES:
+            files = [FOLDER / f"{moment.name}-{wide}x{high}.png" for moment in moments]
+            steps: list[Thing] = []
+            for moment, file in zip(moments, files, strict=True):
+                steps += steps_for(moment, {"load": load(moment.battle_id)}, file)
+            done = run_steps(f"pictures-{high}", steps, f"-windowed -ResX={wide} -ResY={high}")
+            taken = [each for step, each in zip(steps, done, strict=True) if "picture" in step]
+            for file, moment, each in zip(files, moments, taken, strict=True):
+                seen = check_picture(file, moment, each.plates, (wide, high))
+                worst = Contrasts(*map(min, worst, seen, strict=True))
+        for (least, what), limit in zip(worst, (FIGURES, THINGS, OUT_OF_VIEW, TEXTS), strict=True):
+            print(f"The worst contrast is {least:.1f} to 1, between {what}. It needs {limit:g}.")
+            expect(least >= limit, f"{what} have a contrast of only {least:.1f} to 1")
+    except ScreenError as wrong:
+        sys.exit(f"The pictures are wrong: {wrong}")
+    print(f"Look at the pictures in {FOLDER}.")
+
+
+def check_camera(battle_id: str) -> None:
+    """Check that each key moves the camera to where BattleHud.cpp tells the player."""
+    steps: list[Thing] = [{"begin": {"load": load(battle_id)}}]
+    for key in CAMERA_KEYS:
+        steps += [{"look": START_VIEW.as_step()}, {"hold": key}]
+    done = run_steps("camera", steps, WINDOW)
+    for (key, (number, direction)), before, after in zip(
+        CAMERA_KEYS.items(), done[1::2], done[2::2], strict=True
+    ):
+        moved = [there - here for here, there in zip(before.view, after.view, strict=True)]
+        others = [each for at, each in enumerate(moved) if at != number]
+        if moved[number] * direction <= 0 or any(abs(each) > CAMERA_SHAKE for each in others):
+            sys.exit(f"The key {key} moved the camera by {moved}.")
+    print("The keys of the camera move it where they should.")
+
+
+def find_ladder(library: Outside, battles: list[str]) -> tuple[str, Thing]:
+    """Return a battle with a ladder on its map, and the ladder."""
+    for battle_id in battles:
+        library.answer("load", **load(battle_id))
+        about = {"battle_id": battle_id, "team": TEAM}
+        known = library.answer("update", **about, known=0)["known"]
+        for link in library.answer("scene", **about, known=known)["scene"]["links"]:
+            if link["kind"] == "ladder":
+                return battle_id, link
+    sys.exit("No battle has a ladder.")
+
+
+def check_clicks_on_a_ladder(library: Outside, battles: list[str]) -> None:
+    """Click all over a ladder, and check that this hits what is behind it."""
+    battle_id, ladder = find_ladder(library, battles)
+    ends = [middle_of(ladder[end]["at"], ladder[end]["height"]) for end in ("a", "b")]
+    x, y, z = (sum(each) / 2 for each in zip(*ends, strict=True))
+    steps: list[Thing] = [{"begin": {"load": load(battle_id)}}]
+    for yaw in (0, 90, 180, 270):
+        steps.append({"look": View((x, y, z), yaw, 20, 600).as_step()})
+        # Its rungs are 40 centimeters apart, and it is 70 wide.
+        for beside in range(-40, 41, 8):
+            at = (x + beside, y, z + beside) if yaw % 180 else (x, y + beside, z + beside)
+            steps.append({"click": at})
+    done = run_steps("ladder", steps, WINDOW)
+    if any('"link"' in json.dumps(each.click) for each in done):
+        sys.exit("A click hits a ladder, and not what is behind it.")
+    print("A click goes through a ladder.")
+
+
+def check_new_battle(library: Outside) -> None:
+    """Begin a new battle with its key, and then load one that does not exist."""
+    unknown = {"load": load("00000000-0000-4000-8000-000000000000")}
+    before = set((FOLDER / "saves").iterdir())
+    new, failed = run_steps("new", [{"key": "N"}, {"begin": unknown}], WINDOW)
+    [folder] = set((FOLDER / "saves").iterdir()) - before
+    if not new.screens or not new.screens[-1]["pieces"]:
+        sys.exit("The key N does not begin a new battle.")
+    expect_no_seed(folder / "save.jsonl", FOLDER)
+    problem = json.loads(library.ask(json.dumps(unknown)))["problem"]
+    if failed.line != problem["message"]:
+        sys.exit(f"Of the problem {problem}, the player reads {failed.line!r}.")
+    print("A new battle begins with its key, and the seed is only in its save.")
+
+
+def check_without_soldiers(library: Outside, battle_id: str) -> None:
+    """Click in a battle in which nobody of the player's team lives, so nobody can be chosen."""
+    library.answer("load", **load(battle_id))
+    about = {"battle_id": battle_id, "team": TEAM}
+    known = library.answer("update", **about, known=0)["known"]
+    scene = library.answer("scene", **about, known=known)["scene"]
+    if any(unit["team"] == TEAM and not unit["is_dead"] for unit in scene["units"]):
+        sys.exit("Somebody lives in the battle in which nobody should.")
+    tile = scene["tiles"][0]
+    x, y, z = middle_of(tile["at"], tile["height"] + tile["rise"] / 2)
+    steps = [
+        {"begin": {"load": load(battle_id)}},
+        {"look": View((x, y, z), 0, 85, 600).as_step()},
+        {"click": (x, y, z)},
+    ]
+    before, _, clicked = run_steps("nobody", steps, WINDOW)
+    if clicked.click != {"on": {"tile": tile["at"]}, "order": None} or clicked.line != before.line:
+        sys.exit(f"Without soldiers, a click does {clicked.click} and says {clicked.line!r}.")
+    print("When nobody can be chosen, a click does nothing.")
+
+
+def check_answers_without_json() -> None:
+    """Let another library answer with something that is no JSON. The game MUST go on."""
+    folder = FOLDER / "no-json"
+    folder.mkdir()
+    library = folder / "no_json.dll"
+    how = ["-D", "warnings", "-g", "--edition", "2024", "--crate-type", "cdylib", "-o", library]
+    command = ["rustc", *how, UNREAL / "no_json.rs"]
+    # In the folder of the sim engine, so that this is the same version of Rust.
+    subprocess.run(command, cwd=ENGINE, check=True)  # noqa: S603  As in programs.py
+    steps: list[Thing] = [{"key": "N"}, {"key": "Enter"}]
+    for step in run_steps("without-json", steps, f'{WINDOW} -Adapter="{library}"'):
+        if step.screens or not step.line.startswith("The game hit a mistake"):
+            sys.exit(f"Of an answer that is no JSON, the player reads {step.line!r}.")
+    print("When an answer is no JSON, the player is told, and the game goes on.")
+
+
+def say_how_long(steps: list[Thing], done: list[Done]) -> None:
+    """Print the longest pauses that a player would feel."""
+    longest: dict[str, float] = defaultdict(float)
+    for step, wrote in zip(steps, done, strict=True):
+        what = str(step.get("key") or next(iter(step)))
+        longest[what] = max(longest[what], wrote.longest_frame or 0)
+    names = {
+        "begin": "when a battle begins",
+        "click": "after a click",
+        "Enter": "for the turn of the bots",
+        "SpaceBar": "to skip what they did",
+    }
+    # That it is fast enough is checked with the longest battles.
+    said = ", ".join(f"{longest[what]:.0f} ms {name}" for what, name in names.items())
+    print(f"The longest pauses: {said}.")
+
+
+def check_the_longest_battles() -> None:
+    ids = write_longest_battles(FOLDER / "saves")
+    done = run_steps("longest", [{"begin": {"load": load(each)}} for each in ids], WINDOW)
+    slowest = max(step.longest_frame or 0 for step in done)
+    print(f"To load and draw the longest battle there is takes {slowest:.0f} ms.")
+    if slowest >= LOAD_LIMIT_MS:
+        sys.exit(f"That is too slow. It MUST be less than {LOAD_LIMIT_MS} ms.")
+
+
+def check() -> None:
+    # Only what earlier runs of this have left there
+    shutil.rmtree(FOLDER, ignore_errors=True)
+    names = write_saves(FOLDER / "saves")
+    # Whoever plays changes the saves. The program outside plays the same battles before the game.
+    shutil.copytree(FOLDER / "saves", FOLDER / "outside")
+    library = Outside(FOLDER / "outside")
+    colors: Colors = defaultdict(set)
+    saved = [battle_id for name, battle_id in names.items() if not name.startswith("seed")]
+    check_saved_battles(library, saved, colors)
+    played = [names[name] for name in names if name.startswith(PLAYED)]
+    check_clicks(library, played, colors)
+    check_pictures(library, [names[name] for name in names if name.startswith(PLAYED[0])])
+    check_camera(names["seed-9"])
+    check_clicks_on_a_ladder(library, list(names.values()))
+    check_new_battle(library)
+    check_without_soldiers(library, names["both-teams-dead"])
+    check_answers_without_json()
+    check_the_longest_battles()
+    try:
+        check_colors(colors)
+    except ScreenError as wrong:
+        sys.exit(f"The colors are wrong: {wrong}")
+    library.close()
+
+
+if __name__ == "__main__":
+    check()
