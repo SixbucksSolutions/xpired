@@ -9,8 +9,8 @@ Delete what is done or has moved to a better place, and the whole file when noth
 
 ## Where things stand
 
-- **Sprint01 (#0158) is under way.** At its end, Terry plays a whole battle in Unreal Engine 5 against the bots. Turn 1 is merged, and **turn 2 starts only when Terry gives the
-  word.** The epic has the turns, the order and who builds what, and [a handoff of its own](handoff-0158.md) has what the cards do not say.
+- **Sprint01 (#0158) is under way.** At its end, Terry plays a whole battle in Unreal Engine 5 against the bots. Turn 1 is merged, and turn 2 is under way. **After it, Terry decides
+  whether we go on.** The epic has the turns, the order and who builds what, and [a handoff of its own](handoff-0158.md) has what the cards do not say.
 - **After the stories come PSC010 to PSC060,** which #0174 keeps track of. [AGENTS.md](../AGENTS.md#after-every-sprint) has the steps. They hold up the planning of Sprint02 (#0175).
 - The sim engine in Rust makes every map, plays by every rule and has the bots. The `SimMediator` runs the
   turns, saves, loads and writes logs. The browser game still runs on Python.
