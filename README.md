@@ -62,4 +62,5 @@ You may change Xpired, build on it and even sell what you make. [This page](docs
 Xpired is available under the [MIT License](LICENSE).
 
 Xpired is an independent project with its own code, art and characters. It is not affiliated with or
-endorsed by the makers of the X-COM or XCOM games. Those names are trademarks of their respective owners.
+endorsed by the makers of the X-COM or XCOM games. [Who owns what, and thank you](NOTICE.md) names them, and everybody
+else whose work we build on.

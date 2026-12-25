@@ -12,7 +12,7 @@ Two things are not ours to give:
 
 - **The libraries** have licenses of their own. [This table](adr/0007-rust-for-the-wave-2-engine.md#crates) has those
   of the Rust ones. All of them allow use in a game that you sell, and most want their text to go along too.
-- **X-COM and XCOM** are trademarks of their owners.
+- **The names of others,** such as XCOM and Unreal, are their trademarks. [NOTICE.md](../NOTICE.md) says whose.
 
 ## Where to begin
 

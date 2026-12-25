@@ -59,6 +59,8 @@ folder keeps its older name, `XSpired`.
   license or more agents, before it has asked for it. If something is not possible right now and would help, ask Terry, and say
   what it would bring and what it costs, as far as you know. Waiting and working around it usually cost more.
   A subagent asks whoever started it.
+- [NOTICE.md](NOTICE.md) says who owns what, and thanks them. Whoever adds a library, a font, a tool or the name of a
+  product of somebody else MUST add it there in the same piece of work, and MUST look up who owns it.
 - `uv run check.py` runs every linter, type checker and test. It MUST pass before
   a push. A lint rule is on if it adds more value than work, and
   [ADR0001](docs/adr/0001-strict-sane-linting.md) says how we decide that.
