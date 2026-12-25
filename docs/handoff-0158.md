@@ -17,12 +17,13 @@ only what the cards do not say. [AGENTS.md](../AGENTS.md) and [handoff.md](hando
 
 ## The host
 
-**The whole sprint gets one host: XL, m9g.4xlarge, with 16 processors and 64 GB.** Terry wants to choose the size only once, and approves it with the keeper. It is larger than needed in turns 3 to 6, when
-only the laptop builds, and right again for the ceremonies.
+**Turns 1 to 6 get one host: XL, m9g.4xlarge, with 16 processors and 64 GB.** Terry wants one size for all turns, and approves it with the keeper. It is larger than needed in turns 3 to 6, when only the
+laptop builds.
 
 - Run `nproc` first. If it does not say 16, tell Terry before you start an agent.
 - It is a new host, so do what [handoff.md](handoff.md#a-new-host) says about one.
-- If the cleanup (#0171) gets more than two stories at a time, ask for a larger one.
+- **Before PSC010, ask Terry for the size again.** The XL is enough for reading and for the hunt. If the cleanup (#0171) gets about five stories at a time, that takes a 2XL, m9g.8xlarge, with 32 processors
+  and 128 GB.
 
 ## Turn 1
 
