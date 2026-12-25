@@ -6,7 +6,7 @@
 
 ## Question
 
-The first sim engine is in Python, and the browser game runs on it. Later, Xpired will have 3D graphics, probably with
+The first sim engine is in Python, and the browser game runs on it. Later, Xpired will have 3D graphics with
 Unreal Engine 5. Unreal is a large program for making games, and it is written in C++. Python is too slow for much larger
 maps, and hard to put into such a game: every player would have to get a whole Python with it. In which language should the
 sim engine be that goes into the finished game?
@@ -97,8 +97,8 @@ with the reason for taking it or not.
 
 ## When to reopen
 
-Look at this again if the 3D graphics use something other than Unreal, or if one of these shows up when we try out the sim
-engine inside Unreal, which is the graphics test (#21):
+Look at this again if the 3D graphics use something other than Unreal, or if one of these shows up when the sim
+engine runs inside Unreal for the first time:
 
 - A battle comes out differently than it does outside.
 - Loading a battle takes half a second or more. That is our limit for every load, because nobody likes loading screens.
