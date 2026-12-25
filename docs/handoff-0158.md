@@ -11,7 +11,7 @@ only what the cards do not say. [AGENTS.md](../AGENTS.md) and [handoff.md](hando
 
 - **Turn 1 is built and merged:** the Adapter (#0160), everybody inside dies (#0139), the preview that knows the glass (#0094, which Terry took in as Sprint01-T01-S04) and the
   box in Unreal (#0159). The last comments on the cards say what the next reader needs.
-- **Turn 2 waits for Terry's word.** It is #0161 on the laptop, and #0162 and #0163 on our usual host. #0168 waits for agentspace 1.15, in Needs Terry.
+- **Turn 2 is under way,** with Terry's word: #0161 on the laptop, and #0162 and #0163 on our usual host, in worktrees of their own. #0168 waits for agentspace 1.15, in Needs Terry.
 - **Mara's session is archived.** Terry asks for a new one when PSC010 begins. She has written down what she would ask about each story, in
   [her notes](<L7-L8 Review/L7 - 2026-12-25 - Sprint Planning.md>). **Read that table before you brief an agent,** because the questions help whoever builds it too.
 
@@ -44,7 +44,7 @@ It is called "Xpired #0159: a box in Unreal, one command", runs at Opus/high, an
 
 - **What it may push:** our own text files, to a branch of its own. Terry said yes to that on December 25, 2026. A built game goes nowhere, and #0178 has what that would take.
 - **Nothing of Epic's gets into the repository.** Look at the files that resemble Epic's templates before the first push, because a push cannot be taken back.
-- **"Python timing" fails there now and then,** at 0.5 to 0.8 seconds. Terry allowed pushes of `sprint01/unreal-box` without it. For another branch, ask again.
+- **"Python timing" fails there now and then,** at 0.5 to 0.8 seconds. For Sprint01, Terry allows it to push its Unreal branches all the same. All other checks have to pass.
 - The keeper runs tests on Windows when you ask, in a worktree of its own. Tell both of them when one measures times.
 
 Terry says that the laptop is always in play, so nobody has to agree on a time first. It has 14 cores and 64 GB of memory. Only its graphics card is weak, so the lowest settings are right, and `scalability 0` worked in the first try.
