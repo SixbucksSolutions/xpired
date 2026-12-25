@@ -127,6 +127,36 @@ fn only_the_team_that_moves_gives_orders_and_has_choices() -> Tested {
 }
 
 #[test]
+fn a_battle_that_is_over_stays_open_and_says_that_it_is_over() -> Tested {
+    let folder = Folder::new();
+    let mut mediator = mediator(&folder);
+    let units = vec![soldier(1, at(2, 5)), alien(2, at(9, 5))];
+    let mut short = setup(field(12, 12, Vec::new()), units);
+    short.max_turns = 1;
+    let people = [(SOLDIERS, Player::Person), (ALIENS, Player::Person)];
+    let id = mediator.start_from(short, people.into())?.battle_id;
+    mediator.order(id, SOLDIERS, Order::EndTurn {})?;
+    // It ends in the turn of the aliens, and they stay the team that moves.
+    assert!(mediator.order(id, ALIENS, Order::EndTurn {})?.is_over);
+    let over = Some((ProblemKind::Refused, "The battle is over.".to_owned()));
+    for team in [SOLDIERS, ALIENS] {
+        let order = mediator.order(id, team, Order::EndTurn {}).err();
+        assert_eq!(order.map(|why| (why.kind, why.message)), over);
+        let preview = mediator.preview(id, team, 1, at(4, 5)).err();
+        assert_eq!(preview.map(|why| (why.kind, why.message)), over);
+        let update = mediator.update(id, team, 0)?;
+        assert!(update.is_over);
+        assert_eq!(update.choices, []);
+        assert!(matches!(
+            update.events.last(),
+            Some(Event::BattleEnded { .. })
+        ));
+    }
+    mediator.close(id)?;
+    Ok(())
+}
+
+#[test]
 fn nobody_can_ask_for_what_a_bot_knows() -> Tested {
     let folder = Folder::new();
     let mut mediator = mediator(&folder);

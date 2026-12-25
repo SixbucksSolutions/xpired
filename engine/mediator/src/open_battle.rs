@@ -234,10 +234,7 @@ impl OpenBattle {
             why,
         });
         let result = self.ask(move |battle| {
-            // Once the battle is over, the refusal comes from `submit`, which says just that.
-            if !battle.is_over() && battle.team_moving() != team {
-                return Err("It is not the turn of this team.".to_owned());
-            }
+            check_turn(battle, team)?;
             battle.submit(order).map_err(|error| error.to_string())
         })?;
         match result {
@@ -353,6 +350,17 @@ impl OpenBattle {
     pub(crate) fn take_notices(&mut self) -> Vec<String> {
         self.notices.extend(self.log.take_notice());
         self.notices.split_off(0)
+    }
+}
+
+/// Refuse what a team wants to do while another one moves.
+///
+/// A battle that is over passes, whoever asks. The sim engine refuses everything then, and says why.
+pub(crate) fn check_turn(battle: &Battle, team: TeamId) -> Result<(), String> {
+    if battle.is_over() || battle.team_moving() == team {
+        Ok(())
+    } else {
+        Err("It is not the turn of this team.".to_owned())
     }
 }
 
