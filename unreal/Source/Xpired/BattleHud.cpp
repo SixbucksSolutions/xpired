@@ -25,6 +25,8 @@ constexpr double Padding = 5.0;
 constexpr double BarWidthPart = 0.5;
 constexpr double BarHeightPart = 0.45;
 constexpr double BarGapPart = 0.17;
+/** Nobody counts more bars than this, so a number takes their place. */
+constexpr int32 MostBars = 12;
 
 /** What the keys do. Each stays in one line. */
 const TCHAR* const Keys[] = {
@@ -132,12 +134,16 @@ bool ABattleHud::FindRoom(FVector2D& Corner, const FVector2D& Size, bool bIsUp) 
 
 void ABattleHud::WriteLabel(const FThing& Thing, const FVector2D& Middle)
 {
-	const FVector2D Text = Measure(Thing.Label, SemiBold);
+	const int32 Bars = Thing.FullHealth > MostBars ? 0 : Thing.FullHealth;
+	const FString Label = Thing.FullHealth > MostBars
+		? FString::Printf(TEXT("%s  %d of %d health"), *Thing.Label, Thing.Health, Thing.FullHealth)
+		: Thing.Label;
+	const FVector2D Text = Measure(Label, SemiBold);
 	const double BarWidth = FMath::RoundToDouble(TextSize * BarWidthPart);
 	const double BarHeight = FMath::RoundToDouble(TextSize * BarHeightPart);
 	const double BarGap = FMath::RoundToDouble(TextSize * BarGapPart);
-	const double BarsWidth = Thing.FullHealth * (BarWidth + BarGap) - BarGap;
-	const double BarsHeight = Thing.FullHealth ? BarHeight + BarGap : 0.0;
+	const double BarsWidth = Bars * (BarWidth + BarGap) - BarGap;
+	const double BarsHeight = Bars ? BarHeight + BarGap : 0.0;
 	const FVector2D Size(FMath::Max(Text.X, BarsWidth) + Padding * 2, Text.Y + BarsHeight + Padding * 2);
 	FVector2D Corner(Middle.X - Size.X / 2, Middle.Y - Size.Y);
 	Corner.X = FMath::Clamp(Corner.X, 0.0, FMath::Max(0.0, Canvas->SizeX - Size.X));
@@ -149,9 +155,9 @@ void ABattleHud::WriteLabel(const FThing& Thing, const FVector2D& Middle)
 	DrawRect(InColor(Colors::Outline), Corner.X, Corner.Y, Size.X, Size.Y);
 	Plates.Add(FBox2D(Corner, Corner + Size));
 	const uint32 Color = Thing.Team.IsEmpty() ? Colors::Warning : Thing.Team == TEXT("soldiers") ? Colors::Soldier : Colors::Alien;
-	DrawLine(Thing.Label, SemiBold, Color, Corner + FVector2D((Size.X - Text.X) / 2, Padding));
+	DrawLine(Label, SemiBold, Color, Corner + FVector2D((Size.X - Text.X) / 2, Padding));
 	const double Top = Corner.Y + Padding + Text.Y + BarGap;
-	for (int32 Point = 0; Point < Thing.FullHealth; Point++)
+	for (int32 Point = 0; Point < Bars; Point++)
 	{
 		const double Left = Corner.X + (Size.X - BarsWidth) / 2 + Point * (BarWidth + BarGap);
 		DrawRect(InColor(Color), Left, Top, BarWidth, BarHeight);
