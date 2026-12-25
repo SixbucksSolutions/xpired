@@ -17,10 +17,12 @@ constexpr double BarThickness = 10.0;
 constexpr double EdgeLine = 3.0;
 /** A door has a bold frame, for those who cannot tell its color from that of a wall. */
 constexpr double DoorLine = 16.0;
-/** What is dark around a figure */
-constexpr double OutlineWidth = 6.0;
-/** A marker consists of nothing but its outline, so that one is bold. */
-constexpr double MarkerWidth = 13.0;
+/** What is around a figure. No strong red is bright, so aliens need a line in white to be seen on dark ground. */
+constexpr FLine Dark{Colors::Outline, 6.0};
+constexpr FLine AroundSoldiers[] = {Dark};
+constexpr FLine AroundAliens[] = {{Colors::Text, 7.0}, Dark};
+/** A marker consists of nothing but its lines, so the one in the color of the aliens is bold. */
+constexpr FLine AroundMarkers[] = {{Colors::Alien, 13.0}, {Colors::Text, 7.0}, Dark};
 /** A wall ends just below the top of the floor above it, so that nobody sees it there. */
 constexpr double BelowFloor = 6.0;
 /** How far down the ground goes, so that nobody looks under a hill. All of it is equally deep, and shares one mesh. */
@@ -171,7 +173,15 @@ void ABattleScene::Change(const FJsonObject& Change)
 
 void ABattleScene::SetHighestLevel(int32 Level)
 {
-	HighestLevel = Level;
+	int32 Top = 0;
+	for (const TPair<FString, FThing>& Thing : Things)
+	{
+		for (const UPiece* Piece : Thing.Value.Pieces)
+		{
+			Top = FMath::Max(Top, Piece->Level);
+		}
+	}
+	HighestLevel = FMath::Clamp(Level, 0, Top);
 	for (const TPair<FString, FThing>& Thing : Things)
 	{
 		for (UPiece* Piece : Thing.Value.Pieces)
@@ -223,7 +233,7 @@ void ABattleScene::PlaceSigns()
 		if (Tile)
 		{
 			const double Height = Feet.Z - Tile->Place.Z;
-			AddFigure(EShape::Cylinder, Colors::Text, Tile->Place + FVector(0.0, 0.0, Height / 2), FVector(8.0, 8.0, Height));
+			AddFigure(EShape::Cylinder, Colors::Text, Tile->Place + FVector(0.0, 0.0, Height / 2), FVector(8.0, 8.0, Height), {Dark});
 		}
 	}
 }
@@ -327,8 +337,9 @@ void ABattleScene::PutOnEdge(const FJsonObject& Obstacle, const TArray<int32>& E
 {
 	const FStyle& Style = StyleOf(Obstacle.GetStringField(TEXT("kind")));
 	const uint32 Color = ThingColor(Obstacle, Style.Color);
-	// Nothing else has this color.
-	const bool bIsDoor = Style.Color == Colors::Door;
+	bool bIsOpen = false;
+	// Null for everything but a door
+	const bool bIsDoor = Obstacle.TryGetBoolField(TEXT("is_open"), bIsOpen);
 	const int32 Foot = Obstacle.GetIntegerField(TEXT("foot"));
 	const int32 Top = Obstacle.GetIntegerField(TEXT("top"));
 	CurrentLevel = Edge[2];
@@ -340,8 +351,6 @@ void ABattleScene::PutOnEdge(const FJsonObject& Obstacle, const TArray<int32>& E
 	FVector Across = bIsWestSide ? FVector::XAxisVector : FVector::YAxisVector;
 	FVector Start = Corner;
 
-	bool bIsOpen = false;
-	Obstacle.TryGetBoolField(TEXT("is_open"), bIsOpen);
 	const TArray<TSharedPtr<FJsonValue>>* Into;
 	if (bIsOpen && Obstacle.TryGetArrayField(TEXT("swings_into"), Into))
 	{
@@ -473,17 +482,17 @@ void ABattleScene::PutUnit(const FJsonObject& Unit)
 	// Soldiers are slim and aliens are round, for those who cannot tell the colors apart.
 	if (bIsSoldier)
 	{
-		AddFigure(EShape::Cylinder, Color, Feet + FVector(0.0, 0.0, 65.0), FVector(70.0, 70.0, 130.0));
-		AddFigure(EShape::Ball, Color, Feet + FVector(0.0, 0.0, 155.0), FVector(52.0, 52.0, 52.0));
+		AddFigure(EShape::Cylinder, Color, Feet + FVector(0.0, 0.0, 65.0), FVector(70.0, 70.0, 130.0), AroundSoldiers);
+		AddFigure(EShape::Ball, Color, Feet + FVector(0.0, 0.0, 155.0), FVector(52.0, 52.0, 52.0), AroundSoldiers);
 	}
 	else
 	{
-		AddAlien(Color, Colors::Outline, Feet);
+		AddAlien(Color, AroundAliens, Feet);
 	}
 	const bool bWaits = Unit.GetBoolField(TEXT("overwatch"));
 	if (bWaits)
 	{
-		AddFigure(EShape::Ball, Colors::Text, Feet + FVector(0.0, 0.0, 205.0), FVector(28.0, 28.0, 28.0));
+		AddFigure(EShape::Ball, Colors::Text, Feet + FVector(0.0, 0.0, 205.0), FVector(28.0, 28.0, 28.0), {Dark});
 	}
 	const int32 Level = Numbers(Unit.GetArrayField(TEXT("at")))[2];
 	Current->Level = Level;
@@ -501,8 +510,8 @@ void ABattleScene::PutMarker(const FJsonObject& Marker)
 	Current->Label = FString::Printf(TEXT("%s  was here"), *Marker.GetStringField(TEXT("name")));
 	// A click goes through it to its tile.
 	bCanBeClicked = false;
-	// The other way around than somebody who is there: dark, with an outline in the color of the team
-	AddAlien(Colors::Outline, TeamColor(Marker), Feet);
+	// The lines of somebody who is there, but dark inside
+	AddAlien(Colors::Outline, AroundMarkers, Feet);
 }
 
 UPiece* ABattleScene::Place(
@@ -537,11 +546,11 @@ void ABattleScene::PaintFaces(UPiece& Piece, uint32 Color, bool bHasShade)
 {
 	// Nothing has a light, so this is what tells the sides of a box apart. Any darker, and wood would have less than 3
 	// to 1 on some grounds.
-	const double Light = Colors::Luminance(Color);
-	const auto PaintFace = [&](EFace Face, uint32 With) { Piece.SetMaterial(static_cast<int32>(Face), Paint(With)); };
+	const auto PaintFace = [&](EFace Face, uint32 With, int32 Light = 100)
+	{ Piece.SetMaterial(static_cast<int32>(Face), Paint(With, bHasShade ? Light : 100)); };
 	PaintFace(EFace::Top, Color);
-	PaintFace(EFace::EastWest, bHasShade ? Colors::WithLuminance(Color, Light * 0.88) : Color);
-	PaintFace(EFace::NorthSouth, bHasShade ? Colors::WithLuminance(Color, Light * 0.76) : Color);
+	PaintFace(EFace::EastWest, Color, 88);
+	PaintFace(EFace::NorthSouth, Color, 76);
 	PaintFace(EFace::Line, Colors::Outline);
 }
 
@@ -551,26 +560,30 @@ void ABattleScene::Add(EShape Shape, uint32 Color, const FVector& Middle, const 
 	// The lines of a box are on its faces, and what is round has no edges for them.
 	if (Shape != EShape::Box)
 	{
-		AddOutline(Shape, Colors::Outline, Middle, Size);
+		AddOutline(Shape, Dark.Color, Middle, Size, Dark.Width);
 	}
 }
 
-void ABattleScene::AddFigure(EShape Shape, uint32 Color, const FVector& Middle, const FVector& Size, uint32 Outline)
+void ABattleScene::AddFigure(EShape Shape, uint32 Color, const FVector& Middle, const FVector& Size, TConstArrayView<FLine> Lines)
 {
 	PaintFaces(*Place(Shape, Size, 0.0, Middle), Color, /* bHasShade */ false);
-	AddOutline(Shape, Outline, Middle, Size);
+	double Width = 0.0;
+	for (const FLine& Line : Lines)
+	{
+		Width += Line.Width;
+		AddOutline(Shape, Line.Color, Middle, Size, Width);
+	}
 }
 
-void ABattleScene::AddAlien(uint32 Color, uint32 Outline, const FVector& Feet)
+void ABattleScene::AddAlien(uint32 Color, TConstArrayView<FLine> Lines, const FVector& Feet)
 {
-	AddFigure(EShape::Ball, Color, Feet + FVector(0.0, 0.0, 60.0), FVector(115.0, 115.0, 120.0), Outline);
-	AddFigure(EShape::Cone, Color, Feet + FVector(0.0, 0.0, 145.0), FVector(70.0, 70.0, 80.0), Outline);
+	AddFigure(EShape::Ball, Color, Feet + FVector(0.0, 0.0, 60.0), FVector(115.0, 115.0, 120.0), Lines);
+	AddFigure(EShape::Cone, Color, Feet + FVector(0.0, 0.0, 145.0), FVector(70.0, 70.0, 80.0), Lines);
 }
 
-void ABattleScene::AddOutline(EShape Shape, uint32 Color, const FVector& Middle, const FVector& Size)
+void ABattleScene::AddOutline(EShape Shape, uint32 Color, const FVector& Middle, const FVector& Size, double Width)
 {
 	// It begins just above the ground, so that there is a line around the feet too.
-	const double Width = Color == Colors::Outline ? OutlineWidth : MarkerWidth;
 	const FVector Around(Width * 2, Width * 2, Width);
 	const bool bWasClickable = bCanBeClicked;
 	bCanBeClicked = false;
@@ -598,11 +611,15 @@ void ABattleScene::AddFrame(uint32 Color, const FVector& Low, const FVector& Hig
 	AddBox(Color, FVector(Low.X, Low.Y, High.Z - BarThickness), High);
 }
 
-UMaterialInstanceDynamic* ABattleScene::Paint(uint32 Color)
+UMaterialInstanceDynamic* ABattleScene::Paint(uint32 Color, int32 Light)
 {
-	TObjectPtr<UMaterialInstanceDynamic>& Paint = Paints.FindOrAdd(Color);
+	TObjectPtr<UMaterialInstanceDynamic>& Paint = Paints.FindOrAdd(FIntPoint(Color, Light));
 	if (!Paint)
 	{
+		if (Light != 100)
+		{
+			Color = Colors::WithLuminance(Color, Colors::Luminance(Color) * Light / 100);
+		}
 		Paint = UMaterialInstanceDynamic::Create(Material, this);
 		Paint->SetVectorParameterValue(TEXT("Color"), FLinearColor::FromSRGBColor(FColor(0xff000000 | Color)));
 	}

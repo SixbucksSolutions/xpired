@@ -17,8 +17,8 @@ const TCHAR* const Start = TEXT("{\"start_random\":{\"players\":{\"soldiers\":\"
 constexpr double SecondsToRead = 0.9;
 constexpr double SecondsToSee = 0.15;
 constexpr int32 LinesToKeep = 6;
-/** Of buildings. No map has more. */
-constexpr int32 HighestLevel = 9;
+/** More events than any battle has. The scene has everything that the old ones say, so nobody has to read them. */
+constexpr int32 Beyond = 1000000000;
 
 FString InJson(const TSharedRef<FJsonObject>& Object)
 {
@@ -103,7 +103,7 @@ void ABattleController::Begin(const FString& Request)
 	}
 	Battle = Begun->GetStringField(TEXT("battle_id"));
 	Lines.Reset();
-	const TSharedPtr<FJsonObject> Update = Ask(TEXT("update"), TEXT("\"known\":0"));
+	const TSharedPtr<FJsonObject> Update = Ask(TEXT("update"), FString::Printf(TEXT("\"known\":%d"), Beyond));
 	if (!Update)
 	{
 		return;
@@ -284,6 +284,11 @@ FClick ABattleController::Click(const FVector2D& Point)
 		Choose(Piece->Key);
 		return Result;
 	}
+	if (Chosen.IsEmpty())
+	{
+		// Nobody of the team lives.
+		return Result;
+	}
 	const TSharedPtr<FJsonObject> Answer = Ask(TEXT("click"),
 		FString::Printf(TEXT("\"unit\":%s,\"on\":%s,\"throwing\":false"), *Chosen, *Result.On));
 	const TSharedPtr<FJsonObject>* Order;
@@ -323,12 +328,12 @@ void ABattleController::NewBattle()
 
 void ABattleController::ShowMoreLevels()
 {
-	BattleScene->SetHighestLevel(FMath::Min(BattleScene->GetHighestLevel() + 1, HighestLevel));
+	BattleScene->SetHighestLevel(BattleScene->GetHighestLevel() + 1);
 }
 
 void ABattleController::ShowFewerLevels()
 {
-	BattleScene->SetHighestLevel(FMath::Max(BattleScene->GetHighestLevel() - 1, 0));
+	BattleScene->SetHighestLevel(BattleScene->GetHighestLevel() - 1);
 }
 
 void ABattleController::ZoomIn()

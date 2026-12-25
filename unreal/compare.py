@@ -30,8 +30,8 @@ FLATTEST_LIVING = 100
 MOST_OUT_OF_VIEW = 0.7
 
 # As in Styles.h. test_unreal.py compares all of these with docs/colors.md.
-TEAM_COLORS = {"soldiers": "A9D5FB", "aliens": "31FDAC"}
-DARK = "080A0E"
+TEAM_COLORS = {"soldiers": "A9D5FB", "aliens": "FC2A2D"}
+DARK, WHITE = "080A0E", "F9F9F9"
 # What lies on each tile of a building that is about to collapse: a dark plate with stripes
 PIECES_OF_A_WARNING = 4
 
@@ -134,7 +134,8 @@ def check_obstacle(obstacle: Thing, pieces: list[Thing], colors: Colors) -> None
         for piece in pieces:
             expect(piece["box"][3] - piece["box"][0] <= TILE, "it is wider than its tile")
     # The handle of a door is dark.
-    colors["obstacle", obstacle["kind"]].update({piece["color"] for piece in pieces} - {DARK})
+    seen = {piece["color"] for piece in pieces} - {DARK}
+    colors["obstacle", obstacle["kind"], obstacle["in_view"]].update(seen)
 
 
 def check_edge(obstacle: Thing, box: Box) -> None:
@@ -185,6 +186,26 @@ def is_on_tile(piece: Thing, x: int, y: int, level: int) -> bool:
     is_there = x * TILE <= low[0] <= high[0] <= (x + 1) * TILE
     is_there = is_there and y * TILE <= low[1] <= high[1] <= (y + 1) * TILE
     return is_there and level * STOREY <= low[2] / STEP + 1 < (level + 1) * STOREY
+
+
+def lines_of(team: str, *, is_marker: bool) -> list[str]:
+    """Return the colors of the lines around a figure, from the inner one to the outer one."""
+    if is_marker:
+        return [TEAM_COLORS[team], *lines_of(team, is_marker=False)]
+    return [DARK] if team == TEAM else [WHITE, DARK]
+
+
+def check_lines(pieces: list[Thing], outlines: list[Thing], lines: list[str]) -> None:
+    """Check all lines around a figure, and that nothing else is around it."""
+    # The sign for overwatch has only the dark one.
+    signs = [piece for piece in pieces if piece["color"] == WHITE]
+    inner = [piece for piece in pieces if piece["color"] != WHITE]
+    for color in lines:
+        around_it = [line for line in outlines if line["color"] == color]
+        check_outlines(inner + (signs if color == DARK else []), around_it)
+        inner = around_it
+    others = {line["color"] for line in outlines} - set(lines)
+    expect(not others, f"it has lines in the colors {others}")
 
 
 def check_outlines(pieces: list[Thing], outlines: list[Thing]) -> None:
@@ -287,7 +308,7 @@ def check_signs(on_screen: dict[Key, list[Thing]], scene: Thing, highest: int) -
 
 
 def compare(screen: Thing, scene: Thing, colors: Colors) -> None:
-    """Raise `Wrong` when something on the screen is not as in the scene."""
+    """Raise `ScreenError` when something on the screen is not as in the scene."""
     on_screen: dict[Key, list[Thing]] = defaultdict(list)
     outlines: dict[Key, list[Thing]] = defaultdict(list)
     for piece in screen["pieces"]:
@@ -308,10 +329,8 @@ def compare(screen: Thing, scene: Thing, colors: Colors) -> None:
             try:
                 check(thing, pieces, colors)
                 if name in ("units", "markers") and not thing.get("is_dead"):
-                    check_outlines(pieces, outlines[key])
-                    line = DARK if name == "units" else TEAM_COLORS[thing["team"]]
-                    is_right = {each["color"] for each in outlines[key]} == {line}
-                    expect(is_right, "its outline has the wrong color")
+                    lines = lines_of(thing["team"], is_marker=name == "markers")
+                    check_lines(pieces, outlines[key], lines)
             except ScreenError as wrong:
                 raise ScreenError(
                     f"{key}: {wrong}. It should be {thing}, and is {pieces}"
@@ -336,6 +355,6 @@ def check_colors(colors: Colors) -> None:
         expect(len(seen) == 1, f"{what} has more than one color: {seen}")
     for (what, *rest), seen in colors.items():
         dark = colors.get((what, *rest[:-1], False))
-        if what == "tile" and rest[-1] and dark:
+        if what in ("tile", "obstacle") and rest[-1] and dark:
             now, then = (luminance(color_of(min(each))) for each in (seen, dark))
             expect(then < MOST_OUT_OF_VIEW * now, f"{rest[0]} is not darker out of view")

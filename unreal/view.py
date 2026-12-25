@@ -1,6 +1,6 @@
 """Where the camera is, and what it sees."""
 
-from math import cos, radians, sin, tan
+from math import cos, dist, radians, sin, tan
 from random import Random
 from typing import Any, NamedTuple
 
@@ -43,6 +43,10 @@ class View(NamedTuple):
         scale = width / 2 / tan(radians(WIDTH_OF_VIEW / 2)) / ahead
         across, down = width / 2 + right * scale, height / 2 - above * scale
         return (across, down) if 0 <= across < width and 0 <= down < height else None
+
+    def pixels_per_centimeter(self, point: Point, width: int) -> float:
+        """Return how large something at a point is in a window that is this wide."""
+        return width / 2 / tan(radians(WIDTH_OF_VIEW / 2)) / dist(self.camera(), point)
 
 
 def is_in_the_way(box: tuple[Point, Point], start: Point, end: Point) -> bool:

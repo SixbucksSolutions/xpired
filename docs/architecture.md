@@ -128,7 +128,10 @@ No test in `check.py` sees what Unreal shows. So `unreal/build.py` lets a progra
    A click on a ladder has to go through it.
 4. **[`pictures.py`](../unreal/pictures.py) looks for good moments,** such as an alien beside a bush, and takes a picture of each, in two sizes. In the picture itself, it measures the
    [contrast](https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio) of everything that is in front with what is behind it: at least 7 to 1 for units, markers and texts,
-   and at least 3 to 1 for everything else. No text may lie on another one, or outside of the window.
+   at least 3 to 1 for everything else that is in view, and at least 2 to 1 for what is out of view. The lines around a thing count too, and for an alien
+   only they do. No text may lie on another one, or outside of the window.
+5. **Things that should never happen are tried too:** a missing file, a crash in the library, an answer that is no JSON, and a click when nobody of the team
+   is alive. The player has to read what is wrong, and the game goes on whenever it can.
 
 Whether somebody understands a picture at a glance, no program can say. The pictures are in `unreal/Saved/screen`, so look at them after a change.
 

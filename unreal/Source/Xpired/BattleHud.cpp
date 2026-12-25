@@ -154,8 +154,9 @@ void ABattleHud::WriteLabel(const FThing& Thing, const FVector2D& Middle)
 	}
 	DrawRect(InColor(Colors::Outline), Corner.X, Corner.Y, Size.X, Size.Y);
 	Plates.Add(FBox2D(Corner, Corner + Size));
-	const uint32 Color = Thing.Team.IsEmpty() ? Colors::Warning : Thing.Team == TEXT("soldiers") ? Colors::Soldier : Colors::Alien;
-	DrawLine(Label, SemiBold, Color, Corner + FVector2D((Size.X - Text.X) / 2, Padding));
+	const uint32 Color = Thing.Team == TEXT("soldiers") ? Colors::Soldier : Colors::Alien;
+	// The red of the aliens is not bright enough for letters.
+	DrawLine(Label, SemiBold, Thing.Team.IsEmpty() ? Colors::Warning : Colors::Text, Corner + FVector2D((Size.X - Text.X) / 2, Padding));
 	const double Top = Corner.Y + Padding + Text.Y + BarGap;
 	for (int32 Point = 0; Point < Bars; Point++)
 	{

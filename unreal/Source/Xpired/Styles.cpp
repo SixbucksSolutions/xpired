@@ -146,7 +146,7 @@ uint32 Colors::WithLuminance(uint32 Color, double Wanted)
 
 uint32 Colors::GroundOutOfView(uint32 Color)
 {
-	return WithLuminance(Color, Luminance(Color) < 0.1 ? 0.015 : 0.045);
+	return WithLuminance(Color, Luminance(Color) < 0.1 ? 0.01 : 0.045);
 }
 
 uint32 Colors::ThingOutOfView(uint32 Color)

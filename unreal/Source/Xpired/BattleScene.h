@@ -33,6 +33,14 @@ public:
 	void ShowUpTo(int32 HighestLevel);
 };
 
+/** A line around a figure. */
+struct FLine
+{
+	uint32 Color;
+	/** In centimeters */
+	double Width;
+};
+
 /** Everything that is remembered about a thing on the screen. */
 USTRUCT()
 struct FThing
@@ -77,7 +85,7 @@ public:
 	void Show(const FJsonObject& Scene);
 	/** Take away what is `gone`, and draw what has `changed`. */
 	void Change(const FJsonObject& Change);
-	/** Hide everything above this level, apart from units and markers. */
+	/** Hide everything above this level, apart from units and markers. It stays between the ground and the highest level that there is. */
 	void SetHighestLevel(int32 Level);
 	int32 GetHighestLevel() const { return HighestLevel; }
 	/** Put the ring that marks who gets the orders under this unit. */
@@ -111,23 +119,24 @@ private:
 	void AddBox(uint32 Color, const FVector& Low, const FVector& High, double LineWidth = 3.0);
 	/** Two posts and a bar on top, for what people see through. */
 	void AddFrame(uint32 Color, const FVector& Low, const FVector& High);
-	/** Add a part of somebody whom the player has to find at once: one color from every side, and a line around it. */
-	void AddFigure(
-		EShape Shape, uint32 Color, const FVector& Middle, const FVector& Size, uint32 Outline = 0x080a0e);
-	void AddAlien(uint32 Color, uint32 Outline, const FVector& Feet);
-	void AddOutline(EShape Shape, uint32 Color, const FVector& Middle, const FVector& Size);
+	/** Add a part of somebody whom the player has to find at once: one color from every side, and lines around it, from the inner one to the outer one. */
+	void AddFigure(EShape Shape, uint32 Color, const FVector& Middle, const FVector& Size, TConstArrayView<FLine> Lines);
+	void AddAlien(uint32 Color, TConstArrayView<FLine> Lines, const FVector& Feet);
+	/** Add a line around a shape, so wide that it can be seen outside of the ones before it. */
+	void AddOutline(EShape Shape, uint32 Color, const FVector& Middle, const FVector& Size, double Width);
 
 	/** Put a mesh of this shape and size there, still without a color. `Rise` and `Up` are for a wedge. */
 	UPiece* Place(EShape Shape, const FVector& Size, double LineWidth, const FVector& Middle, double Rise = 0.0, int32 Up = 0);
 	void PaintFaces(UPiece& Piece, uint32 Color, bool bHasShade = true);
-	UMaterialInstanceDynamic* Paint(uint32 Color);
+	/** The material for a color, with this much of its luminance in percent. */
+	UMaterialInstanceDynamic* Paint(uint32 Color, int32 Light = 100);
 
 	UPROPERTY()
 	TMap<FString, FThing> Things;
 
 	/** One for each color, so that Unreal can draw all things of one color together. */
 	UPROPERTY()
-	TMap<uint32, TObjectPtr<UMaterialInstanceDynamic>> Paints;
+	TMap<FIntPoint, TObjectPtr<UMaterialInstanceDynamic>> Paints;
 
 	/** One for each shape and size */
 	TMap<FShapeSize, UStaticMesh*> Meshes;

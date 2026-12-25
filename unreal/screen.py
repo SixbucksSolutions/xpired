@@ -29,9 +29,18 @@ from compare import (
 )
 from contrast import HIGHEST_CONTRAST
 from outside import Outside
-from pictures import FIGURES, TEXTS, THINGS, Contrasts, check_picture, find_moments, steps_for
+from pictures import (
+    FIGURES,
+    OUT_OF_VIEW,
+    TEXTS,
+    THINGS,
+    Contrasts,
+    check_picture,
+    find_moments,
+    steps_for,
+)
 from player import Player
-from programs import ENGINE, SAVED, play
+from programs import ENGINE, SAVED, UNREAL, play
 from view import View
 
 FOLDER = SAVED / "screen"
@@ -193,7 +202,7 @@ def check_clicks(library: Outside, battles: list[str], colors: Colors) -> None:
 
 def check_pictures(library: Outside, battles: list[str]) -> None:
     """Take pictures in the battles that the game has just played."""
-    worst = Contrasts(*[(HIGHEST_CONTRAST, "nothing")] * 3)
+    worst = Contrasts(*[(HIGHEST_CONTRAST, "nothing")] * 4)
     try:
         moments = list(find_moments(library, [load(each) for each in battles]))
         for wide, high in PICTURE_SIZES:
@@ -206,8 +215,8 @@ def check_pictures(library: Outside, battles: list[str]) -> None:
             for file, moment, each in zip(files, moments, taken, strict=True):
                 seen = check_picture(file, moment, each.plates, (wide, high))
                 worst = Contrasts(*map(min, worst, seen, strict=True))
-        for (least, what), limit in zip(worst, (FIGURES, THINGS, TEXTS), strict=True):
-            print(f"The worst contrast is {least:.1f} to 1, between {what}. It needs {limit:.0f}.")
+        for (least, what), limit in zip(worst, (FIGURES, THINGS, OUT_OF_VIEW, TEXTS), strict=True):
+            print(f"The worst contrast is {least:.1f} to 1, between {what}. It needs {limit:g}.")
             expect(least >= limit, f"{what} have a contrast of only {least:.1f} to 1")
     except ScreenError as wrong:
         sys.exit(f"The pictures are wrong: {wrong}")
@@ -275,6 +284,43 @@ def check_new_battle(library: Outside) -> None:
     print("A new battle begins with its key, and the seed is only in its save.")
 
 
+def check_without_soldiers(library: Outside, battle_id: str) -> None:
+    """Click in a battle in which nobody of the player's team lives, so nobody can be chosen."""
+    library.answer("load", **load(battle_id))
+    about = {"battle_id": battle_id, "team": TEAM}
+    known = library.answer("update", **about, known=0)["known"]
+    scene = library.answer("scene", **about, known=known)["scene"]
+    if any(unit["team"] == TEAM and not unit["is_dead"] for unit in scene["units"]):
+        sys.exit("Somebody lives in the battle in which nobody should.")
+    tile = scene["tiles"][0]
+    x, y, z = middle_of(tile["at"], tile["height"] + tile["rise"] / 2)
+    steps = [
+        {"begin": {"load": load(battle_id)}},
+        {"look": View((x, y, z), 0, 85, 600).as_step()},
+        {"click": (x, y, z)},
+    ]
+    before, _, clicked = run_steps("nobody", steps, WINDOW)
+    if clicked.click != {"on": {"tile": tile["at"]}, "order": None} or clicked.line != before.line:
+        sys.exit(f"Without soldiers, a click does {clicked.click} and says {clicked.line!r}.")
+    print("When nobody can be chosen, a click does nothing.")
+
+
+def check_answers_without_json() -> None:
+    """Let another library answer with something that is no JSON. The game MUST go on."""
+    folder = FOLDER / "no-json"
+    folder.mkdir()
+    library = folder / "no_json.dll"
+    how = ["-D", "warnings", "-g", "--edition", "2024", "--crate-type", "cdylib", "-o", library]
+    command = ["rustc", *how, UNREAL / "no_json.rs"]
+    # In the folder of the sim engine, so that this is the same version of Rust.
+    subprocess.run(command, cwd=ENGINE, check=True)  # noqa: S603  As in programs.py
+    steps: list[Thing] = [{"key": "N"}, {"key": "Enter"}]
+    for step in run_steps("without-json", steps, f'{WINDOW} -Adapter="{library}"'):
+        if step.screens or not step.line.startswith("The game hit a mistake"):
+            sys.exit(f"Of an answer that is no JSON, the player reads {step.line!r}.")
+    print("When an answer is no JSON, the player is told, and the game goes on.")
+
+
 def say_how_long(steps: list[Thing], done: list[Done]) -> None:
     """Print the longest pauses that a player would feel."""
     longest: dict[str, float] = defaultdict(float)
@@ -317,6 +363,8 @@ def check() -> None:
     check_camera(names["seed-9"])
     check_clicks_on_a_ladder(library, list(names.values()))
     check_new_battle(library)
+    check_without_soldiers(library, names["both-teams-dead"])
+    check_answers_without_json()
     check_the_longest_battles()
     try:
         check_colors(colors)

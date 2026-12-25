@@ -88,13 +88,22 @@ FAnswer UAdapter::Ask(const FString& Request) const
 	const double Asked = FPlatformTime::Seconds();
 	FAnswer Answer;
 	Answer.Text = Take(Reply);
-	FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Answer.Text), Answer.Json);
+	if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Answer.Text), Answer.Json) || !Answer.Json)
+	{
+		// This only happens when there is a mistake in the library or in how we ask. The player has to hear of it all the same.
+		const TSharedRef<FJsonObject> Problem = MakeShared<FJsonObject>();
+		Problem->SetStringField(TEXT("kind"), TEXT("crash"));
+		Problem->SetStringField(TEXT("message"), TEXT("The game hit a mistake of its own. If it goes on like this, load the last save."));
+		Problem->SetStringField(TEXT("detail"), TEXT("The answer is no JSON: ") + Answer.Text.Left(200));
+		Answer.Json = MakeShared<FJsonObject>();
+		Answer.Json->SetObjectField(TEXT("problem"), Problem);
+	}
 	const double Read = FPlatformTime::Seconds();
 	// unreal/battles.py reads the times.
 	UE_LOG(LogAdapter, Log, TEXT("%.2f ms, and %.2f ms to read %d letters: %s"), (Asked - Start) * 1000,
 		(Read - Asked) * 1000, Answer.Text.Len(), *Request);
 	const TSharedPtr<FJsonObject>* Problem;
-	if (Answer.Json && Answer.Json->TryGetObjectField(TEXT("problem"), Problem))
+	if (Answer.Json->TryGetObjectField(TEXT("problem"), Problem))
 	{
 		FString Detail;
 		(*Problem)->TryGetStringField(TEXT("detail"), Detail);

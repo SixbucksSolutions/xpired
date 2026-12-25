@@ -9,7 +9,7 @@ import pytest
 
 from battles import difference, files_with
 from build import listed_by_older_launcher
-from compare import DARK, TEAM_COLORS
+from compare import DARK, TEAM_COLORS, WHITE
 from contrast import color_of, contrast
 from programs import UNREAL, run
 from view import Point, View, is_in_the_way
@@ -47,13 +47,12 @@ def test_the_game_has_the_colors_of_the_document() -> None:
             r"^\| ([A-Z][a-z ]+?) \| `#(\w{6})` \|", document, re.MULTILINE
         )
     }
-    [first_free] = re.findall(r"^\| 1 \| `#(\w{6})` \|", document, re.MULTILINE)
     [outline] = re.findall(r"The outline is `#(\w{6})`", document)
     in_the_game = colors_in_the_game()
-    assert in_the_game == {**pinned, "Alien": first_free, "Outline": outline}
+    assert in_the_game == {**pinned, "Outline": outline}
     names = {"soldiers": "Soldier", "aliens": "Alien"}
     assert {team: in_the_game[name].upper() for team, name in names.items()} == TEAM_COLORS
-    assert outline.upper() == DARK
+    assert (outline.upper(), pinned["Text"].upper()) == (DARK, WHITE)
 
 
 def test_the_contrast_is_that_of_wcag() -> None:

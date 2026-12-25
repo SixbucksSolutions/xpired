@@ -10,29 +10,29 @@
 namespace Colors
 {
 // Grounds, which are dark or bright, and never in between
-constexpr uint32 Grass = 0x074403;
-constexpr uint32 Crops = 0x393f00;
-constexpr uint32 Water = 0x00336b;
-constexpr uint32 Street = 0x282b2f;
-constexpr uint32 Pavement = 0x383c3f;
-constexpr uint32 Dirt = 0x47290e;
-constexpr uint32 Floor = 0x4b381c;
-constexpr uint32 Roof = 0x541911;
-constexpr uint32 Sand = 0xb79d65;
-constexpr uint32 Snow = 0xaeb6bc;
+constexpr uint32 Grass = 0x134522;
+constexpr uint32 Crops = 0x473b04;
+constexpr uint32 Water = 0x113197;
+constexpr uint32 Street = 0x262c30;
+constexpr uint32 Pavement = 0x363d42;
+constexpr uint32 Dirt = 0x432314;
+constexpr uint32 Floor = 0x423200;
+constexpr uint32 Roof = 0x3b235d;
+constexpr uint32 Sand = 0xd8b781;
+constexpr uint32 Snow = 0xcecece;
 
 // What stands on them
-constexpr uint32 Wall = 0xb6b1a7;
-constexpr uint32 Stone = 0x989ca0;
-constexpr uint32 Metal = 0x8eaec2;
-constexpr uint32 Wood = 0xc59061;
-constexpr uint32 Door = 0xe08256;
-constexpr uint32 Glass = 0x90d3df;
-constexpr uint32 Bush = 0x5fb45b;
+constexpr uint32 Wall = 0xb6b4ad;
+constexpr uint32 Stone = 0x9a9a9a;
+constexpr uint32 Metal = 0x7e9ebe;
+constexpr uint32 Wood = 0xb8946c;
+constexpr uint32 Door = 0xfc9417;
+constexpr uint32 Glass = 0x39c3df;
+constexpr uint32 Bush = 0x5bc235;
 
 // Who fights, and what the player has to find
 constexpr uint32 Soldier = 0xa9d5fb;
-constexpr uint32 Alien = 0x31fdac;
+constexpr uint32 Alien = 0xfc2a2d;
 constexpr uint32 Warning = 0xfecf3f;
 constexpr uint32 Text = 0xf9f9f9;
 /** Around every figure, along every edge and behind every text */
