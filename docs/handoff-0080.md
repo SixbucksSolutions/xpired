@@ -25,6 +25,7 @@ demo has to prove can say of every card whether it belongs in the sprint.
 ## What has to be answered before anybody can plan the Unreal part
 
 Nobody has worked on these yet. Do not answer them alone and present the result, because each one changes how large the sprint gets.
+Do not take the computers that we have today as a limit either: [AGENTS.md](../AGENTS.md#work) says to ask for what would help.
 
 1. **Who builds it, and where?** Our hosts are Linux on Arm. The Unreal Editor is on Terry's laptop, which is Windows with Intel Arc graphics of 4 GB. The desktop has a hardware
    failure. Agents have built nothing on the laptop so far, and Terry works on it.

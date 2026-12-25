@@ -51,6 +51,11 @@ folder keeps its older name, `XSpired`.
   | `#agentspacexlarge` | XL, m9g.4xlarge | 16 | 64 GB | Long runs of many battles |
   | `#agentspace2xl` | 2XL, m9g.8xlarge | 32 | 128 GB | A turn in which about five agents build and test at once |
 
+- **Every assumption about a limit on resources MUST be challenged.** That is a standing order from Terry, for every agent. An agent MUST NOT plan
+  around something that it seems to lack, such as a larger host, another kind of processor, a graphics card, a program, a
+  license or more agents, before it has asked for it. If something is not possible right now and would help, ask Terry, and say
+  what it would bring and what it costs, as far as you know. Waiting and working around it usually cost more.
+  A subagent asks whoever started it.
 - `uv run check.py` runs every linter, type checker and test. It MUST pass before
   a push. A lint rule is on if it adds more value than work, and
   [ADR0001](docs/adr/0001-strict-sane-linting.md) says how we decide that.
