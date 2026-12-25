@@ -240,6 +240,11 @@ cannot open it, ask Terry.
 
 A stretch of work that we plan together, and finish before we plan the next one.
 
+### Ceremony
+
+What we do after every sprint, before we plan the next one: look at what was built, talk about it, and clean up.
+[AGENTS.md](../AGENTS.md#after-every-sprint) has the steps.
+
 ### Terry
 
 Started Xpired, leads it, and has the last word.

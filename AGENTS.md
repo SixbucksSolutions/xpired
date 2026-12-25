@@ -80,7 +80,7 @@ folder keeps its older name, `XSpired`.
   when it was made, as in `xpired-posters_2026-12-23_2021Z.pdf`. Its pages have only the day, in
   US/Eastern, as in `2026-12-23`. A new version takes the place of the old one, which stays in the
   history. The posters are a snapshot, and nobody promises that they are right in every detail. They are brought up
-  to date in the pass over the documents of a sprint, and SHOULD NOT be updated in between.
+  to date in [the big pass](#after-every-sprint), and SHOULD NOT be updated in between.
 - When Terry writes "XCOM" or "XC", he means either Firaxis game. Where they disagree,
   XCOM 2 wins, for now.
 - Numbers from the XCOM games are a good starting point for balance. Names,
@@ -100,8 +100,9 @@ folder keeps its older name, `XSpired`.
 - The version of Rust is pinned in [rust-toolchain.toml](rust-toolchain.toml), as Python's is in
   `.python-version`. Moving to a new version MUST be a commit of its own. Before it is merged,
   `check.py`, `tests/check_fingerprints.py --python` and `tests/compare_fights.py --long` MUST pass.
-- Every sprint has the same ceremonies: a pass over the quality of the code and its tests, one over the documents,
-  one over the comments and names in the code, and a paydown of tech debt. The architect makes a card for each.
+- A story of a sprint is named `SprintNN-Tnn-Smm`, as in `Sprint01-T02-S03`: turn 2, story 3. Every story goes into the first
+  turn that its blockers allow, and all stories of a turn are worked on side by side.
+- Every sprint ends with the same [ceremonies](#after-every-sprint). The architect makes a card for each.
 
 ## Names
 
@@ -215,6 +216,22 @@ The architect plans, reviews and merges, and other agents build.
   something faster SHOULD be measured before and after with `tests/compare_speed.py`, on the same computer
   with nothing else running.
 
+### After every sprint
+
+The ceremonies begin when everything is built and the demo is done, and the next Sprint Planning waits for them.
+
+1. **Look alone.** The architect and Mara, our L7, read the new code, and neither hears first what the other found. At the same time,
+   an agent who did not write it hunts for weak tests with mistakes on purpose, first where nothing else checks us.
+2. **One meeting with Terry.** It begins with a walk through what was built, and Terry's questions. Then come the findings, and each is
+   for now, for Backlog or for never. Last comes a look back: what went wrong in how we worked, and which rule changes?
+3. **One cleanup, of two turns at most.** Its list is closed, and the rest goes to Backlog. The documents come last, and somebody new to
+   them tries every step. At the very end, all checks MUST pass on Linux/arm64, Linux/amd64 and Windows/amd64.
+
+About every third sprint, a big pass comes on top: all comments, all documents, the posters, and a full paydown of tech debt.
+
+*Why in this order: in the first round, we wrote the documents before the last changes to the code, and wrote many of them again on the
+same day. We hunted for weak tests twice, too.*
+
 ### What every agent is told
 
 - Stay in your worktree. Commit in small steps to your own branch, and do not push, merge or rebase unless you
@@ -223,6 +240,8 @@ The architect plans, reviews and merges, and other agents build.
   Commit unfinished work to your branch instead.
 - Write a test for every rule, and see it fail before the rule exists. Do not weaken a test to make it pass. If a
   rule changed on purpose, say which tests had to change and why.
+- For every promise that a new or changed test makes, put in a mistake that would break it, and see the test fail.
+- Comments, names and documents about your change are a part of it, and no ceremony does them for you later.
 - Prefer the simplest code that does the job, and delete what your change makes unnecessary.
 - A change to the map format or to the events is as small as it can be, and the report explains it.
 - Do not start other agents, touch the board, or stop programs that you did not start.
