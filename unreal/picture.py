@@ -55,5 +55,5 @@ def what_is_wrong(file: Path) -> str | None:
     for _, red in orange:
         reds[red] += 1
     if (sides := sum(count >= SMALLEST_SIDE * len(orange) for count in reds)) < SIDES:
-        return f"The orange has {sides} shades, and a box shows {SIDES} sides."
+        return f"Shades of orange: {sides}. A box shows {SIDES} sides."
     return None

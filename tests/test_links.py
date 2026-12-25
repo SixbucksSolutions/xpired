@@ -23,12 +23,25 @@ _ON_THE_WEB = re.compile(r"[a-z]+:")
 # What a comment points to, such as docs/rules.md#movement or ADR0004. A line number belongs to the
 # match, so that it can be refused.
 _POINTER = re.compile(
-    r"""(?<![\w./-])((?:docs|engine|src|tests|viewer)/[\w./-]*\.\w+)(\#[\w-]+|:\d+)?
+    r"""(?<![\w./-])((?:docs|engine|src|tests|unreal|viewer)/[\w./-]*\.\w+)(\#[\w-]+|:\d+)?
     |ADR\ ?(\d{4})
     """,
     re.VERBOSE,
 )
-_SOURCES = (".css", ".html", ".oxlintrc.json", ".ps1", ".py", ".rs", ".toml", ".ts")
+_SOURCES = (
+    ".cpp",
+    ".cs",
+    ".css",
+    ".h",
+    ".html",
+    ".ini",
+    ".oxlintrc.json",
+    ".ps1",
+    ".py",
+    ".rs",
+    ".toml",
+    ".ts",
+)
 
 
 def test_every_link_leads_somewhere() -> None:

@@ -47,9 +47,16 @@ def test_a_picture_without_a_box_fails(tmp_path: Path) -> None:
     assert wrong.startswith("0.0% of the picture is orange.")
 
 
-def test_a_box_in_another_color_fails(tmp_path: Path) -> None:
-    gray = [(200, 200, 200), (140, 140, 140), (80, 80, 80)]
-    wrong = what_is_wrong(saved(tmp_path, *zip([TOP, LEFT, RIGHT], gray, strict=True)))
+@pytest.mark.parametrize(
+    "colors",
+    [
+        [(200, 200, 200), (140, 140, 140), (80, 80, 80)],
+        [(230, 30, 110), (170, 20, 75), (100, 10, 40)],
+    ],
+    ids=["gray", "pink"],
+)
+def test_a_box_in_another_color_fails(tmp_path: Path, colors: list[Color]) -> None:
+    wrong = what_is_wrong(saved(tmp_path, *zip([TOP, LEFT, RIGHT], colors, strict=True)))
     assert wrong is not None
     assert wrong.startswith("0.0% of the picture is orange.")
 
@@ -61,14 +68,14 @@ def test_a_picture_full_of_orange_fails(tmp_path: Path) -> None:
 
 
 def test_a_flat_rectangle_fails(tmp_path: Path) -> None:
-    rectangle = [(110, 40), (210, 40), (210, 140), (110, 140)]
+    rectangle = [(60, 60), (260, 60), (260, 120), (60, 120)]
     wrong = what_is_wrong(saved(tmp_path, (rectangle, LIGHT)))
     assert wrong == "The orange is a flat rectangle, and not a box seen from a corner."
 
 
 def test_a_box_without_light_and_shade_fails(tmp_path: Path) -> None:
     wrong = what_is_wrong(saved(tmp_path, (TOP, LIGHT), (LEFT, LIGHT), (RIGHT, LIGHT)))
-    assert wrong == "The orange has 1 shades, and a box shows 3 sides."
+    assert wrong == "Shades of orange: 1. A box shows 3 sides."
 
 
 def test_the_unreal_project_is_only_small_text() -> None:

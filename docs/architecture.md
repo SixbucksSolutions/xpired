@@ -70,10 +70,26 @@ cargo run --release --manifest-path engine/Cargo.toml -p xpired-mediator --bin b
 
 ### From the browser page to Unreal Engine 5
 
-The page is the UI subsystem today, and Unreal Engine 5 will take its place. Nothing of that exists yet. As soon as Unreal can do the
+The page is the UI subsystem today, and Unreal Engine 5 will take its place. As soon as Unreal can do the
 same, the page is deleted, together with its server in Python, and it MUST NOT come back. So the page MUST NOT get new features, only what it
 needs to keep working. Until then, a small server in Rust MAY take the place of the one in Python, if the page itself does not change
 (#0074).
+
+**So far, the game in Unreal shows one box.** It is in [`unreal`](../unreal), and knows nothing about battles yet. On Windows, with Unreal
+Engine 5.9 and the Microsoft C++ compiler, one command builds it, starts it, and checks a picture of what it shows:
+
+```bash
+uv run python unreal/build.py
+```
+
+Two things about it are not what you may expect from a project in Unreal:
+
+- **The code places everything, and there is no level of our own.** A level is a file that is not text, so nobody can read in a review
+  what has changed in it, and Git keeps every old version of it in full. `test_unreal.py` fails when a file that is not text, or a large
+  one, gets into the folder.
+- **Everything that comes from Epic stays out of this repository.** The [license of Unreal](https://www.unrealengine.com/eula/unrealengine) does not allow us to put
+  Epic's code under ours. What the game needs from Unreal, such as the shape of the box, it names by its path in the installed Unreal,
+  and packaging copies it from there.
 
 ## What happens on every order
 
@@ -264,6 +280,7 @@ kind of test has its own job:
 | Somebody learns what their team does not know | `secrets.rs`, `knowledge.rs` and `views.rs` among the written tests, and `test_games.py` and `test_server.py` for the browser |
 | The browser shows something that is not true | `test_viewer.py`, and [`viewer/tests`](../viewer/tests) |
 | A place is drawn wrong | `test_places.py` |
+| The game in Unreal does not build, or shows no box | `unreal/build.py`. `check.py` does not run it, because it needs Windows, Unreal and several minutes. `test_unreal.py` checks that it would notice a missing box. |
 | A link in a document, or a pointer in a comment, leads to something that is gone | `test_links.py` |
 
 Python has written tests only for what Rust does not have, such as the browser's games and the drawings of places.
