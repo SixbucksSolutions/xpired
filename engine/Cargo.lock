@@ -423,6 +423,7 @@ dependencies = [
  "uuid",
  "xpired-engine",
  "xpired-mediator",
+ "xpired-scene",
 ]
 
 [[package]]
@@ -444,6 +445,15 @@ dependencies = [
  "serde_json",
  "sha2",
  "uuid",
+ "xpired-engine",
+]
+
+[[package]]
+name = "xpired-scene"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
  "xpired-engine",
 ]
 

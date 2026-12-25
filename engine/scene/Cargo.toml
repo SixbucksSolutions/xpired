@@ -1,0 +1,20 @@
+[package]
+name = "xpired-scene"
+version = "0.1.0"
+description = "Works out from what a team of Xpired has learned what there is to draw, what to tell the player and what a click means"
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+xpired-engine = { path = ".." }
+
+[dev-dependencies]
+serde_json.workspace = true
+xpired-engine = { path = "..", features = ["loaded-dice"] }
+
+[lints]
+workspace = true

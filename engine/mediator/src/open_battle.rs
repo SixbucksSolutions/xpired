@@ -342,6 +342,10 @@ impl OpenBattle {
         self.progress.learned_by(team).len()
     }
 
+    pub(crate) fn learned_by(&self, team: TeamId) -> &[Event] {
+        self.progress.learned_by(team)
+    }
+
     pub(crate) fn learned_since(&self, team: TeamId, known: usize) -> Vec<Event> {
         let learned = self.progress.learned_by(team);
         learned.get(known..).unwrap_or_default().to_vec()

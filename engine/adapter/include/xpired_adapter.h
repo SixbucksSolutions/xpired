@@ -16,6 +16,7 @@
 //   3. Every request, with an example
 //   4. Every order, with an example
 //   5. What can go wrong
+//   6. How to draw a battle: the things in a scene, the texts, and what a click means
 
 #pragma once
 
@@ -95,6 +96,9 @@ void xpired_free(XpiredAdapter *adapter);
 //      of its units can do now. Draw that.
 //   4. When the player decides something, send an `order`. The answer has what the team learned from it, and what
 //      its units can do next. After the order that ends the turn, the bots have had theirs too.
+//
+//      Part 6 says how to draw without working out what an event means, and which order a click means.
+//
 //   5. Go on until `is_over` is true. For the next battle, begin again with step 2.
 //   6. Before the game ends, ask for `close`, and then call `xpired_free`.
 //
@@ -114,7 +118,8 @@ void xpired_free(XpiredAdapter *adapter);
 //               cares less about being hit.
 //   a tile      [x, y, level], such as [4,5,0]. X grows to the east and Y to the south. Level 0 is the ground.
 //   notices     What to tell the player apart from the battle, such as that the disk is full. It is a list of texts,
-//               and mostly empty. Each text comes only once, so you have to show it.
+//               and mostly empty. Each text comes only once, in the answer to whichever request is the next that has
+//               `notices`. So you have to show them after every one of these requests.
 //
 // Nothing that you get here tells a player more than their team knows. The files in the folder do: a save and a log
 // have everything, also the seed, with which somebody could work out every roll of the dice.
@@ -184,6 +189,48 @@ void xpired_free(XpiredAdapter *adapter);
 //
 // Request: {"preview":{"battle_id":"0b5e2f6c-8a41-4a1d-9d0e-3c7b6f1a2e94","team":"soldiers","unit":1,"at":[6,0,0]}}
 // Answer:  {"answer":{"tiles":[[4,0,0],[5,0,0],[6,0,0],[7,0,0]],"units":[2],"buildings":[]}}
+//
+// scene: Say everything that there is to draw for a team, after the first `known` events that it has learned. Ask for this
+// after starting or loading a battle, with the `known` from an `update`. Part 6 describes the things in `scene`. `turn` says
+// whose turn it is, and is null when `known` is 0.
+//
+// Request: {"scene":{"battle_id":"0b5e2f6c-8a41-4a1d-9d0e-3c7b6f1a2e94","team":"soldiers","known":4}}
+// Answer:  {"answer":{"turn":{"number":1,"team":"soldiers"},
+//              "scene":{
+//                  "tiles":[{"at":[0,0,0],"terrain":"grass","height":0,"up":0,"rise":0,"in_view":true}],
+//                  "obstacles":[],"links":[],"buildings":[],
+//                  "units":[{"id":1,"name":"Unit 1","team":"soldiers","at":[0,0,0],"height":0,"hp":5,"full_hp":5,
+//                      "is_dead":false,"overwatch":false}],
+//                  "markers":[]},
+//              "notices":[]}}
+//
+// changes: Say what happened after the first `known` events, one event after the other, and what each of them changes in the
+// scene. Ask for this after an `order`, with the `known` from before the order. So an animation can come between two of
+// them.
+//
+//   event     The same as in the answer to the order
+//   text      What to tell the player, or null when there is nothing worth telling. Part 6 lists the events without one.
+//   turn      Whose turn it is after this event
+//   changed   The things that are new or different now. They look the same as in a scene, and each is there as a whole.
+//   gone      What to take away: the `at` of a tile, the `number` of a link or a building, the `id` of an obstacle or a unit,
+//             and the `unit` of a marker
+//
+// Request: {"changes":{"battle_id":"0b5e2f6c-8a41-4a1d-9d0e-3c7b6f1a2e94","team":"soldiers","known":1}}
+// Answer:  {"answer":{"changes":[
+//              {"event":{"type":"turn_started","turn":1,"side":"soldiers"},
+//                  "text":"Turn 1 of the soldiers begins.",
+//                  "turn":{"number":1,"team":"soldiers"},
+//                  "changed":{"tiles":[],"obstacles":[],"links":[],"buildings":[],"units":[],"markers":[]},
+//                  "gone":{"tiles":[],"obstacles":[],"links":[],"buildings":[],"units":[],"markers":[]}}],
+//              "notices":[]}}
+//
+// click: Say which order a click of the player means. This gives no order. `unit` is the one that the player commands now.
+// `on` is what they clicked: {"tile":[x,y,level]}, {"unit":ID} or {"obstacle":ID}. `throwing` is whether they want to throw a
+// grenade, for which your game has a button. Send `order` as it is, or do nothing when it is null. Part 6 says more.
+//
+// Request: {"click":{"battle_id":"0b5e2f6c-8a41-4a1d-9d0e-3c7b6f1a2e94","team":"soldiers","unit":1,"on":{"unit":2},
+//              "throwing":false}}
+// Answer:  {"answer":{"order":{"type":"shoot","unit":1,"target":2},"notices":[]}}
 //
 // close: Close the open battle. Its save stays. When it could not be saved, this is a problem of the kind `unsaved`,
 // and the battle is still open.
@@ -277,3 +324,83 @@ void xpired_free(XpiredAdapter *adapter);
 //
 // Two kinds of crash end your whole program, and nobody can catch them: when there is no memory left, and when the stack of a
 // thread is full.
+//
+// ---------------------------------------------------------------------------------------------------------
+// 6. HOW TO DRAW A BATTLE
+//
+// A SCENE is everything that there is to draw for one team at one moment. Everything in it is true as far as the team knows.
+// There are six lists of things, and part 3 has the requests.
+//
+//   1. After starting or loading, ask for an `update` with `known` 0, and then for the `scene` with the `known` of the
+//      answer. Put each thing in its place.
+//   2. After each order, ask for the `changes` with the `known` from before the order. For one change after the other: take away
+//      what is `gone`, put everything in its place that is `changed`, and show the `text`. A thing in `changed` takes the
+//      place of the one with the same key, if there is one.
+//
+// So your game needs one function for each kind of thing that puts it in its place, and one that takes it away. What it has
+// to remember is only what it shows, by its key. The library remembers nothing about that, so you can ask for any moment
+// again. A `known` that is higher than the number of events so far is a problem of the kind `mistake`.
+//
+// HEIGHTS are whole numbers, on which a storey of a building is 8 high, a low wall 4, and eyes are 6 above the ground. How long
+// a tile is in the same measure is up to your game.
+//
+// Each kind of thing, with an example. The key of each comes first.
+//
+// A tile, which is the ground or a floor. On a slope, `height` is that of the low side, and the opposite side is `rise`
+// higher. `up` is that high side: 0 is north, 1 east, 2 south and 3 west. It means nothing when `rise` is 0. `in_view` says
+// whether the team sees the tile now. Everybody knows the whole map, so all tiles are there from the start.
+//
+// Tile: {"at":[4,5,1],"terrain":"grass","height":8,"up":0,"rise":0,"in_view":false}
+//
+// An obstacle, such as a wall, a door, a crate or rubble. It stands either on an `edge` or on `tiles`, and the other one is null
+// or empty. An edge is [x, y, level, axis]. With the axis 0 it is the west side of that tile, and with 1 the north side. It
+// reaches from `foot` up to `top`. When the two are the same, people see through it, as with a wire fence, and how high it
+// looks is up to your game. `is_open` and `swings_into`, the tile that it moves through, are null for everything but a door.
+// The `top` of an open door is that of the closed one.
+//
+// Obstacle: {"id":3,"kind":"wall","hp":6,"foot":0,"top":8,"edge":[6,4,0,0],"tiles":[],"is_open":null,"swings_into":null}
+// Obstacle: {"id":8,"kind":"crate","hp":6,"foot":0,"top":4,"edge":null,"tiles":[[8,8,0]],"is_open":null,"swings_into":null}
+// Obstacle: {"id":9,"kind":"door","hp":6,"foot":0,"top":8,"edge":[9,9,0,1],"tiles":[],"is_open":false,"swings_into":[9,9,0]}
+//
+// A link, which is a ladder or stairs. `height` is the height of the tile at that end.
+//
+// Link: {"number":0,"kind":"ladder","a":{"at":[4,6,0],"height":0},"b":{"at":[4,5,1],"height":8}}
+//
+// A building. Its walls and floors are in the lists above, so there is nothing to draw but a warning: when
+// `falls_after_turn_of` is not null, it is about to collapse, and falls when a turn of that team ends. Everybody on one of
+// its `tiles` dies then.
+//
+// Building: {"number":0,"name":"Hut",
+//              "tiles":[[4,4,0],[4,5,0],[5,4,0],[5,5,0],[4,4,1],[4,5,1],[5,4,1],[5,5,1]],"falls_after_turn_of":"aliens"}
+//
+// A unit: everybody on the team, the enemies in view, and the dead whom the team knows of. `height` is that of its feet.
+// When a floor falls, a body on it comes down to the next tile below.
+//
+// Unit: {"id":1,"name":"Unit 1","team":"soldiers","at":[0,4,0],"height":0,"hp":5,"full_hp":5,"is_dead":false,"overwatch":false}
+//
+// A marker, which is where the team last saw an enemy who is out of view now. `unit` is the ID of the enemy. The enemy may be
+// somewhere else by now, or dead. Somebody whom nobody saw gets no marker, not even after a shot: the event `unit_revealed`
+// has the tile that it came from, and you can let something flash there.
+//
+// Marker: {"unit":10,"name":"Unit 10","team":"aliens","at":[5,5,0],"height":0}
+//
+// EVENTS WITHOUT A TEXT. All others have one, in whole sentences.
+//
+//   unit_moved         The player sees it. An order to move has a text of its own.
+//   sight_changed      The player sees it.
+//   order_given        Only an order to move has a text. For all others, the next event says it.
+//   obstacle_damaged   Only when the obstacle is still there
+//
+// WHAT A CLICK MEANS
+//
+//   On a tile              Walk there, or shoot at the enemy who is in view on it
+//   On a unit              Shoot at it
+//   On an obstacle         Open or close it, if it is a door beside the unit
+//   With `throwing`        Throw the next grenade at that tile, or at the tile of that unit. An obstacle means nothing here.
+//
+// `order` is null when a click means nothing: the unit cannot do that now, it is not the turn of the team, or the thing is
+// not there any more. Then your game does nothing, or shows that it is not possible. A click on a unit of the team itself is null
+// too. Usually that is how a player chooses whom to command, and only your game knows who that is, so look at that first. For a
+// click on a marker, ask with its tile.
+//
+// Overwatch, a reload and the end of the turn need no click on the map. Give them buttons, and send the orders of part 4.

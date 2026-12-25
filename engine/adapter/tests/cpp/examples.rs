@@ -1,5 +1,6 @@
 //! The header describes every request with an example. Here, all of them are tried, so that none can be wrong.
 
+use std::collections::BTreeSet;
 use std::error::Error;
 use std::fs;
 
@@ -9,7 +10,7 @@ use xpired_mediator::players::person_against_bot;
 use xpired_mediator::problem::ProblemKind;
 
 use crate::Tested;
-use crate::battles::small_battle;
+use crate::battles::{battle_with_everything, small_battle};
 use crate::folder::Folder;
 use crate::game::{Game, finished};
 
@@ -137,6 +138,43 @@ fn every_order_in_the_header_is_understood() -> Tested {
         let real = names_in(reply["problem"]["detail"].as_str().unwrap_or_default());
         names.sort_unstable();
         assert_eq!(names, real, "The header has each of them.");
+        Ok(())
+    })
+}
+
+/// The battle has one of everything, and each example is a real thing from it.
+#[test]
+fn every_thing_in_the_header_is_in_a_real_scene() -> Tested {
+    let folder = Folder::new();
+    let id = battle_with_everything(&folder)?;
+    finished()?.play(&folder, |game| {
+        let players = person_against_bot();
+        game.answer(&json!({"load": {"battle_id": id, "players": players}}))?;
+        let about = |known: &Value| json!({"battle_id": id, "team": "soldiers", "known": known});
+        let known = &game.answer(&json!({"update": about(&json!(0))}))?["known"];
+        let scene = &game.answer(&json!({"scene": about(known)}))?["scene"];
+        let kinds = [
+            ("tiles", "Tile"),
+            ("obstacles", "Obstacle"),
+            ("links", "Link"),
+            ("buildings", "Building"),
+            ("units", "Unit"),
+            ("markers", "Marker"),
+        ];
+        let names = scene.as_object().ok_or("It is no object.")?.keys();
+        let described: BTreeSet<_> = kinds.iter().map(|&(name, _)| name).collect();
+        assert_eq!(
+            names.map(String::as_str).collect::<BTreeSet<_>>(),
+            described
+        );
+        for (name, word) in kinds {
+            let real = scene[name].as_array().ok_or("It is no list.")?;
+            let examples = examples(word, id)?;
+            assert!(!examples.is_empty(), "{word}");
+            for example in examples {
+                assert!(real.contains(&example), "{example} is none of {real:?}");
+            }
+        }
         Ok(())
     })
 }

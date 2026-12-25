@@ -88,7 +88,33 @@ impl Library {
     where
         Work: FnOnce(&mut Game) -> Tested,
     {
-        let mut command = self.command("talk", folder)?;
+        Self::talk(self.command("talk", folder)?, work)
+    }
+
+    /// The same as `play`, but no file that the program writes can get larger than about 100 KB. A write
+    /// beyond that fails, as on a full disk.
+    ///
+    /// The shell sets the limit, and the program keeps it. Some shells count in pieces of 512 bytes, and others
+    /// in 1,024. At the limit, a signal would end the program, so the shell turns that off too.
+    #[cfg(target_os = "linux")]
+    pub(crate) fn play_with_small_files<Work>(&self, folder: &Folder, work: Work) -> Tested
+    where
+        Work: FnOnce(&mut Game) -> Tested,
+    {
+        let game = self.command("talk", folder)?;
+        let mut shell = Command::new("sh");
+        shell.args(["-c", "trap '' XFSZ; ulimit -f 128; exec \"$0\" \"$@\""]);
+        shell.arg(game.get_program()).args(game.get_args());
+        for (name, value) in game.get_envs() {
+            shell.env(name, value.unwrap_or_default());
+        }
+        Self::talk(shell, work)
+    }
+
+    fn talk<Work>(mut command: Command, work: Work) -> Tested
+    where
+        Work: FnOnce(&mut Game) -> Tested,
+    {
         let mut process = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

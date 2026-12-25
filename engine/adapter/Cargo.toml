@@ -24,6 +24,7 @@ serde_json.workspace = true
 uuid = { version = "1.30.0", default-features = false, features = ["serde"] }
 xpired-engine = { path = ".." }
 xpired-mediator = { path = "../mediator" }
+xpired-scene = { path = "../scene" }
 
 [features]
 # Adds a request that panics on purpose. The tests build a library of their own with it, and nothing else

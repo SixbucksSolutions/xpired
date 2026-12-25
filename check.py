@@ -46,6 +46,13 @@ CHECKS = (
     ),
     Check("Rust tests", ENGINE, "cargo test --quiet --locked --workspace"),
     Check(
+        "Rust scenes",
+        ENGINE,
+        # `Rust tests` leaves out the long comparison of what there is to draw with what is true. It
+        # takes minutes without `--release`.
+        "cargo test --quiet --locked --release --package xpired-scene",
+    ),
+    Check(
         "Same answers in Python and Rust",
         ROOT,
         "uv run python tests/compare_engines.py --seeds 3 --every 9 --rough 60",

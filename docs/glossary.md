@@ -112,6 +112,21 @@ it came. They know that now, although they have seen nobody. They remember it un
 Everything that a team does not sense. What happens in there did not happen, as far as that team is concerned. In the code, `FogOfWar` holds what
 a team sees, and when a tile went out of view.
 
+### Scene
+
+Everything that there is to draw for one team at one moment: tiles, obstacles, links, buildings, units and markers, each with where it
+is and how high. A piece of Rust in [`engine/scene`](../engine/scene) works it out from the events that the team has learned, so that Unreal
+only has to draw. A scene in Unreal is something else: everything that is in its world.
+
+### Marker
+
+A sign on the tile where a team last saw an enemy who is out of view now. The enemy may have left since, or be dead. The marker goes
+when the team sees that tile again, when it sees the enemy somewhere else, when it sees the enemy die, or when the building with that tile collapses.
+
+A marker is only for an enemy whom the team has seen. When somebody fires out of the dark or holds a door, the team learns on which tile
+that was, and knows this until it sees the tile. But it does not learn who it was, and there is no marker. A UI subsystem can let that tile
+flash for a moment.
+
 ### Look
 
 When a unit works out what it sees. That happens after every step, and takes most of the time in a battle.

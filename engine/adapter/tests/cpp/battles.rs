@@ -7,13 +7,16 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 use xpired_engine::events::{Order, TeamId};
+use xpired_engine::map_data::{NORTH_EDGE, Position};
 use xpired_engine::seed::Seed;
 use xpired_mediator::log::Entry;
 use xpired_mediator::mediator::{Opened, SimMediator};
 use xpired_mediator::players::{Player, Players, only_bots, person_against_bot};
 
+use xpired_scene::showing::{changes_since, scene_after};
+
 use crate::Tested;
-use crate::engine_helpers::{alien, at, field, setup, soldier};
+use crate::engine_helpers::{a_crate, alien, at, door, edge, field, hut, setup, soldier};
 use crate::folder::Folder;
 use crate::game::finished;
 
@@ -29,6 +32,36 @@ pub(crate) fn small_battle(folder: &Folder) -> Result<Uuid, Box<dyn Error>> {
     let mut mediator = SimMediator::new(folder.path(), "Test");
     let opened = mediator.start_from(setup(field(8, 1, vec![]), units), person_against_bot());
     Ok(opened?.battle_id)
+}
+
+/// Make a battle in which there is one of everything that can be drawn, and close it again. The soldiers have
+/// given two orders. Somebody saw unit 10 in the hut and went away, and the hut is about to fall.
+pub(crate) fn battle_with_everything(folder: &Folder) -> Result<Uuid, Box<dyn Error>> {
+    let mut map = hut(12);
+    let crate_and_door = [
+        a_crate(8, at(8, 8), 4),
+        door(9, edge(9, 9, NORTH_EDGE), false),
+    ];
+    map.obstacles.extend(crate_and_door);
+    let mut units = vec![soldier(1, at(0, 4)), soldier(3, at(5, 11))];
+    units.extend([alien(10, at(5, 5)), alien(11, at(11, 0))]);
+    for (unit, sight) in units.iter_mut().zip([3, 6]) {
+        unit.sight = sight;
+    }
+    let mut mediator = SimMediator::new(folder.path(), "Test");
+    let opened = mediator.start_from(setup(map, units), person_against_bot());
+    let id = opened?.battle_id;
+    let path = vec![at(6, 11), at(7, 11), at(8, 11)];
+    for order in [
+        Order::Move { unit: 3, path },
+        Order::ThrowGrenade {
+            unit: 1,
+            at: at(3, 4),
+        },
+    ] {
+        mediator.order(id, TeamId::Soldiers, order)?;
+    }
+    Ok(id)
 }
 
 /// Let bots play battles until somebody wins one. The rules may change, and with them who wins a battle.
@@ -73,6 +106,7 @@ fn a_battle_in_cpp_is_the_same_as_one_in_rust() -> Tested {
     let (seed, id) = won_battle(&folder)?;
     let orders = orders_of(&folder, id)?;
     let mut answers = Vec::new();
+    let mut drawn = Vec::new();
     finished()?.play(&folder, |game| {
         let players = two_people();
         let load = json!({"load": {"battle_id": id, "players": players, "orders": 0}});
@@ -80,6 +114,12 @@ fn a_battle_in_cpp_is_the_same_as_one_in_rust() -> Tested {
         for (team, order) in &orders {
             let request = json!({"order": {"battle_id": id, "team": team, "order": order}});
             answers.push(game.send(request.to_string().as_bytes())?);
+        }
+        for team in [TeamId::Soldiers, TeamId::Aliens] {
+            let about = json!({"battle_id": id, "team": team, "known": 40});
+            for name in ["scene", "changes"] {
+                drawn.push(game.send(json!({ name: about }).to_string().as_bytes())?);
+            }
         }
         Ok(())
     })?;
@@ -102,11 +142,23 @@ fn a_battle_in_cpp_is_the_same_as_one_in_rust() -> Tested {
         let update = mediator.order(id, team, order)?;
         assert_eq!(answer, &text_of(&update)?);
     }
+    for (texts, team) in drawn.chunks(2).zip([TeamId::Soldiers, TeamId::Aliens]) {
+        let learned = mediator.update(id, team, 0)?.events;
+        let (scene, turn) = scene_after(learned.get(..40).ok_or("It was short.")?);
+        let changes = changes_since(&learned, 40);
+        let expected = [
+            json!({"answer": {"turn": turn, "scene": scene, "notices": []}}),
+            json!({"answer": {"changes": changes, "notices": []}}),
+        ];
+        let texts = texts.iter().map(|text| serde_json::from_str(text));
+        let texts: Vec<Value> = texts.collect::<Result<_, _>>()?;
+        assert_eq!(texts, expected, "{team:?}");
+    }
 
     // The save shows that the seed would be found.
     let save = fs::read_to_string(folder.file(id, "save.jsonl"))?;
     assert!(save.contains(&seed.to_string()), "The save has the seed.");
-    let told = answers.concat();
+    let told = [answers, drawn].concat().concat();
     assert!(!told.contains(&seed.to_string()), "No answer has the seed.");
     Ok(())
 }
@@ -159,6 +211,24 @@ fn every_field_of_a_request_gets_to_her() -> Tested {
         same(&json!({ "update": known }), text_of(&update)?)?;
         let throw = json!({"battle_id": id, "team": team, "unit": 2, "at": at});
         same(&json!({ "preview": throw }), text_of(&blast)?)?;
+        // The soldier at (0, 0) is unit 1, and the alien who throws is unit 2.
+        let click = |on: Value, throwing: bool| {
+            let click =
+                json!({"battle_id": id, "team": team, "unit": 2, "on": on, "throwing": throwing});
+            json!({ "click": click })
+        };
+        let order = |order: Option<Order>| {
+            let order = serde_json::to_string(&order).unwrap_or_default();
+            format!(r#"{{"answer":{{"order":{order},"notices":[]}}}}"#)
+        };
+        let shoot = Some(Order::Shoot { unit: 2, target: 1 });
+        same(&click(json!({"unit": 1}), false), order(shoot))?;
+        let throw = Some(Order::ThrowGrenade { unit: 2, at });
+        same(&click(json!({"tile": at}), true), order(throw))?;
+        let path = vec![Position { x: 6, ..at }];
+        let walk = Some(Order::Move { unit: 2, path });
+        same(&click(json!({"tile": [6, 0, 0]}), false), order(walk))?;
+        same(&click(json!({"obstacle": 1}), false), order(None))?;
 
         // With bots only, the new battle is over at once, and the save stays as it is.
         let again = json!({"battle_id": id, "players": only_bots()});
