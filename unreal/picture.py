@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PIL import Image
 
-# How much of the picture the box may take. In ours it is about a tenth.
+# How much of the picture the box may take. In ours it is about 5%.
 SMALLEST, LARGEST = 0.02, 0.5
 # The camera sees the box from above and from a corner, so its outline has six sides. That fills
 # about three quarters of the smallest rectangle around it.
