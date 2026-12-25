@@ -102,6 +102,8 @@ The keys stand at the bottom of the window. The code has three parts, and each c
   other. As long as some are left, nobody can give another order. It asks the library which order a click means.
 - [`BattleCamera.cpp`](../unreal/Source/Xpired/BattleCamera.cpp) is the camera, with its own keys.
 
+[Colors of the 3D graphics](colors.md) says which color everything gets, and why.
+
 Two things about it are not what you may expect from a project in Unreal:
 
 - **The code places everything, and there is no level of our own.** A level is a file that is not text, so nobody can read in a review

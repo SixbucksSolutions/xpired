@@ -2,3 +2,5 @@
 * text=auto eol=lf
 # A PDF can look like text, and a changed line ending would break it
 *.pdf binary
+# What is by somebody else stays as we found it, byte for byte.
+/vendored/** -text
