@@ -75,13 +75,18 @@ same, the page is deleted, together with its server in Python, and it MUST NOT c
 needs to keep working. Until then, a small server in Rust MAY take the place of the one in Python, if the page itself does not change
 (#0074).
 
-**So far, the game in Unreal shows one box.** It is in [`unreal`](../unreal), and knows nothing about battles yet.
-The [Adapter](#how-a-program-in-c-calls-her) is ready for it, and nobody has put the two together. On Windows, with Unreal
-Engine 5.9, the Microsoft C++ compiler and the .NET Framework SDK 4.8.1, one command builds it, starts it, and checks a picture of what it shows:
+**So far, the game in Unreal shows one box, and plays battles that nobody can see.** It is in [`unreal`](../unreal), and uses the
+[Adapter](#how-a-program-in-c-calls-her). On Windows, with Rust, Unreal Engine 5.9, the Microsoft C++ compiler and the .NET Framework SDK 4.8.1, one
+command builds the library and the game, starts it, and checks a picture of what it shows. Then it checks that battles in the finished game go as they
+do outside of it:
 
 ```bash
 uv run python unreal/build.py
 ```
+
+When the game starts from a new folder for the first time, the firewall of Windows may ask whether it may accept connections. The game needs none, and
+the command does not wait for your answer. Every development build of Unreal opens a port for a tool that measures speed, and there is no switch
+for it.
 
 Two things about it are not what you may expect from a project in Unreal:
 
@@ -99,7 +104,7 @@ Two things about it are not what you may expect from a project in Unreal:
   <img alt="An order goes from the UI subsystem to the SimMediator and on to the sim engine, which checks it, carries it out and returns everything that happened. The SimMediator lets the bots play, saves the battle, and answers with what the person's team learned and can do now." src="pictures/one-order-light.svg">
 </picture>
 
-This is how it is in Rust, and how it will be with Unreal. In the browser game, the same steps happen in Python today, and a
+This is how it is in Rust, and with Unreal. In the browser game, the same steps happen in Python today, and a
 table below has both. The picture is about any order, and calls the soldier Vega.
 
 Take a real shot, from the battle with the seed 38. The soldiers are the units 1 to 4, and the aliens 5 to 9. Unit 4 shoots at
@@ -232,22 +237,27 @@ The first line decided it. With either of them, text has to go back to Rust to b
 
 #### What to do in Unreal
 
-**Nobody has tried any of this in Unreal yet.** This is what we expect:
+[`Adapter.cpp`](../unreal/Source/Xpired/Adapter.cpp) does all of this, and `unreal/build.py` checks it after every build:
 
-1. Build the library on Windows. The files are `xpired_adapter.dll` and `xpired_adapter.pdb`, in `engine/target/release`.
+1. **Build the library on Windows, before the game.** The files are `xpired_adapter.dll` and `xpired_adapter.pdb`, in `engine/target/release`.
 
    ```bash
    cargo build --release --locked --manifest-path engine/Cargo.toml -p xpired-adapter
    ```
 
-2. Put both files side by side, and list both under `RuntimeDependencies` in the `Build.cs` of the module, so that they get into the finished game. Without
-   the `.pdb`, everything works, but the log of a crash has no names and lines.
-3. Load the DLL by its path with `FPlatformProcess::GetDllHandle`, and look up the four functions with `GetDllExport`. That is how a game can have several versions later.
+2. **List both files** under `RuntimeDependencies` in the [`Build.cs`](../unreal/Source/Xpired/Xpired.Build.cs) of the module, so that they get into the finished
+   game. The files are outside of the project, so each entry says from where to where it is copied. Without the `.pdb`, everything works, but the
+   log of a crash has no names and lines.
+3. **Load the DLL by its path** with `FPlatformProcess::GetDllHandle`, and look up the four functions with `GetDllExport`. That is how a game can have several versions later.
    Linking with `xpired_adapter.dll.lib` is simpler, and works for only one.
-4. Close the editor before you put a new DLL there, and start it again afterward.
+4. **When a file is missing, say so and end the game.** Use `RequestExitWithStatus` with `Force`, because Unreal ends with the exit code 0 otherwise,
+   whatever number you give it.
+5. **Close the editor before you put a new DLL there,** and start it again afterward.
 
-Somebody should also let the sim engine crash once inside of Unreal, and look into the log. Unreal and Rust both use the same part of Windows to
-find the lines, which is called DbgHelp, and it can only do one thing at a time.
+After a panic, the log of the battle has names and lines of all functions that led there, those in C++ too. Unreal and Rust both find them with DbgHelp, a
+part of Windows, and do not get in each other's way.
+
+`FString::Replace` does not care about upper and lower case unless you tell it to. In a request, `BATTLE_ID` and `battle_id` are the same to it.
 
 ## What is inside a battle
 
@@ -351,7 +361,8 @@ kind of test has its own job:
 | Somebody learns what their team does not know | `secrets.rs`, `knowledge.rs` and `views.rs` among the written tests, and `test_games.py` and `test_server.py` for the browser |
 | The browser shows something that is not true | `test_viewer.py`, and [`viewer/tests`](../viewer/tests) |
 | A place is drawn wrong | `test_places.py` |
-| The game in Unreal does not build, or shows no box | `unreal/build.py`. `check.py` does not run it, because it needs Windows, Unreal and several minutes. `test_unreal.py` checks that it would notice a missing box. |
+| The game in Unreal does not build or shows no box | `unreal/build.py`. `check.py` does not run it, because it needs Windows, Unreal and several minutes. `test_unreal.py` checks that it would notice a missing box. |
+| In the finished game in Unreal, a battle goes another way than outside, a panic ends the game, a save loads too slowly, a file of the library is missing, or the seed gets into a file where it must not be | [`battles.py`](../unreal/battles.py), a part of `unreal/build.py` |
 | A link in a document, or a pointer in a comment, leads to something that is gone | `test_links.py` |
 
 Python has written tests only for what Rust does not have, such as the browser's games and the drawings of places.
