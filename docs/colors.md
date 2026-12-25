@@ -15,6 +15,8 @@ ground, and its dark outline has 7 to 1 on a bright ground. On a medium one, nei
 
 - The luminance of a ground SHOULD be at most 0.045 or at least 0.33.
 - That of a figure SHOULD be at least 0.62. The outline is `#080a0e`.
+- A figure that cannot be that bright gets a second line, in the color of the text, between its color and the dark outline. **The aliens need one,** because a
+  strong red is never bright: `#ff0000` has a luminance of 0.21.
 - Walls, crates and other things are bright, with dark lines along their edges. They SHOULD have 3 to 1 against the ground.
 - **A player MUST NOT need color to tell two things apart.** Soldiers and aliens have different shapes, and so do a marker and a unit, or a door and a wall. Some
   people cannot tell red from green.
@@ -25,8 +27,8 @@ These are colors on the screen. Light and shade change them in Unreal, so the fi
 
 ## Pinned colors
 
-People expect grass to be green and water to be blue, and trees have to be another green than grass. The weakest figure is the one of all signs and the first
-free color that has the least contrast there, with its fill or its outline.
+People expect grass to be green and water to be blue, and trees have to be another green than grass. The weakest figure is the one of
+all signs that has the least contrast there, with its fill or a line around it.
 
 | Pinned | Color | Luminance | Weakest figure on it |
 | --- | --- | --- | --- |
@@ -48,12 +50,14 @@ free color that has the least contrast there, with its fill or its outline.
 | Glass | `#90d3df` | 0.580 | 11.9 to 1 |
 | Bush or tree | `#5fb45b` | 0.360 | 7.7 to 1 |
 | Soldier | `#a9d5fb` | 0.630 |  |
+| Alien | `#fc2a2d` | 0.225 |  |
 | Warning | `#fecf3f` | 0.660 |  |
 | Text | `#f9f9f9` | 0.950 |  |
 
 - Street is also for cobbles, water for creeks and fords, dirt for mud and tracks, and floor for decks and stairs. Metal is also for vehicles.
 - A warning comes in stripes with the color of the outline, like the tape around a building site. Text stands on a plate in the color of the outline.
-- Tiles to walk to have a frame in the color of the soldiers.
+- **Soldiers are blue and aliens are red,** as in every wargame, where people say blue force and red force. The red is as strong as a screen can show it.
+- Tiles to walk to have a frame in the color of the soldiers. A marker is the outline of an alien with all of its lines, and is not filled.
 
 ## The font
 
@@ -73,7 +77,7 @@ from every bright thing, also for people who see red, green or blue badly.
 | 5 | `#fff358`, `#d0d396`, `#baf898`, `#7affca`, `#46e6c4` | 0.060 |
 | 6 | `#fff358`, `#cbd498`, `#bdee89`, `#bbffc8`, `#46e6c4`, `#9bedf1` | 0.054 |
 
-**The aliens have the first one.** A distance of 0.02 is about the least that people notice when two colors touch. For small figures that are far apart on the
+Nothing needs one today. The first one is for the next thing that has to stand out, such as a third team. A distance of 0.02 is about the least that people notice when two colors touch. For small figures that are far apart on the
 screen, it takes much more. So from two free colors on, the table says something else than you may hope: **they are all shades of green and yellow, and hard to tell
 apart.** Everything that bright looks alike to somebody who does not see all colors. If you need another kind of figure, give it another shape or a pattern first.
 
@@ -86,4 +90,4 @@ the font Inter, as its first lines say:
 uv run --script docs/pictures/colors.py
 ```
 
-![Every sign and the first free color on every kind of ground, each with its dark outline](pictures/colors.png)
+![Every sign on every kind of ground, each with its dark outline](pictures/colors.png)

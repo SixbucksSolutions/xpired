@@ -83,6 +83,7 @@ THINGS: dict[str, Tone] = {
 }
 SIGNS: dict[str, Tone] = {
     "soldier": (0.10, 245, 0.63),
+    "alien": (0.30, 27, 0.225),
     "warning": (0.17, 90, 0.66),
     "text": (0.0, 0, 0.95),
 }
@@ -183,9 +184,11 @@ def draw(pinned: dict[str, Color], figures: dict[str, str]) -> None:
         middles = [left + column * wide + wide // 2 for column in range(len(shapes))]
         alien, tile, soldier, warning, text = middles
 
-        corners = [(alien, y - 54), (alien + 54, y + 44), (alien - 54, y + 44)]
-        pen.polygon(corners, fill=figures["alien"])
-        pen.line([*corners, *corners[:2]], fill=INK, width=11, joint="curve")
+        for size, color in [(62, INK), (52, figures["text"]), (40, figures["alien"])]:
+            top_of_it, foot = y + 10 - 1.15 * size, y + 10 + 0.62 * size
+            pen.polygon(
+                [(alien, top_of_it), (alien + size, foot), (alien - size, foot)], fill=color
+            )
 
         frame = [tile - 60, y - 54, tile + 60, y + 54]
         pen.rectangle(frame, outline=INK, width=22)
@@ -230,23 +233,22 @@ def main() -> None:
     ink = LUMINANCE @ color_of((0.0, 0, 0.003))
     names = list(candidates)
     print("| Free colors | Take these | Smallest distance |\n| --- | --- | --- |")
-    figures = dict(signs)
     for count in range(1, MOST_FREE + 1):
         score, chosen = spread(count, between, to_pinned)
         colors = [names[each] for each in chosen]
         print(f"| {count} | {', '.join(f'`{each}`' for each in colors)} | {score:.3f} |")
-        if count == 1:
-            figures["alien"] = candidates[colors[0]]
     print("\n| Pinned | Color | Luminance | Weakest figure on it |\n| --- | --- | --- | --- |")
     for name, color in (pinned | signs).items():
         light = float(LUMINANCE @ color)
         weakest = min(
             max(contrast(float(LUMINANCE @ each), light), contrast(light, float(ink)))
-            for each in figures.values()
+            for name_of_sign, each in signs.items()
+            # A red this strong cannot be bright. A line in the color of the text does that for it.
+            if name_of_sign != "alien"
         )
         on_it = "" if name in signs else f"{weakest:.1f} to 1"
         print(f"| {name.capitalize()} | `{written(color)}` | {light:.3f} | {on_it} |")
-    draw(pinned, {name: written(color) for name, color in figures.items()})
+    draw(pinned, {name: written(color) for name, color in signs.items()})
 
 
 if __name__ == "__main__":
