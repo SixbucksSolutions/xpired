@@ -1,0 +1,197 @@
+#include "BattleChecker.h"
+
+#include "BattleCamera.h"
+#include "BattleController.h"
+#include "BattleHud.h"
+#include "BattleScene.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
+#include "HAL/PlatformMisc.h"
+#include "InputKeyEventArgs.h"
+#include "Misc/FileHelper.h"
+#include "PipelineStateCache.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonWriter.h"
+#include "TestOption.h"
+#include "UnrealClient.h"
+
+namespace
+{
+FVector Point(const TArray<TSharedPtr<FJsonValue>>& Numbers)
+{
+	return FVector(Numbers[0]->AsNumber(), Numbers[1]->AsNumber(), Numbers[2]->AsNumber());
+}
+}
+
+ABattleChecker::ABattleChecker()
+{
+	PrimaryActorTick.bCanEverTick = true;
+}
+
+void ABattleChecker::BeginPlay()
+{
+	Super::BeginPlay();
+	Report = TestOption(TEXT("Report="));
+	TArray<FString> Lines;
+	FFileHelper::LoadFileToStringArray(Lines, *TestOption(TEXT("Steps=")));
+	for (const FString& Line : Lines)
+	{
+		TSharedPtr<FJsonObject> Step;
+		if (FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Line), Step))
+		{
+			Steps.Add(Step);
+		}
+	}
+	Player = CastChecked<ABattleController>(GetWorld()->GetFirstPlayerController());
+	Player->OnShown = [this] { WriteScreen(); };
+}
+
+void ABattleChecker::Tick(float Seconds)
+{
+	Super::Tick(Seconds);
+	const double Now = FPlatformTime::Seconds();
+	LongestFrame = FMath::Max(LongestFrame, Now - LastTick - SecondsToWrite);
+	LastTick = Now;
+	SecondsToWrite = 0.0;
+	if (bWaitsForFile || FramesToWait-- > 0)
+	{
+		return;
+	}
+	if (bIsUnderWay)
+	{
+		bIsUnderWay = false;
+		if (!Held.IsEmpty())
+		{
+			Press(Held, IE_Released);
+			Held.Reset();
+		}
+		const FView& View = Player->BattleCamera->GetView();
+		const TArray<FString>& Lines = Player->GetLines();
+		Write(TEXT("after"), FString::Printf(TEXT("{\"longest_frame_ms\":%.1f,\"view\":[%f,%f,%f,%f,%f],\"line\":%s}"),
+			LongestFrame * 1000, View.Middle.X, View.Middle.Y, View.Yaw, View.Pitch, View.Distance,
+			*EscapeJsonString(Lines.IsEmpty() ? FString() : Lines.Last())));
+	}
+	const bool bIsLast = Next == Steps.Num();
+	if (Player->IsBusy() && (bIsLast || !Steps[Next]->HasField(TEXT("at_once"))))
+	{
+		while (Player->IsBusy())
+		{
+			Player->ShowNext();
+		}
+		// In the next frame, so that this one does not count for the next step.
+		return;
+	}
+	if (bIsLast)
+	{
+		FPlatformMisc::RequestExit(/* Force */ false);
+		return;
+	}
+	// The graphics driver translates the shaders for its own chip when they are first needed. Unreal
+	// leaves out what is not translated yet, so an early picture would lack something.
+	if (Steps[Next]->HasField(TEXT("picture")) && PipelineStateCache::NumActivePrecacheRequests() > 0)
+	{
+		return;
+	}
+	FramesToWait = 2;
+	LongestFrame = 0.0;
+	Current = Next++;
+	bIsUnderWay = true;
+	Take(*Steps[Current]);
+}
+
+void ABattleChecker::Take(const FJsonObject& Step)
+{
+	const TSharedPtr<FJsonObject>* Object;
+	const TArray<TSharedPtr<FJsonValue>>* Numbers;
+	FString Text;
+	int32 At = 0;
+	if (Step.TryGetObjectField(TEXT("begin"), Object))
+	{
+		FString Request;
+		FJsonSerializer::Serialize(Object->ToSharedRef(), TJsonWriterFactory<>::Create(&Request));
+		Player->Begin(Request);
+	}
+	else if (Step.TryGetNumberField(TEXT("show_at"), At))
+	{
+		Player->ShowAt(At);
+	}
+	else if (Step.HasField(TEXT("show_later")))
+	{
+		Player->ShowLater();
+	}
+	else if (Step.TryGetObjectField(TEXT("look"), Object))
+	{
+		FView View;
+		View.Middle = Point((*Object)->GetArrayField(TEXT("middle")));
+		View.Yaw = (*Object)->GetNumberField(TEXT("yaw"));
+		View.Pitch = (*Object)->GetNumberField(TEXT("pitch"));
+		View.Distance = (*Object)->GetNumberField(TEXT("distance"));
+		Player->BattleCamera->Look(View);
+	}
+	else if (Step.TryGetArrayField(TEXT("click"), Numbers))
+	{
+		Click(Point(*Numbers));
+	}
+	else if (Step.TryGetStringField(TEXT("key"), Text))
+	{
+		Press(Text, IE_Pressed);
+		Press(Text, IE_Released);
+	}
+	else if (Step.TryGetStringField(TEXT("hold"), Text))
+	{
+		Press(Text, IE_Pressed);
+		Held = Text;
+		FramesToWait = 10;
+	}
+	else if (Step.TryGetStringField(TEXT("picture"), Text))
+	{
+		TakePicture(Text);
+	}
+}
+
+void ABattleChecker::Press(const FString& Key, EInputEvent Event)
+{
+	Player->InputKey(FInputKeyEventArgs::CreateSimulated(FKey(*Key), Event, Event == IE_Pressed ? 1.0f : 0.0f));
+}
+
+void ABattleChecker::Click(const FVector& World)
+{
+	FVector2D OnScreen = FVector2D::ZeroVector;
+	Player->ProjectWorldLocationToScreen(World, OnScreen);
+	const FClick Result = Player->Click(OnScreen);
+	Write(TEXT("click"),
+		FString::Printf(TEXT("{\"on\":%s,\"order\":%s}"), Result.On.IsEmpty() ? TEXT("null") : *Result.On,
+			Result.Order.IsEmpty() ? TEXT("null") : *Result.Order));
+}
+
+void ABattleChecker::TakePicture(const FString& File)
+{
+	const FIntPoint Size = GetWorld()->GetGameViewport()->Viewport->GetSizeXY();
+	const auto PlateText = [](const FBox2D& Plate)
+	{ return FString::Printf(TEXT("[%.0f,%.0f,%.0f,%.0f]"), Plate.Min.X, Plate.Min.Y, Plate.Max.X, Plate.Max.Y); };
+	const FString Plates = FString::JoinBy(CastChecked<ABattleHud>(Player->GetHUD())->GetPlates(), TEXT(","), PlateText);
+	Write(TEXT("picture"), FString::Printf(TEXT("{\"file\":%s,\"size\":[%d,%d],\"plates\":[%s]}"), *EscapeJsonString(File), Size.X, Size.Y, *Plates));
+	bWaitsForFile = true;
+	FScreenshotRequest::OnScreenshotRequestProcessed().Clear();
+	FScreenshotRequest::OnScreenshotRequestProcessed().AddWeakLambda(this, [this] { bWaitsForFile = false; });
+	FScreenshotRequest::RequestScreenshot(File, /* bInShowUI */ false, /* bAddFilenameSuffix */ false);
+}
+
+void ABattleChecker::WriteScreen()
+{
+	const double Start = FPlatformTime::Seconds();
+	const TArray<FString>& Lines = Player->GetLines();
+	Write(TEXT("screen"),
+		FString::Printf(TEXT("{\"shown\":%d,\"turn\":%s,\"line\":%s,\"highest_level\":%d,\"labels\":%s,\"pieces\":%s}"), Player->GetShown(),
+			*EscapeJsonString(Player->GetTurn()), *EscapeJsonString(Lines.IsEmpty() ? FString() : Lines.Last()), Player->BattleScene->GetHighestLevel(),
+			*Player->BattleScene->DescribeLabels(), *Player->BattleScene->Describe()));
+	SecondsToWrite += FPlatformTime::Seconds() - Start;
+}
+
+void ABattleChecker::Write(const TCHAR* What, const FString& Json)
+{
+	const FString Line = FString::Printf(TEXT("{\"step\":%d,\"%s\":%s}\n"), Current, What, *Json);
+	FFileHelper::SaveStringToFile(Line, *Report, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
+		&IFileManager::Get(), FILEWRITE_Append);
+}
