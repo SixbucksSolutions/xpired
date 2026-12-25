@@ -32,13 +32,13 @@ pub(crate) struct Library(PathBuf);
 
 impl Library {
     /// Ask Cargo to build it. Only Cargo knows where the file is, so it says that in JSON. What the compiler
-    /// complains about does not come in JSON, and is what to show when there is no library.
+    /// complains about does not come in JSON, and goes straight to whoever runs the tests.
     fn build(how: &[&str]) -> Result<Self, String> {
         let mut cargo = Command::new(env!("CARGO"));
         cargo.args(["build", "--quiet", "--locked"]);
         cargo.args(["--message-format=json-render-diagnostics"]);
         cargo.args(["--package", "xpired-adapter"]).args(how);
-        let done = cargo.current_dir(PACKAGE).output();
+        let done = cargo.current_dir(PACKAGE).stderr(Stdio::inherit()).output();
         let done = done.map_err(|error| error.to_string())?;
         let messages = String::from_utf8_lossy(&done.stdout);
         let mut messages = messages.lines().map(serde_json::from_str::<Value>);
@@ -51,10 +51,8 @@ impl Library {
             let file = files.find(|file| file.ends_with(DLL_SUFFIX))?;
             Some(Self(file.into()))
         });
-        built.filter(|_| done.status.success()).ok_or_else(|| {
-            let errors = String::from_utf8_lossy(&done.stderr);
-            format!("Cargo made no library.\n{errors}")
-        })
+        let built = built.filter(|_| done.status.success());
+        built.ok_or_else(|| "Cargo made no library. It has said above why.".to_owned())
     }
 
     pub(crate) fn file(&self) -> &Path {
@@ -203,12 +201,8 @@ fn build_program(library: &Library) -> Result<PathBuf, Box<dyn Error>> {
         command.arg(&new).arg("-L");
         command.arg(library.file().parent().ok_or("It is in no folder.")?);
     }
-    let done = command.output()?;
-    if !done.status.success() {
-        // The compiler from Microsoft writes its errors where others write their output.
-        let output = String::from_utf8_lossy(&done.stdout);
-        let errors = String::from_utf8_lossy(&done.stderr);
-        return Err(format!("{command:?}\n{output}{errors}").into());
+    if !command.status()?.success() {
+        return Err("The program in C++ was not built. The compiler has said above why.".into());
     }
     let program = folder.join("game.exe");
     fs::rename(folder.join(new), &program)?;
