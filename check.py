@@ -56,6 +56,11 @@ CHECKS = (
         "uv run python tests/compare_fights.py --short",
     ),
     Check(
+        "Same games in Python and Rust",
+        ROOT,
+        "uv run python tests/compare_mediator.py --short",
+    ),
+    Check(
         "Same maps in Python and Rust",
         ROOT,
         # Some places, and some reasons to throw a layout away, take thousands of seeds to come up.

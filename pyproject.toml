@@ -59,6 +59,7 @@ ignore = [
 "tests/compare_engines.py" = ["T201"]  # Same as the command line
 "tests/compare_fights.py" = ["T201"]  # Same as the command line
 "tests/compare_maps.py" = ["T201"]  # Same as the command line
+"tests/compare_mediator.py" = ["T201"]  # Same as the command line
 "tests/compare_speed.py" = ["T201"]  # Same as the command line
 "src/xpired/server.py" = ["T201"]  # Same as the command line
 "tests/compare_battles.py" = ["T201"]  # Same as the command line
