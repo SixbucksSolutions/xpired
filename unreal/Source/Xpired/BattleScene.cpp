@@ -227,7 +227,6 @@ void ABattleScene::ShowChoices(const TSharedPtr<FJsonObject>& Choices)
 	}
 	Current = &Steps;
 	CurrentList = TEXT("steps");
-	bCanBeClicked = false;
 	for (const TSharedPtr<FJsonValue>& One : Choices->GetArrayField(TEXT("steps")))
 	{
 		const TSharedPtr<FJsonValue> At = One->AsObject()->TryGetField(TEXT("to"));

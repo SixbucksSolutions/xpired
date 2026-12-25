@@ -304,16 +304,16 @@ def check_what_does_not_work(library: Outside, battle_id: str, old: str) -> None
     blocked = FOLDER / "saves" / battle_id / "save.tmp"
     blocked.mkdir()
     steps = [{"begin": begin}, {"begin": {"load": load(old)}}, end, {"key": "N"}, end]
-    steps += [{"button": "N"}, {"button": "Y"}, {"button": "L"}]
+    steps += [{"key": "Escape"}, {"button": "N"}, {"button": "Y"}, {"button": "L"}]
     done = run_steps("trouble", steps, WINDOW)
     blocked.rmdir()
     message = message_of(library, {"load": load(old)})
     if "older version" not in message or done[1].line != message:
         sys.exit(f"Of an old save, the player reads {done[1].line!r}, and not {message!r}.")
-    _, _, lost, asked, went_on, again, new, loaded = done
+    _, _, lost, asked, went_on, stays, again, new, loaded = done
     if "could not be saved" not in lost.state["news"]:
         sys.exit("Nobody tells the player that the battle could not be saved.")
-    for each in (asked, again):
+    for each in (asked, stays, again):
         if "could not be saved" not in each.state["news"] or "Y" not in each.state["buttons"]:
             sys.exit("Nobody asks the player before something is lost.")
         if each.screens:
