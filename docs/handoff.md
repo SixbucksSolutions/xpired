@@ -11,15 +11,22 @@ Delete what is done or has moved to a better place, and the whole file when noth
 
 - The sim engine in Rust makes every map, plays by every rule and has the bots. The `SimMediator` runs the
   turns, saves, loads and writes logs. The browser game still runs on Python.
-- **Next is the tech debt sprint (#79).** The meeting about it is over, and nothing starts until Terry says so. Planning (#80) comes after it.
-- **#79 has [a handoff of its own](handoff-0079.md).** Read that one before you begin.
+- **The tech debt sprint (#79) is built and merged.** Terry still has to look at its cards in Ready For Review. After that comes Sprint
+  Planning (#80). Nothing is planned for the next sprint before that meeting.
+- **It has [a handoff of its own](handoff-0079.md)** until Terry has accepted all of its cards.
+- **A hunt went through 348 tests and rare battles, and 72 of them were weak.** The lists on #138, #151, #152 and #153 say for each
+  test which mistake makes it fail. #77 has the programs that make mistakes on purpose.
 - **#78 and #102 are done,** and Terry approved both on December 24. All comments and all engineering documents are written for
   [an intern](../WRITING.md#the-intern) now. [rules.md](rules.md) got 12 rules that were only in the code before, and #102 lists them.
 - **Cards in Backlog that came out of that:** three small mistakes (#94, #95, #96), questions about rules and numbers (#97 to #100),
   odd spots in the code (#101), and a package for standard algorithms (#103). Terry said on December 24 that nobody needs to start
   one of them now.
 - **Unreal Engine 5 takes the place of the web page as soon as possible** (#134, #136). The page gets no new features. #74 is much smaller
-  now, and the first step is the test with Unreal (#21).
+  now.
+- **The first try with Unreal worked (#150).** A script in Python, attached to that card, plays a recorded battle with boxes in the editor
+  on Terry's laptop. It MUST NOT become the real thing: it gets the whole recording, with the seed and every alien, and Python in Unreal
+  works only in the editor. Mara and the architect would both try next whether Unreal can use the `SimMediator`: click a tile, and
+  somebody walks. Terry decides that in Sprint Planning.
 - [How Xpired is built](architecture.md#how-it-is-tested) says what the tests are for. The programs that make
   mistakes on purpose, in hundreds of copies, are on #77.
 - #74 needs an Adapter, and probably a little more: the browser asks for all events once a battle is over, and
@@ -69,8 +76,8 @@ ask Terry first, and the architect of any other project that is using it.
 
 [The rules](rules.md#where-both-sim-engines-are-wrong) have those about the rules.
 
-- The Python server tells the name of an alien that nobody has seen, if somebody orders a shot at it by hand
-  (#86).
+- A battle that is over and could not be saved cannot be saved later (#155).
+- Nobody has run the checks on Linux with an x86-64 processor since the sprint. On Windows, they passed at `79cd660`.
 - Load times in Python are close to the limit on the largest maps made for testing. The slowest one that we know
   takes about 0.4 seconds on Terry's laptop.
 - Woods in the outback never get the name "among the gum trees", because that takes two of them and the theme
