@@ -1,0 +1,6 @@
+# A warning of the compiler stops every build and every test (ADR0001). Cargo reads this file only inside of this folder, so
+# whoever uses our packages in a game of their own is not affected.
+#
+# To try something out that is not finished, turn it off for one command: CARGO_BUILD_WARNINGS=warn cargo test
+[build]
+warnings = "deny"
