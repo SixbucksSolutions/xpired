@@ -20,6 +20,7 @@ mod compare;
 )]
 #[path = "../../../tests/rules/helpers.rs"]
 mod helpers;
+mod in_view;
 mod secrets;
 mod shown;
 mod texts;

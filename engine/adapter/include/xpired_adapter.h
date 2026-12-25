@@ -358,13 +358,23 @@ void xpired_free(XpiredAdapter *adapter);
 // looks is up to your game. `is_open` and `swings_into`, the tile that it moves through, are null for everything but a door.
 // The `top` of an open door is that of the closed one.
 //
-// Obstacle: {"id":3,"kind":"wall","hp":6,"foot":0,"top":8,"edge":[6,4,0,0],"tiles":[],"is_open":null,"swings_into":null}
-// Obstacle: {"id":8,"kind":"crate","hp":6,"foot":0,"top":4,"edge":null,"tiles":[[8,8,0]],"is_open":null,"swings_into":null}
-// Obstacle: {"id":9,"kind":"door","hp":6,"foot":0,"top":8,"edge":[9,9,0,1],"tiles":[],"is_open":false,"swings_into":[9,9,0]}
+// `in_view` says whether to draw it as something in view. It is true when the team sees one of the two tiles beside its `edge`,
+// or one of its `tiles` or of those that share an edge with them. When there is none of these tiles, the next level below that
+// has one counts. That is so for a wall of an upper floor beside the hole above some stairs, which looks the same as the wall
+// below it then. Without any tile below it either, it is false. This is no rule, and only about drawing: everybody knows every
+// obstacle from the start, and learns of everything that breaks, in view or not.
 //
-// A link, which is a ladder or stairs. `height` is the height of the tile at that end.
+// Obstacle: {"id":3,"kind":"wall","hp":6,"foot":0,"top":8,"edge":[6,4,0,0],"tiles":[],"is_open":null,"swings_into":null,
+//              "in_view":false}
+// Obstacle: {"id":8,"kind":"crate","hp":6,"foot":0,"top":4,"edge":null,"tiles":[[8,8,0]],"is_open":null,"swings_into":null,
+//              "in_view":true}
+// Obstacle: {"id":9,"kind":"door","hp":6,"foot":0,"top":8,"edge":[9,9,0,1],"tiles":[],"is_open":false,"swings_into":[9,9,0],
+//              "in_view":true}
 //
-// Link: {"number":0,"kind":"ladder","a":{"at":[4,6,0],"height":0},"b":{"at":[4,5,1],"height":8}}
+// A link, which is a ladder or stairs. `height` is the height of the tile at that end. `in_view` is true when the team sees the
+// tile at one of its two ends. That too is only about drawing.
+//
+// Link: {"number":0,"kind":"ladder","a":{"at":[4,6,0],"height":0},"b":{"at":[4,5,1],"height":8},"in_view":false}
 //
 // A building. Its walls and floors are in the lists above, so there is nothing to draw but a warning: when
 // `falls_after_turn_of` is not null, it is about to collapse, and falls when a turn of that team ends. Everybody on one of

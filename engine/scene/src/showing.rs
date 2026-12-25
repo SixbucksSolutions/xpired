@@ -47,10 +47,7 @@ pub struct Gone {
 /// Panics when these are not the events of one team from the start of a battle on.
 #[must_use]
 pub fn scene_after(learned: &[Event]) -> (Scene, Option<Turn>) {
-    let mut story = Story::default();
-    for event in learned {
-        story.go_on(event);
-    }
+    let story = Story::after(learned);
     (story.scene, story.turn)
 }
 
@@ -66,11 +63,7 @@ pub fn scene_after(learned: &[Event]) -> (Scene, Option<Turn>) {
 #[must_use]
 pub fn changes_since(learned: &[Event], known: usize) -> Vec<Change> {
     let (before, after) = learned.split_at(known.min(learned.len()));
-    let mut story = Story::default();
-    for event in before {
-        story.go_on(event);
-    }
-    changes_of(story, after)
+    changes_of(Story::after(before), after)
 }
 
 /// Go on with a story, and say what each event changes.
@@ -81,6 +74,7 @@ fn changes_of(mut story: Story, events: &[Event]) -> Vec<Change> {
     let changes = events.iter().map(|event| {
         let text = story.text_for(event);
         story.go_on(event);
+        story.look_at_things();
         let (changed, gone) = catch_up(&mut shown, &story.scene);
         Change {
             event: event.clone(),
