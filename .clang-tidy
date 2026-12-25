@@ -1,0 +1,69 @@
+# What clang-tidy looks for in all our C++. ADR0001: every finished check is on. One is off only when it reports things in our
+# code and none of them is a mistake. Each exemption says why.
+#
+# The checks whose names begin with `clang-analyzer` follow the paths through a function, and into those that it calls. The
+# ones that begin with `clang-diagnostic` are the warnings of the compiler Clang. `ExtraArgs` below turns those on.
+Checks:
+  - '*'
+  # These are the house rules of other projects and systems. They contradict each other, and what is useful to everybody is in the
+  # other groups too.
+  - '-abseil-*'
+  - '-altera-*'
+  - '-android-*'
+  - '-boost-*'
+  - '-darwin-*'
+  - '-fuchsia-*'
+  - '-google-*'
+  - '-linuxkernel-*'
+  - '-llvm-*'
+  - '-llvmlibc-*'
+  - '-mpi-*'
+  - '-objc-*'
+  - '-openmp-*'
+  - '-zircon-*'
+  - '-modernize-use-auto' # The type says what something is, and Unreal's own rules want to see it
+  - '-modernize-use-trailing-return-type' # It wants `auto f() -> int` for `int f()`, which says the same
+  - '-portability-avoid-pragma-once' # Every compiler that we use knows it, and Unreal asks for it
+WarningsAsErrors: '*'
+# Only headers of ours. What comes from Unreal or from the system is not for us to correct.
+HeaderFilterRegex: '(engine[/\\]adapter|unreal[/\\]Source)[/\\]'
+ExtraArgs:
+  - -Weverything
+  # They report whatever C++ from 1998 did not have, and that is most of our code.
+  - -Wno-c++98-compat
+  - -Wno-c++98-compat-pedantic
+  # It reports every struct with a gap between two fields. That is no mistake.
+  - -Wno-padded
+  # It wants a `default` in every `switch`. Then nobody would hear about a new value that was forgotten.
+  - -Wno-switch-default
+  # The check `cppcoreguidelines-pro-bounds-pointer-arithmetic` reports the same.
+  - -Wno-unsafe-buffer-usage
+  # Usually, the analyzer says nothing when a function returns a null pointer and its caller does not expect that.
+  - -Xclang
+  - -analyzer-config
+  - -Xclang
+  - suppress-null-return-paths=false
+CheckOptions:
+  # The same limits as in Rust and Python: Clippy stops at 100 lines, and ruff at 50 statements, 12 branches and 5 parameters.
+  readability-function-size.LineThreshold: 100
+  readability-function-size.StatementThreshold: 50
+  readability-function-size.BranchThreshold: 12
+  readability-function-size.ParameterThreshold: 5
+  readability-function-size.NestingThreshold: 4
+  # Otherwise, two parameters that are easy to swap are fine as soon as one line uses both.
+  bugprone-easily-swappable-parameters.SuppressParametersUsedTogether: false
+  # X, Y, A and B are good names on a map, and so are `At` and `To`.
+  readability-identifier-length.MinimumVariableNameLength: 2
+  readability-identifier-length.MinimumParameterNameLength: 2
+  readability-identifier-length.IgnoredVariableNames: '^[abxyzABXYZ]$'
+  readability-identifier-length.IgnoredParameterNames: '^[abxyzABXYZ]$'
+  # Numbers with a fraction are places, angles and colors here. The rules of the game are in Rust, and have none.
+  readability-magic-numbers.IgnoreAllFloatingPointValues: true
+  cppcoreguidelines-avoid-magic-numbers.IgnoreAllFloatingPointValues: true
+  # `if (Pointer)` is what everybody in C++ writes.
+  readability-implicit-bool-conversion.AllowPointerConditions: true
+  # Unreal writes `virtual void BeginPlay() override`. A forgotten `override` is still reported.
+  modernize-use-override.AllowVirtualAndOverride: true
+  cppcoreguidelines-explicit-virtual-functions.AllowVirtualAndOverride: true
+  # `1.0f` and not `1.0F`. An `l` looks like a 1, so that one has to be large.
+  readability-uppercase-literal-suffix.NewSuffixes: 'f;L;LL;U;UL;ULL'

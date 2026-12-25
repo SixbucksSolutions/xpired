@@ -50,7 +50,8 @@
 //
 // NO EXCEPTION ever comes out of these functions.
 
-extern "C" {
+extern "C"
+{
 
 // Something that only the library can look into. You hold a pointer to it.
 struct XpiredAdapter;
@@ -65,7 +66,7 @@ struct XpiredAdapter;
 //
 // Returns {"answer":null}, or a problem. You MUST give this text back with `xpired_free_text`, and the Adapter
 // with `xpired_free`.
-char *xpired_new(const char *folder, const char *build, XpiredAdapter **adapter);
+char* xpired_new(const char* folder, const char* build, XpiredAdapter** adapter);
 
 // Ask her for something, and wait until it is done.
 //
@@ -74,15 +75,15 @@ char *xpired_new(const char *folder, const char *build, XpiredAdapter **adapter)
 //
 // Returns {"answer":...} when it worked, and {"problem":...} when it did not. Part 3 has the answers, and part 5
 // the problems. This is never a null pointer. You MUST give the text back with `xpired_free_text`.
-char *xpired_ask(const XpiredAdapter *adapter, const char *request);
+char* xpired_ask(const XpiredAdapter* adapter, const char* request);
 
 // Give back a text that you got from `xpired_new` or `xpired_ask`. A null pointer is fine, and does nothing.
-void xpired_free_text(char *text);
+void xpired_free_text(char* text);
 
 // Give back an Adapter. No other thread may be using it. A null pointer is fine, and does nothing.
 //
 // This does not say whether the open battle was saved. So ask for `close` first, which does.
-void xpired_free(XpiredAdapter *adapter);
+void xpired_free(XpiredAdapter* adapter);
 
 } // extern "C"
 

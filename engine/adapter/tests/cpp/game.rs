@@ -148,6 +148,84 @@ pub(crate) fn for_tests() -> Result<&'static Library, String> {
     FOR_TESTS.as_ref().map_err(Clone::clone)
 }
 
+/// Every warning of g++ that is off otherwise and can find a mistake in C++. There is no option that turns on everything.
+/// `-Wall` and `-Wextra` have about half, and `cc` adds those two.
+///
+/// This list leaves out what is no mistake:
+///
+/// - `-Waggregate-return`, `-Wnamespaces`, `-Wtemplates`, `-Wmultiple-inheritance` and `-Wvirtual-inheritance` forbid a
+///   part of the language.
+/// - `-Wsuggest-attribute`, `-Wsuggest-final-types`, `-Wnoexcept`, `-Winline` and their like are hints for more speed.
+/// - `-Wpadded` reports every gap between two fields.
+/// - `-Wswitch-default` wants a `default` in every `switch`. Then nobody would hear about a forgotten value.
+/// - `-Wnull-dereference` and `-Wstrict-overflow` find nothing without optimization, and clang-tidy looks for the same.
+const WARNINGS_OF_GCC: [&str; 45] = [
+    "-Wpedantic",
+    "-Warith-conversion",
+    "-Warray-bounds=2",
+    "-Wbidi-chars=any",
+    "-Wcast-align=strict",
+    "-Wcast-qual",
+    "-Wcatch-value=3",
+    "-Wconditionally-supported",
+    "-Wconversion",
+    "-Wctad-maybe-unsupported",
+    "-Wctor-dtor-privacy",
+    "-Wdate-time",
+    "-Wdeprecated-copy-dtor",
+    "-Wdouble-promotion",
+    "-Wduplicated-branches",
+    "-Wduplicated-cond",
+    "-Weffc++",
+    "-Wextra-semi",
+    "-Wfloat-equal",
+    "-Wformat=2",
+    "-Wformat-overflow=2",
+    "-Wformat-signedness",
+    "-Wformat-truncation=2",
+    "-Wimplicit-fallthrough=5",
+    "-Winvalid-utf8",
+    "-Wlogical-op",
+    "-Wmismatched-tags",
+    "-Wmissing-declarations",
+    "-Wmissing-include-dirs",
+    "-Wnon-virtual-dtor",
+    "-Wold-style-cast",
+    "-Wredundant-decls",
+    "-Wredundant-tags",
+    "-Wshadow",
+    "-Wsign-conversion",
+    "-Wsign-promo",
+    "-Wstrict-null-sentinel",
+    "-Wsuggest-override",
+    "-Wswitch-enum",
+    "-Wundef",
+    "-Wunused-const-variable=2",
+    "-Wunused-macros",
+    "-Wuse-after-free=3",
+    "-Wuseless-cast",
+    "-Wzero-as-null-pointer-constant",
+];
+
+/// Every warning of the compiler from Microsoft, apart from what comes out of the headers of the system.
+const WARNINGS_OF_MICROSOFT: [&str; 11] = [
+    "/Wall",
+    "/external:anglebrackets",
+    "/external:W0",
+    // They report every class that cannot be copied or moved. That is what we want of one that owns something.
+    "/wd4625",
+    "/wd4626",
+    "/wd5026",
+    "/wd5027",
+    // They say what the compiler did with a function: copied it into its caller, or left it out.
+    "/wd4514",
+    "/wd4710",
+    // The gaps between fields, as above
+    "/wd4820",
+    // It is about secrets that another program could guess from how long something takes.
+    "/wd5045",
+];
+
 /// The program in C++ while it runs.
 pub(crate) struct Game {
     input: ChildStdin,
@@ -219,9 +297,11 @@ fn build_program(library: &Library) -> Result<PathBuf, Box<dyn Error>> {
     command.arg(package.join("tests").join("cpp").join("game.cpp"));
     command.arg("-I").arg(package.join("include"));
     if compiler.is_like_msvc() {
+        command.args(WARNINGS_OF_MICROSOFT);
         command.args(["/EHsc", &format!("/Fe:{new}")]);
         command.arg(library.beside("dll.lib"));
     } else {
+        command.args(WARNINGS_OF_GCC);
         command.args(["-fsanitize=address,undefined", "-fno-sanitize-recover=all"]);
         command.args(["-pthread", "-lxpired_adapter", "-o"]);
         command.arg(&new).arg("-L");

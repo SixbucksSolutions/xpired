@@ -1,0 +1,30 @@
+# The style of all our C++, and of the few files in C# that Unreal needs. docs/adr/0001-strict-sane-linting.md says why it is
+# the one of Unreal. `uv run clang-format -i FILE` puts a file into it.
+#
+# This one is the nearest to Unreal's that clang-format brings along: braces on lines of their own, and 4 columns for each level.
+BasedOnStyle: Microsoft
+ColumnLimit: 110
+# Unreal's own code has tabs, `Type* Name`, and `public:` as far to the left as its class.
+TabWidth: 4
+UseTab: ForContinuationAndIndentation
+PointerAlignment: Left
+AccessModifierOffset: -4
+# What does not fit into a line goes on one level further in, and not below the bracket. So a longer name moves no other line.
+AlignAfterOpenBracket: DontAlign
+AlignTrailingComments: Never
+AllowShortFunctionsOnASingleLine: Inline
+# Otherwise, everything in the header of the Adapter would be one level further in.
+IndentExternBlock: NoIndent
+InsertNewlineAtEOF: true
+# Whoever wrote a comment chose where its lines end, and a test reads the examples in comments.
+ReflowComments: Never
+# Unreal refuses a file in which something comes after the header that it generates.
+IncludeBlocks: Preserve
+IncludeCategories:
+  - Regex: '\.generated\.h"$'
+    Priority: 2
+  - Regex: '.*'
+    Priority: 1
+SortIncludes:
+  Enabled: true
+  IgnoreCase: true
