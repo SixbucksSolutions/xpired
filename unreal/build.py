@@ -76,6 +76,8 @@ def build(unreal: Path) -> None:
             "-nop4",
             "-unattended",
             "-utf8output",
+            # When another copy of the project is built at the same time, this one comes after it.
+            "-WaitForUATMutex",
         ],
         BUILD_LOG,
         SECONDS_TO_BUILD,
