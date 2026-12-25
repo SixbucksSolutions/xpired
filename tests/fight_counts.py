@@ -10,6 +10,7 @@ from xpired.battle import (
     Unit,
     blast_tiles,
     glass_in_the_way,
+    obstacles_in_blast,
     shot_odds,
 )
 from xpired.events import (
@@ -243,6 +244,7 @@ _NAMES = (
     "Glass broke where a line goes through a corner",
     "Glass broke that nothing else breaks",
     "A grenade took another way around glass",
+    "An explosion reached something only because glass broke on the way",
     "A grenade flew on a line",
     "A grenade flew in an arc over something",
     "A second grenade was thrown",
@@ -615,23 +617,32 @@ class CountingBattle(Battle):
         parts = {each for building in grid.structures.values() for each in building.supports}
         first = len(self.events)
         preview = blast_of(self, ThrowGrenade(unit.id, at))
+        known = {each.id for each in self.living(unit.side)} | self.spotted[unit.side]
+        if used:
+            reached = set(obstacles_in_blast(grid, at, grenade))
+            after = set(obstacles_in_blast(grid.without(used), at, grenade))
+            more = not after <= reached
+            count("An explosion reached something only because glass broke on the way", more)
         super()._throw(unit, at)
-        self._check_preview(preview, self.events[first:])
+        self._check_preview(preview, known, self.events[first:])
         glass = bool(preview.buildings) and not parts.isdisjoint(used)
         count("A throw broke a building with the glass on its way", glass)
         count("Something was too tough for an explosion", held)
         self._count_explosion(self.events[first:], unit, near, open_before, height)
 
     @staticmethod
-    def _check_preview(preview: Blast, events: list[Event]) -> None:
+    def _check_preview(preview: Blast, known: set[int], events: list[Event]) -> None:
         """Stop when a throw does something else than its preview said right before it.
 
         Both sim engines can have the same mistake in their previews, and then they agree. Only this
-        would notice.
+        would notice. A preview names only people whom the side knew of, and `known` has those.
         """
+        (explosion,) = (event for event in events if isinstance(event, GrenadeExploded))
+        hurt = {event.unit for event in events if isinstance(event, UnitDamaged)}
         broke = tuple(each.building for each in events if isinstance(each, BuildingWeakened))
-        if preview.buildings != broke:
-            raise AssertionError(f"{preview} said something else than the throw did: {broke}")
+        found = Blast(tiles=explosion.tiles, units=tuple(sorted(hurt & known)), buildings=broke)
+        if preview != found:
+            raise AssertionError(f"The preview was {preview}, and the throw did {found}.")
         count("A throw broke the buildings that its preview named", len(broke) > 0)
         count("A throw broke several buildings that its preview named", len(broke) > 1)
 

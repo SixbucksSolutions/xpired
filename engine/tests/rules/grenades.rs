@@ -503,3 +503,62 @@ fn a_bot_expects_walls_to_break_too() {
         assert_eq!(order == throw, throws);
     }
 }
+
+#[test]
+fn a_preview_counts_whom_the_explosion_reaches_only_without_the_glass_on_the_way() {
+    // The grenade breaks pane 3 on its way to (2, 1). Only then could somebody there lean out and see
+    // the upper floor, so the explosion breaks the wall on it that protects unit 2.
+    let place = |x, y, level, axis| Edge { x, y, level, axis };
+    let obstacles = vec![
+        wall(1, place(0, 1, 0, NORTH_EDGE), HIGH),
+        wall(2, place(2, 1, 0, WEST_EDGE), HIGH),
+        pane(3, place(2, 1, 0, NORTH_EDGE)),
+        pane(4, place(1, 2, 0, WEST_EDGE)),
+        wall(5, place(2, 2, 0, WEST_EDGE), HIGH),
+        wall(6, place(1, 0, 1, WEST_EDGE), LOW),
+        wall(7, place(2, 0, 1, WEST_EDGE), LOW),
+        wall(8, place(1, 1, 1, NORTH_EDGE), HIGH),
+    ];
+    let mut map = raise(field(3, 3, obstacles), |tile| match (tile.x, tile.y) {
+        (0, _) | (2, 0) => 4,
+        (1, 1) | (2, _) => 2,
+        _ => 0,
+    });
+    map.tiles.push(floor(upstairs(1, 0, 1), 8));
+    let units = vec![soldier(1, at(1, 0)), alien(2, upstairs(1, 0, 1))];
+    let found = explode(&mut Fight::new(map, units, &[]), at(2, 1));
+    assert_eq!(found.hurt, [1, 2]);
+    assert!(found.damaged.contains(&(3, 0)));
+}
+
+#[test]
+fn a_bot_counts_the_glass_on_the_way_too() {
+    // The same corner, and the thrower is far enough away to be safe. The grenade would kill the alien
+    // at (2, 6). It would hurt the friend upstairs too, if the walls that protect them break.
+    let place = |x, y, level, axis| Edge { x, y, level, axis };
+    for (hp, throws) in [(6, false), (TOUGH, true)] {
+        let obstacles = vec![
+            with_hp(wall(1, place(2, 6, 0, WEST_EDGE), HIGH), TOUGH),
+            pane(2, place(2, 6, 0, NORTH_EDGE)),
+            with_hp(wall(3, place(2, 7, 0, WEST_EDGE), HIGH), TOUGH),
+            with_hp(wall(4, place(1, 6, 1, NORTH_EDGE), HIGH), hp),
+            with_hp(wall(5, place(2, 5, 1, WEST_EDGE), LOW), hp),
+        ];
+        let mut map = raise(field(3, 8, obstacles), |tile| match (tile.x, tile.y) {
+            (2, 5) => 4,
+            (1 | 2, 6..) => 2,
+            _ => 0,
+        });
+        let above = upstairs(1, 5, 1);
+        map.tiles.push(floor(above, 8));
+        let mut target = alien(9, at(2, 6));
+        target.hp = 3;
+        let units = vec![soldier(1, at(2, 1)), soldier(2, above), target];
+        let fight = Fight::new(map, units, &[]);
+        let view = fight.0.view(fight.0.team_moving());
+        assert_eq!(view.enemies().len(), 1);
+        let (order, _) = next_order(&view, &HUNTER);
+        let is_throw = matches!(order, Order::ThrowGrenade { unit: 1, .. });
+        assert_eq!(is_throw, throws, "With {hp} hp, the bot orders {order:?}");
+    }
+}

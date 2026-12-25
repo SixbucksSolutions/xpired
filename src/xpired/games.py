@@ -167,7 +167,7 @@ def choices_for(battle: Battle, unit: Unit) -> UnitChoices:
 def blast_of(battle: Battle, throw: ThrowGrenade) -> Blast:
     battle.check(throw)
     unit = battle.units[throw.unit]
-    tiles = hurt_by(battle.map, throw.at, unit.grenades[0], battle.map.floors)
+    tiles = hurt_by(battle.map, unit.position, throw.at, unit.grenades[0], battle.map.floors)
     enemies = [battle.units[enemy] for enemy in battle.spotted[unit.side]]
     known = [*battle.living(unit.side), *(enemy for enemy in enemies if enemy.alive)]
     broken = broken_by(battle.map, unit.position, throw.at, unit.grenades[0])

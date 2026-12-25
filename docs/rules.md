@@ -420,8 +420,8 @@ as a line of sight.) A low wall on level ground does not block it. A wall that t
 whoever is in the middle is always hurt.
 
 A bot expects the same for the people its team knows about, and so does the preview that a player sees. The preview also names the
-buildings that this throw would bring to the point of [collapse](#buildings-that-collapse). A glass wall that the grenade breaks on its way
-can be a support too, and counts. A building that is about to collapse already is not named again.
+buildings that this throw would bring to the point of [collapse](#buildings-that-collapse). All of them count the glass walls that the
+grenade breaks on its way, which can be supports too. A building that is about to collapse already is not named again.
 
 ## Buildings that collapse
 
@@ -561,10 +561,6 @@ ties included. The comments in [`bots.rs`](../engine/src/bots.rs) describe it be
   foot too, for the same reason, although it should only block from its foot up. There `slow_sight.py` makes the same mistake, so the
   comparison does not report it. None of 1,500 generated maps
   has such a wall. Only a map that somebody makes by hand can have one, over a hole in the ground.
-- The preview of a grenade, and what a bot expects, leave out that a glass wall breaks on the way. Without the
-  glass, somebody at the target could lean out, so the explosion can damage an obstacle on another level that the
-  preview does not count. Then it can also hurt somebody whom the preview shows as safe. This never came up in 17
-  million throws on 34,000 generated maps.
 
 ## Decided, but not built yet
 

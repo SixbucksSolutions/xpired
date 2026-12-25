@@ -128,7 +128,7 @@ pub fn choices_for(view: &TeamView<'_>, unit: &Unit) -> UnitChoices {
 /// Work out what a grenade would do that this unit throws. The unit has to be on the team that `view`
 /// belongs to.
 pub(crate) fn blast_of(view: &TeamView<'_>, unit: &Unit, grenade: &Grenade, at: Position) -> Blast {
-    let tiles = danger_zone(view.grid(), at, grenade);
+    let tiles = danger_zone(view.grid(), unit.position(), at, grenade);
     let friends = view.squad().iter().map(|own| (own.id(), own.position()));
     let enemies = view.enemies().iter();
     let mut units: Vec<u32> = friends

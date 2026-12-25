@@ -240,28 +240,6 @@ def obstacles_in_blast(battle_map: BattleMap, center: Position, grenade: Grenade
     )
 
 
-def hurt_by(
-    battle_map: BattleMap, center: Position, grenade: Grenade, people: Collection[Position]
-) -> set[Position]:
-    """Return which of these people a grenade would hurt, without throwing it.
-
-    A wall that the grenade destroys protects nobody, so the last line looks at a map without those.
-    Such a map takes long to make. So the two lines before it settle what they can: with fewer
-    obstacles, more people get hurt and never fewer. If everybody near is hurt already, or nothing
-    breaks, the answer is known.
-    """
-    near = _tiles_in_reach(battle_map, center, grenade.blast).intersection(people)
-    hurt = near & blast_tiles(battle_map, center, grenade.blast)
-    broken = [
-        obstacle
-        for obstacle in obstacles_in_blast(battle_map, center, grenade)
-        if battle_map.obstacle_hp[obstacle] <= grenade.wall_damage
-    ]
-    if hurt == near or not broken:
-        return hurt
-    return near & blast_tiles(battle_map.without(broken), center, grenade.blast)
-
-
 def broken_by(
     battle_map: BattleMap, start: Position, at: Position, grenade: Grenade
 ) -> tuple[int, ...]:
@@ -279,6 +257,30 @@ def broken_by(
             if after.obstacle_hp[obstacle] <= grenade.wall_damage
         ),
     )
+
+
+def hurt_by(
+    battle_map: BattleMap,
+    start: Position,
+    center: Position,
+    grenade: Grenade,
+    people: Collection[Position],
+) -> set[Position]:
+    """Return which of these people a grenade from `start` would hurt, without throwing it.
+
+    What the throw destroys protects nobody, so the last line looks at a map without that. Such a
+    map takes long to make. So the lines before it settle what they can: with fewer obstacles, more
+    people get hurt and never fewer. If everybody near is hurt already, or nothing breaks, the
+    answer is known.
+    """
+    near = _tiles_in_reach(battle_map, center, grenade.blast).intersection(people)
+    hurt = near & blast_tiles(battle_map, center, grenade.blast)
+    if hurt == near:
+        return hurt
+    broken = broken_by(battle_map, start, center, grenade)
+    if not broken:
+        return hurt
+    return near & blast_tiles(battle_map.without(broken), center, grenade.blast)
 
 
 class Battle:

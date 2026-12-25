@@ -72,14 +72,17 @@ pub fn obstacles_in_blast(grid: &TerrainGrid, center: Position, grenade: &Grenad
     touched.into_iter().collect()
 }
 
-/// List the tiles where a grenade would hurt people after the explosion has broken what it can, in
-/// the order of their positions. This changes nothing.
-///
-/// It leaves out that glass walls break on the way there, which is a mistake. See
-/// `docs/rules.md#where-both-sim-engines-are-wrong`.
+/// List the tiles where a grenade that is thrown from `start` would hurt people, in the order of their
+/// positions. By then, the glass on its way is broken, and so is what the explosion destroys. This
+/// changes nothing.
 #[must_use]
-pub fn danger_zone(grid: &TerrainGrid, center: Position, grenade: &Grenade) -> Vec<Position> {
-    let broken = destroyed_by(grid, center, grenade);
+pub fn danger_zone(
+    grid: &TerrainGrid,
+    start: Position,
+    center: Position,
+    grenade: &Grenade,
+) -> Vec<Position> {
+    let broken = broken_by(grid, start, center, grenade);
     if broken.is_empty() {
         blast_tiles(grid, center, grenade.blast)
     } else {
