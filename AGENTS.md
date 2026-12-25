@@ -34,6 +34,7 @@ folder keeps its older name, `XSpired`.
   | Ready For Review | The work is done, and Terry can try it. |
   | Completed | Terry has accepted it. |
 
+- Whoever writes down a decision MUST correct the cards that it overtakes, in the same piece of work.
 - A card that needs another host than usual says so in its first line, with a tag. Before starting any
   card, an agent MUST compare that with the host (`nproc`). If the host is too small, it MUST ask
   Terry before it starts. Whoever writes a card SHOULD add the tag when the work needs it.
@@ -227,11 +228,13 @@ The Post Sprint Ceremonies (PSC) begin when everything is built and the demo is 
    for now, for Backlog or for never. Last comes a look back: what went wrong in how we worked, and which rule changes?
 3. **One cleanup, of two turns at most.** Its list is closed, and the rest goes to Backlog. The documents come last, and somebody new to
    them tries every step. At the very end, all checks MUST pass on Linux/arm64, Linux/amd64 and Windows/amd64.
+4. **Groom the Backlog.** An agent reads every card in it: is it still true, is it still wanted, and does it wait for the right card?
+   The architect corrects the cards. What is done or OBE gets archived when Terry has said yes, and its first line says what overtook it.
 
 A sprint has two parts: first all stories, and then all PSCs. A PSC has no turn and no story number. The title of its card begins with
 a number of its own instead, as in `PSC010: Read the new code, each alone`. The numbers go up by ten, like lines in BASIC, so that a
-new step fits in between, and each PSC waits for the one before: PSC010 is reading alone, PSC020 the hunt, PSC030 the meeting, PSC040 the cleanup, and PSC050 the documents
-with the checks on every platform.
+new step fits in between, and each PSC waits for the one before: PSC010 is reading alone, PSC020 the hunt, PSC030 the meeting,
+PSC040 the cleanup, PSC050 the documents with the checks on every platform, and PSC060 the Backlog.
 
 About every third sprint, a big pass comes on top: all comments, all documents, the posters, and a full paydown of tech debt.
 
