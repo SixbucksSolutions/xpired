@@ -85,8 +85,8 @@ do outside of it:
 uv run python unreal/build.py
 ```
 
-When the game starts from a new folder for the first time, the firewall of Windows may ask whether it may accept connections. The game needs none, and
-the command does not wait for your answer. Every development build of Unreal opens a port for a tool that measures speed, and there is no switch
+When the game starts from a new folder for the first time, the firewall of Windows may ask whether it may accept connections. The game needs none, so
+you can block them. The command does not wait for your answer, and passes with them blocked. Every development build of Unreal opens a port for a tool that measures speed, and there is no switch
 for it. A Shipping build, which is the kind that players get, does not open one.
 
 Two things about it are not what you may expect from a project in Unreal:
