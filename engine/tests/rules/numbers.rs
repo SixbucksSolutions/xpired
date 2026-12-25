@@ -19,8 +19,7 @@ use xpired_engine::sight::{Flight, can_see, shattered_by};
 use xpired_engine::{battle::Battle, paths};
 
 use crate::helpers::{
-    Fight, RULES, a_crate, alien, at, edge, field, hut, pane, raise, setup, shots, soldier,
-    upstairs, wall,
+    Fight, RULES, a_crate, alien, at, edge, field, hut, pane, raise, setup, shots, soldier, wall,
 };
 
 /// Change one number of the rules by its name. There is no such set of rules when it does not fit
@@ -161,27 +160,14 @@ fn reaches_up(rules: Rules) -> i32 {
         .into()
 }
 
-/// Bring the hut down. One alien is on its roof then, and one is inside.
-fn after_a_collapse(rules: Rules) -> Fight {
-    let mut units = vec![alien(2, upstairs(5, 4, 1)), alien(3, at(5, 5))];
-    for unit in &mut units {
-        unit.hp = 99;
-    }
-    units.push(soldier(1, at(0, 4)));
+/// Bring the hut down, and return the height, the cover, the toughness and the hp of what is left of
+/// one of its walls.
+fn rubble(rules: Rules) -> [i32; 4] {
+    let units = vec![soldier(1, at(0, 4)), alien(2, at(11, 11))];
     let mut fight = fight(rules, hut(12), units, &[]);
     fight.throw(1, at(3, 4));
     fight.end_turn();
     fight.end_turn();
-    fight
-}
-
-fn lost(rules: Rules, unit: u32) -> i32 {
-    99 - after_a_collapse(rules).hp(unit)
-}
-
-/// Return the height, the cover, the toughness and the hp of what is left of a wall of the hut.
-fn rubble(rules: Rules) -> [i32; 4] {
-    let fight = after_a_collapse(rules);
     let left = fight.0.grid().obstacle(3);
     left.map_or([0; 4], |rubble| {
         let data = rubble.data();
@@ -197,7 +183,7 @@ type Question = fn(Rules) -> i32;
 /// 2, somebody can take 3 steps in a turn.
 ///
 /// If the sim engine used a constant of its own somewhere, the answer would not change.
-const EFFECTS: [(&str, i64, Question, i32, i32); 38] = [
+const EFFECTS: [(&str, i64, Question, i32, i32); 35] = [
     ("actions_per_turn", 3, steps_in_a_turn, 2, 3),
     ("close_range", 6, |rules| chance(rules, 5, |_| ()), 70, 76),
     (
@@ -317,9 +303,6 @@ const EFFECTS: [(&str, i64, Question, i32, i32); 38] = [
     ("glass_height", 6, shatters, 1, 0),
     ("throw_height", 40, throws_over_a_tower, 0, 1),
     ("blast_height", 4, reaches_up, 1, 0),
-    ("fall_damage", 3, |rules| lost(rules, 2), 2, 3),
-    ("fall_height", 4, |rules| lost(rules, 2), 2, 4),
-    ("collapse_damage", 1, |rules| lost(rules, 3), 3, 1),
     ("rubble_height", 3, |rules| rubble(rules)[0], LOW, 3),
     (
         "rubble_toughness",
@@ -403,9 +386,6 @@ fn every_number_of_the_rules_has_its_limits() {
         ("glass_height", 1, height),
         ("throw_height", 6, height),
         ("blast_height", 1, height),
-        ("fall_damage", 0, chance),
-        ("fall_height", 1, height),
-        ("collapse_damage", 0, hp),
         ("rubble_height", 1, height),
         ("rubble_hp", 1, hp),
         ("rubble_toughness", 0, 2),

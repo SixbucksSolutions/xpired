@@ -295,7 +295,7 @@ impl Mind<'_> {
             if !is_possible {
                 return None;
             }
-            let tiles = danger_zone(view.grid(), at, grenade);
+            let tiles = danger_zone(view.grid(), unit.position(), at, grenade);
             let is_hurt = |tile: Position| tiles.binary_search(&tile).is_ok();
             if view.squad().iter().any(|friend| is_hurt(friend.position())) {
                 return None;

@@ -22,7 +22,7 @@ use crate::seed::Seed;
 ///
 /// `docs/adr/0006-old-saves-keep-working.md` says what we promise about old battles, from version 1.0
 /// of the game on.
-pub const FORMAT: u32 = 15;
+pub const FORMAT: u32 = 16;
 
 /// What it takes to run a recorded battle again.
 #[derive(Clone, Debug, Eq, PartialEq)]

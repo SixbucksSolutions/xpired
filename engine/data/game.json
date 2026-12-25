@@ -1,7 +1,7 @@
 {
 "max_turns":20,
 "rules":{
-"version":3,
+"version":4,
 "actions_per_turn":2,
 "close_range":5,
 "height_bonus":20,
@@ -24,9 +24,6 @@
 "glass_height":8,
 "throw_height":24,
 "blast_height":8,
-"fall_damage":2,
-"fall_height":8,
-"collapse_damage":3,
 "rubble_height":4,
 "rubble_hp":6,
 "rubble_toughness":1

@@ -12,7 +12,7 @@ Two things are not ours to give:
 
 - **The libraries** have licenses of their own. [This table](adr/0007-rust-for-the-wave-2-engine.md#crates) has those
   of the Rust ones. All of them allow use in a game that you sell, and most want their text to go along too.
-- **X-COM and XCOM** are trademarks of their owners.
+- **The names of others,** such as XCOM and Unreal, are their trademarks. [NOTICE.md](../NOTICE.md) says whose.
 
 ## Where to begin
 
@@ -28,14 +28,16 @@ it means that a new rule has to be written twice. [You can leave one behind](#le
 What works today, and what does not:
 
 - You can play single battles in the browser. That runs on Python.
-- The Rust part has the same rules, maps and bots, and saves battles. No game with graphics uses it yet.
+- The Rust part has the same rules, maps and bots, and saves battles. Programs in Rust and in C++ can use it. No game with graphics does yet.
 - There are no 3D graphics and no online play.
 - Until version 1.0, saves can stop working with any update.
 
 ## Set it up
 
 You need [uv](https://docs.astral.sh/uv/), [Node.js](https://nodejs.org/) 26 or newer, and
-[Rust](https://rustup.rs/). In the folder of your fork, this runs every check and every test:
+[Rust](https://rustup.rs/). The tests also build a small program in C++. For that, you need `g++` on Linux, and the
+[Build Tools for Visual Studio](https://visualstudio.microsoft.com/downloads/) with "Desktop development with C++" on
+Windows, which Rust asks for there anyway. In the folder of your fork, this runs every check and every test:
 
 ```bash
 uv run check.py
@@ -152,6 +154,20 @@ cargo doc --no-deps --workspace --open --manifest-path engine/Cargo.toml
 
 Before version 1.0, names and saves can change at any time. So add `rev = "..."` with a commit to both lines in
 `Cargo.toml`, and move on when you want to.
+
+### In C++
+
+A game in C++, such as one in Unreal Engine 5, uses the same rules through a library with four functions. It needs a copy
+of this repository to build the library, and then no Rust any more:
+
+```bash
+cargo build --release --locked --manifest-path engine/Cargo.toml -p xpired-adapter
+```
+
+Your program sends a request as text in JSON, such as `{"saves":{}}`, and gets text in JSON back.
+[`xpired_adapter.h`](../engine/adapter/include/xpired_adapter.h) explains everything, with an example for each request, and
+[`game.cpp`](../engine/adapter/tests/cpp/game.cpp) is a small program that uses it.
+[This](architecture.md#what-to-do-in-unreal) is what we expect that you have to do in Unreal. Nobody has tried it yet.
 
 ## Leave behind what you do not need
 

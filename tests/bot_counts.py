@@ -237,7 +237,7 @@ class CountingBot(Bot):
             if not can_throw(view.map, unit.position, at):
                 count("A bot could not throw a grenade at an enemy in reach")
                 continue
-            hurt = hurt_by(view.map, at, grenade, people)
+            hurt = hurt_by(view.map, unit.position, at, grenade, people)
             if friends & hurt:
                 count("A bot spared a friend", bool((friends - {unit.position}) & hurt))
                 count("A bot spared whoever would have thrown the grenade", unit.position in hurt)

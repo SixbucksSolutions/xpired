@@ -88,12 +88,6 @@ pub struct Rules {
     pub throw_height: i32,
     /// An explosion reaches only tiles that are less than this much higher or lower than its own.
     pub blast_height: i32,
-    /// What a fall of `fall_height` takes from somebody's health. For any other fall, it is
-    /// `fall_damage` times the height of the fall, divided by `fall_height` and rounded down.
-    pub fall_damage: i32,
-    pub fall_height: i32,
-    /// What it takes from somebody's health when a floor or a roof comes down on them.
-    pub collapse_damage: i32,
     /// How far up the rubble of a building blocks sight.
     pub rubble_height: i32,
     /// How much damage the rubble can take before it is gone.
@@ -159,9 +153,6 @@ pub(crate) fn check_rules(rules: &Rules) -> Result<(), BadMapError> {
             GREATEST_HEIGHT,
         ),
         ("blast_height", rules.blast_height, 1, GREATEST_HEIGHT),
-        ("fall_damage", rules.fall_damage, 0, HIGHEST_CHANCE),
-        ("fall_height", rules.fall_height, 1, GREATEST_HEIGHT),
-        ("collapse_damage", rules.collapse_damage, 0, HIGHEST_HP),
         ("rubble_height", rules.rubble_height, 1, GREATEST_HEIGHT),
         ("rubble_hp", rules.rubble_hp, 1, HIGHEST_HP),
         ("rubble_toughness", rules.rubble_toughness, 0, UNBREAKABLE),

@@ -3,7 +3,7 @@
 use std::error::Error;
 use std::fmt;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// Why the `SimMediator` could not do what she was asked for.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
@@ -20,7 +20,7 @@ pub struct Problem {
 ///
 /// The first five are the questions that loading a save asks, in this order. The first one with the
 /// wrong answer is the problem. In JSON, the names are written like `replay_checksum`.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 #[expect(
     clippy::module_name_repetitions,

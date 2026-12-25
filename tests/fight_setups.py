@@ -78,9 +78,6 @@ def any_rules(dice: Dice) -> Rules:
         glass_height=dice.roll(3, 11),
         throw_height=eye_height + dice.roll(0, 24),
         blast_height=dice.roll(1, 12),
-        fall_damage=dice.roll(0, 4),
-        fall_height=dice.roll(1, 10),
-        collapse_damage=dice.roll(0, 4),
         rubble_height=dice.roll(1, 9),
         rubble_hp=dice.roll(1, 9),
         rubble_toughness=dice.roll(0, UNBREAKABLE),
@@ -386,7 +383,7 @@ def rough_setup(dice: Dice) -> BattleStarted:
     grid = BattleMap(data)
     free = shuffled(dice, sorted(tile for tile in grid.floors if grid.standable(tile)))
     if len(free) < MOST_UNITS:
-        # There is no room for everybody. The dice go on, so the next map is another one.
+        # There may be no room for everybody. The dice go on, so the next map is another one.
         return rough_setup(dice)
     # People upstairs and in buildings are what makes a collapse interesting. So half of the tiles
     # in houses come first.

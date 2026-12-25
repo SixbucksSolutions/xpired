@@ -72,9 +72,6 @@ class Rules:
       tiles where it starts and lands.
     - `blast_height` limits an explosion. It reaches only tiles that are less than this much higher
       or lower than the one it is on, whatever level they are on.
-    - `fall_damage` is what somebody loses in a fall from `fall_height`. Other falls cost more or
-      less in proportion, and that damage is rounded down.
-    - `collapse_damage` is what somebody loses when a floor or a roof comes down on them.
     - `rubble_height`, `rubble_hp` and `rubble_toughness` describe the rubble that is left. They
       mean the same as `height`, `hp` and `toughness` of any other obstacle.
     """
@@ -109,16 +106,13 @@ class Rules:
 
     throw_height: int
     blast_height: int
-    fall_damage: int
-    fall_height: int
-    collapse_damage: int
     rubble_height: int
     rubble_hp: int
     rubble_toughness: int
 
 
 RULES = Rules(
-    version=3,
+    version=4,
     actions_per_turn=2,
     close_range=5,
     height_bonus=20,
@@ -143,9 +137,6 @@ RULES = Rules(
     # 6 tiles deep, or 4 with a low wall around its roof. With two floors, it is up to 2 deep.
     throw_height=3 * STOREY,
     blast_height=STOREY,
-    fall_damage=2,
-    fall_height=STOREY,
-    collapse_damage=3,
     rubble_height=LOW,
     rubble_hp=6,
     # As tough as a plain wall.
@@ -161,8 +152,6 @@ _MAY_BE_ZERO = {
     "flank_critical_bonus",
     "critical_damage",
     "easy_step",
-    "fall_damage",
-    "collapse_damage",
     "rubble_toughness",
 }
 
@@ -190,8 +179,6 @@ _MOST = {
     "step_cost": HIGHEST_COST,
     "diagonal_cost": HIGHEST_COST,
     "vault_cost": HIGHEST_COST,
-    "fall_damage": HIGHEST_CHANCE,
-    "collapse_damage": HIGHEST_HP,
     "rubble_hp": HIGHEST_HP,
     "rubble_toughness": UNBREAKABLE,
 }

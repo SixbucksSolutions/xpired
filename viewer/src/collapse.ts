@@ -1,14 +1,8 @@
 import type { Scene } from "./draw.ts";
-import type { BuildingCollapsed, MapData, Position } from "./events.ts";
-import { forgetEmptyTiles } from "./memory.ts";
+import type { BuildingCollapsed, MapData } from "./events.ts";
 import { COLORS, TILE } from "./paint.ts";
 import type { BattleState } from "./state.ts";
 import { positionOf } from "./tiles.ts";
-
-function tilesAbove(map: MapData, building: number): ReadonlySet<string> {
-  const tiles = map.structures[building]?.tiles ?? [];
-  return new Set(tiles.filter((tile) => tile[2] > 0).map(String));
-}
 
 /**
  * Returns a new map and never changes the old one, because `tiles.ts` counts on that. The building
@@ -29,34 +23,26 @@ function withoutBuilding(map: MapData, building: number, gone: ReadonlySet<strin
 /**
  * Takes down the upper floors of a building with its obstacles, ladders and stairs. Supports that
  * still stood come back as rubble, under the same IDs.
+ *
+ * Everybody inside dies, and events of their own say so. Each side forgets every enemy whom it last
+ * saw in there, as the sim engine does. No event says that, because it would give away who died.
  */
 export function collapse(state: BattleState, { building, rubble }: BuildingCollapsed): void {
-  const gone = tilesAbove(state.map, building);
+  const tiles = state.map.structures[building]?.tiles ?? [];
+  const gone = new Set(tiles.filter((tile) => tile[2] > 0).map(String));
+  const inside = new Set(tiles.map(String));
   for (const id of state.map.structures[building]?.obstacles ?? []) {
     state.obstacles.delete(id);
   }
   for (const data of rubble) {
     state.obstacles.set(data.id, { data, hp: data.hp, isOpen: false });
   }
-  function below(position: Position): Position {
-    return gone.has(String(position)) ? [position[0], position[1], 0] : position;
-  }
-  /*
-   * Everybody upstairs is on the ground now, straight below. Whoever lands somewhere else gets a
-   * `unit_moved` event later, if the side can see that.
-   */
-  for (const unit of state.units.values()) {
-    unit.position = below(unit.position);
-  }
-  /*
-   * This is a mistake: the sim engine remembers an enemy where somebody would land, and that is not
-   * always straight below. So a marker can be on the wrong tile, and no event corrects it.
-   */
-  for (const sight of Object.values(state.sight)) {
-    for (const [id, position] of sight.lastSeen) {
-      sight.lastSeen.set(id, below(position));
+  for (const { lastSeen } of Object.values(state.sight)) {
+    for (const [id, position] of lastSeen) {
+      if (inside.has(String(position))) {
+        lastSeen.delete(id);
+      }
     }
-    forgetEmptyTiles(sight, state.map);
   }
   state.map = withoutBuilding(state.map, building, gone);
   state.weakened.delete(building);

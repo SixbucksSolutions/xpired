@@ -2,9 +2,7 @@ use xpired_engine::battle::battlefield::unit::Unit;
 use xpired_engine::events::{Event, Order, TeamId, UnitSetup};
 use xpired_engine::map_data::{HIGH, LOW, WEST_EDGE};
 
-use crate::helpers::{
-    Fight, alien, at, door, edge, field, hut, pane, raise, shots, soldier, upstairs, wall,
-};
+use crate::helpers::{Fight, alien, at, door, edge, field, pane, raise, shots, soldier, wall};
 
 const fn overwatch(unit: u32) -> Order {
     Order::Overwatch { unit }
@@ -177,22 +175,6 @@ fn using_a_door_or_throwing_in_view_does_not_set_off_overwatch() {
     let spotted = fight.0.known(TeamId::Soldiers).spotted();
     assert_eq!(spotted.iter().collect::<Vec<_>>(), [&2, &3]);
     assert_eq!(fight.0.unit(1).map(Unit::is_on_overwatch), Some(true));
-}
-
-#[test]
-fn falling_in_view_does_not_set_off_overwatch() {
-    let units = vec![
-        soldier(1, at(0, 4)),
-        soldier(2, at(5, 9)),
-        alien(3, upstairs(5, 5, 1)),
-    ];
-    let mut fight = Fight::new(hut(12), units, &[]);
-    fight.throw(1, at(3, 4));
-    fight.give(overwatch(2));
-    fight.end_turn();
-    fight.end_turn();
-    assert_eq!(fight.position(3), Some(at(5, 5)));
-    assert!(fight.0.known(TeamId::Soldiers).spotted().contains(&3));
 }
 
 #[test]

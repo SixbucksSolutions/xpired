@@ -45,7 +45,7 @@ difference counts as a mistake. That finds a lot, because two programs written s
 | --- | --- | --- | --- |
 | Sim engine | [`engine`](../engine) | [`battle.py`](../src/xpired/battle.py) and what it uses | Decides what happened. It opens no files, reads no clock and does not know how a battle is drawn. |
 | `SimMediator` | [`engine/mediator`](../engine/mediator) | [`games.py`](../src/xpired/games.py) does her work | Runs the turns, saves, loads and, in Rust, writes logs. |
-| Adapter | Does not exist yet (#0074) | [`server.py`](../src/xpired/server.py) | Takes what the page in the browser sends over HTTP, and calls the right function of the `SimMediator`, or of `games.py`. |
+| Adapter | [`engine/adapter`](../engine/adapter), for programs in C++ | [`server.py`](../src/xpired/server.py), for the page in the browser | Takes a request in JSON, calls the right function of the `SimMediator`, or of `games.py`, and returns the answer in JSON. |
 
 The page in the browser is in [`viewer`](../viewer), and is written in TypeScript. It talks to `server.py`.
 
@@ -75,7 +75,8 @@ same, the page is deleted, together with its server in Python, and it MUST NOT c
 needs to keep working. Until then, a small server in Rust MAY take the place of the one in Python, if the page itself does not change
 (#0074).
 
-**So far, the game in Unreal shows one box.** It is in [`unreal`](../unreal), and knows nothing about battles yet. On Windows, with Unreal
+**So far, the game in Unreal shows one box.** It is in [`unreal`](../unreal), and knows nothing about battles yet.
+The [Adapter](#how-a-program-in-c-calls-her) is ready for it, and nobody has put the two together. On Windows, with Unreal
 Engine 5.9 and the Microsoft C++ compiler, one command builds it, starts it, and checks a picture of what it shows:
 
 ```bash
@@ -152,7 +153,8 @@ Two things are built so that nobody can cheat, not even by accident:
   compile. In Python, only the comparison with Rust would notice.
 
 **What if the sim engine has a mistake and panics?** Usually a panic ends the program. The `SimMediator` catches it, and
-throws the battle away, because it may be half changed. The player is told, and can load the save from before that order.
+throws the battle away, because it may be half changed. The player is told, and can load the save from before that order. A panic in
+her own code is not caught by her. In a program in C++, [the Adapter](#what-happens-after-a-panic) does that.
 
 ### One battle at most
 
@@ -178,6 +180,74 @@ and gets a line in the log of the open battle, and nothing else happens.
 
 In the code, begin with `replace` in [`mediator.rs`](../engine/mediator/src/mediator.rs), and `Candidate` in
 [`open_battle.rs`](../engine/mediator/src/open_battle.rs). The browser game still keeps several battles open, in `games.py`.
+
+### How a program in C++ calls her
+
+Unreal Engine 5 is written in C++, and she is written in Rust. Between the two is the Adapter, in [`engine/adapter`](../engine/adapter). It is a
+library with four functions:
+
+| Function | What it does |
+| --- | --- |
+| `xpired_new` | Makes a `SimMediator` for a folder with saves |
+| `xpired_ask` | Passes a request on to her, and returns the answer. Both are text in JSON. |
+| `xpired_free_text` | Takes an answer back when nobody needs it any more |
+| `xpired_free` | Takes her back when the game ends |
+
+**[`xpired_adapter.h`](../engine/adapter/include/xpired_adapter.h) is the whole manual for whoever writes the program.** It has every request with an
+example, says who gives back what, and does not expect you to know Rust. A test sends every example, so none of them can be old.
+[`game.cpp`](../engine/adapter/tests/cpp/game.cpp) is a small program that uses it.
+
+**Why one function for everything, and not one for each request?** With one, every request can be wrong in the same few ways, and one place
+checks for all of them. A new request changes no function, so an old program goes on working. And there are only four places where Rust has to
+believe C++ without checking, which are the most dangerous lines that we have. The price is that the compiler of C++ cannot see a mistake in a
+request. The answer says it instead, in `detail`.
+
+**Several threads may call.** She does one thing at a time, so the Adapter has a lock around her, and a second call waits.
+
+**No request has a seed,** and no answer. Whoever wants the same battle twice uses `start_again`, or `load` with `orders` 0.
+
+#### What happens after a panic
+
+When a panic leaves a function that C++ has called, Rust ends the whole program. So the Adapter catches every panic that nobody has caught
+before, which are those in its own code and in hers. The answer is a problem of the kind `crash`, and `detail` has the file, the line and the
+functions that led there.
+
+The open battle may be half changed then, and nobody may play on with it. So the Adapter throws her away, with the battle, and makes a new
+`SimMediator` for the same folder. Nothing is saved on the way, so the last good save stays as it was, and the player can load it.
+
+#### Why it is a DLL
+
+A DLL is a library in a file of its own, which a program loads when it starts or later. On Linux, that is a `.so`. The other way would be a static library, which
+becomes a part of the program while that is built.
+
+| | DLL | Static library |
+| --- | --- | --- |
+| Several sim engines in one game, which [old saves will need](adr/0006-old-saves-keep-working.md#decision) | Each is a file of its own, and stays exactly as it was tested | They clash, because all of them have functions with the same names, and each brings its own copy of what comes with Rust |
+| Building the game | Needs no Rust | Needs none either, but has to be built with the same settings for the C++ libraries of Microsoft |
+| Where the lines for the log of a crash are | In a `.pdb` file of its own | In the one of the game |
+| Shipping the game | **Two more files, which somebody has to list. If one is forgotten, the game works in the editor, and not for the player.** | Nothing to do |
+| Trying a new version | **The editor has to be closed, because it holds the file** | The part of the game that uses it has to be linked again |
+
+The first line decided it. With either of them, text has to go back to Rust to be freed, because Unreal has a memory manager of its own.
+
+#### What to do in Unreal
+
+**Nobody has tried any of this in Unreal yet.** This is what we expect:
+
+1. Build the library on Windows. The files are `xpired_adapter.dll` and `xpired_adapter.pdb`, in `engine/target/release`.
+
+   ```bash
+   cargo build --release --locked --manifest-path engine/Cargo.toml -p xpired-adapter
+   ```
+
+2. Put both files side by side, and list both under `RuntimeDependencies` in the `Build.cs` of the module, so that they get into the finished game. Without
+   the `.pdb`, everything works, but the log of a crash has no names and lines.
+3. Load the DLL by its path with `FPlatformProcess::GetDllHandle`, and look up the four functions with `GetDllExport`. That is how a game can have several versions later.
+   Linking with `xpired_adapter.dll.lib` is simpler, and works for only one.
+4. Close the editor before you put a new DLL there, and start it again afterward.
+
+Somebody should also let the sim engine crash once inside of Unreal, and look into the log. Unreal and Rust both use the same part of Windows to
+find the lines, which is called DbgHelp, and it can only do one thing at a time.
 
 ## What is inside a battle
 
@@ -217,7 +287,7 @@ an earlier order, without a save from back then: we simply play fewer of them.
 It is a text file with one JSON object on each line. `...` stands for more:
 
 ```text
-{"format":16}
+{"format":17}
 {"label":{"battle_id":"...","turn":4,"is_over":false,"winner":null,"saved_at":...}}
 {"battle_setup":{"seed":"3","max_turns":20,"rules":{...},"map":{...},"units":[...]}}
 {"order":{"type":"overwatch","unit":2}}
@@ -273,9 +343,10 @@ kind of test has its own job:
 | Which mistake | What notices it |
 | --- | --- |
 | A rule is broken | The written tests in [`engine/tests/rules`](../engine/tests/rules), one file for each part of [the rules](rules.md). `cargo test` has to notice it alone, without a comparison with Python. |
-| A rule changes, and saved battles break | Small [saved battles](../engine/tests/recordings) in which rare things happen, such as a fall by two floors. Both sim engines and the `SimMediator` have to play them exactly as they did. |
+| A rule changes, and saved battles break | Small [saved battles](../engine/tests/recordings) in which rare things happen, such as a building that falls on both teams. Both sim engines and the `SimMediator` have to play them exactly as they did. |
 | The two sim engines differ | `compare_maps.py`, `compare_engines.py` and `compare_fights.py` in [`tests`](../tests). [ADR0003](adr/0003-python-engine-as-witness.md#how-they-are-compared) says what each of them compares. |
 | Both sim engines are wrong in the same way about who sees whom | [`slow_sight.py`](../tests/slow_sight.py), a third program for sight alone |
+| A program in C++ gets another answer than she gives, loses memory, or ends because of a panic | [`engine/adapter/tests/cpp`](../engine/adapter/tests/cpp) builds a small program in C++ and plays whole battles with it. On Linux, AddressSanitizer watches it. That is a part of the compiler, and stops a program that uses memory in a wrong way or never gives it back. |
 | Another computer gives other battles | [`check_fingerprints.py`](../tests/check_fingerprints.py) plays 600 battles and boils them down to one number, which has to be the same everywhere. And [`clippy.toml`](../engine/clippy.toml) forbids what can differ between computers, such as the clock. |
 | Somebody learns what their team does not know | `secrets.rs`, `knowledge.rs` and `views.rs` among the written tests, and `test_games.py` and `test_server.py` for the browser |
 | The browser shows something that is not true | `test_viewer.py`, and [`viewer/tests`](../viewer/tests) |

@@ -136,7 +136,13 @@ class Duel:
             raise DifferenceError(Difference(question, python, found))
 
     def submit(self, order: Order, why: str = "") -> bool:
-        """Give an order that may not be allowed, and say whether it was."""
+        """Give an order that may not be allowed, and say whether it was.
+
+        Before a throw, both sim engines say what it would do. `CountingBattle` then checks that it
+        does just that.
+        """
+        if isinstance(order, ThrowGrenade):
+            self.blast(order)
         answer = self._python.submit(order, why)
         self._compare({"ask": "submit", "order": order, "why": why}, answer)
         if "refused" in answer:
@@ -287,7 +293,6 @@ def _refuse(duel: Duel, order: Order) -> bool:
         duel.submit(order)
         count_refusal(battle, order, str(error))
         if isinstance(order, ThrowGrenade):
-            duel.blast(order)
             count("Refused to say what a throw would do")
         return True
     return False

@@ -72,21 +72,45 @@ pub fn obstacles_in_blast(grid: &TerrainGrid, center: Position, grenade: &Grenad
     touched.into_iter().collect()
 }
 
-/// List the tiles where a grenade would hurt people after the explosion has broken what it can, in
-/// the order of their positions. This changes nothing.
-///
-/// It leaves out that glass walls break on the way there, which is a mistake. See
-/// `docs/rules.md#where-both-sim-engines-are-wrong`.
+/// List the tiles where a grenade that is thrown from `start` would hurt people, in the order of their
+/// positions. By then, the glass on its way is broken, and so is what the explosion destroys. This
+/// changes nothing.
 #[must_use]
-pub fn danger_zone(grid: &TerrainGrid, center: Position, grenade: &Grenade) -> Vec<Position> {
-    let would_break = |id: &u32| grid.standing(*id).hp() <= grenade.wall_damage;
-    let mut broken = obstacles_in_blast(grid, center, grenade);
-    broken.retain(would_break);
+pub fn danger_zone(
+    grid: &TerrainGrid,
+    start: Position,
+    center: Position,
+    grenade: &Grenade,
+) -> Vec<Position> {
+    let broken = broken_by(grid, start, center, grenade);
     if broken.is_empty() {
         blast_tiles(grid, center, grenade.blast)
     } else {
         blast_tiles(&grid.without(&broken), center, grenade.blast)
     }
+}
+
+/// List the IDs of everything that a throw from `start` destroys: the glass walls on the way, in the
+/// order the grenade gets there, and then what the explosion destroys once they are gone. This changes
+/// nothing.
+#[must_use]
+pub fn broken_by(grid: &TerrainGrid, start: Position, at: Position, grenade: &Grenade) -> Vec<u32> {
+    let mut broken = glass_in_the_way(grid, start, at);
+    // Glass can be in the way of the explosion too, because nobody leans across an edge with a pane on
+    // it. So what is destroyed is worked out on a map without it. Such a copy takes long to make.
+    let destroyed = if broken.is_empty() {
+        destroyed_by(grid, at, grenade)
+    } else {
+        destroyed_by(&grid.without(&broken), at, grenade)
+    };
+    broken.extend(destroyed);
+    broken
+}
+
+fn destroyed_by(grid: &TerrainGrid, center: Position, grenade: &Grenade) -> Vec<u32> {
+    let mut obstacles = obstacles_in_blast(grid, center, grenade);
+    obstacles.retain(|&id| grid.standing(id).hp() <= grenade.wall_damage);
+    obstacles
 }
 
 fn in_reach(grid: &TerrainGrid, center: Position, limit: u32) -> impl Iterator<Item = &Spot> {

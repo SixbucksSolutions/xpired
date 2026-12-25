@@ -43,20 +43,13 @@ pub(super) struct Battlefield {
     views: BTreeMap<u32, (Position, Tiles)>,
 }
 
-/// What a building did when it came down. Nobody has been hurt yet.
+/// What a building did when it came down.
 pub(super) struct Collapse {
     pub rubble: Vec<ObstacleData>,
     pub caused_by: u32,
-    pub landings: Vec<Landing>,
-    /// Who had a floor or the roof above them.
-    pub buried: Vec<u32>,
-}
-
-pub(super) struct Landing {
-    pub unit: u32,
-    pub to: Position,
-    /// How far down it was, in the same units as the `height` of a tile.
-    pub drop: i32,
+    /// Everybody who was on one of its tiles, by ID. All of them have to die now: those upstairs have
+    /// no tile any more.
+    pub inside: Vec<u32>,
 }
 
 /// A set of tiles, with one bit for each tile of the map: 1 when the tile is in the set. This is
@@ -142,15 +135,6 @@ impl Battlefield {
         };
         for unit in &setup.units {
             field.place(unit)?;
-        }
-        // When a building falls, everybody in it needs a tile of their own to land on. The ground
-        // level never has less room than now, so it is enough to count once: with a tile for every
-        // unit, one is always free.
-        let is_free = |tile: &Position| tile.level == 0 && field.grid.is_standable(*tile);
-        let room = setup.map.tiles.iter().filter(|tile| is_free(&tile.at));
-        if !setup.map.structures.is_empty() && room.count() < setup.units.len() {
-            let message = "The ground needs room for everybody, in case a building falls.";
-            return Err(message.to_owned().into());
         }
         Ok(field)
     }
@@ -311,22 +295,26 @@ impl Battlefield {
 
     /// Take health from a living unit, and return what it has left. With 0 left, it is one of the
     /// fallen from now on, and `unit` does not find it any more.
-    ///
-    /// Returns None for somebody who is dead already.
-    #[expect(clippy::panic, reason = "Only IDs from the setup get here")]
-    pub(super) fn hurt(&mut self, id: u32, amount: i32) -> Option<i32> {
-        let Some(team) = self.teams.iter_mut().find(|team| team.has(id)) else {
-            panic!("Unit {id} cannot be hurt, because it is not in this battle.")
+    #[expect(
+        clippy::panic,
+        reason = "Only living units get here, and an attack hurts each of them once"
+    )]
+    pub(super) fn hurt(&mut self, id: u32, amount: i32) -> i32 {
+        let mut teams = self.teams.iter_mut();
+        let Some((team, mut unit)) =
+            teams.find_map(|team| team.units.remove(&id).map(|unit| (team, unit)))
+        else {
+            panic!("Unit {id} cannot be hurt, because it is not alive.")
         };
-        let unit = team.units.get_mut(&id)?;
         unit.lose_hp(amount);
         let left = unit.hp();
         if left == 0 {
-            team.fallen.insert(id, Fallen::new(unit));
-            team.units.remove(&id);
+            team.fallen.insert(id, Fallen::new(&unit));
             self.views.remove(&id);
+        } else {
+            team.units.insert(id, unit);
         }
-        Some(left)
+        left
     }
 
     /// List every tile that at least one unit of a team sees, in the order of the positions. Only
@@ -388,8 +376,11 @@ impl Battlefield {
         self.grid.weaken(pending)
     }
 
-    /// Bring down a building that is about to collapse, by its number in the map's list, and let
-    /// everybody on its upper floors and its roof fall. Nobody loses health here.
+    /// Bring down a building that is about to collapse, by its number in the map's list, and say who
+    /// was inside. They are still alive after this, so whoever calls it has to `hurt` them.
+    ///
+    /// All teams forget every enemy whom they last knew on one of its tiles, whether or not somebody
+    /// was there.
     #[expect(
         clippy::panic,
         reason = "Only buildings that are due get here, and each of them only once"
@@ -401,73 +392,22 @@ impl Battlefield {
         let Some(pending) = standing.pending_collapse() else {
             panic!("Building {building} collapses, and nobody has weakened it.")
         };
-        let caused_by = pending.caused_by();
         let tiles: BTreeSet<Position> = standing.structure().tiles.iter().copied().collect();
-        // Who is inside, who has a floor above them and how high everybody stands has to be found
-        // out first. Afterward, the upper floors are gone from the grid.
-        let is_below_something = |at: Position| {
-            let mut above = tiles.iter();
-            above.any(|tile| (tile.x, tile.y) == (at.x, at.y) && tile.level > at.level)
-        };
         let mut inside = self.units();
         inside.retain(|unit| tiles.contains(&unit.position()));
-        let buried = inside
-            .iter()
-            .filter(|unit| is_below_something(unit.position()))
-            .map(|unit| unit.id())
-            .collect();
-        let falling: Vec<(u32, Position, i32)> = inside
-            .iter()
-            .map(|unit| (unit.id(), unit.position()))
-            .filter(|(_, from)| from.level > 0)
-            .map(|(unit, from)| (unit, from, self.height_of(from)))
-            .collect();
-
+        let inside = inside.into_iter().map(Unit::id).collect();
+        for team in &mut self.teams {
+            team.knowledge.forget_tiles(&tiles);
+        }
         self.views.clear();
         let Some(rubble) = self.grid.collapse(building) else {
             panic!("Building {building} is gone before it could collapse.")
         };
-        let mut landings = Vec::new();
-        // One after the other, by ID, and each looks for a tile that is free now. So nobody lands
-        // on somebody who fell before them.
-        for (unit, from, height) in falling {
-            let is_taken = |tile| self.unit_at(tile).is_some();
-            let to = landing(&self.grid, from, is_taken);
-            assert!(
-                self.move_unit(unit, to),
-                "Unit {unit} cannot land on the free tile {to:?}."
-            );
-            let drop = height - self.height_of(to);
-            landings.push(Landing { unit, to, drop });
-        }
-        // A team may remember an enemy on a tile that is gone now. It moves to where somebody would
-        // land who is alone there. Where the enemy really landed can depend on others whom the team
-        // does not see.
-        let grid = &self.grid;
-        for team in &mut self.teams {
-            team.knowledge.relocate(|tile| {
-                if grid.spot(tile).is_some() {
-                    tile
-                } else {
-                    landing(grid, tile, |_| false)
-                }
-            });
-        }
         Collapse {
             rubble,
-            caused_by,
-            landings,
-            buried,
+            caused_by: pending.caused_by(),
+            inside,
         }
-    }
-
-    /// Return how high somebody on this tile stands. There has to be a tile.
-    #[expect(clippy::panic, reason = "Every unit is on a tile of the map")]
-    fn height_of(&self, tile: Position) -> i32 {
-        let Some(spot) = self.grid.spot(tile) else {
-            panic!("Somebody is at {tile:?}, where there is no tile.")
-        };
-        spot.middle()
     }
 
     #[expect(
@@ -499,21 +439,6 @@ impl Battlefield {
         };
         place
     }
-}
-
-/// Return where somebody lands who falls when a building collapses.
-#[expect(
-    clippy::panic,
-    reason = "`Battlefield::new` refuses a map with a building and too little room on the ground"
-)]
-fn landing<Taken>(grid: &TerrainGrid, from: Position, is_taken: Taken) -> Position
-where
-    Taken: Fn(Position) -> bool,
-{
-    let Some(to) = grid.landing(from, is_taken) else {
-        panic!("Somebody falls from {from:?}, and there is no free tile to land on.")
-    };
-    to
 }
 
 /// Put units of several teams in the order of their IDs. Going through one team after the other

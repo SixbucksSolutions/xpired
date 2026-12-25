@@ -100,7 +100,7 @@
 //! MUST and MUST NOT in these pages are meant as in [BCP 14](https://www.rfc-editor.org/bcp/bcp14).
 
 pub mod checksum;
-mod crash;
+pub mod crash;
 pub mod log;
 pub mod mediator;
 mod open_battle;

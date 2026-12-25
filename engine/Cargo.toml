@@ -1,5 +1,5 @@
 [workspace]
-members = ["mediator"]
+members = ["adapter", "mediator"]
 
 [workspace.package]
 license = "MIT"
