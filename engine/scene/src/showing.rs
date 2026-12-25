@@ -1,7 +1,8 @@
 //! The scene after some events, and what each event changes in it.
 //!
 //! Nothing here knows what an event means. It compares the scene before and after, so an event of a new
-//! kind needs no code here, and none can be forgotten.
+//! kind needs no code here, and none can be forgotten. Only the text and the place of an event need code of
+//! their own for each kind.
 
 use std::collections::BTreeMap;
 
@@ -18,6 +19,14 @@ pub struct Change {
     pub event: Event,
     /// What to tell the player, or `None` when there is nothing worth telling.
     pub text: Option<String>,
+    /// Where on the map it happens, for a camera that goes there. There are never more than two positions,
+    /// and none when the event has no place, such as the beginning of a turn.
+    ///
+    /// - **Two:** somebody did something to somebody else or to a tile. The first position is that of whoever
+    ///   did it. When the team does not see who fired a shot, it is the tile from which the shot came.
+    /// - **One:** this is where to look. When the team does not see who threw a grenade, there is only the tile
+    ///   on which it went off.
+    pub r#where: Vec<Position>,
     /// Whose turn it is after this event.
     pub turn: Option<Turn>,
     /// Whatever is new or different after this event. Each thing is there as a whole, and takes the place
@@ -73,12 +82,14 @@ fn changes_of(mut story: Story, events: &[Event]) -> Vec<Change> {
     let mut shown = story.scene.clone();
     let changes = events.iter().map(|event| {
         let text = story.text_for(event);
+        let r#where = story.where_happens(event);
         story.go_on(event);
         story.look_at_things();
         let (changed, gone) = catch_up(&mut shown, &story.scene);
         Change {
             event: event.clone(),
             text,
+            r#where,
             turn: story.turn,
             changed,
             gone,
