@@ -12,7 +12,8 @@
 //! # What it never does
 //!
 //! - **It decides no rule.** What happened is in the events, and what is allowed is in the
-//!   [`UnitChoices`](xpired_engine::choices::UnitChoices).
+//!   [`UnitChoices`](xpired_engine::choices::UnitChoices). What protects somebody comes from
+//!   [`cover_around`](xpired_engine::cover::cover_around).
 //! - **It gives nothing away.** It takes only what a team has learned. The two events that no team ever
 //!   gets, because they give away more, make it panic.
 //! - **It remembers nothing.** Every call goes through all events from the first one on. So nothing can be
