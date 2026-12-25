@@ -11,7 +11,7 @@ import { test } from "node:test";
 import { sameTile } from "../src/command.ts";
 import type { Event, Position } from "../src/events.ts";
 import { parseRecording } from "../src/recording.ts";
-import { known, stateAfter } from "../src/state.ts";
+import { applyEvent, known, stateAfter } from "../src/state.ts";
 import { describePlace } from "../src/terrain.ts";
 import { currentAttack, findMoments, writeLog } from "../src/timeline.ts";
 import { swingOf } from "../src/walls.ts";
@@ -230,7 +230,18 @@ void test("A building that is about to collapse says so, and leaves only rubble 
   }
   assert.equal(describeAt(4, roof), "");
   assert.equal(describeAt(4, floor), "Floor");
-  const after = stateAfter(longer, 4);
+  // The aliens saw two soldiers in there and lost sight of them, and one right outside.
+  const outside = map.links.find((link) =>
+    building.tiles.some((tile) => sameTile(tile, link.b)),
+  )?.a;
+  assert.ok(outside !== undefined);
+  const after = stateAfter(longer, 3);
+  const { lastSeen } = after.sight.aliens;
+  for (const [id, tile] of [roof, floor, outside].entries()) {
+    lastSeen.set(id, tile);
+  }
+  applyEvent(after, { type: "building_collapsed", building: 0, rubble: [rubble] });
+  assert.deepEqual([...lastSeen.values()], [outside]);
   assert.deepEqual(
     building.obstacles.filter((id) => after.obstacles.has(id)),
     [support.id],
@@ -239,7 +250,6 @@ void test("A building that is about to collapse says so, and leaves only rubble 
   assert.ok(
     after.map.links.every((link) => !building.tiles.some((tile) => sameTile(tile, link.b))),
   );
-  assert.deepEqual(known(after.units, unit.id).position, [roof[0], roof[1], 0]);
   assert.equal(after.map.structures.length, map.structures.length);
   const lines = writeLog(longer).slice(-2);
   assert.deepEqual(

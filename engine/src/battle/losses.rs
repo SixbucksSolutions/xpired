@@ -1,11 +1,10 @@
-//! What breaks, what falls down and who gets hurt.
+//! What breaks, what collapses and who gets hurt.
 //!
 //! The rules are in `docs/rules.md#explosions` and `docs/rules.md#buildings-that-collapse`.
 
 use crate::events::{EndReason, Event};
 use crate::map_data::UNBREAKABLE;
 
-use super::battlefield::Landing;
 use super::referee::Referee;
 use super::terrain_grid::{Building, Obstacle, PendingCollapse};
 
@@ -93,7 +92,12 @@ impl Referee<'_> {
             .filter(|(_, building)| is_due(building))
             .map(|(&number, _)| number)
             .collect();
-        for &building in &falling {
+        for (place, &building) in falling.iter().enumerate() {
+            // Everybody looks around after each building. After the last one, `after_losses` does
+            // that, unless the battle is over.
+            if place > 0 {
+                self.refresh_sight();
+            }
             self.collapse(building);
         }
         if !falling.is_empty() {
@@ -101,31 +105,25 @@ impl Referee<'_> {
         }
     }
 
+    /// Bring down one building, and kill everybody in it, whatever their health is.
+    ///
+    /// Nobody looks around before all of them are dead. So the dead do not tell their team what the
+    /// collapse opened, and a team learns of a death only if it saw that enemy right before.
     fn collapse(&mut self, building: usize) {
         let collapse = self.battlefield().collapse(building);
-        let (rubble, by) = (collapse.rubble, collapse.caused_by);
-        self.record(Event::BuildingCollapsed { building, rubble });
-        self.refresh_sight();
-        let rules = *self.battle.grid().rules();
-        for Landing { unit, to, drop } in collapse.landings {
-            self.record(Event::UnitMoved { unit, to });
-            let damage = rules.fall_damage * drop / rules.fall_height;
-            if damage > 0 {
-                self.hurt(unit, damage, by);
-            }
-        }
-        // Somebody who fell from the floor below the roof is hit a second time here. Whoever died
-        // from the fall is left out, because `hurt` does nothing for the dead.
-        for unit in collapse.buried {
-            self.hurt(unit, rules.collapse_damage, by);
+        self.record(Event::BuildingCollapsed {
+            building,
+            rubble: collapse.rubble,
+        });
+        for unit in collapse.inside {
+            let hp = self.battle.living(unit).hp();
+            self.hurt(unit, hp, collapse.caused_by);
         }
     }
 
-    /// Take health from a living unit, and record that. For a dead one, nothing happens.
+    /// Take health from a living unit, and record that.
     pub(super) fn hurt(&mut self, unit: u32, amount: i32, by: u32) {
-        let Some(hp) = self.battlefield().hurt(unit, amount) else {
-            return;
-        };
+        let hp = self.battlefield().hurt(unit, amount);
         self.record(Event::UnitDamaged { unit, amount, hp });
         if hp == 0 {
             self.record(Event::UnitKilled { unit, by });

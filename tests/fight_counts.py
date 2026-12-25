@@ -48,7 +48,7 @@ from xpired.events import (
     UseDoor,
     other_side,
 )
-from xpired.games import Blast, UnitChoices
+from xpired.games import Blast, UnitChoices, blast_of
 from xpired.map_data import (
     ANYTHING,
     DIRECTIONS,
@@ -119,8 +119,7 @@ _CAUSES = (
     "a critical shot",
     "a reaction shot",
     "an explosion",
-    "a fall",
-    "a falling roof",
+    "a building that collapses",
 )
 
 # Part of what the sim engine says when it refuses an order, and what that means. Three more reasons
@@ -266,15 +265,16 @@ _NAMES = (
     "Several buildings fell in one turn",
     "A building left rubble",
     "A building left nothing",
-    "Somebody was inside a building that fell",
-    "Somebody was on top of a building that fell",
-    "Somebody was above and below a floor that fell",
-    "Somebody fell by one floor",
-    "Somebody fell by two floors or more",
-    "Somebody fell onto the tile below",
-    "Somebody fell where the tile below was taken",
-    "Somebody fell without getting hurt",
-    "A side looked on the ground for somebody it last saw upstairs",
+    "Somebody died on the ground floor of a building",
+    "Somebody died between two floors of a building",
+    "Somebody died on the roof of a building",
+    "Somebody survived right beside a building that fell",
+    "A side saw an enemy die in a building",
+    "A side did not see an enemy die in a building",
+    "A side forgot an enemy who died in a building",
+    "A side forgot an enemy who had left a building that fell",
+    "An enemy died in a building and was last known elsewhere",
+    "A building fell on the last of both sides",
     "A side knew of an enemy it did not see",
     "A side forgot a tile because nobody was there",
     "A side spotted an enemy on overwatch",
@@ -293,6 +293,10 @@ _NAMES = (
     "A side asked about an explosion that hurts a friend",
     "A side asked about an explosion that hurts an enemy",
     "A side asked about an explosion near somebody it does not see",
+    "A side asked about a grenade that would break a building",
+    "A throw broke the buildings that its preview named",
+    "A throw broke several buildings that its preview named",
+    "A throw broke a building with the glass on its way",
     "Refused to say what a throw would do",
 )
 
@@ -350,7 +354,7 @@ class CountingBattle(Battle):
             case GrenadeExploded():
                 self._cause = "an explosion"
             case BuildingCollapsed():
-                self._cause = "a falling roof"
+                self._cause = "a building that collapses"
             case BuildingWeakened():
                 count(f"A building was weakened by the {other_side(event.side)}")
                 count("A building was weakened by a shot", isinstance(self._order, Shoot | Move))
@@ -608,10 +612,28 @@ class CountingBattle(Battle):
         beside = [at, *(at._replace(x=at.x + dx, y=at.y + dy) for dx, dy in DIRECTIONS)]
         tough = [each for each in grid.obstacles.values() if each.toughness > EXPLOSIONS]
         held = any(not set(beside).isdisjoint(each.tiles) for each in tough)
+        parts = {each for building in grid.structures.values() for each in building.supports}
         first = len(self.events)
+        preview = blast_of(self, ThrowGrenade(unit.id, at))
         super()._throw(unit, at)
+        self._check_preview(preview, self.events[first:])
+        glass = bool(preview.buildings) and not parts.isdisjoint(used)
+        count("A throw broke a building with the glass on its way", glass)
         count("Something was too tough for an explosion", held)
         self._count_explosion(self.events[first:], unit, near, open_before, height)
+
+    @staticmethod
+    def _check_preview(preview: Blast, events: list[Event]) -> None:
+        """Stop when a throw does something else than its preview said right before it.
+
+        Both sim engines can have the same mistake in their previews, and then they agree. Only this
+        would notice.
+        """
+        broke = tuple(each.building for each in events if isinstance(each, BuildingWeakened))
+        if preview.buildings != broke:
+            raise AssertionError(f"{preview} said something else than the throw did: {broke}")
+        count("A throw broke the buildings that its preview named", len(broke) > 0)
+        count("A throw broke several buildings that its preview named", len(broke) > 1)
 
     def _count_explosion(
         self,
@@ -653,8 +675,11 @@ class CountingBattle(Battle):
     def _collapse_buildings(self) -> None:
         first = len(self.events)
         super()._collapse_buildings()
-        fell = sum(isinstance(event, BuildingCollapsed) for event in self.events[first:])
+        events = self.events[first:]
+        fell = sum(isinstance(event, BuildingCollapsed) for event in events)
         count("Several buildings fell in one turn", fell > 1)
+        nobody = not any(unit.alive for unit in self.units.values())
+        count("A building fell on the last of both sides", fell > 0 and nobody)
 
     @override
     def _collapse(self, number: int, by: Unit) -> None:
@@ -663,35 +688,31 @@ class CountingBattle(Battle):
         for unit in inside:
             x, y, level = unit.position
             above = any(tile[:2] == (x, y) and tile.level > level for tile in tiles)
-            count("Somebody was inside a building that fell", not level)
-            count("Somebody was on top of a building that fell", level > 0 and not above)
-            count("Somebody was above and below a floor that fell", level > 0 and above)
-        before = {side: dict(self.last_known[side]) for side in SIDES}
+            count("Somebody died on the ground floor of a building", not level)
+            count("Somebody died between two floors of a building", level > 0 and above)
+            count("Somebody died on the roof of a building", level > 0 and not above)
+            side = other_side(unit.side)
+            seen = unit.id in self.spotted[side]
+            count("A side saw an enemy die in a building", seen)
+            count("A side did not see an enemy die in a building", not seen)
+            last = self.last_known[side].get(unit.id)
+            elsewhere = last is not None and last not in tiles
+            count("An enemy died in a building and was last known elsewhere", elsewhere)
+        dead = {unit.id for unit in inside}
+        for side in SIDES:
+            for enemy, tile in self.last_known[side].items():
+                if tile in tiles and enemy not in self.spotted[side]:
+                    died = enemy in dead
+                    count("A side forgot an enemy who died in a building", died)
+                    count("A side forgot an enemy who had left a building that fell", not died)
         first = len(self.events)
         super()._collapse(number, by)
         event = self.events[first]
         rubble = isinstance(event, BuildingCollapsed) and event.rubble
         count("A building left rubble" if rubble else "A building left nothing")
-        gone = [tile for known in before.values() for tile in known.values()]
-        moved = any(tile not in self.map.tiles for tile in gone)
-        count("A side looked on the ground for somebody it last saw upstairs", moved)
-
-    @override
-    def _fall(self, falling: list[tuple[Unit, int]], by: Unit) -> None:
-        before = {unit.id: (unit.position, unit.hp) for unit, _ in falling}
-        # The falling roof goes on to hurt people after the falls, so its cause has to come back.
-        cause, self._cause = self._cause, "a fall"
-        super()._fall(falling, by)
-        self._cause = cause
-        for unit, _ in falling:
-            at, hp = before[unit.id]
-            floors = at.level - unit.position.level
-            size = "one floor" if floors == 1 else "two floors or more"
-            count(f"Somebody fell by {size}")
-            below = at[:2] == unit.position[:2]
-            place = "onto the tile below" if below else "where the tile below was taken"
-            count(f"Somebody fell {place}")
-            count("Somebody fell without getting hurt", unit.hp == hp)
+        near = {Position(x + dx, y + dy, level) for x, y, level in tiles for dx, dy in DIRECTIONS}
+        beside = any(unit.alive and unit.position in near for unit in self.units.values())
+        count("Somebody survived right beside a building that fell", beside)
 
     @override
     def _update_spotted(self, side: Side) -> None:
@@ -790,3 +811,4 @@ def count_blast(battle: Battle, throw: ThrowGrenade, blast: Blast) -> None:
         for unit in battle.units.values()
     )
     count("A side asked about an explosion near somebody it does not see", unseen)
+    count("A side asked about a grenade that would break a building", len(blast.buildings) > 0)

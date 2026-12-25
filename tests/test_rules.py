@@ -43,9 +43,6 @@ OTHER = Rules(
     glass_height=5,
     throw_height=9,
     blast_height=5,
-    fall_damage=1,
-    fall_height=4,
-    collapse_damage=2,
     rubble_height=3,
     rubble_hp=4,
     rubble_toughness=ANYTHING,
@@ -54,8 +51,8 @@ OTHER = Rules(
 # Raise the version in `rules.py` whenever something about the balance changes, and then record both
 # of these again. The fingerprint is a hash of all numbers of the balance. It cannot say which one
 # changed, but no change gets past it.
-VERSION = 3
-FINGERPRINT = "e7013927534f3916"
+VERSION = 4
+FINGERPRINT = "dc8caffbd297ad65"
 
 
 def test_the_version_goes_up_when_the_balance_changes() -> None:

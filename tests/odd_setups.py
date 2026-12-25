@@ -13,7 +13,7 @@ from helpers import crate, door, field, ground, ladder, pane, unit, wall, with_t
 from rust_engine import ENGINE
 from xpired import codec
 from xpired.checks import FARTHEST_SIGHT, LONGEST_SIDE
-from xpired.drawing import GRASS, ROOF, TERRAIN, WATER
+from xpired.drawing import GRASS, ROOF, TERRAIN
 from xpired.events import FORMAT, BattleStarted, UnitSetup
 from xpired.map_data import (
     ANYTHING,
@@ -126,22 +126,8 @@ def bad_setups() -> Iterator[tuple[str, BattleStarted]]:
         "more damage at least than at most",
         replace(good, units=(soldier, replace(alien, weapon=weapon))),
     )
-    upstairs = replace(alien, position=_TOP)
-    crowded = replace(good, map=_flooded(good.map, soldier.position), units=(soldier, upstairs))
-    yield "no room below a building", crowded
     for what, data in _bad_maps(good.map):
         yield what, replace(good, map=data)
-
-
-def _flooded(data: MapData, only: Position) -> MapData:
-    """Put all of the ground under water, apart from one tile."""
-
-    def flood(tile: Tile) -> Tile:
-        dry = tile.level or tile.position == only
-        return tile if dry else tile._replace(terrain=WATER)
-
-    wet = with_tiles(data, flood)
-    return replace(wet, terrain=(*wet.terrain, TERRAIN[WATER]))
 
 
 def _bad_maps(data: MapData) -> Iterator[tuple[str, MapData]]:
@@ -285,9 +271,6 @@ def extreme_setups() -> Iterator[tuple[str, BattleStarted]]:
         glass_height=GREATEST_HEIGHT,
         throw_height=GREATEST_HEIGHT,
         blast_height=GREATEST_HEIGHT,
-        fall_damage=HIGHEST_CHANCE,
-        fall_height=1,
-        collapse_damage=HIGHEST_HP,
         rubble_height=GREATEST_HEIGHT,
         rubble_hp=HIGHEST_HP,
         rubble_toughness=UNBREAKABLE,
@@ -301,8 +284,6 @@ def extreme_setups() -> Iterator[tuple[str, BattleStarted]]:
         flank_critical_bonus=0,
         critical_damage=0,
         easy_step=0,
-        fall_damage=0,
-        collapse_damage=0,
         rubble_toughness=ANYTHING,
     )
     for name, rules in (("the most", most), ("the least", least)):

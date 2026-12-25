@@ -232,8 +232,7 @@ pub enum Event {
         team: TeamId,
         order: Order,
     },
-    /// A unit took one step, or fell when a building came down. A longer way is one event for each
-    /// step.
+    /// A unit took one step. A longer way is one event for each step.
     UnitMoved {
         unit: u32,
         /// Where it is now.
@@ -328,8 +327,11 @@ pub enum Event {
         #[serde(rename = "side")]
         team: TeamId,
     },
-    /// A building came down. Its tiles above the ground, its links and its obstacles are gone. What it
-    /// does to people follows in events of their own.
+    /// A building came down. Its tiles above the ground, its links and its obstacles are gone.
+    ///
+    /// Everybody who was on one of its tiles dies, on any level, and that follows in events of their
+    /// own. A team that did not see somebody die in there is not told. Nor does anything say which
+    /// enemies it has to forget: all those whom it last knew on one of these tiles.
     BuildingCollapsed {
         /// Its number, counted from 0 in the map's list of `structures`.
         building: usize,

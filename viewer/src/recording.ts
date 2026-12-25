@@ -14,7 +14,7 @@ export interface Recording {
  * The same number as `FORMAT` in `src/xpired/events.py`. It goes up when old recordings no longer
  * work. `docs/adr/0006-old-saves-keep-working.md` says what we promise about old battles.
  */
-const FORMAT = 15;
+const FORMAT = 16;
 
 /**
  * Checks no more than that there is a `type`. The sim engine wrote the rest, and `format` says

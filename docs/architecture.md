@@ -201,7 +201,7 @@ an earlier order, without a save from back then: we simply play fewer of them.
 It is a text file with one JSON object on each line. `...` stands for more:
 
 ```text
-{"format":16}
+{"format":17}
 {"label":{"battle_id":"...","turn":4,"is_over":false,"winner":null,"saved_at":...}}
 {"battle_setup":{"seed":"3","max_turns":20,"rules":{...},"map":{...},"units":[...]}}
 {"order":{"type":"overwatch","unit":2}}
@@ -257,7 +257,7 @@ kind of test has its own job:
 | Which mistake | What notices it |
 | --- | --- |
 | A rule is broken | The written tests in [`engine/tests/rules`](../engine/tests/rules), one file for each part of [the rules](rules.md). `cargo test` has to notice it alone, without a comparison with Python. |
-| A rule changes, and saved battles break | Small [saved battles](../engine/tests/recordings) in which rare things happen, such as a fall by two floors. Both sim engines and the `SimMediator` have to play them exactly as they did. |
+| A rule changes, and saved battles break | Small [saved battles](../engine/tests/recordings) in which rare things happen, such as a building that falls on both teams. Both sim engines and the `SimMediator` have to play them exactly as they did. |
 | The two sim engines differ | `compare_maps.py`, `compare_engines.py` and `compare_fights.py` in [`tests`](../tests). [ADR0003](adr/0003-python-engine-as-witness.md#how-they-are-compared) says what each of them compares. |
 | Both sim engines are wrong in the same way about who sees whom | [`slow_sight.py`](../tests/slow_sight.py), a third program for sight alone |
 | Another computer gives other battles | [`check_fingerprints.py`](../tests/check_fingerprints.py) plays 600 battles and boils them down to one number, which has to be the same everywhere. And [`clippy.toml`](../engine/clippy.toml) forbids what can differ between computers, such as the clock. |

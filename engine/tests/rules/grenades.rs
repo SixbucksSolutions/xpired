@@ -35,6 +35,14 @@ struct Explosion {
     hurt: Vec<u32>,
 }
 
+const fn weakened(event: &Event) -> Option<usize> {
+    if let Event::BuildingWeakened { building, .. } = event {
+        Some(*building)
+    } else {
+        None
+    }
+}
+
 /// Let unit 1 throw, and check that the preview said the same.
 ///
 /// A player gets that preview before the throw, so it may only name people in view. Whoever is hurt
@@ -64,6 +72,7 @@ fn explode(fight: &mut Fight, tile: Position) -> Explosion {
     let expected = Blast {
         tiles: found.tiles.clone(),
         units: known,
+        buildings: events.iter().filter_map(weakened).collect(),
     };
     assert_eq!(preview, Ok(expected));
     found

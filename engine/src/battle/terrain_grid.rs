@@ -14,7 +14,6 @@
     reason = "The indexes are made here, or `new` has checked them, or a caller got them from here"
 )]
 
-use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::mem;
@@ -591,43 +590,33 @@ impl TerrainGrid {
             .collect()
     }
 
+    /// List the numbers of the buildings that would have too few supports left to stand if these
+    /// obstacles were gone too, from the lowest up. Those that are about to collapse already are left
+    /// out.
+    #[must_use]
+    pub(crate) fn weakened_without(&self, gone: &[u32]) -> Vec<usize> {
+        let is_left = |id: &&u32| self.obstacles.contains_key(id) && !gone.contains(id);
+        let is_weakened = |building: &Building| {
+            let left = building.structure.supports.iter().filter(is_left).count();
+            building.pending_collapse.is_none() && left < building.structure.needs
+        };
+        let buildings = self.buildings.iter();
+        buildings
+            .filter(|(_, building)| is_weakened(building))
+            .map(|(&number, _)| number)
+            .collect()
+    }
+
     /// Take note of the buildings that have too few supports left to stand, and list the numbers of
     /// the new ones from the lowest up.
     pub(super) fn weaken(&mut self, pending: PendingCollapse) -> Vec<usize> {
-        let mut weakened = Vec::new();
-        for (&number, building) in &mut self.buildings {
-            let supports = building.structure.supports.iter();
-            let left = supports.filter(|id| self.obstacles.contains_key(id));
-            if building.pending_collapse.is_none() && left.count() < building.structure.needs {
+        let weakened = self.weakened_without(&[]);
+        for number in &weakened {
+            if let Some(building) = self.buildings.get_mut(number) {
                 building.pending_collapse = Some(pending);
-                weakened.push(number);
             }
         }
         weakened
-    }
-
-    /// Return where somebody lands who falls: the nearest free tile on the level of the next
-    /// surface below. `is_taken` says whether somebody is on a tile.
-    ///
-    /// When there is no free tile on that level, it is one on the next lower level, and so on. Of
-    /// two that are equally near, the first one by position counts. Returns None when there is no
-    /// free tile at all.
-    pub fn landing<Taken>(&self, from: Position, is_taken: Taken) -> Option<Position>
-    where
-        Taken: Fn(Position) -> bool,
-    {
-        let column = self.column(from.x, from.y).iter();
-        let levels = column.map(|spot| spot.tile.at.level);
-        let below = levels
-            .filter(|&level| level < from.level)
-            .max()
-            .unwrap_or(0);
-        self.spots()
-            .iter()
-            .filter(|spot| spot.is_standable())
-            .map(Spot::position)
-            .filter(|&tile| tile.level <= below && !is_taken(tile))
-            .min_by_key(|&tile| (Reverse(tile.level), from.distance_squared(tile), tile))
     }
 
     /// Bring down a building, by its number in the map's list.

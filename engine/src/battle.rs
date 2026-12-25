@@ -285,7 +285,12 @@ impl Battle {
     pub fn preview(&self, unit: u32, at: Position) -> Result<Blast, IllegalOrderError> {
         self.check(&Order::ThrowGrenade { unit, at })?;
         let view = self.view(self.team_moving());
-        Ok(blast_of(&view, self.next_grenade(unit), at))
+        Ok(blast_of(
+            &view,
+            self.living(unit),
+            self.next_grenade(unit),
+            at,
+        ))
     }
 
     /// Return where a unit was when it last looked around and what it saw, if that is remembered.

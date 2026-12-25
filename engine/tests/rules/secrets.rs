@@ -11,7 +11,7 @@ use xpired_engine::map_data::{HIGH, Position, WEST_EDGE};
 use xpired_engine::scenario::new_battle;
 use xpired_engine::seed::Seed;
 
-use crate::helpers::{Fight, alien, at, door, edge, field, setup, soldier, wall};
+use crate::helpers::{Fight, alien, at, door, edge, field, hut, setup, soldier, wall};
 
 fn generated(seed: u32) -> BattleSetup {
     let Ok(setup) = new_battle(Seed::from(seed)) else {
@@ -426,4 +426,41 @@ fn what_somebody_does_out_of_view_is_no_news_and_their_grenade_names_nobody() {
             "sight_changed null null",
         ]
     );
+}
+
+#[test]
+fn nobody_finds_out_by_asking_whether_somebody_died_in_a_building() {
+    // Soldier 3 sees alien 9 in the hut and goes away. In one battle the alien leaves, and in the
+    // other one it dies there when the hut collapses. The soldiers notice neither.
+    let play = |leaves: bool| {
+        let mut units = vec![
+            soldier(1, at(0, 4)),
+            soldier(3, at(5, 11)),
+            alien(9, at(5, 5)),
+            alien(2, at(11, 0)),
+        ];
+        for (unit, sight) in units.iter_mut().zip([3, 6]) {
+            unit.sight = sight;
+        }
+        let mut fight = Fight::new(hut(12), units, &[]);
+        fight.walk(3, &[at(6, 11), at(7, 11), at(8, 11)]);
+        fight.throw(1, at(3, 4));
+        let known = fight.0.known(TeamId::Soldiers).last_known();
+        assert_eq!(known.get(&9), Some(&at(5, 5)));
+        fight.end_turn();
+        if leaves {
+            fight.walk(9, &[at(5, 4), at(5, 3), at(6, 2)]);
+        }
+        fight.end_turn();
+        fight
+    };
+    let (alive, dead) = (play(true), play(false));
+    assert_eq!((alive.hp(9), dead.hp(9)), (5, 0));
+    assert_eq!(
+        alive.learned_by(TeamId::Soldiers),
+        dead.learned_by(TeamId::Soldiers)
+    );
+    let places = [at(5, 5), at(6, 2), at(7, 11), at(3, 4)].into();
+    let answers = ask_everything(&alive.0, &places);
+    assert_eq!(answers, ask_everything(&dead.0, &places));
 }

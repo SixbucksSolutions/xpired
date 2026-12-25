@@ -27,7 +27,7 @@ from seeds import spread
 # text is another one, so is the number. So one number is enough to check hundreds of battles, but
 # it cannot tell which of them changed.
 BATTLES = "6a8b64a9680c18fc"
-SAVES = "f9761196df67aba3ff41d918606011aef041c15da254cfc0083e265097a0af59"
+SAVES = "8273fa769e784796693b337804565e92b9bf3e701433c4f9dfb7a99b7ae559b1"
 
 WHAT_TO_DO = """\
 Rules, maps, bots, random numbers or saves have changed, or this computer gives other results.

@@ -8,7 +8,7 @@ use crate::battle::battlefield::unit::Unit;
 use crate::battle::team_view::{Enemy, TeamView};
 use crate::cover::cover_around;
 use crate::events::Grenade;
-use crate::explosions::{can_throw, danger_zone};
+use crate::explosions::{broken_by, can_throw, danger_zone};
 use crate::map_data::{DIRECTIONS, Position};
 use crate::paths;
 use crate::shots::{critical_chance, has_shot, shot_odds};
@@ -84,6 +84,9 @@ pub struct Blast {
     pub tiles: Vec<Position>,
     /// The IDs of those who stand there, friends and enemies in view alike.
     pub units: Vec<u32>,
+    /// The buildings that this throw would bring to the point of collapse, by their numbers in the
+    /// map's list, counted from 0. Those that are about to collapse already are left out.
+    pub buildings: Vec<usize>,
 }
 
 /// List what a unit can do now. It has to be on the team that `view` belongs to.
@@ -122,9 +125,11 @@ pub fn choices_for(view: &TeamView<'_>, unit: &Unit) -> UnitChoices {
     choices
 }
 
-pub(crate) fn blast_of(view: &TeamView<'_>, grenade: &Grenade, at: Position) -> Blast {
+/// Work out what a grenade would do that this unit throws. The unit has to be on the team that `view`
+/// belongs to.
+pub(crate) fn blast_of(view: &TeamView<'_>, unit: &Unit, grenade: &Grenade, at: Position) -> Blast {
     let tiles = danger_zone(view.grid(), at, grenade);
-    let friends = view.squad().iter().map(|unit| (unit.id(), unit.position()));
+    let friends = view.squad().iter().map(|own| (own.id(), own.position()));
     let enemies = view.enemies().iter();
     let mut units: Vec<u32> = friends
         .chain(enemies.map(|enemy| (enemy.id(), enemy.position())))
@@ -132,7 +137,12 @@ pub(crate) fn blast_of(view: &TeamView<'_>, grenade: &Grenade, at: Position) -> 
         .map(|(id, _)| id)
         .collect();
     units.sort_unstable();
-    Blast { tiles, units }
+    let broken = broken_by(view.grid(), unit.position(), at, grenade);
+    Blast {
+        tiles,
+        units,
+        buildings: view.grid().weakened_without(&broken),
+    }
 }
 
 fn steps_of(view: &TeamView<'_>, unit: &Unit) -> Vec<Step> {

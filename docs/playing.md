@@ -86,8 +86,8 @@ The solid walls, windows and pillars on the ground floor carry a building, insid
 than half of them, and it is about to collapse. Both teams are told, and the map marks the building in red.
 
 It does not fall at once. The team that did not cause this gets one more turn, and the building comes down at the
-end of it. Whoever has a floor or a roof above them loses 3 health. Whoever is upstairs also falls, and loses 2
-for every floor. Walls that were left become rubble that people can climb over and hide behind. A few light
+end of it. Everybody who is still in there or on the roof dies, however healthy they are. So get your own people out
+too. Walls that were left become rubble that people can climb over and hide behind. A few light
 buildings, such as a tea house with paper walls, never collapse.
 
 ## Floors and heights

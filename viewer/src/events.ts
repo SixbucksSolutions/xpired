@@ -36,9 +36,6 @@ export interface Rules {
   readonly glass_height: number;
   readonly throw_height: number;
   readonly blast_height: number;
-  readonly fall_damage: number;
-  readonly fall_height: number;
-  readonly collapse_damage: number;
   readonly rubble_height: number;
   readonly rubble_hp: number;
   readonly rubble_toughness: number;
@@ -366,6 +363,7 @@ export interface ShotChoice {
 export interface Blast {
   readonly tiles: readonly Position[];
   readonly units: readonly number[];
+  readonly buildings: readonly number[];
 }
 
 export interface GameSummary {
