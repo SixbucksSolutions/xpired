@@ -48,6 +48,10 @@ ignore = [
     "PLR0917", # Same as PLR0913
     "PLR2004", # Places on a page are plain numbers
 ]
+"docs/pictures/colors.py" = [
+    "PLR2004", # They come from the formulas for colors
+    "T201",    # It prints the tables
+]
 "docs/pictures/pictures.py" = [
     "PLR0913", # Same as the posters
     "PLR0917", # Same as the posters

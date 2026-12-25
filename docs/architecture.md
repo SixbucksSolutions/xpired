@@ -89,6 +89,8 @@ When the game starts from a new folder for the first time, the firewall of Windo
 you can block them. The command does not wait for your answer, and passes with them blocked. Every development build of Unreal opens a port for a tool that measures speed, and there is no switch
 for it. A Shipping build, which is the kind that players get, does not open one.
 
+[Colors of the 3D graphics](colors.md) says which color everything gets, and why.
+
 Two things about it are not what you may expect from a project in Unreal:
 
 - **The code places everything, and there is no level of our own.** A level is a file that is not text, so nobody can read in a review

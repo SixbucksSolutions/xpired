@@ -55,7 +55,7 @@ Each of these has a license of its own, and belongs to the people who made it. *
   [This table](docs/adr/0007-rust-for-the-wave-2-engine.md#crates) has the license of each and what we use it for, and
   [Cargo.lock](engine/Cargo.lock) has the complete list.
 - **Tools for Python:** uv and Ruff from Astral, pytest and Hypothesis. ReportLab, fontTools and HarfBuzz draw our posters and
-  pictures, and Pillow reads those that our game in Unreal takes of itself.
+  pictures, NumPy works out our colors in OKLab, which is by Björn Ottosson, and Pillow reads those that our game in Unreal takes of itself.
 - **Tools for the page in the browser:** Node.js, Vite, Oxlint and Prettier.
 - **The font Inter,** in the pictures of our documents. It is by Rasmus Andersson and the Inter Project Authors, under the
   [SIL Open Font License 1.1](https://openfontlicense.org/).
