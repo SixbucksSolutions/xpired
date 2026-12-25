@@ -18,6 +18,7 @@
 mod requests;
 
 use std::ffi::{CStr, CString, c_char};
+use std::mem::MaybeUninit;
 use std::panic::UnwindSafe;
 use std::path::PathBuf;
 use std::ptr;
@@ -91,20 +92,17 @@ pub unsafe extern "C" fn xpired_new(
     adapter: *mut *mut XpiredAdapter,
 ) -> *mut c_char {
     reply(move || {
-        if adapter.is_null() {
-            return Err(not_understood("`adapter` is a null pointer."));
-        }
-        // SAFETY: It is not null, and the caller promises that a pointer fits there. Nobody reads what was
-        // there before, which can be anything.
-        unsafe { adapter.write(ptr::null_mut()) };
+        // `MaybeUninit` says that what is there now can be anything, and that nobody reads it.
+        // SAFETY: The caller promises that it is null, or that a pointer fits there.
+        let place = unsafe { adapter.cast::<MaybeUninit<*mut XpiredAdapter>>().as_mut() };
+        let place = place.ok_or_else(|| not_understood(&"`adapter` is a null pointer."))?;
+        place.write(ptr::null_mut());
         // SAFETY: The caller promises it.
         let folder = unsafe { text("folder", folder) }?;
         // SAFETY: The caller promises it.
         let build = unsafe { text("build", build) }?;
-        let made = Box::new(XpiredAdapter::new(folder, build));
         // `into_raw` leaves it in memory, until `xpired_free` takes it back.
-        // SAFETY: The same as above.
-        unsafe { adapter.write(Box::into_raw(made)) };
+        place.write(Box::into_raw(Box::new(XpiredAdapter::new(folder, build))));
         Ok(answer(()))
     })
 }
@@ -125,7 +123,7 @@ pub unsafe extern "C" fn xpired_ask(
         // SAFETY: The caller promises that it is null or an Adapter that is still there. Several threads may
         // have it at the same time, because nobody can change it without the lock inside.
         let adapter = unsafe { adapter.as_ref() };
-        let adapter = adapter.ok_or_else(|| not_understood("`adapter` is a null pointer."))?;
+        let adapter = adapter.ok_or_else(|| not_understood(&"`adapter` is a null pointer."))?;
         // SAFETY: The caller promises it.
         let request = unsafe { text("request", request) }?;
         carry_out(&mut adapter.lock(), request)
@@ -189,10 +187,10 @@ where
 #[expect(unsafe_code, reason = "Only C++ knows how long its text is there")]
 unsafe fn text<'text>(name: &str, start: *const c_char) -> Result<&'text str, Problem> {
     if start.is_null() {
-        return Err(not_understood(format!("`{name}` is a null pointer.")));
+        return Err(not_understood(&format!("`{name}` is a null pointer.")));
     }
     // SAFETY: It is not null, and the caller promises the rest.
     let bytes = unsafe { CStr::from_ptr(start) };
     let text = bytes.to_str();
-    text.map_err(|error| not_understood(format!("`{name}` is not UTF-8: {error}.")))
+    text.map_err(|error| not_understood(&format!("`{name}` is not UTF-8: {error}.")))
 }

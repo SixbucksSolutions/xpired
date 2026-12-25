@@ -10,6 +10,7 @@ use uuid::Uuid;
 use xpired_engine::events::{Order, TeamId};
 use xpired_engine::map_data::Position;
 use xpired_mediator::crash::Crash;
+use xpired_mediator::log::CodeLocation;
 use xpired_mediator::mediator::SimMediator;
 use xpired_mediator::players::Players;
 use xpired_mediator::problem::{Problem, ProblemKind};
@@ -17,8 +18,10 @@ use xpired_mediator::problem::{Problem, ProblemKind};
 #[cfg(all(feature = "panics-for-tests", not(debug_assertions)))]
 compile_error!("A finished build must not have the request that panics on purpose.");
 
-const CRASHED: &str = "The game hit a mistake of its own. What was saved is safe, and you can load it.";
-const NOT_UNDERSTOOD: &str = "The game asked for something in a way that makes no sense. This is a mistake in the game.";
+const CRASHED: &str =
+    "The game hit a mistake of its own. What was saved is safe, and you can load it.";
+const NOT_UNDERSTOOD: &str =
+    "The game asked for something in a way that makes no sense. This is a mistake in the game.";
 
 /// Something to do, with everything that it needs. In JSON, it is an object with one name in it:
 /// `{"close":{"battle_id":"..."}}`.
@@ -28,46 +31,50 @@ const NOT_UNDERSTOOD: &str = "The game asked for something in a way that makes n
 /// seed, and a game has no use for it.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
+#[expect(
+    clippy::empty_enum_variants_with_brackets,
+    reason = "Without them, JSON would have a text and no object: `\"saves\"`"
+)]
 enum Request {
-    #[serde(deny_unknown_fields)]
-    StartRandom { players: Players },
-    #[serde(deny_unknown_fields)]
-    StartAgain { battle_id: Uuid, players: Players },
-    #[serde(deny_unknown_fields)]
+    StartRandom {
+        players: Players,
+    },
+    StartAgain {
+        battle_id: Uuid,
+        players: Players,
+    },
     Load {
         battle_id: Uuid,
         players: Players,
         orders: Option<usize>,
     },
-    #[serde(deny_unknown_fields)]
     Order {
         battle_id: Uuid,
         team: TeamId,
         order: Order,
     },
-    #[serde(deny_unknown_fields)]
     Update {
         battle_id: Uuid,
         team: TeamId,
         known: usize,
     },
-    #[serde(deny_unknown_fields)]
     Preview {
         battle_id: Uuid,
         team: TeamId,
         unit: u32,
         at: Position,
     },
-    #[serde(deny_unknown_fields)]
-    Close { battle_id: Uuid },
-    #[serde(deny_unknown_fields)]
-    CloseWithoutSaving { battle_id: Uuid },
-    #[serde(deny_unknown_fields)]
+    Close {
+        battle_id: Uuid,
+    },
+    CloseWithoutSaving {
+        battle_id: Uuid,
+    },
     Saves {},
-    #[serde(deny_unknown_fields)]
-    Check { battle_id: Uuid },
+    Check {
+        battle_id: Uuid,
+    },
     #[cfg(feature = "panics-for-tests")]
-    #[serde(deny_unknown_fields)]
     PanicForTests {},
 }
 
@@ -81,7 +88,7 @@ enum Reply<Answer> {
 
 /// Do what a request asks for. The answer is in JSON already, because each request has another type.
 pub(crate) fn carry_out(mediator: &mut SimMediator, request: &str) -> Result<String, Problem> {
-    let request = serde_json::from_str(request).map_err(not_understood)?;
+    let request = serde_json::from_str(request).map_err(|error| not_understood(&error))?;
     Ok(match request {
         Request::StartRandom { players } => answer(mediator.start_random(players)?),
         Request::StartAgain { battle_id, players } => {
@@ -115,11 +122,21 @@ pub(crate) fn carry_out(mediator: &mut SimMediator, request: &str) -> Result<Str
         Request::Saves {} => answer(mediator.saves()?),
         Request::Check { battle_id } => answer(mediator.check(battle_id)?),
         #[cfg(feature = "panics-for-tests")]
-        #[expect(clippy::panic, reason = "It is for the tests of what comes after a panic")]
+        #[expect(
+            clippy::panic,
+            reason = "It is for the tests of what comes after a panic"
+        )]
         Request::PanicForTests {} => panic!("This is on purpose."),
     })
 }
 
+#[cfg(feature = "panics-for-tests")]
+#[expect(clippy::panic, reason = "The tests are about what comes after a panic")]
+fn panic_for_tests() -> String {
+    panic!("This is on purpose.")
+}
+
+/// Write down an answer for C++.
 pub(crate) fn answer<Answer>(answer: Answer) -> String
 where
     Answer: Serialize,
@@ -127,6 +144,7 @@ where
     json(&Reply::Answer(answer))
 }
 
+/// Write down for C++ why there is no answer.
 pub(crate) fn refusal(problem: Problem) -> String {
     json(&Reply::<()>::Problem(problem))
 }
@@ -143,7 +161,7 @@ where
 }
 
 /// Whoever called made a mistake. `detail` says which one, for whoever writes the game.
-pub(crate) fn not_understood<Detail>(detail: Detail) -> Problem
+pub(crate) fn not_understood<Detail>(detail: &Detail) -> Problem
 where
     Detail: ToString,
 {
@@ -159,13 +177,17 @@ where
 /// The sim engine has its panics written into the log of the battle. This one can come from anywhere, so
 /// nobody knows whether there is such a log. So where it was is in `detail`.
 pub(crate) fn crashed(crash: Crash) -> Problem {
-    let place = crash.location.map(|location| {
-        let (file, line) = (location.file, location.line);
-        format!("\n{file}:{line}\n{}", location.backtrace)
-    });
+    let detail = match crash.location {
+        Some(CodeLocation {
+            file,
+            line,
+            backtrace,
+        }) => format!("{}\n{file}:{line}\n{backtrace}", crash.message),
+        None => crash.message,
+    };
     Problem {
         kind: ProblemKind::Crash,
         message: CRASHED.to_owned(),
-        detail: Some(crash.message + &place.unwrap_or_default()),
+        detail: Some(detail),
     }
 }

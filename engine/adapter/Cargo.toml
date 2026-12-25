@@ -8,13 +8,14 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
-# A game gets the `cdylib`, which is a DLL on Windows. docs/architecture.md#why-it-is-a-dll says why. The
-# `lib` is what the tests here link to.
+# A game gets the `cdylib`, which is a DLL on Windows. docs/architecture.md#why-it-is-a-dll says why.
 #
 # How a finished build is made is not in this file, because Cargo reads `[profile.release]` only in
 # engine/Cargo.toml. The settings there, such as `debug` and `trim-paths`, hold for this library too.
 [lib]
-crate-type = ["cdylib", "lib"]
+crate-type = ["cdylib"]
+# The tests are in the folder `tests`, because they need the finished library.
+test = false
 
 # docs/adr/0007-rust-for-the-wave-2-engine.md#crates says why each of these is here.
 [dependencies]
@@ -25,13 +26,13 @@ xpired-engine = { path = ".." }
 xpired-mediator = { path = "../mediator" }
 
 [features]
-# Adds a request that panics on purpose. The tests turn it on, and nothing else does. A finished build with
-# it does not compile, so a game cannot get it.
+# Adds a request that panics on purpose. The tests build a library of their own with it, and nothing else
+# turns it on. A finished build with it does not compile, so a game cannot get it.
 panics-for-tests = []
 
 [dev-dependencies]
 cc = "1.16.0"
-xpired-adapter = { path = ".", features = ["panics-for-tests"] }
+xpired-engine = { path = "..", features = ["loaded-dice"] }
 
 # This is the only package that may use `unsafe`. The others get their rules from engine/Cargo.toml, where
 # `forbid` cannot be undone in the code. Cargo lets a package take all of those rules or none, so this is a

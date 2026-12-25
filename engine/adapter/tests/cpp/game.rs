@@ -1,0 +1,205 @@
+//! Builds the library and the program in C++, and talks to the program.
+
+use std::env;
+use std::env::consts::ARCH;
+use std::error::Error;
+use std::io::{BufRead as _, BufReader, Write as _};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::sync::LazyLock;
+
+use serde_json::Value;
+
+use crate::Tested;
+use crate::folder::Folder;
+
+pub(crate) const PACKAGE: &str = env!("CARGO_MANIFEST_DIR");
+
+type Built<Thing> = LazyLock<Result<Thing, String>>;
+
+/// The library as a game gets it.
+static FINISHED: Built<Library> = LazyLock::new(|| Library::build(&["--release"]));
+/// The library that can panic on purpose.
+static FOR_TESTS: Built<Library> =
+    LazyLock::new(|| Library::build(&["--features", "panics-for-tests"]));
+/// The program is the same for both, because both have the same functions.
+static PROGRAM: Built<PathBuf> =
+    LazyLock::new(|| build_program(finished()?).map_err(|error| error.to_string()));
+
+/// The files that Cargo made of the Adapter.
+pub(crate) struct Library(Vec<PathBuf>);
+
+impl Library {
+    /// Ask Cargo to build it. Only Cargo knows where the files are, so it says that in JSON.
+    fn build(how: &[&str]) -> Result<Self, String> {
+        let mut cargo = Command::new(env!("CARGO"));
+        cargo.args(["build", "--quiet", "--locked", "--message-format=json"]);
+        cargo.args(["--package", "xpired-adapter"]).args(how);
+        let done = output_of(cargo.current_dir(PACKAGE))?;
+        let files = done
+            .lines()
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+            .filter(|message| message.pointer("/target/name") == Some(&"xpired_adapter".into()))
+            .filter_map(|message| serde_json::from_value(message.get("filenames")?.clone()).ok())
+            .next_back();
+        files.map(Self).ok_or_else(|| format!("No library: {done}"))
+    }
+
+    /// Return the file whose name ends like this.
+    pub(crate) fn file(&self, end: &str) -> Result<&Path, String> {
+        let mut files = self.0.iter();
+        let found = files.find(|file| file.to_string_lossy().ends_with(end));
+        let found = found.map(PathBuf::as_path);
+        found.ok_or_else(|| format!("No {end} in {:?}", self.0))
+    }
+
+    /// Return the library itself, which a program loads when it starts.
+    pub(crate) fn itself(&self) -> Result<&Path, String> {
+        self.file(env::consts::DLL_SUFFIX)
+    }
+
+    /// Start the program with this library. It finds the library because its folder comes first in the list
+    /// of folders where the system looks.
+    pub(crate) fn command(&self, what: &str, folder: &Folder) -> Result<Command, Box<dyn Error>> {
+        let list = if cfg!(windows) {
+            "PATH"
+        } else {
+            "LD_LIBRARY_PATH"
+        };
+        let others = env::var_os(list).unwrap_or_default();
+        let first = self.itself()?.parent().map(Path::to_path_buf);
+        let folders = first.into_iter().chain(env::split_paths(&others));
+        let mut command = Command::new(PROGRAM.as_ref().map_err(Clone::clone)?);
+        command.env(list, env::join_paths(folders)?);
+        command.arg(what).arg(folder.path());
+        Ok(command)
+    }
+
+    /// Start the program, let `work` ask it whatever it wants, and end it. It MUST end without a complaint,
+    /// which is where `AddressSanitizer` would say what is wrong with the memory.
+    pub(crate) fn play<Work>(&self, folder: &Folder, work: Work) -> Tested
+    where
+        Work: FnOnce(&mut Game) -> Tested,
+    {
+        let mut command = self.command("talk", folder)?;
+        let mut process = command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()?;
+        let input = process.stdin.take().ok_or("It has no input.")?;
+        let output = process.stdout.take().ok_or("It has no output.")?;
+        let output = BufReader::new(output);
+        let mut game = Game { input, output };
+        let worked = work(&mut game);
+        // Without an input, it ends.
+        drop(game);
+        ended_well(process)?;
+        worked
+    }
+}
+
+fn ended_well(mut process: Child) -> Result<(), String> {
+    let status = process.wait().map_err(|error| error.to_string())?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("The program in C++ ended with {status}."))
+    }
+}
+
+pub(crate) fn finished() -> Result<&'static Library, String> {
+    FINISHED.as_ref().map_err(Clone::clone)
+}
+
+pub(crate) fn for_tests() -> Result<&'static Library, String> {
+    FOR_TESTS.as_ref().map_err(Clone::clone)
+}
+
+/// The program in C++ while it runs.
+pub(crate) struct Game {
+    input: ChildStdin,
+    output: BufReader<ChildStdout>,
+}
+
+impl Game {
+    /// Send a request that can be anything, and return the answer as it is.
+    pub(crate) fn send(&mut self, request: &[u8]) -> Result<String, Box<dyn Error>> {
+        self.input.write_all(request)?;
+        self.input.write_all(b"\n")?;
+        let mut answer = String::new();
+        self.output.read_line(&mut answer)?;
+        if answer.is_empty() {
+            return Err("The program in C++ stopped without an answer.".into());
+        }
+        Ok(answer.trim_end().to_owned())
+    }
+
+    /// Send a request, and return what is in `answer` or `problem`.
+    fn ask(&mut self, request: &Value, expected: &str) -> Result<Value, Box<dyn Error>> {
+        let text = self.send(request.to_string().as_bytes())?;
+        let mut reply: Value = serde_json::from_str(&text)?;
+        let inside = reply.get_mut(expected).map(Value::take);
+        inside.ok_or_else(|| format!("{request} has no {expected}: {text}").into())
+    }
+
+    /// Send a request that has to work.
+    pub(crate) fn answer(&mut self, request: &Value) -> Result<Value, Box<dyn Error>> {
+        self.ask(request, "answer")
+    }
+
+    /// Send a request that has to be a problem.
+    pub(crate) fn problem(&mut self, request: &Value) -> Result<Value, Box<dyn Error>> {
+        self.ask(request, "problem")
+    }
+}
+
+/// Compile `game.cpp`. `cc` finds the compiler of this computer, also the one from Microsoft, which is in no
+/// list of folders.
+fn build_program(library: &Library) -> Result<PathBuf, Box<dyn Error>> {
+    let system = if cfg!(windows) {
+        "pc-windows-msvc"
+    } else {
+        "unknown-linux-gnu"
+    };
+    let computer = format!("{ARCH}-{system}");
+    let compiler = cc::Build::new()
+        .cpp(true)
+        .std("c++20")
+        .target(&computer)
+        .host(&computer)
+        .opt_level(0)
+        .debug(true)
+        .warnings(true)
+        .extra_warnings(true)
+        .warnings_into_errors(true)
+        .cargo_metadata(false)
+        .try_get_compiler()?;
+    let package = Path::new(PACKAGE);
+    let program = Path::new(env!("CARGO_TARGET_TMPDIR")).join("game.exe");
+    let mut command = compiler.to_command();
+    // The compiler from Microsoft leaves files where it was started.
+    command.current_dir(env!("CARGO_TARGET_TMPDIR"));
+    command.arg(package.join("tests").join("cpp").join("game.cpp"));
+    command.arg("-I").arg(package.join("include"));
+    if compiler.is_like_msvc() {
+        command.args(["/EHsc", "/Fe:game.exe"]);
+        command.arg(library.file(".dll.lib")?);
+    } else {
+        command.args(["-fsanitize=address,undefined", "-fno-sanitize-recover=all"]);
+        command.args(["-pthread", "-lxpired_adapter", "-o"]);
+        command.arg(&program).arg("-L");
+        command.arg(library.itself()?.parent().ok_or("It is in no folder.")?);
+    }
+    output_of(&mut command)?;
+    Ok(program)
+}
+
+fn output_of(command: &mut Command) -> Result<String, String> {
+    let done = command.output().map_err(|error| error.to_string())?;
+    let output = String::from_utf8_lossy(&done.stdout).into_owned();
+    if done.status.success() {
+        return Ok(output);
+    }
+    let errors = String::from_utf8_lossy(&done.stderr);
+    Err(format!("{command:?}\n{output}{errors}"))
+}
