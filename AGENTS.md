@@ -61,6 +61,9 @@ folder keeps its older name, `XSpired`.
   A subagent asks whoever started it.
 - [NOTICE.md](NOTICE.md) says who owns what, and thanks them. Whoever adds a library, a font, a tool or the name of a
   product of somebody else MUST add it there in the same piece of work, and MUST look up who owns it.
+- Files that are by somebody else go into `vendored`, in a folder for each package in small letters, such as `vendored/typefaces/inter`. Each MUST
+  have its license and a `README.md` that says on which day we took our snapshot, as in `2026-12-25`, which version it is, and where it is from.
+  Nobody changes these files. `tests/test_vendored.py` checks all of that.
 - `uv run check.py` runs every linter, type checker and test. It MUST pass before
   a push. A lint rule is on if it adds more value than work, and
   [ADR0001](docs/adr/0001-strict-sane-linting.md) says how we decide that.

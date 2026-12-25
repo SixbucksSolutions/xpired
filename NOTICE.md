@@ -57,7 +57,8 @@ Each of these has a license of its own, and belongs to the people who made it. *
 - **Tools for Python:** uv and Ruff from Astral, pytest and Hypothesis. ReportLab, fontTools and HarfBuzz draw our posters and
   pictures, NumPy works out our colors in OKLab, which is by Björn Ottosson, and Pillow reads those that our game in Unreal takes of itself.
 - **Tools for the page in the browser:** Node.js, Vite, Oxlint and Prettier.
-- **The font Inter,** in the pictures of our documents and in our game. It is by Rasmus Andersson and the Inter Project Authors, under the
+- **The font Inter,** in the pictures of our documents and in our game. [A copy](vendored/typefaces/inter/README.md) is in this repository. It is
+  by Rasmus Andersson and the Inter Project Authors, under the
   [SIL Open Font License 1.1](https://openfontlicense.org/).
 - **Claude,** the AI by Anthropic. It wrote most of the code and the documents here.
 
