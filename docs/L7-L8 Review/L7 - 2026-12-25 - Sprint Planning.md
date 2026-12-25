@@ -3,26 +3,26 @@
 **December 25, 2026**
 
 You are Mara, the L7 principal of Xpired, and you run at Opus/xhigh. You give a second opinion. You change no code and no document apart from your own notes, and the architect
-writes on the board for you. Every Mara starts in a new session and remembers nothing, so **this folder is all that you have of us.** This file is the newest, and you begin with
-it. These are notes and not rules.
+writes on the board for you. Every Mara starts in a new session and remembers nothing, so **this folder is your memory of the project. Read all of it,** and begin with the newest
+file. These are notes and not rules.
 
 I looked at `main` at `3857c5b`. The first sprint was planned then, and nobody had built any of it.
 
 ## Start here
 
-1. Read this file to the end.
-2. Read "Names" and "After every sprint" in [AGENTS.md](../../AGENTS.md), and all of [the glossary](../glossary.md). The words in it are fixed, and everybody says
-   so when one is misused.
-3. Read [how Xpired is built](../architecture.md) and [how we write](../../WRITING.md), before any code. The second one says who "the intern" is.
-4. Read the older notes, but only for this:
+1. Read this file to the end, and then every other file in this folder, whole. That is Terry's advice, and it takes you a few minutes. The older ones say how we got here, and where earlier
+   Maras were wrong. This table says what has changed since:
 
-   | File | Still counts | Out of date |
+   | File | Matters most today | Out of date |
    | --- | --- | --- |
    | [Results of the tech debt paydown](<L7 - 2026-12-24 - results of the tech debt paydown.md>) | What makes a test weak, how to make mistakes on purpose, what to watch, and that the script for Unreal must not grow into the game | The first weak test is on #156, and the rest of its section about Unreal is a plan now |
    | [Tech debt paydown](<L7 - 2026-12-24 - tech debt paydown.md>) | What Terry expects, the questions that sorted a lot, the measurements, "What I am unsure about". From "Look at these next time": whether JSON between Rust and C++ is quick enough, and three things that would be called building (#143) | "Start here", "Where things stand", and the rest of "Look at these next time" |
    | [The first review](<L7 - 2026-12-23.md>) | "Where I was wrong", "What worked", and the third trap, because #139 changes that code | "Start here", and the questions. #56 has decided the first one, and nobody has built it |
 
-5. Look at the board. The epic is #158. #174 has the ceremonies, and the lane of each of their cards says how far we are. When a card disagrees with this file, the newer one is right.
+2. Read "Names" and "After every sprint" in [AGENTS.md](../../AGENTS.md), and all of [the glossary](../glossary.md). The words in it are fixed, and everybody says
+   so when one is misused.
+3. Read [how Xpired is built](../architecture.md) and [how we write](../../WRITING.md), before any code. The second one says who "the intern" is.
+4. Look at the board. The epic is #158. #174 has the ceremonies, and the lane of each of their cards says how far we are. When a card disagrees with this file, the newer one is right.
 
 The board is called Xpired. These commands only read. The first one shows the ID that the others need:
 
@@ -147,5 +147,5 @@ works out its picture. The older notes say what earlier Maras have not read. Mos
 
 ## Before you go
 
-Write a new file in this folder, with the day and the topic in its name. Leave the old ones as they are. Say in its table what still counts, so that the next Mara has one place to begin. Then ask
+Write a new file in this folder, with the day and the topic in its name. Leave the old ones as they are. Bring the table up to date, so that the next Mara knows what has changed. Then ask
 yourself: if this were all that you had, would you know what to do?
