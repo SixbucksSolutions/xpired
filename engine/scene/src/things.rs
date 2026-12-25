@@ -148,6 +148,12 @@ pub struct Unit {
     pub full_hp: i32,
     pub is_dead: bool,
     pub overwatch: bool,
+    /// What the cover on each side of the tile takes off the chance to hit them, in percent: north, east,
+    /// south and west, in this order. It is 0 where there is none (`docs/rules.md#cover`).
+    ///
+    /// The dead have four zeros. So there are always four numbers, and a program in C++ needs no code of its
+    /// own for the dead.
+    pub cover: [i32; 4],
 }
 
 /// Where the team last saw an enemy who is out of view now. `docs/glossary.md#marker` says when there is

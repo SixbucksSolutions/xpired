@@ -217,6 +217,8 @@ fn count_scene(
     let on_overwatch = scene.units.values().filter(|unit| unit.overwatch);
     let enemies = on_overwatch.filter(|unit| unit.team != team);
     count(counts, "Enemies on overwatch", enemies.count());
+    let in_cover = scene.units.values().filter(|unit| unit.cover != [0; 4]);
+    count(counts, "Units in cover", in_cover.count());
     let open = scene.obstacles.values();
     let open = open.filter(|each| each.is_open == Some(true));
     count(counts, "Open doors", open.count());
@@ -321,6 +323,7 @@ fn a_scene_is_what_is_true_in_many_battles() -> Tested {
         ("Shots out of the dark", 500),
         ("Grenades out of the dark", 100),
         ("Open doors", 1_000),
+        ("Units in cover", 10_000),
         ("Walls beside no tile of their level", 1_000),
         ("Links in view", 1_000),
         ("Enemies on overwatch", 100),
