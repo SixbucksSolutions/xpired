@@ -84,6 +84,7 @@ void ABattleChecker::Tick(float Seconds)
 	}
 	if (bIsLast)
 	{
+		WriteState();
 		FPlatformMisc::RequestExit(/* Force */ false);
 		return;
 	}
@@ -92,6 +93,10 @@ void ABattleChecker::Tick(float Seconds)
 	if (Steps[Next]->HasField(TEXT("picture")) && PipelineStateCache::NumActivePrecacheRequests() > 0)
 	{
 		return;
+	}
+	if (Next > 0)
+	{
+		WriteState();
 	}
 	FramesToWait = 2;
 	LongestFrame = 0.0;
@@ -133,6 +138,10 @@ void ABattleChecker::Take(const FJsonObject& Step)
 	{
 		Click(Point(*Numbers));
 	}
+	else if (Step.TryGetStringField(TEXT("button"), Text))
+	{
+		ClickButton(Text);
+	}
 	else if (Step.TryGetStringField(TEXT("key"), Text))
 	{
 		Press(Text, IE_Pressed);
@@ -159,6 +168,24 @@ void ABattleChecker::Click(const FVector& World)
 {
 	FVector2D OnScreen = FVector2D::ZeroVector;
 	Player->ProjectWorldLocationToScreen(World, OnScreen);
+	ClickAt(OnScreen);
+}
+
+void ABattleChecker::ClickButton(const FString& Key)
+{
+	for (const auto& [Button, Plate] : CastChecked<ABattleHud>(Player->GetHUD())->GetButtons())
+	{
+		if (Button->Key.ToString() == Key)
+		{
+			ClickAt(Plate.GetCenter());
+			// The buttons are others now.
+			return;
+		}
+	}
+}
+
+void ABattleChecker::ClickAt(const FVector2D& OnScreen)
+{
 	const FClick Result = Player->Click(OnScreen);
 	Write(TEXT("click"),
 		FString::Printf(TEXT("{\"on\":%s,\"order\":%s}"), Result.On.IsEmpty() ? TEXT("null") : *Result.On,
@@ -176,6 +203,22 @@ void ABattleChecker::TakePicture(const FString& File)
 	FScreenshotRequest::OnScreenshotRequestProcessed().Clear();
 	FScreenshotRequest::OnScreenshotRequestProcessed().AddWeakLambda(this, [this] { bWaitsForFile = false; });
 	FScreenshotRequest::RequestScreenshot(File, /* bInShowUI */ false, /* bAddFilenameSuffix */ false);
+}
+
+void ABattleChecker::WriteState()
+{
+	TArray<FString> Keys;
+	for (const FButton& Button : ABattleController::AllButtons())
+	{
+		if (Player->IsOffered(Button))
+		{
+			Keys.Add(EscapeJsonString(Button.Key.ToString()));
+		}
+	}
+	Write(TEXT("state"),
+		FString::Printf(TEXT("{\"supplies\":%s,\"news\":%s,\"buttons\":[%s],\"labels\":%s,\"steps\":%s}"), *EscapeJsonString(Player->GetSupplies()),
+			*EscapeJsonString(Player->GetNews()), *FString::Join(Keys, TEXT(",")), *Player->BattleScene->DescribeLabels(),
+			*Player->BattleScene->DescribeSteps()));
 }
 
 void ABattleChecker::WriteScreen()

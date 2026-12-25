@@ -6,8 +6,8 @@
 #include "BattleController.generated.h"
 
 class ABattleCamera;
+class ABattleController;
 class ABattleScene;
-class UAdapter;
 
 /** What a click on the screen came to. */
 struct FClick
@@ -18,9 +18,20 @@ struct FClick
 	FString Order;
 };
 
+/** Something that the player can do with a key, or with a click on its button in the window. */
+struct FButton
+{
+	FKey Key;
+	/** What is on the button, after the name of the key. */
+	const TCHAR* Text;
+	void (ABattleController::*Action)();
+	/** Whether it does anything now. There is a button only then. */
+	bool (ABattleController::*IsOffered)() const;
+};
+
 /**
  * Takes the clicks and keys of the player, sends orders, and lets the scene show what comes of them, one event
- * after the other. Which order a click means is for the library to say.
+ * after the other. Which order a click means and what a unit can do is for the library to say.
  *
  * As long as events wait to be shown, the player cannot give another order.
  */
@@ -33,10 +44,10 @@ public:
 	ABattleController();
 	virtual void Tick(float Seconds) override;
 
-	/** Begin a battle with a request, which is `start_random` or `load`, and show it as it is now. */
-	void Begin(const FString& Request);
-	/** Begin a new battle on a new map. */
-	void NewBattle();
+	/** Go on with the last battle if it is not over, and begin a new one otherwise. */
+	void Start();
+	/** Begin a battle with a request, which is `start_random` or `load`, and show it as it is now. Return whether it worked. */
+	bool Begin(const FString& Request);
 	/** Show the battle as it was after this many events. */
 	void ShowAt(int32 At);
 	/** Show everything that came after what is on the screen, one event after the other. */
@@ -52,8 +63,18 @@ public:
 	const TArray<FString>& GetLines() const { return Lines; }
 	/** Whose turn it is, or nothing before the battle. */
 	const FString& GetTurn() const { return Turn; }
+	/** What the chosen unit still has: actions and shots. It is empty when nobody can do anything. */
+	FString GetSupplies() const;
+	/** What the player has to read before anything else, or nothing: who has won, a warning or a question. */
+	FString GetNews() const;
 	/** How many events are shown. */
 	int32 GetShown() const { return Shown; }
+
+	/** Everything that there is a key for, apart from the camera. */
+	static TConstArrayView<FButton> AllButtons();
+	/** Do what a button is for, if it is there now. */
+	void Press(const FButton& Button);
+	bool IsOffered(const FButton& Button) const { return (this->*Button.IsOffered)(); }
 
 	/** Is called whenever something new is on the screen. */
 	TFunction<void()> OnShown = [] {};
@@ -69,26 +90,48 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
-	/** Send a request about the open battle. What goes wrong is told to the player, and nothing is returned. */
+	/** Send a request. Return the answer, or nothing after a problem, which is told to the player. */
+	TSharedPtr<FJsonValue> Take(const FString& Request);
+	/** The same for a request about the open battle. */
 	TSharedPtr<FJsonObject> Ask(const TCHAR* What, const FString& Fields);
-	TSharedPtr<FJsonObject> Take(const FString& Request);
 	void GiveOrder(const FString& Order);
+	/** Read from an answer what the units can do next, and whether the battle is over. */
+	void ReadChoices(const FJsonObject& Answer);
+	/** What the chosen unit can do now, or null. */
+	TSharedPtr<FJsonObject> ChoicesNow() const;
+	/** Show where the chosen unit can walk and whom it can shoot, or nothing while others move. */
+	void ShowChoices();
 	void ReadTurn(const FJsonObject& Answer);
 	void Say(const FString& Line);
 	void Choose(const FString& Unit);
 	/** Show the floor of the chosen unit, and nothing above it. Otherwise, a roof would hide who is inside. */
 	void ShowFloor();
-	/** Choose the next living unit of the team after the one that is chosen now. */
-	void ChooseNext();
+	/** Close the open battle. Return whether that worked. If not, the player is asked whether to lose what is not saved. */
+	bool Close();
 
 	void ClickWithMouse();
+	/** Choose the next living unit of the team after the one that is chosen now. */
+	void ChooseNext();
 	void EndTurn();
+	void Reload();
 	void ShowRest();
+	/** Go on with the newest save that can be loaded. */
+	void LoadLast();
+	/** Begin a new battle on a new map. */
+	void NewBattle();
+	/** Do what the player wanted, although a part of the open battle is not saved. */
+	void LoseRest();
 	void ShowMoreLevels();
 	void ShowFewerLevels();
 	void ZoomIn();
 	void ZoomOut();
 	void Quit();
+
+	bool Always() const { return true; }
+	bool IsQuiet() const { return !IsBusy(); }
+	bool CanCommand() const { return !IsBusy() && !Choices.IsEmpty(); }
+	bool CanReload() const;
+	bool IsAsked() const { return !Question.IsEmpty(); }
 
 	FString Battle;
 	FString Chosen;
@@ -100,6 +143,15 @@ private:
 	int32 Known = 0;
 	int32 Shown = 0;
 	double SecondsToNext = 0.0;
+	/** What each unit of the team can do after the last event that is known, as the library says it. */
+	TArray<TSharedPtr<FJsonValue>> Choices;
+	/** Who has won, or nothing before the end. */
+	FString Ending;
 	/** Where the chosen unit was when its floor was shown. The player may have changed that since. */
 	int32 Floor = 0;
+	/** What to ask the player when something would be lost, and what to do again if they agree. */
+	FString Question;
+	/** What the player has to know apart from the battle, such as that it could not be saved. It stays until the next order. */
+	FString Warning;
+	TFunction<void()> Again;
 };

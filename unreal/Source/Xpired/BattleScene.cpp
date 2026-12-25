@@ -87,6 +87,16 @@ uint32 ThingColor(const FJsonObject& Thing, uint32 Color)
 	return bIsInView ? Color : Colors::ThingOutOfView(Color);
 }
 
+/** Take a thing off the screen. */
+void Clear(FThing& Thing)
+{
+	for (UPiece* Piece : Thing.Pieces)
+	{
+		Piece->DestroyComponent();
+	}
+	Thing.Pieces.Reset();
+}
+
 /** How high the middle of each side of a mesh is on top, from its middle: north, east, south and west. */
 TArray<double> SideHeights(const UStaticMesh& Mesh)
 {
@@ -135,6 +145,8 @@ ABattleScene::ABattleScene()
 void ABattleScene::Show(const FJsonObject& Scene)
 {
 	TArray<FString> Names;
+	Clear(Steps);
+	Clear(Effect);
 	Things.GetKeys(Names);
 	for (const FString& Name : Names)
 	{
@@ -189,6 +201,10 @@ void ABattleScene::SetHighestLevel(int32 Level)
 			Piece->ShowUpTo(HighestLevel);
 		}
 	}
+	for (UPiece* Piece : Steps.Pieces)
+	{
+		Piece->ShowUpTo(HighestLevel);
+	}
 	PlaceSigns();
 }
 
@@ -198,13 +214,111 @@ void ABattleScene::Choose(const FString& Unit)
 	PlaceSigns();
 }
 
+void ABattleScene::ShowChoices(const TSharedPtr<FJsonObject>& Choices)
+{
+	Clear(Steps);
+	for (TPair<FString, FThing>& Thing : Things)
+	{
+		Thing.Value.Odds.Reset();
+	}
+	if (!Choices)
+	{
+		return;
+	}
+	Current = &Steps;
+	CurrentList = TEXT("steps");
+	bCanBeClicked = false;
+	for (const TSharedPtr<FJsonValue>& One : Choices->GetArrayField(TEXT("steps")))
+	{
+		const TSharedPtr<FJsonValue> At = One->AsObject()->TryGetField(TEXT("to"));
+		if (const FThing* Tile = FindTile(At))
+		{
+			CurrentKey = KeyText(*At);
+			CurrentLevel = Numbers(At->AsArray())[2];
+			// Just above the ground, on which it would flicker
+			const FVector Size(TileLength * 0.88, TileLength * 0.88, Tile->Rise);
+			PaintFaces(*Place(EShape::Frame, Size, 0.0, Tile->Place + FVector(0.0, 0.0, 2.0), Tile->Rise, Tile->Up), Colors::Soldier);
+		}
+	}
+	for (const TSharedPtr<FJsonValue>& One : Choices->GetArrayField(TEXT("shots")))
+	{
+		const TSharedPtr<FJsonObject> Shot = One->AsObject();
+		if (FThing* Target = Things.Find(FString::Printf(TEXT("units %d"), Shot->GetIntegerField(TEXT("target")))))
+		{
+			const FString Cover = Shot->GetBoolField(TEXT("flanked"))
+				? FString(TEXT("flanked"))
+				: FString::Printf(TEXT("cover takes %d%%"), Shot->GetIntegerField(TEXT("cover")));
+			Target->Odds = FString::Printf(TEXT("%d%% to hit, %d%% critical, %s"), Shot->GetIntegerField(TEXT("chance")),
+				Shot->GetIntegerField(TEXT("critical")), *Cover);
+		}
+	}
+}
+
+const FThing* ABattleScene::FindTile(const TSharedPtr<FJsonValue>& At) const
+{
+	return Things.Find(TEXT("tiles ") + KeyText(*At));
+}
+
+void ABattleScene::AddFlash(const FVector& Middle, double Size)
+{
+	AddFigure(EShape::Ball, Colors::Warning, Middle, FVector(Size), {Dark});
+}
+
+void ABattleScene::ShowEffect(const TSharedPtr<FJsonObject>& Event)
+{
+	Clear(Effect);
+	if (!Event)
+	{
+		return;
+	}
+	Current = &Effect;
+	CurrentList = TEXT("effects");
+	CurrentKey = TEXT("0");
+	CurrentLevel = 0;
+	bCanBeClicked = false;
+	const FString Type = Event->GetStringField(TEXT("type"));
+	// Not on the ground, but where people hold a weapon
+	const FVector Chest(0.0, 0.0, 120.0);
+	if (Type == TEXT("shot_fired"))
+	{
+		const FThing* From = FindTile(Event->TryGetField(TEXT("start")));
+		const FThing* To = FindTile(Event->TryGetField(TEXT("end")));
+		if (From && To)
+		{
+			const FVector Way = To->Place - From->Place;
+			const FVector Middle = (From->Place + To->Place) / 2 + Chest;
+			// One mesh for all of them, as long as a tile, because only the length differs.
+			AddFigure(EShape::Box, Colors::Warning, Middle, FVector(TileLength, 7.0, 7.0), {Dark});
+			for (UPiece* Piece : Effect.Pieces)
+			{
+				Piece->SetRelativeLocationAndRotation(Middle, Way.Rotation());
+				Piece->SetRelativeScale3D(FVector(Way.Size() / TileLength, 1.0, 1.0));
+			}
+			AddFlash(To->Place + Chest, 40.0);
+		}
+	}
+	else if (Type == TEXT("grenade_exploded"))
+	{
+		for (const TSharedPtr<FJsonValue>& At : Event->GetArrayField(TEXT("tiles")))
+		{
+			if (const FThing* Tile = FindTile(At))
+			{
+				AddFlash(Tile->Place + Chest / 2, 90.0);
+			}
+		}
+	}
+	else if (Type == TEXT("unit_revealed"))
+	{
+		if (const FThing* Tile = FindTile(Event->TryGetField(TEXT("at"))))
+		{
+			AddFlash(Tile->Place + Chest, 70.0);
+		}
+	}
+}
+
 void ABattleScene::PlaceSigns()
 {
-	for (UPiece* Piece : Signs.Pieces)
-	{
-		Piece->DestroyComponent();
-	}
-	Signs.Pieces.Reset();
+	Clear(Signs);
 	Current = &Signs;
 	CurrentLevel = 0;
 	bCanBeClicked = false;
@@ -240,12 +354,9 @@ void ABattleScene::PlaceSigns()
 
 void ABattleScene::TakeAway(const FString& Name)
 {
-	if (const FThing* Thing = Things.Find(Name))
+	if (FThing* Thing = Things.Find(Name))
 	{
-		for (UPiece* Piece : Thing->Pieces)
-		{
-			Piece->DestroyComponent();
-		}
+		Clear(*Thing);
 		Things.Remove(Name);
 	}
 }
@@ -300,13 +411,15 @@ void ABattleScene::PutTile(const FJsonObject& Tile)
 	const uint32 Color = Tile.GetBoolField(TEXT("in_view")) ? Bright : Colors::GroundOutOfView(Bright);
 	CurrentLevel = At[2];
 	Current->Place = Middle + FVector(0.0, 0.0, Rise / 2);
+	Current->Rise = Rise;
+	Current->Up = Tile.GetIntegerField(TEXT("up"));
 
 	const double Half = TileLength / 2;
 	const double Below = Middle.Z - (At[2] == 0 ? GroundThickness : FloorThickness);
 	const FVector Low(Middle.X - Half, Middle.Y - Half, Below);
 	const FVector High = Middle + FVector(Half, Half, Rise);
 	const EShape Shape = Rise > 0.0 ? EShape::Wedge : EShape::Box;
-	UPiece* Piece = Place(Shape, High - Low, EdgeLine, (Low + High) / 2, Rise, Tile.GetIntegerField(TEXT("up")));
+	UPiece* Piece = Place(Shape, High - Low, EdgeLine, (Low + High) / 2, Rise, Current->Up);
 	PaintFaces(*Piece, Color);
 }
 
@@ -498,7 +611,8 @@ void ABattleScene::PutUnit(const FJsonObject& Unit)
 	Current->Level = Level;
 	Current->Health = Unit.GetIntegerField(TEXT("hp"));
 	Current->FullHealth = Unit.GetIntegerField(TEXT("full_hp"));
-	Current->Label = FString::Printf(TEXT("%s%s%s"), *Unit.GetStringField(TEXT("name")),
+	Current->Name = Unit.GetStringField(TEXT("name"));
+	Current->Label = FString::Printf(TEXT("%s%s%s"), *Current->Name,
 		Level > 0 ? *FString::Printf(TEXT("  floor %d"), Level) : TEXT(""), bWaits ? TEXT("  on overwatch") : TEXT(""));
 }
 
@@ -519,7 +633,7 @@ UPiece* ABattleScene::Place(
 {
 	const auto Millimeters = [](double Length) { return FMath::RoundToInt32(Length * 10.0); };
 	const FShapeSize Of{Shape, {Millimeters(Size.X), Millimeters(Size.Y), Millimeters(Size.Z)}, Millimeters(LineWidth),
-		Millimeters(Rise), Shape == EShape::Wedge ? Up : 0};
+		Millimeters(Rise), Rise > 0.0 ? Up : 0};
 	UStaticMesh*& Mesh = Meshes.FindOrAdd(Of);
 	if (!Mesh)
 	{
@@ -628,6 +742,16 @@ UMaterialInstanceDynamic* ABattleScene::Paint(uint32 Color, int32 Light)
 
 FString ABattleScene::Describe() const
 {
+	return Describe([](const UPiece& Piece) { return Piece.List != TEXT("steps"); });
+}
+
+FString ABattleScene::DescribeSteps() const
+{
+	return Describe([](const UPiece& Piece) { return Piece.List == TEXT("steps"); });
+}
+
+FString ABattleScene::Describe(TFunctionRef<bool(const UPiece&)> IsWanted) const
+{
 	FString Text;
 	const auto Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Text);
 	Writer->WriteArrayStart();
@@ -669,7 +793,10 @@ FString ABattleScene::Describe() const
 	GetComponents(Pieces);
 	for (const UPiece* Piece : Pieces)
 	{
-		Write(*Piece);
+		if (IsWanted(*Piece))
+		{
+			Write(*Piece);
+		}
 	}
 	Writer->WriteArrayEnd();
 	Writer->Close();
@@ -688,6 +815,7 @@ FString ABattleScene::DescribeLabels() const
 			Writer->WriteObjectStart();
 			Writer->WriteValue(TEXT("thing"), Thing.Key);
 			Writer->WriteValue(TEXT("label"), Thing.Value.Label);
+			Writer->WriteValue(TEXT("odds"), Thing.Value.Odds);
 			Writer->WriteValue(TEXT("health"), TArray<int32>{Thing.Value.Health, Thing.Value.FullHealth});
 			Writer->WriteObjectEnd();
 		}

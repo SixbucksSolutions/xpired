@@ -16,13 +16,15 @@ class ABattleController;
  *   {"show_later":true}           Show each event after that.
  *   {"look":{"middle":[x,y,z],"yaw":-60,"pitch":35,"distance":1600}}   Move the camera.
  *   {"click":[x,y,z]}             Click where the camera shows this point of the world, in centimeters.
+ *   {"button":"Enter"}            Click the button of this key in the window, if it is there.
  *   {"key":"Enter"}               Press a key.
  *   {"hold":"W"}                  Hold a key down for some frames.
  *   {"picture":"FILE.png"}        Save a picture of the window.
  *
  * With `"at_once":true` in it, a step does not wait until the events before it are shown.
  *
- * The report has a line for each step, with the longest pause after it and where the camera is, and one for each event that is shown,
+ * The report has two lines for each step: one with the longest pause after it and where the camera is, and one with what the player can do when
+ * everything is shown. It also has one for each event that is shown,
  * with everything that stands on the screen then. unreal/screen.py compares it with what should be there. The game quits after the last step.
  */
 UCLASS()
@@ -38,10 +40,14 @@ public:
 private:
 	void Take(const FJsonObject& Step);
 	void Click(const FVector& Point);
+	void ClickButton(const FString& Key);
+	void ClickAt(const FVector2D& OnScreen);
 	void Press(const FString& Key, EInputEvent Event);
 	void TakePicture(const FString& File);
 	void Write(const TCHAR* What, const FString& Json);
 	void WriteScreen();
+	/** Write what the player can do, now that everything is shown. */
+	void WriteState();
 
 	ABattleController* Player = nullptr;
 	FString Report;
