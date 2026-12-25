@@ -28,7 +28,18 @@ _POINTER = re.compile(
     """,
     re.VERBOSE,
 )
-_SOURCES = (".css", ".html", ".oxlintrc.json", ".ps1", ".py", ".rs", ".toml", ".ts")
+_SOURCES = (
+    ".cpp",
+    ".css",
+    ".h",
+    ".html",
+    ".oxlintrc.json",
+    ".ps1",
+    ".py",
+    ".rs",
+    ".toml",
+    ".ts",
+)
 
 
 def test_every_link_leads_somewhere() -> None:

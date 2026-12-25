@@ -39,8 +39,8 @@ CHECKS = (
     Check(
         "Rust lint",
         ENGINE,
-        # The library with which a game in C++ calls the SimMediator has a few lines that only its tests
-        # get, and this looks at those too.
+        # The library with which a game in C++ calls the SimMediator has a few lines that only its
+        # tests get, and this looks at those too.
         "cargo clippy --quiet --locked --workspace --all-targets"
         " --features xpired-adapter/panics-for-tests -- -D warnings",
     ),

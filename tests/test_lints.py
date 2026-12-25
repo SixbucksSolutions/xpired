@@ -1,4 +1,4 @@
-"""Which rules of the linter each package in Rust follows, and that only the Adapter may use `unsafe`."""
+"""Every package in Rust follows the same linter rules, and only the Adapter may use `unsafe`."""
 
 import tomllib
 from pathlib import Path
