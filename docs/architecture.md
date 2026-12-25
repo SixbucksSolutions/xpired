@@ -86,7 +86,7 @@ uv run python unreal/build.py
 
 When the game starts from a new folder for the first time, the firewall of Windows may ask whether it may accept connections. The game needs none, and
 the command does not wait for your answer. Every development build of Unreal opens a port for a tool that measures speed, and there is no switch
-for it.
+for it. A Shipping build, which is the kind that players get, does not open one.
 
 Two things about it are not what you may expect from a project in Unreal:
 
@@ -251,7 +251,7 @@ The first line decided it. With either of them, text has to go back to Rust to b
 3. **Load the DLL by its path** with `FPlatformProcess::GetDllHandle`, and look up the four functions with `GetDllExport`. That is how a game can have several versions later.
    Linking with `xpired_adapter.dll.lib` is simpler, and works for only one.
 4. **When a file is missing, say so and end the game.** Use `RequestExitWithStatus` with `Force`, because Unreal ends with the exit code 0 otherwise,
-   whatever number you give it.
+   whatever number you give it. A Shipping build writes no log, so only the exit code is left there.
 5. **Close the editor before you put a new DLL there,** and start it again afterward.
 
 After a panic, the log of the battle has names and lines of all functions that led there, those in C++ too. Unreal and Rust both find them with DbgHelp, a

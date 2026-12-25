@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw
 from battles import difference, files_with
 from build import listed_by_older_launcher
 from picture import what_is_wrong
-from programs import run
+from programs import UNREAL, run
 
 ROOT = Path(__file__).resolve().parent.parent
 SIZE = (320, 180)
@@ -144,6 +144,13 @@ def test_a_seed_is_found_in_both_encodings_and_in_any_folder(tmp_path: Path) -> 
     (tmp_path / "b").write_text("seed 8461", encoding="utf-16")
     (tmp_path / "c").write_text("seed 846 1", encoding="utf-8")
     assert files_with("8461", tmp_path) == [tmp_path / "b", folder / "a"]
+
+
+def test_only_one_file_reads_the_command_line() -> None:
+    """That one knows that a Shipping build has no options."""
+    sources = sorted((UNREAL / "Source").rglob("*.*"))
+    reads = [file.name for file in sources if "CommandLine" in file.read_text(encoding="utf-8")]
+    assert reads == ["TestOption.h"]
 
 
 def test_the_unreal_project_is_only_small_text() -> None:

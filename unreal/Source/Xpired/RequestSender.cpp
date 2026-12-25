@@ -2,18 +2,16 @@
 
 #include "Adapter.h"
 #include "HAL/PlatformMisc.h"
-#include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
-#include "Misc/Parse.h"
+#include "TestOption.h"
 
 void URequestSender::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 	const UAdapter* Adapter = Collection.InitializeDependency<UAdapter>();
-	FString From;
-	FString To;
-	if (!Adapter->IsReady() || !FParse::Value(FCommandLine::Get(), TEXT("Requests="), From) ||
-		!FParse::Value(FCommandLine::Get(), TEXT("Answers="), To))
+	const FString From = TestOption(TEXT("Requests="));
+	const FString To = TestOption(TEXT("Answers="));
+	if (!Adapter->IsReady() || From.IsEmpty() || To.IsEmpty())
 	{
 		return;
 	}
@@ -32,7 +30,7 @@ void URequestSender::Initialize(FSubsystemCollectionBase& Collection)
 		}
 	}
 	FFileHelper::SaveStringToFile(Answers, *To, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
-	if (!FCString::Stristr(FCommandLine::Get(), TEXT("-Picture=")))
+	if (TestOption(TEXT("Picture=")).IsEmpty())
 	{
 		FPlatformMisc::RequestExit(/* Force */ false);
 	}

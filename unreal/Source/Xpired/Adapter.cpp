@@ -3,11 +3,10 @@
 #include "HAL/PlatformMisc.h"
 #include "HAL/PlatformProcess.h"
 #include "HAL/PlatformTime.h"
-#include "Misc/CommandLine.h"
-#include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "TestOption.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogAdapter, Log, All);
 
@@ -21,10 +20,7 @@ constexpr uint8 ExitWithoutLibrary = 4;
 
 FString GivenOr(const TCHAR* Option, const FString& Usual)
 {
-	FString Given;
-#if !UE_BUILD_SHIPPING
-	FParse::Value(FCommandLine::Get(), Option, Given);
-#endif
+	const FString Given = TestOption(Option);
 	return Given.IsEmpty() ? Usual : Given;
 }
 }
