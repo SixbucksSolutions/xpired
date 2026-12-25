@@ -63,11 +63,17 @@ void ABattleController::EndPlay(const EEndPlayReason::Type Reason)
 TSharedPtr<FJsonObject> ABattleController::Take(const FString& Request)
 {
 	const FAnswer Answer = GetGameInstance()->GetSubsystem<UAdapter>()->Ask(Request);
-	const TSharedPtr<FJsonObject>* Good = nullptr;
-	if (!Answer.Json || !Answer.Json->TryGetObjectField(TEXT("answer"), Good))
+	const TSharedPtr<FJsonObject>* Problem;
+	if (Answer.Json->TryGetObjectField(TEXT("problem"), Problem))
 	{
 		// The Adapter has written the `detail` into the log. It is not for the player.
-		Say(Answer.Json->GetObjectField(TEXT("problem"))->GetStringField(TEXT("message")));
+		Say((*Problem)->GetStringField(TEXT("message")));
+		return nullptr;
+	}
+	const TSharedPtr<FJsonObject>* Good;
+	if (!Answer.Json->TryGetObjectField(TEXT("answer"), Good))
+	{
+		// To close a battle has worked, and there is nothing to say about it.
 		return nullptr;
 	}
 	const TArray<TSharedPtr<FJsonValue>>* Notices;

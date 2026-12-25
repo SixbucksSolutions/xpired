@@ -112,9 +112,10 @@ def run_steps(name: str, steps: list[Thing], options: str) -> list[Done]:
                 step.line = after["line"]
     if code or any(step.longest_frame is None for step in done):
         sys.exit(f"The game ended with {code} before the last step. {log} says why.")
-    # Unreal goes on after some mistakes in our code, and the player only sees that it takes longer.
+    # Unreal goes on after some mistakes in our code. The player only sees that it takes longer, or
+    # that something is missing.
     for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
-        if ": Error: " in line:
+        if ": Error: " in line or "LogJson: Warning: " in line:
             sys.exit(f"The game wrote an error into {log}: {line}")
     return done
 
