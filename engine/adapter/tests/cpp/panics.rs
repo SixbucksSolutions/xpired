@@ -5,6 +5,7 @@ use std::fs;
 
 use serde_json::{Value, json};
 use uuid::Uuid;
+use xpired_mediator::log::Entry;
 use xpired_mediator::mediator::SimMediator;
 
 use crate::Tested;
@@ -71,6 +72,22 @@ fn after_a_panic_the_last_good_save_can_be_loaded() -> Tested {
         return Err(format!("{saves:?}").into());
     };
     assert_eq!(mediator.check(save.battle_id)?.orders, 2);
+
+    // The battle was opened before the panic, and again after it by a new `SimMediator`. The log says for both
+    // which build of the game it was.
+    let log = fs::read_to_string(folder.file(save.battle_id, "log.jsonl"))?;
+    let entries: Vec<Entry> = log
+        .lines()
+        .map(serde_json::from_str)
+        .collect::<Result<_, _>>()?;
+    let builds = entries.iter().filter_map(|entry| {
+        if let Entry::Opened { build, .. } = entry {
+            Some(build.as_str())
+        } else {
+            None
+        }
+    });
+    assert_eq!(builds.collect::<Vec<_>>(), ["game.cpp 0.1.0"; 2]);
     Ok(())
 }
 

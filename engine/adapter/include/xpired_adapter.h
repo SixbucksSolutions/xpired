@@ -260,8 +260,9 @@ void xpired_free(XpiredAdapter *adapter);
 //   disk              The save or the folder cannot be read.
 //   file              The save is damaged, or somebody changed it.
 //   format            Another version of the game made the save.
-//   setup, replay,    The save cannot be played again, although the file is as it was. That is a mistake in Xpired.
-//   replay_checksum
+//   setup             No battle can start from what is in the save, although the file is as it was. That is a mistake in Xpired.
+//   replay            The rules do not allow one of the orders in the save. That is a mistake in Xpired too.
+//   replay_checksum   Played again, the battle did not go as it did the first time. That is a mistake in Xpired too.
 //   mistake           You asked for something that makes no sense, such as a request that does not exist, a field that is
 //                     missing or one too many. `detail` says what it is. A team without a player is a `mistake` too.
 //   crash             There is a mistake in Xpired. Your program goes on, and so does she. Nobody can play on in the battle,

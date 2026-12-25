@@ -6,6 +6,7 @@ use std::fs;
 use serde_json::{Deserializer, Value, json};
 use uuid::Uuid;
 use xpired_mediator::players::person_against_bot;
+use xpired_mediator::problem::ProblemKind;
 
 use crate::Tested;
 use crate::battles::small_battle;
@@ -57,10 +58,9 @@ fn difference(example: &Value, real: &Value) -> Option<String> {
     }
 }
 
-/// Return the names that exist, in the order of the alphabet. She lists them all in `detail` when somebody
-/// uses one that does not exist: "unknown variant `jump`, expected one of `move`, `shoot`".
-fn names_in(problem: &Value) -> Vec<&str> {
-    let detail = problem["detail"].as_str().unwrap_or_default();
+/// Return the names that exist, in the order of the alphabet. Rust lists them all when somebody uses one that
+/// does not exist: "unknown variant `jump`, expected one of `move`, `shoot`".
+fn names_in(detail: &str) -> Vec<&str> {
     // Every second part is between two backticks. The first of those is the wrong one.
     let mut names: Vec<_> = detail.split('`').skip(1).step_by(2).skip(1).collect();
     names.sort_unstable();
@@ -102,7 +102,7 @@ fn every_request_in_the_header_gets_the_answer_that_it_shows() -> Tested {
             names.push(name);
         }
         let problem = game.problem(&json!({"list_requests": {}}))?;
-        let real = names_in(&problem);
+        let real = names_in(problem["detail"].as_str().unwrap_or_default());
         names.sort_unstable();
         assert_eq!(names, real, "The header has each of them.");
         Ok(())
@@ -134,7 +134,7 @@ fn every_order_in_the_header_is_understood() -> Tested {
             names.push(name);
         }
         let reply: Value = serde_json::from_str(&give(game, &json!({"type": "list_orders"}))?)?;
-        let real = names_in(&reply["problem"]);
+        let real = names_in(reply["problem"]["detail"].as_str().unwrap_or_default());
         names.sort_unstable();
         assert_eq!(names, real, "The header has each of them.");
         Ok(())
@@ -150,4 +150,22 @@ fn the_problem_in_the_header_is_a_real_one() -> Tested {
         assert_eq!(examples("Problem", id)?, [json!({ "problem": real })]);
         Ok(())
     })
+}
+
+/// In the list of the header, each kind begins a line, and what it means goes on further to the right.
+#[test]
+fn every_kind_of_problem_is_in_the_header() -> Tested {
+    let (_, list) = HEADER.split_once("// The kinds:\n").ok_or("No list.")?;
+    let lines = list.lines().map_while(|line| line.strip_prefix("//"));
+    let lines = lines.take_while(|line| line.is_empty() || line.starts_with("   "));
+    let begun = lines.filter_map(|line| line.strip_prefix("   "));
+    let begun = begun.filter(|line| !line.starts_with(' '));
+    let mut names: Vec<_> = begun
+        .filter_map(|line| line.split_whitespace().next())
+        .collect();
+    names.sort_unstable();
+    let real = serde_json::from_value::<ProblemKind>(json!("list_kinds"));
+    let real = real.err().ok_or("There is no such kind.")?.to_string();
+    assert_eq!(names, names_in(&real), "The header has each of them.");
+    Ok(())
 }

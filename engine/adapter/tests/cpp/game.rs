@@ -3,9 +3,10 @@
 use std::env;
 use std::env::consts::{ARCH, DLL_SUFFIX};
 use std::error::Error;
+use std::fs;
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::process::{self, Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::LazyLock;
 
 use serde_json::Value;
@@ -30,23 +31,30 @@ static PROGRAM: Built<PathBuf> =
 pub(crate) struct Library(PathBuf);
 
 impl Library {
-    /// Ask Cargo to build it. Only Cargo knows where the file is, so it says that in JSON.
+    /// Ask Cargo to build it. Only Cargo knows where the file is, so it says that in JSON. What the compiler
+    /// complains about does not come in JSON, and is what to show when there is no library.
     fn build(how: &[&str]) -> Result<Self, String> {
         let mut cargo = Command::new(env!("CARGO"));
-        cargo.args(["build", "--quiet", "--locked", "--message-format=json"]);
+        cargo.args(["build", "--quiet", "--locked"]);
+        cargo.args(["--message-format=json-render-diagnostics"]);
         cargo.args(["--package", "xpired-adapter"]).args(how);
-        let done = output_of(cargo.current_dir(PACKAGE))?;
-        let messages = done.lines().map(serde_json::from_str::<Value>);
-        let built = messages
-            .filter_map(Result::ok)
-            .find(|message| message["target"]["name"] == "xpired_adapter");
-        let files = built
-            .as_ref()
-            .and_then(|built| built["filenames"].as_array());
-        let mut files = files.into_iter().flatten().filter_map(Value::as_str);
-        let file = files.find(|file| file.ends_with(DLL_SUFFIX));
-        let file = file.map(|file| Self(file.into()));
-        file.ok_or_else(|| format!("Cargo made no library: {done}"))
+        let done = cargo.current_dir(PACKAGE).output();
+        let done = done.map_err(|error| error.to_string())?;
+        let messages = String::from_utf8_lossy(&done.stdout);
+        let mut messages = messages.lines().map(serde_json::from_str::<Value>);
+        let built = messages.find_map(|message| {
+            let message = message.ok()?;
+            let is_it = message["reason"] == "compiler-artifact"
+                && message["target"]["name"] == "xpired_adapter";
+            let files = message["filenames"].as_array().filter(|_| is_it)?;
+            let mut files = files.iter().filter_map(Value::as_str);
+            let file = files.find(|file| file.ends_with(DLL_SUFFIX))?;
+            Some(Self(file.into()))
+        });
+        built.filter(|_| done.status.success()).ok_or_else(|| {
+            let errors = String::from_utf8_lossy(&done.stderr);
+            format!("Cargo made no library.\n{errors}")
+        })
     }
 
     pub(crate) fn file(&self) -> &Path {
@@ -176,31 +184,33 @@ fn build_program(library: &Library) -> Result<PathBuf, Box<dyn Error>> {
         .cargo_metadata(false)
         .try_get_compiler()?;
     let package = Path::new(PACKAGE);
-    let program = Path::new(env!("CARGO_TARGET_TMPDIR")).join("game.exe");
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));
+    // Somebody else may be running the tests in this folder too, and nobody can write into a program that
+    // runs. So each run writes a file of its own, and gives it the usual name in one step. Windows allows that
+    // only while nobody runs the old one, so there, a second run at the same time fails.
+    let new = format!("game-{}.exe", process::id());
     let mut command = compiler.to_command();
     // The compiler from Microsoft leaves files where it was started.
-    command.current_dir(env!("CARGO_TARGET_TMPDIR"));
+    command.current_dir(folder);
     command.arg(package.join("tests").join("cpp").join("game.cpp"));
     command.arg("-I").arg(package.join("include"));
     if compiler.is_like_msvc() {
-        command.args(["/EHsc", "/Fe:game.exe"]);
+        command.args(["/EHsc", &format!("/Fe:{new}")]);
         command.arg(library.beside("dll.lib"));
     } else {
         command.args(["-fsanitize=address,undefined", "-fno-sanitize-recover=all"]);
         command.args(["-pthread", "-lxpired_adapter", "-o"]);
-        command.arg(&program).arg("-L");
+        command.arg(&new).arg("-L");
         command.arg(library.file().parent().ok_or("It is in no folder.")?);
     }
-    output_of(&mut command)?;
-    Ok(program)
-}
-
-fn output_of(command: &mut Command) -> Result<String, String> {
-    let done = command.output().map_err(|error| error.to_string())?;
-    let output = String::from_utf8_lossy(&done.stdout).into_owned();
-    if done.status.success() {
-        return Ok(output);
+    let done = command.output()?;
+    if !done.status.success() {
+        // The compiler from Microsoft writes its errors where others write their output.
+        let output = String::from_utf8_lossy(&done.stdout);
+        let errors = String::from_utf8_lossy(&done.stderr);
+        return Err(format!("{command:?}\n{output}{errors}").into());
     }
-    let errors = String::from_utf8_lossy(&done.stderr);
-    Err(format!("{command:?}\n{output}{errors}"))
+    let program = folder.join("game.exe");
+    fs::rename(folder.join(new), &program)?;
+    Ok(program)
 }
