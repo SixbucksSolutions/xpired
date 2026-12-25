@@ -12,7 +12,8 @@ from picture import what_is_wrong
 
 ROOT = Path(__file__).resolve().parent.parent
 SIZE = (320, 180)
-LIGHT, MIDDLE, DARK = (230, 110, 30), (170, 75, 20), (100, 40, 10)
+# As in the real picture, where the two brighter sides are nearly the same
+LIGHT, MIDDLE, DARK = (248, 180, 54), (240, 163, 45), (175, 86, 16)
 # A cube seen from above and from a corner: its top, its left side and its right side
 TOP = [(160, 40), (210, 62), (160, 84), (110, 62)]
 LEFT = [(110, 62), (160, 84), (160, 140), (110, 118)]
@@ -80,6 +81,12 @@ def test_a_flat_rectangle_fails(tmp_path: Path) -> None:
 def test_a_box_without_light_and_shade_fails(tmp_path: Path) -> None:
     wrong = what_is_wrong(saved(tmp_path, (TOP, LIGHT), (LEFT, LIGHT), (RIGHT, LIGHT)))
     assert wrong == "Shades of orange: 1. A box shows 3 sides."
+
+
+def test_nearly_the_same_shade_does_not_count_as_another_side(tmp_path: Path) -> None:
+    nearly_middle = (MIDDLE[0] + 1, MIDDLE[1], MIDDLE[2])
+    wrong = what_is_wrong(saved(tmp_path, (TOP, LIGHT), (LEFT, MIDDLE), (RIGHT, nearly_middle)))
+    assert wrong == "Shades of orange: 2. A box shows 3 sides."
 
 
 def test_the_command_says_that_it_needs_windows(monkeypatch: pytest.MonkeyPatch) -> None:

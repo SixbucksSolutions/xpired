@@ -3,6 +3,8 @@
 build.py asks this after every build, because nobody else looks at the picture then.
 """
 
+from collections import Counter
+from itertools import pairwise
 from pathlib import Path
 
 from PIL import Image
@@ -15,8 +17,8 @@ FULLEST_OUTLINE = 0.9
 # A side of the box counts when it has at least this part of all orange pixels.
 SMALLEST_SIDE = 0.05
 SIDES = 3
-
-
+# The red of two sides differs by more than this. Within one side, it differs by one or two.
+SAME_SIDE = 4
 # Darker than this, a color cannot be told from black.
 DARKEST_RED = 40
 
@@ -50,10 +52,10 @@ def what_is_wrong(file: Path) -> str | None:
         return "The orange is a flat rectangle, and not a box seen from a corner."
 
     # Every side is flat and gets its own amount of light, so nearly all of its pixels have
-    # the same red.
-    reds = [0] * 256
-    for _, red in orange:
-        reds[red] += 1
-    if (sides := sum(count >= SMALLEST_SIDE * len(orange) for count in reds)) < SIDES:
+    # nearly the same red.
+    reds = Counter(red for _, red in orange)
+    frequent = sorted(red for red, count in reds.items() if count >= SMALLEST_SIDE * len(orange))
+    sides = 1 + sum(after - before > SAME_SIDE for before, after in pairwise(frequent))
+    if sides < SIDES:
         return f"Shades of orange: {sides}. A box shows {SIDES} sides."
     return None
