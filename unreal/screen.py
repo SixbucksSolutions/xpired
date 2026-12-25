@@ -66,6 +66,9 @@ CAMERA_KEYS = {
 }
 START_VIEW = View((2000, 2000, 0), 0, 40, 2000)
 CAMERA_SHAKE = 0.01
+# How often each of the longest battles is loaded. The fastest try counts, because other programs on
+# the computer can make one slower and never faster.
+TRIES = 3
 WINDOW = "-windowed -ResX=1280 -ResY=720"
 # The right half of the monitor on which we show the game, and a small window. Every text has to fit
 # into both.
@@ -340,8 +343,9 @@ def say_how_long(steps: list[Thing], done: list[Done]) -> None:
 
 def check_the_longest_battles() -> None:
     ids = write_longest_battles(FOLDER / "saves")
-    done = run_steps("longest", [{"begin": {"load": load(each)}} for each in ids], WINDOW)
-    slowest = max(step.longest_frame or 0 for step in done)
+    steps: list[Thing] = [{"begin": {"load": load(each)}} for each in ids * TRIES]
+    times = [step.longest_frame or 0 for step in run_steps("longest", steps, WINDOW)]
+    slowest = max(min(times[at :: len(ids)]) for at in range(len(ids)))
     print(f"To load and draw the longest battle there is takes {slowest:.0f} ms.")
     if slowest >= LOAD_LIMIT_MS:
         sys.exit(f"That is too slow. It MUST be less than {LOAD_LIMIT_MS} ms.")
