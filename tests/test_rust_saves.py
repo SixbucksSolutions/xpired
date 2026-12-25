@@ -10,22 +10,17 @@ import re
 import subprocess
 import sys
 from collections.abc import Callable
-from dataclasses import replace
 from pathlib import Path
 from time import perf_counter
 from typing import Any
 
 import pytest
 
-from fight_orders import path_to
-from landscapes import with_floors, with_hills
+from longest_battles import STARTS, longest_battle
 from rust_engine import ENGINE
-from test_games import LOAD_LIMIT_SECONDS, with_three_floors
+from test_games import LOAD_LIMIT_SECONDS
 from write_saved_battles import id_for, save_of
-from xpired.battle import Battle
-from xpired.events import BattleStarted, EndTurn, Move, OrderGiven
-from xpired.games import choices_for
-from xpired.scenario import new_battle
+from xpired.events import BattleStarted, Move, OrderGiven
 
 # A game asks for this after every order, and the player MUST NOT notice.
 DRAWING_LIMIT_SECONDS = 0.1
@@ -93,39 +88,17 @@ def battles(built: None, tmp_path: Path) -> Battles:  # noqa: ARG001  It only ha
     return Battles(tmp_path)
 
 
-def with_more_floors(setup: BattleStarted) -> BattleStarted:
-    return replace(setup, map=with_floors(setup.map))
-
-
-def everybody_walks(setup: BattleStarted) -> Battle:
-    """Let everybody walk as far as they can with every action, which takes the longest to replay.
-
-    Both teams look around after every step, and nobody may die before the time is up.
-    """
-    battle = Battle(setup)
-    while not battle.ended:
-        for unit in battle.living(battle.active):
-            while unit.actions:
-                choices = choices_for(battle, unit)
-                farthest = max(choices.steps, key=lambda step: (step.cost, step.to))
-                battle.submit(Move(unit.id, path_to(choices, farthest.to)))
-        battle.submit(EndTurn())
-    return battle
-
-
 @pytest.mark.timing
 @pytest.mark.parametrize(
     "start",
-    [lambda: with_more_floors(new_battle(32)), with_three_floors],
-    ids=["more floors", "three floors"],
+    STARTS.values(),
+    ids=STARTS.keys(),
 )
 def test_rust_loads_and_starts_the_longest_battles_in_time(
     battles: Battles, start: Callable[[], BattleStarted]
 ) -> None:
-    setup = start()
-    setup = replace(setup, map=with_hills(setup.map))
-    tough = replace(setup, units=tuple(replace(each, hp=500) for each in setup.units))
-    battle = everybody_walks(tough)
+    battle = longest_battle(start())
+    setup = battle.setup
     orders = [event.order for event in battle.events if isinstance(event, OrderGiven)]
     walks = [order for order in orders if isinstance(order, Move)]
     ends = 2 * setup.max_turns

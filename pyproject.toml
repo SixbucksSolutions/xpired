@@ -64,7 +64,9 @@ ignore = [
 "src/xpired/server.py" = ["T201"]  # Same as the command line
 "tests/compare_battles.py" = ["T201"]  # Same as the command line
 "tests/write_saved_battles.py" = ["T201"]  # Same as the command line
+"tests/longest_battles.py" = ["T201"]  # Same as the command line
 "unreal/build.py" = ["T201"]  # Same as the command line
+"unreal/battles.py" = ["T201"]  # Same as the command line
 "src/xpired/codec.py" = ["ANN401"]      # Parsed JSON can be anything
 "src/xpired/typescript.py" = ["ANN401"] # Type hints can be anything
 
