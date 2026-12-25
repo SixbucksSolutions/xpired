@@ -18,12 +18,12 @@ only what the cards do not say. [AGENTS.md](../AGENTS.md) and [handoff.md](hando
 
 ## The host
 
-**Turns 1 to 6 get one host: XL, m9g.4xlarge, with 16 processors and 64 GB.** Terry wants one size for all turns, and approves it with the keeper. It is larger than needed in turns 3 to 6, when only the
-laptop builds.
+**From turn 3 on, the host is a Large, m9g.2xlarge, with 8 processors and 32 GB.** Terry wanted the right size once only the laptop builds. Turns 1 and 2 had an XL.
 
-- Run `nproc` first. If it does not say 16, tell Terry before you start an agent.
+- Run `nproc` first. If it does not say 8, tell Terry before you start an agent.
 - It is a new host, so do what [handoff.md](handoff.md#a-new-host) says about one.
-- **Before PSC010, ask Terry for the size again.** The XL is enough for reading and for the hunt. If the cleanup (#0171) gets about five stories at a time, that takes a 2XL, m9g.8xlarge, with 32 processors
+- It is enough for the architect, and for one agent who changes something in Rust.
+- **Before PSC010, ask Terry for the size again.** An XL, m9g.4xlarge, with 16 processors, is enough for reading and for the hunt. If the cleanup (#0171) gets about five stories at a time, that takes a 2XL, m9g.8xlarge, with 32 processors
   and 128 GB.
 
 ## Turns 3 to 6
