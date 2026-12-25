@@ -64,6 +64,7 @@ fn play_and_look_for(seed: Seed, bytes: &[u8]) -> Result<(), Box<dyn Error>> {
     told.add(&opened)?;
     let id = opened.battle_id;
     told.add(&mediator.start_again(id, person_against_bot())?)?;
+    told.add(&mediator.load(id, person_against_bot(), None)?)?;
     // The save has the seed. So this shows that it would be found if an answer had it too.
     assert!(shows(seed, bytes, &read_save(&folder, id)), "{seed}");
 
@@ -104,6 +105,54 @@ fn play_and_look_for(seed: Seed, bytes: &[u8]) -> Result<(), Box<dyn Error>> {
     // The log is not for a player who still plays, and even so the seed MUST NOT be in it.
     let log = fs::read_to_string(folder.file(id, "log.jsonl"))?;
     assert!(!shows(seed, bytes, &log), "The log has {seed}.");
+    Ok(())
+}
+
+/// A save that somebody wrote by hand can have its seed in a wrong way. The error of the JSON library
+/// would repeat what it found there, and that can still be the seed.
+#[test]
+fn no_error_repeats_what_is_in_the_place_of_the_seed() -> Tested {
+    let folder = Folder::new();
+    let mut mediator = mediator(&folder);
+    let id = mediator
+        .start(Seed::from(SMALL), person_against_bot())?
+        .battle_id;
+    let save = read_save(&folder, id);
+    let (above, _) = save.split_once("{\"file_checksum\"").ok_or("No checksum")?;
+    let right = format!("\"seed\":\"{SMALL}\"");
+    assert_eq!(above.matches(&right).count(), 1);
+    let many = SMALL.to_string().repeat(7);
+    for wrong in [
+        format!("{SMALL}"),
+        format!("-{SMALL}"),
+        format!("{SMALL}.5"),
+        many.clone(),
+        format!("\"{many}{many}\""),
+        format!("\"0{SMALL}\""),
+        format!("\"{SMALL} \""),
+        format!("\"{SMALL}"),
+        format!("[{SMALL}]"),
+        format!("[\"{SMALL}\"]"),
+        format!("{{\"{SMALL}\":{SMALL}}}"),
+    ] {
+        let changed = above.replace(&right, &format!("\"seed\":{wrong}"));
+        fs::write(folder.file(id, "save.jsonl"), sealed(&changed))?;
+        let mut told = Told::default();
+        for problem in [
+            mediator.check(id).err(),
+            mediator.load(id, person_against_bot(), None).err(),
+            mediator.start_again(id, person_against_bot()).err(),
+        ] {
+            let problem = problem.ok_or_else(|| format!("This is no seed: {wrong}"))?;
+            assert_eq!(problem.kind, ProblemKind::Setup, "{wrong}");
+            told.add(&problem)?;
+        }
+        let log = fs::read_to_string(folder.file(id, "log.jsonl"))?;
+        assert!(log.contains("{\"failed\""));
+        // A long number can come back rounded, as in 3.14159e69.
+        let text = format!("{}{log}", told.0).replace('.', "");
+        assert!(!text.contains("31415"), "{wrong}: {}", told.0);
+    }
     Ok(())
 }
 

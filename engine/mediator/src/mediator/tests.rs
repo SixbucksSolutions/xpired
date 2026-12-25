@@ -9,15 +9,18 @@ use std::error::Error;
 use std::fs;
 
 use uuid::Uuid;
+use xpired_engine::battle::Battle;
 use xpired_engine::events::{BattleSetup, Order, TeamId};
 
 use self::engine_helpers::{alien, at, field, setup, soldier};
 use self::folder::Folder;
 use crate::checksum::Checksum;
+use crate::crash::catch;
 use crate::log::{Belonging, Entry, do_they_belong};
-use crate::open_battle::now;
-use crate::players::{Player, Players, person_against_bot};
+use crate::open_battle::{Candidate, now};
+use crate::players::{Player, Players, only_bots, person_against_bot};
 use crate::problem::{Problem, ProblemKind};
+use crate::replay::{Failure, Progress};
 
 use super::SimMediator;
 
@@ -50,8 +53,8 @@ fn two_people() -> Players {
 
 /// Make the next roll panic. The battle is replaced by the same one with loaded dice, and there is
 /// no roll left on them. This is how a test gets a mistake in the sim engine without making one.
-fn take_dice_away(mediator: &mut SimMediator, id: Uuid) {
-    if let Some(open) = mediator.open.get_mut(&id) {
+fn take_dice_away(mediator: &mut SimMediator) {
+    if let Some(open) = &mut mediator.open_battle {
         open.take_dice_away();
     }
 }
@@ -77,7 +80,7 @@ fn a_panic_ends_the_battle_until_somebody_loads_it() -> Tested {
     };
     mediator.order(id, SOLDIERS, step)?;
     let safe = fs::read(folder.file(id, "save.jsonl"))?;
-    take_dice_away(&mut mediator, id);
+    take_dice_away(&mut mediator);
     let before = now();
     let problem = mediator.order(id, SOLDIERS, SHOT).err();
     let problem = problem.ok_or("The shot needs a die.")?;
@@ -92,7 +95,11 @@ fn a_panic_ends_the_battle_until_somebody_loads_it() -> Tested {
             Entry::Order {
                 number: 2, order, ..
             },
-            Entry::Crashed { message, at: time },
+            Entry::Crashed {
+                message,
+                at: time,
+                location: Some(location),
+            },
         ],
     ) = log.get(..)
     else {
@@ -102,6 +109,12 @@ fn a_panic_ends_the_battle_until_somebody_loads_it() -> Tested {
     assert_eq!(problem.detail.as_ref(), Some(message));
     assert!((before..=now()).contains(time));
     assert!(message.starts_with("A roll from"), "{message}");
+    // The panic was where the dice are, and the way there went through the function for a shot.
+    assert!(location.file.ends_with("seeded_random.rs"), "{location:?}");
+    assert!(location.line > 0);
+    for name in ["submit", "actions.rs:", "open_battle.rs:"] {
+        assert!(location.backtrace.contains(name), "{name}: {location:?}");
+    }
 
     // She loads nothing by herself.
     let gone = Some(ProblemKind::NotOpen);
@@ -118,13 +131,41 @@ fn a_panic_ends_the_battle_until_somebody_loads_it() -> Tested {
 }
 
 #[test]
+fn a_crash_while_loading_has_its_location_only_in_the_log() -> Tested {
+    let folder = Folder::new();
+    let mediator = &mut SimMediator::new(folder.path(), "Test");
+    let id = mediator.start_from(duel(), two_people())?.battle_id;
+    // No save is known that makes the sim engine panic when it plays the battle again. So this
+    // begins where `replay` would have caught it.
+    let crash = catch(|| {
+        let battle = Battle::with_rolls(duel(), Vec::new());
+        battle.map(|(mut battle, _)| battle.submit(SHOT))
+    });
+    let failure = Failure::from(crash.err().ok_or("The shot needs a die.")?);
+    let expected = failure.location.clone();
+    assert!(expected.is_some());
+    let problem = mediator.log_failure(id, failure);
+    assert_eq!(problem.kind, ProblemKind::Crash);
+    assert!(
+        !format!("{problem:?}").contains("seeded_random.rs"),
+        "{problem:?}"
+    );
+    let log = log_of(&folder, id)?;
+    let Some(Entry::Failed { location, .. }) = log.last() else {
+        return Err(format!("{log:?}").into());
+    };
+    assert_eq!(location, &expected);
+    Ok(())
+}
+
+#[test]
 fn a_panic_of_a_bot_leaves_a_save_in_which_the_person_decides() -> Tested {
     let folder = Folder::new();
     let mut mediator = SimMediator::new(folder.path(), "Test");
     let id = mediator.start_from(duel(), person_against_bot())?.battle_id;
     let watch = Order::Overwatch { unit: 1 };
     mediator.order(id, SOLDIERS, watch)?;
-    take_dice_away(&mut mediator, id);
+    take_dice_away(&mut mediator);
     let ended = mediator.order(id, SOLDIERS, Order::EndTurn {});
     assert_eq!(kind_of(ended), Some(ProblemKind::Crash));
     let log = log_of(&folder, id)?;
@@ -147,6 +188,53 @@ fn a_panic_of_a_bot_leaves_a_save_in_which_the_person_decides() -> Tested {
     Ok(())
 }
 
+/// The new battle has the slot before its bots play. So the old one is closed whatever they do, and its
+/// save has everything.
+#[test]
+fn a_bot_that_crashes_a_new_battle_leaves_none_open() -> Tested {
+    let folder = Folder::new();
+    let mut mediator = SimMediator::new(folder.path(), "Test");
+    let old = mediator.start_from(duel(), two_people())?.battle_id;
+    let bots = mediator.start_from(duel(), only_bots())?.battle_id;
+    let read = |id, name| fs::read(folder.file(id, name));
+    let orders = mediator.check(bots)?.orders;
+    let crash = Some(ProblemKind::Crash);
+    let gone = Some(ProblemKind::NotOpen);
+
+    for (is_loaded, team) in [(true, SOLDIERS), (false, TeamId::Aliens)] {
+        mediator.load(old, two_people(), None)?;
+        mediator.order(old, team, Order::EndTurn {})?;
+        let files = (read(old, "save.jsonl")?, read(old, "log.jsonl")?);
+        // The first bot shoots, and there is no roll for that.
+        let (battle, start) = Battle::with_rolls(duel(), Vec::new())?;
+        let mut progress = Progress::default();
+        progress.add(start)?;
+        let candidate = Candidate::new(battle, progress);
+        let crashed = if is_loaded {
+            mediator.go_on(bots, candidate, only_bots())
+        } else {
+            mediator.begin(candidate, only_bots())
+        };
+        assert_eq!(kind_of(crashed), crash);
+        assert_eq!(kind_of(mediator.update(old, SOLDIERS, 0)), gone);
+        assert_eq!(kind_of(mediator.close(bots)), gone);
+        assert_eq!((read(old, "save.jsonl")?, read(old, "log.jsonl")?), files);
+    }
+    let last = log_of(&folder, bots)?.pop();
+    assert!(matches!(last, Some(Entry::Crashed { .. })), "{last:?}");
+    // The one from a save has it still. The one that has just begun is saved as it was at its start.
+    assert_eq!(mediator.check(bots)?.orders, orders);
+    let saves = mediator.saves()?;
+    assert_eq!(saves.len(), 3);
+    let begun = saves
+        .iter()
+        .find(|save| ![old, bots].contains(&save.battle_id));
+    let begun = begun.ok_or("The new battle has no save.")?.battle_id;
+    assert_eq!(mediator.check(begun)?.orders, 0);
+    assert!(mediator.load(begun, only_bots(), None)?.is_over);
+    Ok(())
+}
+
 #[test]
 fn a_crash_after_a_failed_save_does_not_promise_too_much() -> Tested {
     let folder = Folder::new();
@@ -158,7 +246,7 @@ fn a_crash_after_a_failed_save_does_not_promise_too_much() -> Tested {
     assert_eq!(update.notices.len(), 1);
     // Somebody on overwatch needs a die for whoever moves in view.
     mediator.order(id, SOLDIERS, Order::EndTurn {})?;
-    take_dice_away(&mut mediator, id);
+    take_dice_away(&mut mediator);
     let step = Order::Move {
         unit: 2,
         path: vec![at(6, 0)],
@@ -169,6 +257,9 @@ fn a_crash_after_a_failed_save_does_not_promise_too_much() -> Tested {
         message.contains("only what an older save has is safe"),
         "{message}"
     );
+    // What was not saved is gone, and nobody can keep it by refusing. So there is nothing to ask.
+    fs::remove_dir(folder.file(id, "save.tmp"))?;
+    mediator.load(id, two_people(), None)?;
     Ok(())
 }
 
@@ -223,7 +314,7 @@ fn saves_and_logs_belong_together_after_going_back_and_after_a_crash() -> Tested
         mediator.order(id, team, Order::EndTurn {})?;
     }
     let with_40 = read(id, "save.jsonl")?;
-    take_dice_away(&mut mediator, id);
+    take_dice_away(&mut mediator);
     let crash = mediator.order(id, SOLDIERS, SHOT);
     assert_eq!(kind_of(crash), Some(ProblemKind::Crash));
     let log = read(id, "log.jsonl")?;

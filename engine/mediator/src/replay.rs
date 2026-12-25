@@ -9,7 +9,9 @@ use xpired_engine::battle::Battle;
 use xpired_engine::events::{Event, Outcome, TeamId};
 
 use crate::checksum::{Checksum, Hasher};
-use crate::crash::catch;
+use crate::crash::{Crash, catch};
+use crate::log::CodeLocation;
+use crate::open_battle::Candidate;
 use crate::problem::{Problem, ProblemKind};
 use crate::save_file::{IntactSave, bad_order, bad_setup, json_line};
 
@@ -52,34 +54,57 @@ impl Progress {
     }
 }
 
-/// Play the battle of a save again. The answer is the battle as it was after the first `orders` of
-/// its orders, or after all of them with `None`.
-pub(crate) fn replay(
-    save: &IntactSave<'_>,
-    orders: Option<usize>,
-) -> Result<(Battle, Progress), Problem> {
-    catch(|| replay_all(save, orders)).unwrap_or_else(|crash| {
-        let message = "The file of this save is intact, but the game hit a mistake of its own when \
-                       it played the battle again.";
-        Err(Problem::new(ProblemKind::Crash, message).with_detail(crash))
-    })
+/// Why a save cannot be loaded.
+#[derive(Debug)]
+pub(crate) struct Failure {
+    /// What the caller gets.
+    pub problem: Problem,
+    /// Where the sim engine panicked, if it did. Only the log gets this.
+    pub location: Option<CodeLocation>,
 }
 
-fn replay_all(save: &IntactSave<'_>, wanted: Option<usize>) -> Result<(Battle, Progress), Problem> {
+impl From<Problem> for Failure {
+    fn from(problem: Problem) -> Self {
+        Self {
+            problem,
+            location: None,
+        }
+    }
+}
+
+impl From<Crash> for Failure {
+    fn from(crash: Crash) -> Self {
+        let message = "The file of this save is intact, but the game hit a mistake of its own when \
+                       it played the battle again.";
+        Self {
+            problem: Problem::new(ProblemKind::Crash, message).with_detail(crash.message),
+            location: crash.location,
+        }
+    }
+}
+
+/// Play the battle of a save again. The answer is the battle as it was after the first `orders` of
+/// its orders, or after all of them with `None`.
+pub(crate) fn replay(save: &IntactSave<'_>, orders: Option<usize>) -> Result<Candidate, Failure> {
+    // The first `?` is for a panic, and the second for a save that is not right.
+    Ok(catch(|| replay_all(save, orders))??)
+}
+
+fn replay_all(save: &IntactSave<'_>, wanted: Option<usize>) -> Result<Candidate, Problem> {
     let (mut battle, start) = Battle::new(save.read_setup()?).map_err(bad_setup)?;
     let mut progress = Progress::default();
     progress.add(start).map_err(bad_setup)?;
     // All orders are played, also when only the first few are wanted. The checksum covers the whole
     // battle, so only its end shows whether these rules still give the same battle. What was wanted
     // is copied on the way there.
-    let mut found = (wanted == Some(0)).then(|| (battle.clone(), progress.clone()));
+    let mut found = (wanted == Some(0)).then(|| Candidate::new(battle.clone(), progress.clone()));
     for (number, order) in (1..).zip(save.read_orders()) {
         let outcome = battle.submit(order?);
         let outcome = outcome.map_err(|error| bad_order(number, error))?;
         let added = progress.add(outcome);
         added.map_err(|error| bad_order(number, error))?;
         if wanted == Some(number) {
-            found = Some((battle.clone(), progress.clone()));
+            found = Some(Candidate::new(battle.clone(), progress.clone()));
         }
     }
     if progress.replay_checksum() != save.replay_checksum {
@@ -89,7 +114,7 @@ fn replay_all(save: &IntactSave<'_>, wanted: Option<usize>) -> Result<(Battle, P
         return Err(Problem::new(ProblemKind::ReplayChecksum, message).with_detail(detail));
     }
     if wanted.is_none() {
-        return Ok((battle, progress));
+        return Ok(Candidate::new(battle, progress));
     }
     found.ok_or_else(|| {
         let message = format!("This save has only {} orders.", battle.orders().len());

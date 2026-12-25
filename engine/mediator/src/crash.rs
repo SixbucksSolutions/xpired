@@ -6,24 +6,34 @@
 //! end the game.
 
 use std::any::Any;
-use std::error::Error;
-use std::fmt;
-use std::panic::{UnwindSafe, catch_unwind};
+use std::backtrace::Backtrace;
+use std::cell::Cell;
+use std::panic::{PanicHookInfo, UnwindSafe, catch_unwind, set_hook, take_hook};
+use std::sync::Once;
+use std::thread;
+
+use crate::log::CodeLocation;
 
 #[cfg(panic = "abort")]
 compile_error!("A panic of the sim engine has to be caught, so it must not end the program.");
 
-/// The sim engine made a mistake and stopped. This is what it said.
+/// The sim engine made a mistake and stopped.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct Crash(pub String);
-
-impl fmt::Display for Crash {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
-    }
+pub(crate) struct Crash {
+    /// What it said.
+    pub message: String,
+    /// Is `None` when nothing panicked, or when another panic hook has taken the place of ours.
+    pub location: Option<CodeLocation>,
 }
 
-impl Error for Crash {}
+thread_local! {
+    /// Whether this thread is inside of `catch`.
+    static IS_CATCHING: Cell<bool> = const { Cell::new(false) };
+    /// Where the last panic inside of `catch` was, until `catch` takes it.
+    static LOCATION: Cell<Option<CodeLocation>> = const { Cell::new(None) };
+}
+
+static HOOK: Once = Once::new();
 
 /// Do some work, and return an error if it panics.
 ///
@@ -35,11 +45,50 @@ impl Error for Crash {}
 /// `UnwindSafe` is about: the compiler refuses work that borrows something as `&mut`, because the
 /// half changed thing would still be there after the panic. Work that owns what it changes is fine,
 /// because all of that is gone. `OpenBattle::ask` shows how to do that with a battle.
+///
+/// When `catch_unwind` returns, the functions that led to the panic have ended, and nobody can find
+/// out any more which they were. Only a panic hook runs before that, so `add_hook` adds one.
 pub(crate) fn catch<Answer, Work>(work: Work) -> Result<Answer, Crash>
 where
     Work: FnOnce() -> Answer + UnwindSafe,
 {
-    catch_unwind(work).map_err(|said| Crash(message_in(&*said)))
+    // Nobody may change the hook while a thread panics, and trying it would end the program. That
+    // could happen when a game calls the `SimMediator` in a `drop`.
+    if !thread::panicking() {
+        HOOK.call_once(add_hook);
+    }
+    IS_CATCHING.set(true);
+    let done = catch_unwind(work);
+    IS_CATCHING.set(false);
+    done.map_err(|said| Crash {
+        message: message_in(&*said),
+        location: LOCATION.take(),
+    })
+}
+
+/// Write down where a panic is, if it is one that `catch` will catch.
+///
+/// A panic hook is a function that Rust calls at the start of every panic. The whole program has only
+/// one, and it belongs to the game and not to us. So ours calls the one that was there before, for
+/// every panic, and the game notices no difference.
+fn add_hook() {
+    let before = take_hook();
+    set_hook(Box::new(move |info| {
+        if IS_CATCHING.get() {
+            LOCATION.set(location_of(info));
+        }
+        before(info);
+    }));
+}
+
+fn location_of(info: &PanicHookInfo<'_>) -> Option<CodeLocation> {
+    let location = info.location()?;
+    Some(CodeLocation {
+        file: location.file().to_owned(),
+        line: location.line(),
+        // `capture` would do nothing unless somebody has set `RUST_BACKTRACE`, and no player has.
+        backtrace: Backtrace::force_capture().to_string(),
+    })
 }
 
 /// Find the text in what a panic left behind.

@@ -43,8 +43,15 @@ pub enum ProblemKind {
     Crash,
     /// The rules do not allow this order right now. Nothing has changed.
     Refused,
-    /// Nobody started or loaded this battle, or it was closed, also by a crash.
+    /// This is not the battle that is open. Nobody started or loaded it, or it was closed, which also
+    /// happens when another one takes its place and after a crash.
     NotOpen,
+    /// The open battle could not be saved, so closing it would lose a part of it. Nothing has changed.
+    ///
+    /// Ask the player. If it is fine to lose that part, call
+    /// [`close_without_saving`](crate::mediator::SimMediator::close_without_saving), and then do the
+    /// same again that had this problem.
+    Unsaved,
     /// There is no such save, or it has fewer orders than somebody wanted to go back to.
     Missing,
     /// The system did not let the save or the folder be read. When something cannot be written, that

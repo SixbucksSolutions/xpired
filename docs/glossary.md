@@ -50,8 +50,9 @@ never say only "engine", because in game development that means something like U
 
 ### SimMediator
 
-The part between the sim engine and everybody who wants something from it. We call her "she". She runs the turns, saves, loads, and
-tells each team only what it knows. In [`engine/mediator`](../engine/mediator).
+The part between the sim engine and everybody who wants something from it. We call her "she". She runs the turns, saves, loads, and tells
+each team only what it knows. She has a slot for one battle, and that is the only one that can be played. In
+[`engine/mediator`](../engine/mediator).
 
 ### Bot
 
@@ -167,6 +168,11 @@ A kind of map, such as a farm or a Greek island village. It says which places ca
 
 The setup and all orders of a battle, in a file. Loading it plays the orders again. See
 [what a save holds](architecture.md#what-a-save-holds).
+
+### Candidate
+
+A battle that is about to start, or one from a save that is being loaded, before anybody can play it. When something is wrong with it, it
+is gone, and nothing has changed. When it is fine, it becomes the open battle of the [`SimMediator`](#simmediator).
 
 ### Recording
 
