@@ -126,7 +126,7 @@ A **high** one, such as a wall or a crate, is 8 high and gives 40. [ADR0004](adr
   other goes to (1, 1) for 3 and then straight for 2. The tile before the last is cheaper in the first one, 2 against 3. So
   the path goes through (0, 1).*
 
-  This rule needs steps that cost something. A ladder that costs 0 breaks it, and none of our maps has one (#98).
+  This rule needs steps that cost something. A ladder that costs 0 breaks it, and none of our maps has one (#0098).
 - A diagonal step needs both tiles beside it to be ones people can stand on, and somebody may be there. None
   of the four edges around that corner may have an obstacle or a step higher than `easy_step`. An open door is no obstacle
   here, because it [blocks nothing](#doors).
@@ -536,7 +536,7 @@ next numbers then, and do not start again.
   straight walk over open ground. Such a walk counts 2 for each tile of the distance, rounded down.
 
   *What the code does today: both sim engines take the third unit of each squad for "the middle". They count units row by row, so
-  this is not always the one that stands in the middle. Which of the two is right is still open (#97).*
+  this is not always the one that stands in the middle. Which of the two is right is still open (#0097).*
 - From every tile of that way, a tile with cover on some side is at most 6 movement points away. These are what steps cost, so that
   is 3 steps over open ground.
 
@@ -565,4 +565,4 @@ ties included. The comments in [`bots.rs`](../engine/src/bots.rs) describe it be
 ## Decided, but not built yet
 
 - Whatever still stands after an explosion will protect the obstacles behind it too, and not only people
-  (#87). Until then, the rule above holds in both sim engines.
+  (#0087). Until then, the rule above holds in both sim engines.

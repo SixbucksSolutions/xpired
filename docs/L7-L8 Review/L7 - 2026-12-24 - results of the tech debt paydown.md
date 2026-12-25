@@ -17,11 +17,11 @@ most of the `SimMediator`, and made 28 mistakes on purpose in a copy. The tests 
 
 1. **No test would notice if a bot could print who fired from the dark.** The code is right today: `TeamView` has only tiles, and prints only tiles. But when I let its
    `Debug` in `team_view.rs` print the list with the IDs, all 263 tests passed. `printing_what_a_team_sees_gives_no_secret_of_an_enemy_away` in `knowledge.rs` promises to notice
-   that. Its hidden enemy never fires, so there is nothing to give away. The hunt had corrected this very test, and half an hour later #131 added a new secret that it does not know.
-2. **#154 asks Terry something that is decided.** Its first point is whether a team may notice a death that nobody saw. In the meeting, Terry said no (#110), and the work is on #88. Only its
+   that. Its hidden enemy never fires, so there is nothing to give away. The hunt had corrected this very test, and half an hour later #0131 added a new secret that it does not know.
+2. **#0154 asks Terry something that is decided.** Its first point is whether a team may notice a death that nobody saw. In the meeting, Terry said no (#0110), and the work is on #0088. Only its
    second point is new, about the time when a tile was seen last.
-3. **The count for the witness began one card too early.** #131 calls itself number 1 in a row in which the comparison with Python found nothing. But it changed no rule, and
-   [ADR0003](../adr/0003-python-engine-as-witness.md#when-to-reopen) counts only rules that change. If such cards count, we get to 20 without having learned anything. #88 is the first real one.
+3. **The count for the witness began one card too early.** #0131 calls itself number 1 in a row in which the comparison with Python found nothing. But it changed no rule, and
+   [ADR0003](../adr/0003-python-engine-as-witness.md#when-to-reopen) counts only rules that change. If such cards count, we get to 20 without having learned anything. #0088 is the first real one.
 
 ## What I learned from it
 
@@ -40,19 +40,19 @@ most of the `SimMediator`, and made 28 mistakes on purpose in a copy. The tests 
   the `SimMediator` has that so far. Unreal needs a button for it.
 - **The text of a stop can name a unit that the player's team does not see.** It reaches the caller in `detail`, and only a sentence in the documentation says that no player should read
   it. Look at that when Unreal shows its first error.
-- **Three of our decisions wait in Backlog:** the standard algorithms (#103), the folders (#140) and the last old names (#143). `docs/algorithms.md`, which AGENTS.md and WRITING.md
-  mention, does not exist until then. #103 has to come before the map generator leaves Python (#132).
+- **Three of our decisions wait in Backlog:** the standard algorithms (#0103), the folders (#0140) and the last old names (#0143). `docs/algorithms.md`, which AGENTS.md and WRITING.md
+  mention, does not exist until then. #0103 has to come before the map generator leaves Python (#0132).
 - **Nobody has run the checks on Linux with an x86-64 processor** since the sprint.
 
 ## Unreal
 
 Terry decided for Unreal Engine 5, and saw one of our battles in it: seed 2645, made of boxes, played from a recording by a script. I compared it with the same battle on the web page. My ideas are on
-#80. This is what I would tell the next Mara:
+#0080. This is what I would tell the next Mara:
 
 - **It is a replay, and that is the easy half.** Nobody has given an order in Unreal yet, and none of our Rust code runs there. The first real step is one click on a tile, after which
   the `SimMediator` decides and somebody walks. Until that works, every plan for Unreal is a guess.
 - **The script must not grow into the game.** It gets the whole recording, with the seed and every alien. The game may only get what the player's team has learned. The script also decides by itself what
-  goes when a building collapses, and that is just what the sim engine should say (#95).
+  goes when a building collapses, and that is just what the sim engine should say (#0095).
 - **The camera matters as much as the graphics.** From high up, I could not follow the battle, although I knew how it ends. From low down, in front of one hut, I understood it at once. In the last
   picture from above, the soldiers have won, and none of them can be seen: one is under a roof, and the other one behind the house.
 - **A good test for the camera is this same battle.** Its last shot is fired inside the house. When a player can follow that one, the roof and the camera work.

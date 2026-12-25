@@ -9,7 +9,7 @@ not played it yet, [do that first](../README.md#play). One battle is enough, and
 
 **A few words come up everywhere,** and mean something special here: unit, team, order, event, setup, seed, sim engine, `SimMediator`,
 bot, UI subsystem and Adapter. [The glossary](glossary.md#the-basics) explains them in three minutes. We call the `SimMediator` "she", so
-"she saves the battle" means that part of the program. A number such as #74 is a [card](glossary.md#card) on our board.
+"she saves the battle" means that part of the program. A number such as #0074 is a [card](glossary.md#card) on our board.
 
 ## The idea
 
@@ -45,7 +45,7 @@ difference counts as a mistake. That finds a lot, because two programs written s
 | --- | --- | --- | --- |
 | Sim engine | [`engine`](../engine) | [`battle.py`](../src/xpired/battle.py) and what it uses | Decides what happened. It opens no files, reads no clock and does not know how a battle is drawn. |
 | `SimMediator` | [`engine/mediator`](../engine/mediator) | [`games.py`](../src/xpired/games.py) does her work | Runs the turns, saves, loads and, in Rust, writes logs. |
-| Adapter | Does not exist yet (#74) | [`server.py`](../src/xpired/server.py) | Takes what the page in the browser sends over HTTP, and calls the right function of the `SimMediator`, or of `games.py`. |
+| Adapter | Does not exist yet (#0074) | [`server.py`](../src/xpired/server.py) | Takes what the page in the browser sends over HTTP, and calls the right function of the `SimMediator`, or of `games.py`. |
 
 The page in the browser is in [`viewer`](../viewer), and is written in TypeScript. It talks to `server.py`.
 
@@ -73,7 +73,7 @@ cargo run --release --manifest-path engine/Cargo.toml -p xpired-mediator --bin b
 The page is the UI subsystem today, and Unreal Engine 5 will take its place. Nothing of that exists yet. As soon as Unreal can do the
 same, the page is deleted, together with its server in Python, and it MUST NOT come back. So the page MUST NOT get new features, only what it
 needs to keep working. Until then, a small server in Rust MAY take the place of the one in Python, if the page itself does not change
-(#74).
+(#0074).
 
 ## What happens on every order
 
@@ -120,7 +120,7 @@ To follow it in the code, begin here:
 
 | Step | In Rust | In Python, as the browser game does it today |
 | --- | --- | --- |
-| 1 | No page yet (#74) | `giveOrder` in [`viewer/src/engine.ts`](../viewer/src/engine.ts) sends it, and `do_POST` in `server.py` gets it |
+| 1 | No page yet (#0074) | `giveOrder` in [`viewer/src/engine.ts`](../viewer/src/engine.ts) sends it, and `do_POST` in `server.py` gets it |
 | 2 | `SimMediator::order` in [`mediator.rs`](../engine/mediator/src/mediator.rs) | `Games.give` in `games.py` |
 | 3 | `Battle::submit` in [`battle.rs`](../engine/src/battle.rs), and then [`checks.rs`](../engine/src/battle/checks.rs) | `Battle.submit` and `_check_shot` in `battle.py` |
 | 4 | `fire` in [`actions.rs`](../engine/src/battle/actions.rs) | `_fire` in `battle.py` |

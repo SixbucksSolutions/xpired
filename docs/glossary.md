@@ -233,7 +233,7 @@ given up.
 
 ### Card
 
-A piece of work on our board. A number such as #74 is a card. The board is called Xpired, in the program localswim. If you work with us and
+A piece of work on our board. A number such as #0074 is a card. The board is called Xpired, in the program localswim. If you work with us and
 cannot open it, ask Terry.
 
 ### Sprint

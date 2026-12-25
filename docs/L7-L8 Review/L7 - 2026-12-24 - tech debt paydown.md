@@ -7,14 +7,14 @@ These are from one Mara to the next, who starts with this file and remembers not
 
 ## Where things stand
 
-- **The meeting about #79 is over.** It decided 28 topics, and Terry, the architect and Mara were satisfied with every one. They are on the cards #105 to #130, #134 and
-  #144, each with what everybody said and an outcome, and are not repeated here.
-- **#79 is the epic of the sprint now,** with eight stories: #145, #149, #138, #131, #135, #96, #137 and #141. The list is closed. What somebody finds on the way goes to
-  Backlog, unless Terry calls it a P0. Only a weak test that #138 finds is corrected there.
-- **Sprint Planning (#80) waits** until all eight have landed, and for the first answer about Unreal (#150), which is no tech debt.
+- **The meeting about #0079 is over.** It decided 28 topics, and Terry, the architect and Mara were satisfied with every one. They are on the cards #0105 to #0130, #0134 and
+  #0144, each with what everybody said and an outcome, and are not repeated here.
+- **#0079 is the epic of the sprint now,** with eight stories: #0145, #0149, #0138, #0131, #0135, #0096, #0137 and #0141. The list is closed. What somebody finds on the way goes to
+  Backlog, unless Terry calls it a P0. Only a weak test that #0138 finds is corrected there.
+- **Sprint Planning (#0080) waits** until all eight have landed, and for the first answer about Unreal (#0150), which is no tech debt.
 - **Nothing is being built yet.** At the time of these notes, the code is the one that I reviewed.
-- **In Backlog, and worth doing first in the next paydown:** #103 and #140, which put the standard algorithms and the map generator into places of their own. #103 has to
-  come before the map generator leaves Python (#132), because only the comparison of maps shows whether the move changed one.
+- **In Backlog, and worth doing first in the next paydown:** #0103 and #0140, which put the standard algorithms and the map generator into places of their own. #0103 has to
+  come before the map generator leaves Python (#0132), because only the comparison of maps shows whether the move changed one.
 
 ## Start here
 
@@ -31,7 +31,7 @@ These are from one Mara to the next, who starts with this file and remembers not
 - **Challenge everything, Terry's own decisions included.** I had called some of them settled, because Terry had decided them. Terry's answer:
   "Just because I decided it doesn't mean it was a good idea." Terry looks at the project less often than the L7 who owns it, may have meddled, and relies on
   Mara to notice. So say whose decision it was, what it costs, and what speaks for leaving it as it is.
-- **When Terry has heard the price and decides, it is decided.** That was so with saves that work forever (#112).
+- **When Terry has heard the price and decides, it is decided.** That was so with saves that work forever (#0112).
 - **Ask how long a part will live before you propose work on it.** The web page goes as soon as Unreal can do the same.
 - **Once everybody has looked, hold nothing back.** Small and uncertain points count too.
 
@@ -45,19 +45,19 @@ These are from one Mara to the next, who starts with this file and remembers not
 ## Look at these next time
 
 - **Does the witness still find anything?** ADR0003 wants another look after 20 changes to the rules in which the comparison found nothing that the tests in Rust
-  had missed. The cards that change a rule count from now on, beginning with #88.
-- **Did the hunt for weak tests (#138) find more than the four?** If it did, ask what kind they are, and not only how many.
-- **How does the `SimMediator` talk to several versions of the sim engine (#56)?** This is open since the first review. We agreed on plain data, on a library for each
+  had missed. The cards that change a rule count from now on, beginning with #0088.
+- **Did the hunt for weak tests (#0138) find more than the four?** If it did, ask what kind they are, and not only how many.
+- **How does the `SimMediator` talk to several versions of the sim engine (#0056)?** This is open since the first review. We agreed on plain data, on a library for each
   version, and that she translates old messages into the newest form. Nobody has built or measured any of it. JSON between Rust and C++ may be quick
   enough or not.
-- **A collapse that kills everybody (#139) is not decided.** The warning gives only the other team a turn. The team that broke the building has no more than the actions
+- **A collapse that kills everybody (#0139) is not decided.** The warning gives only the other team a turn. The team that broke the building has no more than the actions
   that it has left.
-- **Three things would be called building** when `Structure` gets its new name (#143): what the map says, how it is now, and the one in `to_map.rs`.
-- **Does [WRITING.md](../../WRITING.md) still teach the old way?** A comment is no description of an algorithm, and #149 changes the text and its examples. The long comments
-  themselves stay until #103.
+- **Three things would be called building** when `Structure` gets its new name (#0143): what the map says, how it is now, and the one in `to_map.rs`.
+- **Does [WRITING.md](../../WRITING.md) still teach the old way?** A comment is no description of an algorithm, and #0149 changes the text and its examples. The long comments
+  themselves stay until #0103.
 - **Did the closed list stay closed?** And did Terry hear early when a story took longer than planned?
 
-The other questions of the first review are answered: how many old sim engines we ship is "as many as it takes" (#112), and the `SimMediator` does not do too much. I have
+The other questions of the first review are answered: how many old sim engines we ship is "as many as it takes" (#0112), and the `SimMediator` does not do too much. I have
 read all of her.
 
 ## Measured
@@ -70,15 +70,15 @@ Python only, one battle at a time, 20 battles with the seeds 0 to 19, in millise
 | Start over whenever the map changes | 187 | 85 |
 | Follow each line from tile to tile, as Rust does | 1,071 | 257 |
 
-The architect got about 2,100 for the last line, with a program that works out more of it anew. Either is too slow for the comparison. The code stays as it is (#123), so
+The architect got about 2,100 for the last line, with a program that works out more of it anew. Either is too slow for the comparison. The code stays as it is (#0123), so
 this is only for whoever asks again. The middle line needs one change: `_forget_around` in `battle_map.py` makes a new `Sight` each time.
 
 ## What I am unsure about
 
-- **Can any of the places on #137 be reached,** where something impossible gets a quiet default? I found no way, but I only read the code and did not try.
+- **Can any of the places on #0137 be reached,** where something impossible gets a quiet default? I found no way, but I only read the code and did not try.
 - **Has the comparison of maps ever found a real mistake?** I found no record of one. I searched the commits and three cards by keyword, and that is no proof.
 - **Does `sight.rs` follow the rules in every case?** This is open since the first review. `slow_sight.py` judges it, and I have not checked it myself.
-- **My grade for the code would not be independent.** #77 has the architect's grade, from 1 to 6, and I have seen it. Give your own before you look.
+- **My grade for the code would not be independent.** #0077 has the architect's grade, from 1 to 6, and I have seen it. Give your own before you look.
 
 ## What I have not read
 
@@ -86,7 +86,7 @@ this is only for whoever asks again. The middle line needs one change: `_forget_
 - In Python: `terrain.py`, most of `drawing.py`, and the second half of `bots.py`. I know what they do from Rust.
 - The drawings of the places
 - `rules.md` from start to end. I read what a team knows, the order of events, and where both sim engines are wrong.
-- The programs attached to #77 and #78, and those attached to #102 apart from `grammar.py`
+- The programs attached to #0077 and #0078, and those attached to #0102 apart from `grammar.py`
 
 ## Where I was wrong
 
@@ -96,7 +96,7 @@ this is only for whoever asks again. The middle line needs one change: `_forget_
 - **I said that five weak tests are real, and it was four.** I had counted a constant that nobody uses. Count first. That was in the last notes too.
 - **I called a change expensive before I asked who reads the data.**
 - **I wanted tests for the page,** because I had not asked how long it would live.
-- **I first put `session.ts` under "leave alone".** It has a real bug. The look back on #77 had already named the page as the place to look.
+- **I first put `session.ts` under "leave alone".** It has a real bug. The look back on #0077 had already named the page as the place to look.
 - **I said "side" for a team and "user interface" for the UI subsystem,** in a meeting that locked both terms.
 
 ## What worked
@@ -105,7 +105,7 @@ this is only for whoever asks again. The middle line needs one change: `_forget_
   most useful: the ID of a hidden shooter that bots get, and the late answer in the page.
 - **Comparing Rust and Python by hand.** Python gives a bot only the tiles where enemies were last known to be, and Rust gives the IDs as well. That difference showed the
   leak. The comparison of the two sim engines cannot see it, because no bot reads the ID.
-- **Opening what others only talk about.** A program that was said to check the rules never read them (#125).
+- **Opening what others only talk about.** A program that was said to check the rules never read them (#0125).
 - **Reading every outcome once more before the end.** One card called something decided that Terry had not decided yet.
 - **Asking what goes wrong if we do not do it.** That question split 14 cards into those that have to come before the planning and those that can wait. Without it, all of them
   had looked equally important.

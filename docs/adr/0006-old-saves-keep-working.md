@@ -61,7 +61,7 @@ else.
 several sim engines is still open, and nobody has built it. One part of that is `FORMAT`, which is below. Today, a save with
 another `FORMAT` is refused. After version 1.0, it must not be. It will probably say which sim engine to use, or how to read an
 older layout, but nobody has decided that. All of this has to be ready before the logic of a rule changes for the first time after
-version 1.0 (#56).
+version 1.0 (#0056).
 
 **Before version 1.0, nothing is promised,** even for versions that other people can already play. Any change MAY make old
 saves unreadable, as long as their `FORMAT` goes up, which the next part explains.

@@ -19,6 +19,8 @@ folder keeps its older name, `XSpired`.
 
 - Work is tracked on the **Xpired** localswim board. New cards go in Backlog or
   Ready For Work, with a priority from P0 to P5. Link a card to the ones it holds up with `blocks`.
+- A card on a localswim board MUST be written as `#` and four digits, as in `#0074`, and never as `#74` or "card 74". That goes for
+  every board and for everything that anybody writes: documents, code, cards, comments, commit messages and conversation.
 - Cards MUST be worked in the board's triage order, which `localswim card
   triage-order` prints. A card moves to In Progress when someone starts it, and
   to Ready For Review when Terry can try it.
@@ -73,7 +75,7 @@ folder keeps its older name, `XSpired`.
   copy.
 - The web page, which is `viewer` and its server in Python, MUST NOT get new features, only what it needs to keep working.
   Unreal Engine 5 takes its place. As soon as Unreal can do the same, the page is deleted, and it MUST NOT come back.
-  Until then, a small server in Rust MAY take the place of the one in Python, if the page itself does not change (#74).
+  Until then, a small server in Rust MAY take the place of the one in Python, if the page itself does not change (#0074).
 - `./play.ps1` serves a finished build of the viewer, so that work in progress
   never changes a game somebody is playing. Use `npm run dev` in `viewer` to see
   changes as you make them.

@@ -109,7 +109,7 @@ The team sees (|)        0 1 1 0 1 0
 **How to make a profile.** On your own Linux computer, [perf](https://perf.wiki.kernel.org/) is the usual tool. Many cloud
 computers do not allow it. There, we used a small program that has the sim engine as a library, plays a recording
 again for a few seconds, and uses the crate [pprof](https://crates.io/crates/pprof), which makes a profile of the program that
-it is in. It was outside this repository, and #104 is there to bring it in. Until then, use `perf`, or ask for it. Add `debug = 1` to the settings for
+it is in. It was outside this repository, and #0104 is there to bring it in. Until then, use `perf`, or ask for it. Add `debug = 1` to the settings for
 `--release` in its `Cargo.toml`, or you get no names of functions. Remember that small functions may be missing in the list,
 because the compiler has inlined them. Then their time is shown in the function around them.
 
@@ -149,10 +149,10 @@ Nothing here is needed for the game as it is. Each may be worth it one day.
 
 | Idea | What it may bring | When | Rests on |
 | --- | --- | --- | --- |
-| **Look around less often (#81).** When a door opens in the west, a unit in the far east sees the same as before, and could keep its view. Python does that. | It would save 13 of 100 looks with 9 units, and 24 with 36. For more, somebody needs a new idea. | When something plays very many battles, or tries many moves ahead before it chooses, such as #50, which looks for the most exciting battles overnight, or #68, which is about smarter bots | `battle/battlefield.rs`, `sight.rs` |
+| **Look around less often (#0081).** When a door opens in the west, a unit in the far east sees the same as before, and could keep its view. Python does that. | It would save 13 of 100 looks with 9 units, and 24 with 36. For more, somebody needs a new idea. | When something plays very many battles, or tries many moves ahead before it chooses, such as #0050, which looks for the most exciting battles overnight, or #0068, which is about smarter bots | `battle/battlefield.rs`, `sight.rs` |
 | **Let the compiler learn from a profile.** First, build a version that counts which code runs how often, and play some battles with it. Then build again, and the compiler uses those numbers. This is called [profile-guided optimization](https://en.wikipedia.org/wiki/Profile-guided_optimization). | 19%, with the overflow checks on. But every build takes twice as long, on every kind of computer. | When there is a finished game to hand out | The hot loop in `sight.rs` |
 | **Make bots choose faster** | About 2 of the 8.6 milliseconds in which two bots play a battle, by the first table. An older measurement said a third. Most of it is comparing the tiles that a unit could go to. | When bots get smarter, which makes this part grow | `bots.rs` |
-| **Load without playing every order again (#72),** by saving how the battle stands now and then | At most the time that loading takes, which is in the second table above | When battles get much longer, or a player notices | `Battle::submit` in `battle.rs`, and `replay.rs` in the `SimMediator` |
+| **Load without playing every order again (#0072),** by saving how the battle stands now and then | At most the time that loading takes, which is in the second table above | When battles get much longer, or a player notices | `Battle::submit` in `battle.rs`, and `replay.rs` in the `SimMediator` |
 
 Not measured yet: a laptop with the current code, how much memory it takes on Windows, and another memory allocator, which is
 the part of a program that hands out memory for every `Vec` and `Box`.
@@ -170,7 +170,7 @@ They SHOULD NOT be tried again while what they rest on is still the same.
 | **`#[inline]`** on all the small functions in the hot loop | Nothing | The compiler had already considered them. Only `#[inline(always)]` helps, which the next line is about, and it is needed only on `pass_floors`, which asks whether a line goes through a floor. Without it there, playing a battle again takes about 10% longer and a whole battle 8% (seeds 0 to 39, December 24, 2026). | The hot loop in `sight.rs` |
 | **`#[inline(always)]`** on more of them | Nothing more | On Arm with Rust 1.100, the compiler already puts the other small functions into `is_clear` by itself. Two of them have it too, `Route::next` and `gets_out`, where it changes nothing. Nobody has checked that on the processors of Intel and AMD, so it is still there. | The hot loop in `sight.rs` |
 | **Several threads for one battle,** so that several units look around at the same time | Not built | One look takes 0.05 to 0.1 milliseconds. To hand work to another thread and wait for it takes time too, and here it would eat up what we gain. To play many battles, run one on each processor. | `sight.rs`, and one battle being short |
-| **A faster sim engine in Python** | Not built | Python is there to check the one in Rust, and simple code is better at that. Once the browser game uses Rust (#74), no player waits for it. | Python being the witness ([ADR0003](adr/0003-python-engine-as-witness.md)) |
+| **A faster sim engine in Python** | Not built | Python is there to check the one in Rust, and simple code is better at that. Once the browser game uses Rust (#0074), no player waits for it. | Python being the witness ([ADR0003](adr/0003-python-engine-as-witness.md)) |
 
 ## AMD against Graviton5
 
@@ -196,4 +196,4 @@ because [random numbers have to be the same there too](adr/0008-secret-seeds-and
 This was one computer of each kind, with three runs of everything. It says nothing about larger ones. A
 c9g.xlarge costs $0.1733 an hour instead of $0.1957, and has the same processor with half the memory. Nobody has
 measured it. The full tables are in the history of this file, at commit `5d28103`, and the programs behind them
-are attached to #85.
+are attached to #0085.
