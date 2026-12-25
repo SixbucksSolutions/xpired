@@ -18,7 +18,7 @@ build-backend = "uv_build"
 [tool.ruff]
 line-length = 100
 target-version = "py315"
-src = ["src", "tests"]
+src = ["src", "tests", "unreal"]
 
 # ADR0001: every rule is on. One is off only when it reports things in our code and none of them is a
 # mistake. Each exemption says why.
@@ -63,6 +63,7 @@ ignore = [
 "src/xpired/server.py" = ["T201"]  # Same as the command line
 "tests/compare_battles.py" = ["T201"]  # Same as the command line
 "tests/write_saved_battles.py" = ["T201"]  # Same as the command line
+"unreal/build.py" = ["T201"]  # Same as the command line
 "src/xpired/codec.py" = ["ANN401"]      # Parsed JSON can be anything
 "src/xpired/typescript.py" = ["ANN401"] # Type hints can be anything
 
@@ -70,7 +71,8 @@ ignore = [
 convention = "pep257"
 
 [tool.pyright]
-include = ["src", "tests", "check.py"]
+include = ["src", "tests", "unreal", "check.py"]
+extraPaths = ["unreal"]
 pythonVersion = "3.15"
 typeCheckingMode = "strict"
 venvPath = "."
@@ -84,6 +86,7 @@ reportUnnecessaryTypeIgnoreComment = "error"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["unreal"]
 addopts = ["--strict-config", "--strict-markers"]
 markers = ["timing: measures speed, so nothing else should run at the same time"]
 filterwarnings = ["error"]
@@ -91,6 +94,7 @@ filterwarnings = ["error"]
 [dependency-groups]
 dev = [
     "hypothesis>=6.177.3",
+    "pillow>=12",
     "pyright>=1.1.414",
     "pytest>=9.2.0",
     "pytest-xdist>=3.9.0",
