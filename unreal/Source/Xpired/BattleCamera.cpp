@@ -20,7 +20,14 @@ ABattleCamera::ABattleCamera()
 	RootComponent = Camera;
 	// Otherwise, black bars fill a window that is not 16 to 9.
 	Camera->SetConstraintAspectRatio(false);
+	// From the left side of the window to the right one, whatever shape it has
 	Camera->SetFieldOfView(60.0f);
+	Camera->SetAspectRatioAxisConstraint(AspectRatio_MaintainXFOV);
+	Camera->bOverrideAspectRatioAxisConstraint = true;
+	// Otherwise, Unreal changes all colors, as film does. Then they would not be those of docs/colors.md.
+	FPostProcessSettings& Colors = Camera->PostProcessSettings;
+	Colors.bOverride_ToneCurveAmount = Colors.bOverride_ExpandGamut = Colors.bOverride_BlueCorrection = true;
+	Colors.ToneCurveAmount = Colors.ExpandGamut = Colors.BlueCorrection = 0.0f;
 	Look(View);
 }
 

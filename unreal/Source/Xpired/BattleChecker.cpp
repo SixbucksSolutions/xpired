@@ -2,6 +2,7 @@
 
 #include "BattleCamera.h"
 #include "BattleController.h"
+#include "BattleHud.h"
 #include "BattleScene.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
@@ -167,7 +168,10 @@ void ABattleChecker::Click(const FVector& World)
 void ABattleChecker::TakePicture(const FString& File)
 {
 	const FIntPoint Size = GetWorld()->GetGameViewport()->Viewport->GetSizeXY();
-	Write(TEXT("picture"), FString::Printf(TEXT("{\"file\":%s,\"size\":[%d,%d]}"), *EscapeJsonString(File), Size.X, Size.Y));
+	const auto PlateText = [](const FBox2D& Plate)
+	{ return FString::Printf(TEXT("[%.0f,%.0f,%.0f,%.0f]"), Plate.Min.X, Plate.Min.Y, Plate.Max.X, Plate.Max.Y); };
+	const FString Plates = FString::JoinBy(CastChecked<ABattleHud>(Player->GetHUD())->GetPlates(), TEXT(","), PlateText);
+	Write(TEXT("picture"), FString::Printf(TEXT("{\"file\":%s,\"size\":[%d,%d],\"plates\":[%s]}"), *EscapeJsonString(File), Size.X, Size.Y, *Plates));
 	bWaitsForFile = true;
 	FScreenshotRequest::OnScreenshotRequestProcessed().Clear();
 	FScreenshotRequest::OnScreenshotRequestProcessed().AddWeakLambda(this, [this] { bWaitsForFile = false; });

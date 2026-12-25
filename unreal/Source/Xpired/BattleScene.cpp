@@ -2,22 +2,29 @@
 
 #include "Engine/CollisionProfile.h"
 #include "Engine/StaticMesh.h"
-#include "Looks.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Serialization/JsonWriter.h"
+#include "StaticMeshResources.h"
+#include "Styles.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
 {
-/** A gap between the tiles, so that one can count them. */
-constexpr double Seam = 4.0;
 constexpr double FloorThickness = 15.0;
 constexpr double WallThickness = 16.0;
 constexpr double BarThickness = 10.0;
-/** A wall ends as high as the floor above it. Without this, one would see it through the gaps of that floor. */
+/** The dark lines along all edges. With them, one can count the tiles, and tell a wall from the wall behind it. */
+constexpr double EdgeLine = 3.0;
+/** A door has a bold frame, for those who cannot tell its color from that of a wall. */
+constexpr double DoorLine = 16.0;
+/** What is dark around a figure */
+constexpr double OutlineWidth = 6.0;
+/** A marker consists of nothing but its outline, so that one is bold. */
+constexpr double MarkerWidth = 13.0;
+/** A wall ends just below the top of the floor above it, so that nobody sees it there. */
 constexpr double BelowFloor = 6.0;
-/** The ground reaches down to here, so that nobody looks under a hill. It is far below every map. */
-constexpr double Bottom = -900.0;
+/** How far down the ground goes, so that nobody looks under a hill. All of it is equally deep, and shares one mesh. */
+constexpr double GroundThickness = 900.0;
 /** How high a wire fence looks, on the scale of the library. It says only that people see through. */
 constexpr int32 FenceHeight = 4;
 constexpr int32 Storey = 8;
@@ -65,16 +72,43 @@ FVector MiddleOf(const FJsonObject& Thing)
 	return MiddleOf(Numbers(Thing.GetArrayField(TEXT("at"))), Thing.GetNumberField(TEXT("height")));
 }
 
-/** The same color, as it looks out of view. */
-uint32 Darker(uint32 Color)
-{
-	const auto Part = [Color](int32 Shift) { return (((Color >> Shift) & 0xff) * 45 / 100) << Shift; };
-	return Part(16) | Part(8) | Part(0);
-}
-
 uint32 TeamColor(const FJsonObject& Thing)
 {
-	return Thing.GetStringField(TEXT("team")) == TEXT("soldiers") ? Colors::Soldiers : Colors::Aliens;
+	return Thing.GetStringField(TEXT("team")) == TEXT("soldiers") ? Colors::Soldier : Colors::Alien;
+}
+
+/** The color of an obstacle or a link, which can be out of view like a tile. */
+uint32 ThingColor(const FJsonObject& Thing, uint32 Color)
+{
+	bool bIsInView = true;
+	Thing.TryGetBoolField(TEXT("in_view"), bIsInView);
+	return bIsInView ? Color : Colors::ThingOutOfView(Color);
+}
+
+/** How high the middle of each side of a mesh is on top, from its middle: north, east, south and west. */
+TArray<double> SideHeights(const UStaticMesh& Mesh)
+{
+	const FBox Box = Mesh.GetBoundingBox();
+	// Those of the upper corners, from the northwest on clockwise. What is round has no corners.
+	double Corners[4] = {Box.Min.Z, Box.Min.Z, Box.Min.Z, Box.Min.Z};
+	const FPositionVertexBuffer& Points = Mesh.GetRenderData()->LODResources[0].VertexBuffers.PositionVertexBuffer;
+	for (uint32 At = 0; At < Points.GetNumVertices(); At++)
+	{
+		const FVector Point(Points.VertexPosition(At));
+		const bool bIsWest = Point.X < Box.Min.X + 0.1;
+		const bool bIsNorth = Point.Y < Box.Min.Y + 0.1;
+		if ((bIsWest || Point.X > Box.Max.X - 0.1) && (bIsNorth || Point.Y > Box.Max.Y - 0.1))
+		{
+			double& Corner = Corners[bIsNorth ? (bIsWest ? 0 : 1) : (bIsWest ? 3 : 2)];
+			Corner = FMath::Max(Corner, Point.Z);
+		}
+	}
+	TArray<double> Result;
+	for (int32 Side = 0; Side < 4; Side++)
+	{
+		Result.Add((Corners[Side] + Corners[(Side + 1) % 4]) / 2);
+	}
+	return Result;
 }
 }
 
@@ -90,15 +124,10 @@ ABattleScene::ABattleScene()
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 
 	// Packaging takes along only what something refers to. A path in a text is no reference, but
-	// what a constructor loads in this way is. The order is that of EShape.
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cone(TEXT("/Engine/BasicShapes/Cone.Cone"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-	Shapes = {Cube.Object, Cylinder.Object, Cone.Object, Sphere.Object};
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Basic(
-		TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
-	Material = Basic.Object;
+	// what a constructor loads in this way is. This is a material of Unreal that shows one color without any light.
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Plain(
+		TEXT("/Engine/EngineDebugMaterials/LevelColorationUnlitMaterial.LevelColorationUnlitMaterial"));
+	Material = Plain.Object;
 }
 
 void ABattleScene::Show(const FJsonObject& Scene)
@@ -174,7 +203,7 @@ void ABattleScene::PlaceSigns()
 	{
 		CurrentList = TEXT("ring");
 		CurrentKey = Chosen;
-		Add(EShape::Cylinder, Colors::Chosen, Unit->Place + FVector(0.0, 0.0, 3.0), FVector(150.0, 150.0, 6.0));
+		Add(EShape::Cylinder, Colors::Text, Unit->Place + FVector(0.0, 0.0, 3.0), FVector(150.0, 150.0, 6.0));
 	}
 	CurrentList = TEXT("poles");
 	for (const TPair<FString, FThing>& Thing : Things)
@@ -194,7 +223,7 @@ void ABattleScene::PlaceSigns()
 		if (Tile)
 		{
 			const double Height = Feet.Z - Tile->Place.Z;
-			Add(EShape::Cylinder, Colors::Overwatch, Tile->Place + FVector(0.0, 0.0, Height / 2), FVector(8.0, 8.0, Height));
+			AddFigure(EShape::Cylinder, Colors::Text, Tile->Place + FVector(0.0, 0.0, Height / 2), FVector(8.0, 8.0, Height));
 		}
 	}
 }
@@ -257,38 +286,18 @@ void ABattleScene::PutTile(const FJsonObject& Tile)
 	const TArray<int32> At = Numbers(Tile.GetArrayField(TEXT("at")));
 	const double Rise = Tile.GetNumberField(TEXT("rise")) * Step;
 	const FVector Middle = MiddleOf(Tile);
-	const uint32 Bright = LookOf(Tile.GetStringField(TEXT("terrain"))).Color;
-	const uint32 Color = Tile.GetBoolField(TEXT("in_view")) ? Bright : Darker(Bright);
+	const uint32 Bright = StyleOf(Tile.GetStringField(TEXT("terrain"))).Color;
+	const uint32 Color = Tile.GetBoolField(TEXT("in_view")) ? Bright : Colors::GroundOutOfView(Bright);
 	CurrentLevel = At[2];
 	Current->Place = Middle + FVector(0.0, 0.0, Rise / 2);
 
-	const double Half = (TileLength - Seam) / 2;
-	const double Below = At[2] == 0 ? Bottom : Middle.Z - FloorThickness;
-	AddBox(Color, FVector(Middle.X - Half, Middle.Y - Half, Below), Middle + FVector(Half, Half, 0.0));
-	if (Rise == 0.0)
-	{
-		return;
-	}
-	// North, east, south and west. X grows to the east, and Y to the south.
-	static const FVector Sides[] = {{0, -1, 0}, {1, 0, 0}, {0, 1, 0}, {-1, 0, 0}};
-	const FVector Up = Sides[Tile.GetIntegerField(TEXT("up"))];
-	const FVector Along = Up * TileLength + FVector(0.0, 0.0, Rise);
-	// Unreal has no basic shape like a wedge. Without these, one could look under the slope from the side.
-	constexpr int32 Strips = 5;
-	const FVector Across = FVector(Up.Y, Up.X, 0.0).GetAbs() * Half;
-	for (int32 Strip = 1; Strip < Strips; Strip++)
-	{
-		const double Part = static_cast<double>(Strip) / Strips;
-		const FVector From = Middle + Up * Half * (Part * 2 - 1);
-		const FVector To = Middle + Up * Half + FVector(0.0, 0.0, FMath::Max(1.0, Rise * Part - FloorThickness / 2));
-		const FVector Low = From.ComponentMin(To) - Across;
-		const FVector High = From.ComponentMax(To) + Across;
-		AddBox(Color, Low, High);
-	}
-	const FRotator Rotation = FRotationMatrix::MakeFromXZ(Along, FVector::UpVector).Rotator();
-	const FVector Down = -FRotationMatrix(Rotation).GetUnitAxis(EAxis::Z) * FloorThickness / 2;
-	Add(EShape::Box, Color, Current->Place + Down,
-		FVector(Along.Size() - Seam, TileLength - Seam, FloorThickness), Rotation);
+	const double Half = TileLength / 2;
+	const double Below = Middle.Z - (At[2] == 0 ? GroundThickness : FloorThickness);
+	const FVector Low(Middle.X - Half, Middle.Y - Half, Below);
+	const FVector High = Middle + FVector(Half, Half, Rise);
+	const EShape Shape = Rise > 0.0 ? EShape::Wedge : EShape::Box;
+	UPiece* Piece = Place(Shape, High - Low, EdgeLine, (Low + High) / 2, Rise, Tile.GetIntegerField(TEXT("up")));
+	PaintFaces(*Piece, Color);
 }
 
 void ABattleScene::PutObstacle(const FJsonObject& Obstacle)
@@ -299,7 +308,8 @@ void ABattleScene::PutObstacle(const FJsonObject& Obstacle)
 		PutOnEdge(Obstacle, Numbers(*Edge));
 		return;
 	}
-	const FLook& Look = LookOf(Obstacle.GetStringField(TEXT("kind")));
+	const FStyle& Style = StyleOf(Obstacle.GetStringField(TEXT("kind")));
+	const uint32 Color = ThingColor(Obstacle, Style.Color);
 	const double Foot = Obstacle.GetNumberField(TEXT("foot")) * Step;
 	const double Top = FMath::Max(Obstacle.GetNumberField(TEXT("top")) * Step, Foot + Step);
 	for (const TSharedPtr<FJsonValue>& Value : Obstacle.GetArrayField(TEXT("tiles")))
@@ -308,14 +318,17 @@ void ABattleScene::PutObstacle(const FJsonObject& Obstacle)
 		CurrentLevel = At[2];
 		FVector Middle = MiddleOf(At, 0.0);
 		Middle.Z = (Foot + Top - BelowFloor) / 2;
-		const double Width = Look.Width * TileLength;
-		Add(Look.Shape, Look.Color, Middle, FVector(Width, Width, Top - BelowFloor - Foot));
+		const double Width = Style.Width * TileLength;
+		Add(Style.Shape, Color, Middle, FVector(Width, Width, Top - BelowFloor - Foot));
 	}
 }
 
 void ABattleScene::PutOnEdge(const FJsonObject& Obstacle, const TArray<int32>& Edge)
 {
-	const FLook& Look = LookOf(Obstacle.GetStringField(TEXT("kind")));
+	const FStyle& Style = StyleOf(Obstacle.GetStringField(TEXT("kind")));
+	const uint32 Color = ThingColor(Obstacle, Style.Color);
+	// Nothing else has this color.
+	const bool bIsDoor = Style.Color == Colors::Door;
 	const int32 Foot = Obstacle.GetIntegerField(TEXT("foot"));
 	const int32 Top = Obstacle.GetIntegerField(TEXT("top"));
 	CurrentLevel = Edge[2];
@@ -346,19 +359,26 @@ void ABattleScene::PutOnEdge(const FJsonObject& Obstacle, const TArray<int32>& E
 		FVector Low = (Start - Side).ComponentMin(End - Side);
 		FVector High = (Start + Side).ComponentMax(End + Side);
 		Low.Z = From * Step;
-		High.Z = To * Step - BelowFloor;
+		// Where two walls meet, both would be equally high, and their tops would flicker.
+		High.Z = To * Step - BelowFloor - (bIsWestSide ? 1.0 : 0.0);
 		Draw(Low, High);
 	};
-	const auto Solid = [&](FVector Low, FVector High) { AddBox(Look.Color, Low, High); };
+	const auto Solid = [&](FVector Low, FVector High) { AddBox(Color, Low, High, bIsDoor ? DoorLine : EdgeLine); };
 	// People see through what has only a frame.
-	const auto Frame = [&](FVector Low, FVector High) { AddFrame(Look.Color, Low, High); };
-	if (Top == Foot || Look.bIsFrame)
+	const auto Frame = [&](FVector Low, FVector High) { AddFrame(Color, Low, High); };
+	if (Top == Foot || Style.bIsFrame)
 	{
 		Box(Foot, Top == Foot ? Foot + FenceHeight : Top, BarThickness, Frame);
 		return;
 	}
 	Box(Foot, Top, WallThickness, Solid);
-	if (Look.bHasOpening && Top < Foot + Storey)
+	if (bIsDoor)
+	{
+		const FVector Handle = Start + Along * TileLength * 0.78 + FVector(0.0, 0.0, (Foot + Top) * Step / 2);
+		const FVector Half = Along.GetAbs() * 9.0 + Across * (WallThickness / 2 + 1.0) + FVector(0.0, 0.0, 9.0);
+		AddBox(Colors::Outline, Handle - Half, Handle + Half);
+	}
+	if (Style.bHasOpening && Top < Foot + Storey)
 	{
 		Box(Top, Foot + Storey, BarThickness, Frame);
 	}
@@ -378,24 +398,29 @@ void ABattleScene::PutLink(const FJsonObject& Link)
 	// One clicks on the tiles at its ends, and it would be in the way.
 	bCanBeClicked = false;
 	const FVector Flat = FVector(High.X - Low.X, High.Y - Low.Y, 0.0);
-	const FVector Direction = Flat.GetSafeNormal();
+	// Some go straight up, from one floor to the one above. Those stand at the north side of their tile.
+	const bool bIsStraight = Flat.IsNearlyZero();
+	const FVector Direction = bIsStraight ? FVector(0.0, -1.0, 0.0) : Flat.GetSafeNormal();
+	const FVector Side = bIsStraight ? Direction * TileLength / 2 : Flat / 2;
 	// On the side of the lower tile, because a wall may stand between the two.
-	const FVector Foot = Low + Flat / 2 - Direction * 20.0;
+	const FVector Foot = Low + Side - Direction * 20.0;
 	const bool bIsLadder = Link.GetStringField(TEXT("kind")) == TEXT("ladder");
 	const double Width = bIsLadder ? 70.0 : 160.0;
-	const FVector Side = FVector(FMath::Abs(Direction.Y), FMath::Abs(Direction.X), 0.0) * Width / 2;
+	const FVector Wide = FVector(FMath::Abs(Direction.Y), FMath::Abs(Direction.X), 0.0) * Width / 2;
 	const FVector Thick = Direction.GetAbs() * BarThickness / 2;
-	const double Height = High.Z - Low.Z;
+	// Stairs can end as high as the floor that they lead to. Then there is a threshold, so that one sees the way.
+	const double Height = FMath::Max(High.Z - Low.Z, 6.0);
+	const uint32 Color = ThingColor(Link, Colors::Wood);
 	if (!bIsLadder)
 	{
-		AddBox(Colors::Ladder, Foot - Side - Thick, Foot + Side + Thick + FVector(0.0, 0.0, Height));
+		AddBox(Color, Foot - Wide - Thick, Foot + Wide + Thick + FVector(0.0, 0.0, Height));
 		return;
 	}
-	AddFrame(Colors::Ladder, Foot - Side - Thick, Foot + Side + Thick + FVector(0.0, 0.0, Height));
+	AddFrame(Color, Foot - Wide - Thick, Foot + Wide + Thick + FVector(0.0, 0.0, Height));
 	for (double Rung = 40.0; Rung < Height; Rung += 40.0)
 	{
 		const FVector At = Foot + FVector(0.0, 0.0, Rung);
-		AddBox(Colors::Ladder, At - Side - Thick, At + Side + Thick + FVector(0.0, 0.0, 6.0));
+		AddBox(Color, At - Wide - Thick, At + Wide + Thick + FVector(0.0, 0.0, 6.0));
 	}
 }
 
@@ -413,7 +438,14 @@ void ABattleScene::PutBuilding(const FJsonObject& Building)
 		if (const FThing* Tile = Things.Find(TEXT("tiles ") + KeyText(*At)))
 		{
 			CurrentLevel = Numbers(At->AsArray())[2];
-			Add(EShape::Cylinder, Colors::Collapse, Tile->Place + FVector(0.0, 0.0, 2.0), FVector(110.0, 110.0, 4.0));
+			// Stripes like those of the tape around a building site
+			const FVector Half(TileLength * 0.4, TileLength * 0.4, 1.0);
+			AddBox(Colors::Outline, Tile->Place - Half, Tile->Place + Half);
+			for (const double Stripe : {-0.28, 0.0, 0.28})
+			{
+				const FVector Middle = Tile->Place + FVector(0.0, TileLength * Stripe, 2.0);
+				AddBox(Colors::Warning, Middle - FVector(Half.X, 16.0, 1.0), Middle + FVector(Half.X, 16.0, 1.0), 0.0);
+			}
 			Around += Tile->Place;
 		}
 	}
@@ -426,7 +458,7 @@ void ABattleScene::PutUnit(const FJsonObject& Unit)
 {
 	const FVector Feet = MiddleOf(Unit);
 	const uint32 Color = TeamColor(Unit);
-	const bool bIsSoldier = Color == Colors::Soldiers;
+	const bool bIsSoldier = Color == Colors::Soldier;
 	Current->Place = Feet;
 	Current->Team = Unit.GetStringField(TEXT("team"));
 	Current->bIsDead = Unit.GetBoolField(TEXT("is_dead"));
@@ -435,29 +467,29 @@ void ABattleScene::PutUnit(const FJsonObject& Unit)
 	{
 		// One can walk over a body, so a click goes through it to the tile.
 		bCanBeClicked = false;
-		Add(EShape::Box, Darker(Color), Feet + FVector(0.0, 0.0, 12.0), FVector(150.0, 50.0, 24.0));
+		Add(EShape::Box, Colors::ThingOutOfView(Color), Feet + FVector(0.0, 0.0, 12.0), FVector(150.0, 50.0, 24.0));
 		return;
 	}
 	// Soldiers are slim and aliens are round, for those who cannot tell the colors apart.
 	if (bIsSoldier)
 	{
-		Add(EShape::Cylinder, Color, Feet + FVector(0.0, 0.0, 65.0), FVector(70.0, 70.0, 130.0));
-		Add(EShape::Sphere, Color, Feet + FVector(0.0, 0.0, 155.0), FVector(52.0, 52.0, 52.0));
+		AddFigure(EShape::Cylinder, Color, Feet + FVector(0.0, 0.0, 65.0), FVector(70.0, 70.0, 130.0));
+		AddFigure(EShape::Ball, Color, Feet + FVector(0.0, 0.0, 155.0), FVector(52.0, 52.0, 52.0));
 	}
 	else
 	{
-		Add(EShape::Sphere, Color, Feet + FVector(0.0, 0.0, 60.0), FVector(115.0, 115.0, 120.0));
-		Add(EShape::Cone, Color, Feet + FVector(0.0, 0.0, 145.0), FVector(70.0, 70.0, 80.0));
+		AddAlien(Color, Colors::Outline, Feet);
 	}
 	const bool bWaits = Unit.GetBoolField(TEXT("overwatch"));
 	if (bWaits)
 	{
-		Add(EShape::Sphere, Colors::Overwatch, Feet + FVector(0.0, 0.0, 205.0), FVector(28.0, 28.0, 28.0));
+		AddFigure(EShape::Ball, Colors::Text, Feet + FVector(0.0, 0.0, 205.0), FVector(28.0, 28.0, 28.0));
 	}
 	const int32 Level = Numbers(Unit.GetArrayField(TEXT("at")))[2];
 	Current->Level = Level;
-	Current->Label = FString::Printf(TEXT("%s  %d/%d%s%s"), *Unit.GetStringField(TEXT("name")),
-		Unit.GetIntegerField(TEXT("hp")), Unit.GetIntegerField(TEXT("full_hp")),
+	Current->Health = Unit.GetIntegerField(TEXT("hp"));
+	Current->FullHealth = Unit.GetIntegerField(TEXT("full_hp"));
+	Current->Label = FString::Printf(TEXT("%s%s%s"), *Unit.GetStringField(TEXT("name")),
 		Level > 0 ? *FString::Printf(TEXT("  floor %d"), Level) : TEXT(""), bWaits ? TEXT("  on overwatch") : TEXT(""));
 }
 
@@ -469,22 +501,30 @@ void ABattleScene::PutMarker(const FJsonObject& Marker)
 	Current->Label = FString::Printf(TEXT("%s  was here"), *Marker.GetStringField(TEXT("name")));
 	// A click goes through it to its tile.
 	bCanBeClicked = false;
-	Add(EShape::Cylinder, Darker(TeamColor(Marker)), Feet + FVector(0.0, 0.0, 4.0), FVector(120.0, 120.0, 8.0));
-	Add(EShape::Cone, Darker(TeamColor(Marker)), Feet + FVector(0.0, 0.0, 50.0), FVector(40.0, 40.0, 84.0));
+	// The other way around than somebody who is there: dark, with an outline in the color of the team
+	AddAlien(Colors::Outline, TeamColor(Marker), Feet);
 }
 
-UPiece* ABattleScene::Add(
-	EShape Shape, uint32 Color, const FVector& Middle, const FVector& Size, const FRotator& Rotation)
+UPiece* ABattleScene::Place(
+	EShape Shape, const FVector& Size, double LineWidth, const FVector& Middle, double Rise, int32 Up)
 {
+	const auto Millimeters = [](double Length) { return FMath::RoundToInt32(Length * 10.0); };
+	const FShapeSize Of{Shape, {Millimeters(Size.X), Millimeters(Size.Y), Millimeters(Size.Z)}, Millimeters(LineWidth),
+		Millimeters(Rise), Shape == EShape::Wedge ? Up : 0};
+	UStaticMesh*& Mesh = Meshes.FindOrAdd(Of);
+	if (!Mesh)
+	{
+		Mesh = BuildShape(Of, this);
+		KeptMeshes.Add(Mesh);
+	}
 	UPiece* Piece = NewObject<UPiece>(this);
 	Piece->List = CurrentList;
 	Piece->Key = CurrentKey;
 	Piece->Level = CurrentLevel;
-	Piece->SetStaticMesh(Shapes[static_cast<int32>(Shape)]);
-	Piece->SetMaterial(0, Paint(Color));
+	Piece->SetStaticMesh(Mesh);
 	Piece->SetupAttachment(RootComponent);
-	// The basic shapes are 100 long, wide and high, with their middle at zero.
-	Piece->SetRelativeTransform(FTransform(Rotation, Middle, Size / 100.0));
+	Piece->SetRelativeLocation(Middle);
+	Piece->SetCastShadow(false);
 	Piece->bCanBeClicked = bCanBeClicked;
 	Piece->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
 	Piece->ShowUpTo(HighestLevel);
@@ -493,9 +533,59 @@ UPiece* ABattleScene::Add(
 	return Piece;
 }
 
-void ABattleScene::AddBox(uint32 Color, const FVector& Low, const FVector& High)
+void ABattleScene::PaintFaces(UPiece& Piece, uint32 Color, bool bHasShade)
 {
-	Add(EShape::Box, Color, (Low + High) / 2, High - Low);
+	// Nothing has a light, so this is what tells the sides of a box apart. Any darker, and wood would have less than 3
+	// to 1 on some grounds.
+	const double Light = Colors::Luminance(Color);
+	const auto PaintFace = [&](EFace Face, uint32 With) { Piece.SetMaterial(static_cast<int32>(Face), Paint(With)); };
+	PaintFace(EFace::Top, Color);
+	PaintFace(EFace::EastWest, bHasShade ? Colors::WithLuminance(Color, Light * 0.88) : Color);
+	PaintFace(EFace::NorthSouth, bHasShade ? Colors::WithLuminance(Color, Light * 0.76) : Color);
+	PaintFace(EFace::Line, Colors::Outline);
+}
+
+void ABattleScene::Add(EShape Shape, uint32 Color, const FVector& Middle, const FVector& Size)
+{
+	PaintFaces(*Place(Shape, Size, EdgeLine, Middle), Color);
+	// The lines of a box are on its faces, and what is round has no edges for them.
+	if (Shape != EShape::Box)
+	{
+		AddOutline(Shape, Colors::Outline, Middle, Size);
+	}
+}
+
+void ABattleScene::AddFigure(EShape Shape, uint32 Color, const FVector& Middle, const FVector& Size, uint32 Outline)
+{
+	PaintFaces(*Place(Shape, Size, 0.0, Middle), Color, /* bHasShade */ false);
+	AddOutline(Shape, Outline, Middle, Size);
+}
+
+void ABattleScene::AddAlien(uint32 Color, uint32 Outline, const FVector& Feet)
+{
+	AddFigure(EShape::Ball, Color, Feet + FVector(0.0, 0.0, 60.0), FVector(115.0, 115.0, 120.0), Outline);
+	AddFigure(EShape::Cone, Color, Feet + FVector(0.0, 0.0, 145.0), FVector(70.0, 70.0, 80.0), Outline);
+}
+
+void ABattleScene::AddOutline(EShape Shape, uint32 Color, const FVector& Middle, const FVector& Size)
+{
+	// It begins just above the ground, so that there is a line around the feet too.
+	const double Width = Color == Colors::Outline ? OutlineWidth : MarkerWidth;
+	const FVector Around(Width * 2, Width * 2, Width);
+	const bool bWasClickable = bCanBeClicked;
+	bCanBeClicked = false;
+	UPiece* Piece = Place(Shape, Size + Around, 0.0, Middle + FVector(0.0, 0.0, Width / 2 + 0.5));
+	bCanBeClicked = bWasClickable;
+	Piece->bIsOutline = true;
+	// Only the inside of what is behind the figure is drawn.
+	Piece->SetReverseCulling(true);
+	PaintFaces(*Piece, Color, /* bHasShade */ false);
+	Piece->SetMaterial(static_cast<int32>(EFace::Line), Paint(Color));
+}
+
+void ABattleScene::AddBox(uint32 Color, const FVector& Low, const FVector& High, double LineWidth)
+{
+	PaintFaces(*Place(EShape::Box, High - Low, LineWidth, (Low + High) / 2), Color);
 }
 
 void ABattleScene::AddFrame(uint32 Color, const FVector& Low, const FVector& High)
@@ -524,7 +614,8 @@ FString ABattleScene::Describe() const
 	FString Text;
 	const auto Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Text);
 	Writer->WriteArrayStart();
-	const auto Write = [&Writer](const UPiece& Piece)
+	TMap<const UStaticMesh*, TArray<double>> Heights;
+	const auto Write = [&](const UPiece& Piece)
 	{
 		const FBox Box = Piece.Bounds.GetBox();
 		const auto* Paint = Cast<UMaterialInstanceDynamic>(Piece.GetMaterial(0));
@@ -533,7 +624,7 @@ FString ABattleScene::Describe() const
 		Writer->WriteObjectStart();
 		Writer->WriteValue(TEXT("list"), Piece.List);
 		Writer->WriteRawJSONValue(TEXT("key"), Piece.Key);
-		Writer->WriteValue(TEXT("shape"), Piece.GetStaticMesh()->GetName());
+		Writer->WriteValue(TEXT("is_outline"), Piece.bIsOutline);
 		Writer->WriteValue(TEXT("color"), Color.ToFColorSRGB().ToHex().Left(6));
 		Writer->WriteValue(TEXT("shown"), Piece.IsRegistered() && Piece.IsVisible());
 		TArray<int32> Corners;
@@ -543,18 +634,17 @@ FString ABattleScene::Describe() const
 		}
 		Writer->WriteValue(TEXT("box"), Corners);
 		// How high the middle of each side of its top is. Only that says which way a slope goes.
-		TArray<int32> Heights;
-		for (const FVector& Side : {FVector(0, -1, 0), FVector(1, 0, 0), FVector(0, 1, 0), FVector(-1, 0, 0)})
+		TArray<double>& Sides = Heights.FindOrAdd(Piece.GetStaticMesh());
+		if (Sides.IsEmpty())
 		{
-			const FTransform& Place = Piece.GetComponentTransform();
-			// The box may be turned, so look for the side of it that points there.
-			const FVector Local = Place.InverseTransformVectorNoScale(Side);
-			const FVector Nearest = FMath::Abs(Local.X) > FMath::Abs(Local.Y)
-				? FVector(FMath::Sign(Local.X), 0.0, 0.0)
-				: FVector(0.0, FMath::Sign(Local.Y), 0.0);
-			Heights.Add(FMath::RoundToInt32(Place.TransformPosition(Nearest * 50.0 + FVector(0.0, 0.0, 50.0)).Z));
+			Sides = SideHeights(*Piece.GetStaticMesh());
 		}
-		Writer->WriteValue(TEXT("top"), Heights);
+		TArray<int32> Tops;
+		for (const double Height : Sides)
+		{
+			Tops.Add(FMath::RoundToInt32(Piece.GetComponentLocation().Z + Height));
+		}
+		Writer->WriteValue(TEXT("top"), Tops);
 		Writer->WriteObjectEnd();
 	};
 	// All pieces that there are, and not those that are remembered. So a forgotten one is in here too.
@@ -581,6 +671,7 @@ FString ABattleScene::DescribeLabels() const
 			Writer->WriteObjectStart();
 			Writer->WriteValue(TEXT("thing"), Thing.Key);
 			Writer->WriteValue(TEXT("label"), Thing.Value.Label);
+			Writer->WriteValue(TEXT("health"), TArray<int32>{Thing.Value.Health, Thing.Value.FullHealth});
 			Writer->WriteObjectEnd();
 		}
 	}

@@ -17,9 +17,19 @@ from pathlib import Path
 from typing import Any
 
 from battles import LOAD_LIMIT_MS, expect_no_seed, write_longest_battles
-from compare import TEAM, Colors, ScreenError, Thing, check_colors, compare, expect
+from compare import (
+    TEAM,
+    Colors,
+    ScreenError,
+    Thing,
+    check_colors,
+    compare,
+    expect,
+    middle_of,
+)
+from contrast import HIGHEST_CONTRAST
 from outside import Outside
-from pictures import check_picture, find_moments, steps_for
+from pictures import FIGURES, TEXTS, THINGS, Contrasts, check_picture, find_moments, steps_for
 from player import Player
 from programs import ENGINE, SAVED, play
 from view import View
@@ -48,6 +58,9 @@ CAMERA_KEYS = {
 START_VIEW = View((2000, 2000, 0), 0, 40, 2000)
 CAMERA_SHAKE = 0.01
 WINDOW = "-windowed -ResX=1280 -ResY=720"
+# The right half of the monitor on which we show the game, and a small window. Every text has to fit
+# into both.
+PICTURE_SIZES = [(1720, 1440), (1280, 720)]
 
 
 @dataclass
@@ -62,6 +75,8 @@ class Done:
     view: list[float] = field(default_factory=list[float])
     # The newest line that the player can read
     line: str = ""
+    # Where the texts are in a picture
+    plates: list[tuple[int, int, int, int]] = field(default_factory=list[Any])
 
 
 def write_saves(folder: Path) -> dict[str, str]:
@@ -91,11 +106,16 @@ def run_steps(name: str, steps: list[Thing], options: str) -> list[Done]:
             step.screens.append(each["screen"])
         else:
             step.click = each.get("click", step.click)
+            step.plates = each.get("picture", {}).get("plates", step.plates)
             if after := each.get("after"):
                 step.longest_frame, step.view = after["longest_frame_ms"], after["view"]
                 step.line = after["line"]
     if code or any(step.longest_frame is None for step in done):
         sys.exit(f"The game ended with {code} before the last step. {log} says why.")
+    # Unreal goes on after some mistakes in our code, and the player only sees that it takes longer.
+    for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+        if ": Error: " in line:
+            sys.exit(f"The game wrote an error into {log}: {line}")
     return done
 
 
@@ -125,7 +145,7 @@ def check_saved_battles(library: Outside, battles: list[str], colors: Colors) ->
     steps: list[Thing] = []
     for battle_id in battles:
         steps += [{"begin": {"load": load(battle_id)}}, {"show_at": 1}, {"show_later": True}]
-    done = run_steps("saved", steps, "-nullrhi")
+    done = run_steps("saved", steps, f"{WINDOW} -RenderOffscreen")
     events = 0
     for first, battle_id in zip(count(0, 3), battles, strict=False):
         library.answer("load", **load(battle_id))
@@ -148,7 +168,7 @@ def check_clicks(library: Outside, battles: list[str], colors: Colors) -> None:
         player.play()
         played.append((len(steps), player))
         steps += [{"begin": {"load": load(battle_id, orders=0)}}, *player.steps]
-    # Without graphics, Unreal has no window that a click could go through.
+    # In a window, as for a player
     done = run_steps("clicks", steps, WINDOW)
     hits: Counter[str] = Counter()
     events = 0
@@ -172,18 +192,25 @@ def check_clicks(library: Outside, battles: list[str], colors: Colors) -> None:
 
 def check_pictures(library: Outside, battles: list[str]) -> None:
     """Take pictures in the battles that the game has just played."""
+    worst = Contrasts(*[(HIGHEST_CONTRAST, "nothing")] * 3)
     try:
         moments = list(find_moments(library, [load(each) for each in battles]))
-        files = [FOLDER / f"{moment.name}.png" for moment in moments]
-        steps: list[Thing] = []
-        for moment, file in zip(moments, files, strict=True):
-            steps += steps_for(moment, {"load": load(moment.battle_id)}, file)
-        run_steps("pictures", steps, WINDOW)
-        units = sum(map(check_picture, files, moments, strict=True))
+        for wide, high in PICTURE_SIZES:
+            files = [FOLDER / f"{moment.name}-{wide}x{high}.png" for moment in moments]
+            steps: list[Thing] = []
+            for moment, file in zip(moments, files, strict=True):
+                steps += steps_for(moment, {"load": load(moment.battle_id)}, file)
+            done = run_steps(f"pictures-{high}", steps, f"-windowed -ResX={wide} -ResY={high}")
+            taken = [each for step, each in zip(steps, done, strict=True) if "picture" in step]
+            for file, moment, each in zip(files, moments, taken, strict=True):
+                seen = check_picture(file, moment, each.plates, (wide, high))
+                worst = Contrasts(*map(min, worst, seen, strict=True))
+        for (least, what), limit in zip(worst, (FIGURES, THINGS, TEXTS), strict=True):
+            print(f"The worst contrast is {least:.1f} to 1, between {what}. It needs {limit:.0f}.")
+            expect(least >= limit, f"{what} have a contrast of only {least:.1f} to 1")
     except ScreenError as wrong:
         sys.exit(f"The pictures are wrong: {wrong}")
-    print(f"In {len(files)} pictures, {units} units have their color, and nothing else looks so.")
-    print(f"Look at them in {FOLDER}.")
+    print(f"Look at the pictures in {FOLDER}.")
 
 
 def check_camera(battle_id: str) -> None:
@@ -200,6 +227,36 @@ def check_camera(battle_id: str) -> None:
         if moved[number] * direction <= 0 or any(abs(each) > CAMERA_SHAKE for each in others):
             sys.exit(f"The key {key} moved the camera by {moved}.")
     print("The keys of the camera move it where they should.")
+
+
+def find_ladder(library: Outside, battles: list[str]) -> tuple[str, Thing]:
+    """Return a battle with a ladder on its map, and the ladder."""
+    for battle_id in battles:
+        library.answer("load", **load(battle_id))
+        about = {"battle_id": battle_id, "team": TEAM}
+        known = library.answer("update", **about, known=0)["known"]
+        for link in library.answer("scene", **about, known=known)["scene"]["links"]:
+            if link["kind"] == "ladder":
+                return battle_id, link
+    sys.exit("No battle has a ladder.")
+
+
+def check_clicks_on_a_ladder(library: Outside, battles: list[str]) -> None:
+    """Click all over a ladder, and check that this hits what is behind it."""
+    battle_id, ladder = find_ladder(library, battles)
+    ends = [middle_of(ladder[end]["at"], ladder[end]["height"]) for end in ("a", "b")]
+    x, y, z = (sum(each) / 2 for each in zip(*ends, strict=True))
+    steps: list[Thing] = [{"begin": {"load": load(battle_id)}}]
+    for yaw in (0, 90, 180, 270):
+        steps.append({"look": View((x, y, z), yaw, 20, 600).as_step()})
+        # Its rungs are 40 centimeters apart, and it is 70 wide.
+        for beside in range(-40, 41, 8):
+            at = (x + beside, y, z + beside) if yaw % 180 else (x, y + beside, z + beside)
+            steps.append({"click": at})
+    done = run_steps("ladder", steps, WINDOW)
+    if any('"link"' in json.dumps(each.click) for each in done):
+        sys.exit("A click hits a ladder, and not what is behind it.")
+    print("A click goes through a ladder.")
 
 
 def check_new_battle(library: Outside) -> None:
@@ -257,6 +314,7 @@ def check() -> None:
     check_clicks(library, played, colors)
     check_pictures(library, [names[name] for name in names if name.startswith(PLAYED[0])])
     check_camera(names["seed-9"])
+    check_clicks_on_a_ladder(library, list(names.values()))
     check_new_battle(library)
     check_the_longest_battles()
     try:

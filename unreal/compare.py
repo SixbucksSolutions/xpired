@@ -10,20 +10,30 @@ from collections import defaultdict
 from collections.abc import Callable
 from typing import Any
 
+from contrast import color_of, luminance
+
 # The person plays this team.
 TEAM = "soldiers"
 
 # In centimeters, as in BattleScene.h
 TILE, STEP = 200, 30
+# What one sees of stairs that end as high as the floor that they lead to
+THRESHOLD = 6
 STOREY = 8
 # A wall is this much lower than it is, so that nobody sees it through the floor above.
 BELOW_FLOOR = 6
-# For everything that has been rounded, and for the gaps between tiles
+# For everything that has been rounded
 CLOSE = 3
 THICKEST_WALL = 20
 FLATTEST_LIVING = 100
 # How bright a tile out of view may be, compared with the same one in view
 MOST_OUT_OF_VIEW = 0.7
+
+# As in Styles.h. test_unreal.py compares all of these with docs/colors.md.
+TEAM_COLORS = {"soldiers": "A9D5FB", "aliens": "31FDAC"}
+DARK = "080A0E"
+# What lies on each tile of a building that is about to collapse: a dark plate with stripes
+PIECES_OF_A_WARNING = 4
 
 type Thing = dict[str, Any]
 type Key = tuple[str, str]
@@ -86,27 +96,25 @@ def expect_one_on_each(pieces: list[Thing], tiles: list[list[int]]) -> None:
 
 
 def check_tile(tile: Thing, pieces: list[Thing], colors: Colors) -> None:
-    # On a slope, a second piece lies on the first one.
-    pieces = sorted(pieces, key=lambda piece: piece["box"][5])
-    low, high = around(pieces[:1])
+    expect(len(pieces) == 1, "it is not one piece")
+    low, high = around(pieces)
     x, y, level = tile["at"]
     ends = [(low[0], x), (high[0], x + 1), (low[1], y), (high[1], y + 1)]
     expect(all(is_close(end, number * TILE) for end, number in ends), "it is not on its tile")
-    expect(level == 0 or low[2] > high[2] - STEP, "a floor is too thick")
+    lowest = tile["height"] * STEP
+    expect(level == 0 or low[2] > lowest - STEP, "a floor is too thick")
     # In the order north, east, south and west
     tops = [tile["height"] + tile["rise"] / 2] * 4
     if tile["rise"]:
         tops[tile["up"]] = tile["height"] + tile["rise"]
         tops[(tile["up"] + 2) % 4] = tile["height"]
     is_right = all(
-        is_close(is_there, top * STEP)
-        for is_there, top in zip(pieces[-1]["top"], tops, strict=True)
+        is_close(is_there, top * STEP) for is_there, top in zip(pieces[0]["top"], tops, strict=True)
     )
     expect(
-        is_right, f"its sides are {pieces[-1]['top']} high, and not {[top * STEP for top in tops]}"
+        is_right, f"its sides are {pieces[0]['top']} high, and not {[top * STEP for top in tops]}"
     )
-    for piece in pieces:
-        colors["tile", tile["terrain"], tile["in_view"]].add(piece["color"])
+    colors["tile", tile["terrain"], tile["in_view"]].add(pieces[0]["color"])
 
 
 def check_obstacle(obstacle: Thing, pieces: list[Thing], colors: Colors) -> None:
@@ -125,8 +133,8 @@ def check_obstacle(obstacle: Thing, pieces: list[Thing], colors: Colors) -> None
         expect_one_on_each(pieces, obstacle["tiles"])
         for piece in pieces:
             expect(piece["box"][3] - piece["box"][0] <= TILE, "it is wider than its tile")
-    for piece in pieces:
-        colors["obstacle", obstacle["kind"]].add(piece["color"])
+    # The handle of a door is dark.
+    colors["obstacle", obstacle["kind"]].update({piece["color"] for piece in pieces} - {DARK})
 
 
 def check_edge(obstacle: Thing, box: Box) -> None:
@@ -153,7 +161,8 @@ def check_link(link: Thing, pieces: list[Thing], _colors: Colors) -> None:
     low, high = around(pieces)
     heights = sorted(end["height"] * STEP for end in (link["a"], link["b"]))
     expect(is_close(low[2], heights[0]), "it does not begin on its lower tile")
-    expect(is_close(high[2], heights[1]), "it does not end on its higher tile")
+    top = max(heights[1], heights[0] + THRESHOLD)
+    expect(is_close(high[2], top), "it does not end on its higher tile")
     ends = [middle_of(link[end]["at"], 0) for end in ("a", "b")]
     for axis in range(2):
         nearest, farthest = sorted(end[axis] for end in ends)
@@ -165,7 +174,33 @@ def check_building(building: Thing, pieces: list[Thing], _colors: Colors) -> Non
     if building["falls_after_turn_of"] is None:
         expect(not pieces, "there is a warning, and it does not fall")
         return
-    expect_one_on_each(pieces, building["tiles"])
+    for x, y, level in building["tiles"]:
+        here = [piece for piece in pieces if is_on_tile(piece, x, y, level)]
+        expect(len(here) == PIECES_OF_A_WARNING, f"the warning on {[x, y, level]} is wrong")
+    expect(len(pieces) == PIECES_OF_A_WARNING * len(building["tiles"]), "it warns elsewhere too")
+
+
+def is_on_tile(piece: Thing, x: int, y: int, level: int) -> bool:
+    low, high = around([piece])
+    is_there = x * TILE <= low[0] <= high[0] <= (x + 1) * TILE
+    is_there = is_there and y * TILE <= low[1] <= high[1] <= (y + 1) * TILE
+    return is_there and level * STOREY <= low[2] / STEP + 1 < (level + 1) * STOREY
+
+
+def check_outlines(pieces: list[Thing], outlines: list[Thing]) -> None:
+    """Check that there is a line around every piece of a figure."""
+    expect(len(pieces) == len(outlines), "it does not have one outline for each piece")
+    # From the lowest one up, because they come in any order
+    pairs = zip(
+        *(sorted(each, key=lambda one: one["box"][5]) for each in (pieces, outlines)), strict=True
+    )
+    for piece, outline in pairs:
+        low, high = piece["box"][:3], piece["box"][3:]
+        # All around, and above it. It stands on the same ground.
+        is_around = all(outline["box"][axis] < low[axis] for axis in (0, 1)) and all(
+            outline["box"][axis + 3] > high[axis] for axis in range(3)
+        )
+        expect(is_around, "an outline does not go around its piece")
 
 
 def check_unit(unit: Thing, pieces: list[Thing], colors: Colors) -> None:
@@ -186,8 +221,7 @@ def label_of(name: str, thing: Thing) -> list[str]:
     """Return everything that the text above a thing has to say, or nothing when it has none."""
     if name == "units" and not thing["is_dead"]:
         level = thing["at"][2]
-        says = [thing["name"], f"{thing['hp']}/{thing['full_hp']}"]
-        says += [f"floor {level}"] if level else []
+        says = [thing["name"]] + ([f"floor {level}"] if level else [])
         return says + (["on overwatch"] if thing["overwatch"] else [])
     if name == "markers":
         return [thing["name"], "was here"]
@@ -196,11 +230,11 @@ def label_of(name: str, thing: Thing) -> list[str]:
     return []
 
 
-def check_marker(marker: Thing, pieces: list[Thing], colors: Colors) -> None:
+def check_marker(marker: Thing, pieces: list[Thing], _colors: Colors) -> None:
     box = around(pieces)
     expect_middle(box, marker["at"])
     expect(is_close(box[0][2], marker["height"] * STEP), "it is at the wrong height")
-    colors["marker", marker["team"]].update(piece["color"] for piece in pieces)
+    expect({piece["color"] for piece in pieces} == {DARK}, "it is not dark inside")
 
 
 CHECKS: dict[str, Callable[[Thing, list[Thing], Colors], None]] = {
@@ -228,18 +262,15 @@ def level_of(name: str, thing: Thing) -> int:
     return 0
 
 
-def compare(screen: Thing, scene: Thing, colors: Colors) -> None:
-    """Raise `Wrong` when something on the screen is not as in the scene."""
-    on_screen: dict[Key, list[Thing]] = defaultdict(list)
-    for piece in screen["pieces"]:
-        on_screen[key_of(piece["list"], piece["key"])].append(piece)
-    labels: dict[Key, str] = {}
-    for each in screen["labels"]:
-        name, _, key = each["thing"].partition(" ")
-        labels[key_of(name, json.loads(key))] = each["label"]
+def check_signs(on_screen: dict[Key, list[Thing]], scene: Thing, highest: int) -> None:
+    """Check the poles under units and the ring under one of them, and take them away."""
+    for (name, key), pieces in on_screen.items():
+        for low, high in (around([piece]) for piece in pieces):
+            is_solid = all(there - here >= 1 for here, there in zip(low, high, strict=True))
+            expect(is_solid, f"nobody can see a part of {name} {key}, because it is flat")
     for unit in scene["units"]:
         poles = on_screen.pop(key_of("poles", unit["id"]), [])
-        is_hidden = not unit["is_dead"] and unit["at"][2] > screen["highest_level"]
+        is_hidden = not unit["is_dead"] and unit["at"][2] > highest
         expect(len(poles) == is_hidden, f"the pole under {unit} is wrong: {poles}")
         for pole in poles:
             expect_middle(around([pole]), unit["at"])
@@ -253,6 +284,22 @@ def compare(screen: Thing, scene: Thing, colors: Colors) -> None:
         chosen = [unit for unit in scene["units"] if json.dumps(unit["id"]) == key[1]]
         expect(chosen and not chosen[0]["is_dead"], "somebody is chosen who is not there")
         expect(chosen[0]["team"] == TEAM, "an enemy is chosen")
+
+
+def compare(screen: Thing, scene: Thing, colors: Colors) -> None:
+    """Raise `Wrong` when something on the screen is not as in the scene."""
+    on_screen: dict[Key, list[Thing]] = defaultdict(list)
+    outlines: dict[Key, list[Thing]] = defaultdict(list)
+    for piece in screen["pieces"]:
+        where = outlines if piece["is_outline"] else on_screen
+        where[key_of(piece["list"], piece["key"])].append(piece)
+    labels: dict[Key, str] = {}
+    health: dict[Key, list[int]] = {}
+    for each in screen["labels"]:
+        name, _, key = each["thing"].partition(" ")
+        labels[key_of(name, json.loads(key))] = each["label"]
+        health[key_of(name, json.loads(key))] = each["health"]
+    check_signs(on_screen, scene, screen["highest_level"])
     for name, check in CHECKS.items():
         for thing in scene[name]:
             key = key_of(name, thing[KEYS[name]])
@@ -260,6 +307,11 @@ def compare(screen: Thing, scene: Thing, colors: Colors) -> None:
             expect(pieces or name == "buildings", f"{key} is missing: {thing}")
             try:
                 check(thing, pieces, colors)
+                if name in ("units", "markers") and not thing.get("is_dead"):
+                    check_outlines(pieces, outlines[key])
+                    line = DARK if name == "units" else TEAM_COLORS[thing["team"]]
+                    is_right = {each["color"] for each in outlines[key]} == {line}
+                    expect(is_right, "its outline has the wrong color")
             except ScreenError as wrong:
                 raise ScreenError(
                     f"{key}: {wrong}. It should be {thing}, and is {pieces}"
@@ -268,16 +320,15 @@ def compare(screen: Thing, scene: Thing, colors: Colors) -> None:
             says = label_of(name, thing)
             is_said = " ".join(label) == " ".join(says)
             expect(is_said, f"the text above {key} is {label}, and should be {says}")
+            points = [thing.get("hp", 0), thing.get("full_hp", 0)] if says else None
+            expect(health.get(key) == points, f"{key} has the health {health.get(key)}")
             if name != "buildings":
                 is_shown = level_of(name, thing) <= screen["highest_level"]
-                is_right = all(piece["shown"] == is_shown for piece in pieces)
+                both = pieces + outlines[key]
+                is_right = all(piece["shown"] == is_shown for piece in both)
                 expect(is_right, f"{key} is hidden and should not be, or the other way around")
     expect(not labels, f"there is text above nothing: {labels}")
     expect(not on_screen, f"nobody knows what this is: {list(on_screen)[:3]}")
-
-
-def brightness(color: str) -> int:
-    return sum(bytes.fromhex(color))
 
 
 def check_colors(colors: Colors) -> None:
@@ -286,5 +337,5 @@ def check_colors(colors: Colors) -> None:
     for (what, *rest), seen in colors.items():
         dark = colors.get((what, *rest[:-1], False))
         if what == "tile" and rest[-1] and dark:
-            is_darker = brightness(min(dark)) < MOST_OUT_OF_VIEW * brightness(min(seen))
-            expect(is_darker, f"{rest[0]} is not darker out of view")
+            now, then = (luminance(color_of(min(each))) for each in (seen, dark))
+            expect(then < MOST_OUT_OF_VIEW * now, f"{rest[0]} is not darker out of view")

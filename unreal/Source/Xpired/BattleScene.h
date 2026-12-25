@@ -3,15 +3,15 @@
 #include "Components/StaticMeshComponent.h"
 #include "Dom/JsonObject.h"
 #include "GameFramework/Actor.h"
+#include "Shapes.h"
 
 #include "BattleScene.generated.h"
 
-enum class EShape : uint8;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UStaticMesh;
 
-/** One basic shape on the screen. A thing of a scene, such as a wall or a unit, has one or more of them. */
+/** One simple shape on the screen. A thing of a scene, such as a wall or a unit, has one or more of them. */
 UCLASS()
 class UPiece : public UStaticMeshComponent
 {
@@ -26,6 +26,8 @@ public:
 	int32 Level = 0;
 	/** A click goes through a piece without this, and hits what is behind it. */
 	bool bCanBeClicked = true;
+	/** Whether it is the line around another piece. */
+	bool bIsOutline = false;
 
 	/** Nobody can click what they do not see. */
 	void ShowUpTo(int32 HighestLevel);
@@ -44,6 +46,9 @@ struct FThing
 	FVector Place = FVector::ZeroVector;
 	/** What to write above it, or nothing. */
 	FString Label;
+	/** For a row of small bars below the label. Without any, both are 0. */
+	int32 Health = 0;
+	int32 FullHealth = 0;
 	// Only for a unit
 	FString Team;
 	int32 Level = 0;
@@ -101,12 +106,20 @@ private:
 	void PutUnit(const FJsonObject& Unit);
 	void PutMarker(const FJsonObject& Marker);
 
-	/** Add a piece to the thing that is being put in its place. */
-	UPiece* Add(EShape Shape, uint32 Color, const FVector& Middle, const FVector& Size,
-		const FRotator& Rotation = FRotator::ZeroRotator);
-	void AddBox(uint32 Color, const FVector& Low, const FVector& High);
+	/** Add a shape to the thing that is being put in its place. */
+	void Add(EShape Shape, uint32 Color, const FVector& Middle, const FVector& Size);
+	void AddBox(uint32 Color, const FVector& Low, const FVector& High, double LineWidth = 3.0);
 	/** Two posts and a bar on top, for what people see through. */
 	void AddFrame(uint32 Color, const FVector& Low, const FVector& High);
+	/** Add a part of somebody whom the player has to find at once: one color from every side, and a line around it. */
+	void AddFigure(
+		EShape Shape, uint32 Color, const FVector& Middle, const FVector& Size, uint32 Outline = 0x080a0e);
+	void AddAlien(uint32 Color, uint32 Outline, const FVector& Feet);
+	void AddOutline(EShape Shape, uint32 Color, const FVector& Middle, const FVector& Size);
+
+	/** Put a mesh of this shape and size there, still without a color. `Rise` and `Up` are for a wedge. */
+	UPiece* Place(EShape Shape, const FVector& Size, double LineWidth, const FVector& Middle, double Rise = 0.0, int32 Up = 0);
+	void PaintFaces(UPiece& Piece, uint32 Color, bool bHasShade = true);
 	UMaterialInstanceDynamic* Paint(uint32 Color);
 
 	UPROPERTY()
@@ -116,8 +129,11 @@ private:
 	UPROPERTY()
 	TMap<uint32, TObjectPtr<UMaterialInstanceDynamic>> Paints;
 
+	/** One for each shape and size */
+	TMap<FShapeSize, UStaticMesh*> Meshes;
+	/** The same ones. Unreal throws away what no property refers to. */
 	UPROPERTY()
-	TArray<TObjectPtr<UStaticMesh>> Shapes;
+	TArray<TObjectPtr<UStaticMesh>> KeptMeshes;
 
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> Material;

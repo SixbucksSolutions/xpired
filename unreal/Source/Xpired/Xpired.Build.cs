@@ -10,7 +10,8 @@ public class Xpired : ModuleRules
 {
 	public Xpired(ReadOnlyTargetRules Target) : base(Target)
 	{
-		PrivateDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore", "Json", "RHI" });
+		PrivateDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore", "Json",
+			"MeshDescription", "PhysicsCore", "RHI", "RenderCore", "Slate", "SlateCore", "StaticMeshDescription" });
 
 		// The library with the `SimMediator`. unreal/build.py has built it before. The game loads it by its path,
 		// so nothing is linked here. If a file were not listed, the game would only work on this computer.
@@ -20,5 +21,11 @@ public class Xpired : ModuleRules
 		{
 			RuntimeDependencies.Add("$(BinaryOutputDir)/" + File, Path.Combine(Rust, "target/release", File));
 		}
+
+		// The font, with the license that has to be with it
+		string Inter = Path.GetFullPath(Path.Combine(ModuleDirectory, "../../../vendored/typefaces/inter"));
+		RuntimeDependencies.Add("$(BinaryOutputDir)/Inter-Medium.ttf", Path.Combine(Inter, "Inter-Medium.ttf"));
+		RuntimeDependencies.Add("$(BinaryOutputDir)/Inter-SemiBold.ttf", Path.Combine(Inter, "Inter-SemiBold.ttf"));
+		RuntimeDependencies.Add("$(BinaryOutputDir)/Inter-LICENSE.txt", Path.Combine(Inter, "LICENSE.txt"));
 	}
 }

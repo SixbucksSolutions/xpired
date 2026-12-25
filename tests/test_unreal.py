@@ -9,8 +9,8 @@ import pytest
 
 from battles import difference, files_with
 from build import listed_by_older_launcher
-from colors import Color, apart
-from pictures import TEAM_COLORS
+from compare import DARK, TEAM_COLORS
+from contrast import color_of, contrast
 from programs import UNREAL, run
 from view import Point, View, is_in_the_way
 
@@ -20,41 +20,48 @@ LARGEST_FILE = 200_000
 
 
 GAME_DATA = ROOT / "engine/data/game.json"
-LOOKS = UNREAL / "Source/Xpired/Looks.cpp"
+STYLES = UNREAL / "Source/Xpired/Styles.cpp"
+# What docs/colors.md calls some of them in its table, and what they are called in Styles.h
+PINNED = {"Bush or tree": "Bush"}
 
 
-def looks() -> dict[str, Color]:
-    """Return the color of every kind of tile and obstacle, as the game in Unreal draws it."""
-    source = LOOKS.read_text(encoding="utf-8")
-    found = re.findall(r'\{TEXT\("(.+?)"\), \{0x(\w{6})', source)
-    return {name: rgb(color) for name, color in found}
+def colors_in_the_game() -> dict[str, str]:
+    header = STYLES.with_suffix(".h").read_text(encoding="utf-8")
+    return dict(re.findall(r"constexpr uint32 (\w+) = 0x(\w{6});", header))
 
 
-def rgb(color: str) -> Color:
-    red, green, blue = bytes.fromhex(color)
-    return red, green, blue
-
-
-def test_every_tile_and_obstacle_has_a_look() -> None:
+def test_every_tile_and_obstacle_has_a_style() -> None:
     data = json.loads(GAME_DATA.read_text(encoding="utf-8"))
     things = [data["parapet"], *data["terrain"], *data["walls"].values(), *data["blocks"].values()]
-    kinds = {thing["name"] for thing in things}
-    assert kinds - looks().keys() == set()
+    source = STYLES.read_text(encoding="utf-8")
+    styles = dict(re.findall(r'\{TEXT\("(.+?)"\), \{Colors::(\w+)', source))
+    assert {thing["name"] for thing in things} - styles.keys() == set()
+    assert set(styles.values()) <= colors_in_the_game().keys()
 
 
-def test_nothing_on_the_map_looks_like_one_of_a_team() -> None:
-    header = LOOKS.with_suffix(".h").read_text(encoding="utf-8")
-    for team, color in TEAM_COLORS.items():
-        assert f"{team.capitalize()} = 0x{bytes(color).hex()}" in header
-        close = {name for name, other in looks().items() if apart(color, other) < 0.12}
-        assert close == set(), team
-    assert apart(*TEAM_COLORS.values()) > 0.3
+def test_the_game_has_the_colors_of_the_document() -> None:
+    document = (ROOT / "docs/colors.md").read_text(encoding="utf-8")
+    pinned = {
+        PINNED.get(name, name): color
+        for name, color in re.findall(
+            r"^\| ([A-Z][a-z ]+?) \| `#(\w{6})` \|", document, re.MULTILINE
+        )
+    }
+    [first_free] = re.findall(r"^\| 1 \| `#(\w{6})` \|", document, re.MULTILINE)
+    [outline] = re.findall(r"The outline is `#(\w{6})`", document)
+    in_the_game = colors_in_the_game()
+    assert in_the_game == {**pinned, "Alien": first_free, "Outline": outline}
+    names = {"soldiers": "Soldier", "aliens": "Alien"}
+    assert {team: in_the_game[name].upper() for team, name in names.items()} == TEAM_COLORS
+    assert outline.upper() == DARK
 
 
-def test_a_tint_is_the_same_in_light_and_shade() -> None:
-    assert apart((255, 0, 0), (0, 255, 0)) == pytest.approx(0.46, abs=0.01)
-    assert apart((90, 160, 40), (90, 160, 40)) == 0
-    assert apart((200, 200, 200), (30, 30, 30)) < 0.001
+def test_the_contrast_is_that_of_wcag() -> None:
+    white, black = color_of("ffffff"), color_of("000000")
+    assert contrast(white, black) == contrast(black, white) == pytest.approx(21)
+    assert contrast(white, white) == 1
+    # This gray is well known, because it is the brightest that still has 4.5 to 1 on white.
+    assert contrast(color_of("767676"), white) == pytest.approx(4.54, abs=0.01)
 
 
 def test_a_view_shows_its_middle_in_the_middle() -> None:
