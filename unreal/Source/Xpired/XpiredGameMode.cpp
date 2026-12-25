@@ -49,11 +49,14 @@ void AXpiredGameMode::PlaceBox()
 
 void AXpiredGameMode::PlaceLight()
 {
-	// The camera sees the top and two sides of the box. From this angle, each of them gets another
-	// amount of light, so that one can tell them apart.
-	ADirectionalLight* Light = GetWorld()->SpawnActor<ADirectionalLight>(
-		FVector::ZeroVector, FRotator(-50.0, 20.0, 0.0));
+	ADirectionalLight* Light = GetWorld()->SpawnActor<ADirectionalLight>();
 	Light->SetMobility(EComponentMobility::Movable);
+	// The camera sees the top and two sides of the box. From this angle, each of them gets another
+	// amount of light, so that one can tell them apart. An angle given to SpawnActor would be added to
+	// the one that every new light of this kind has already.
+	Light->SetActorRotation(FRotator(-50.0, 20.0, 0.0));
+	// Lux. The usual 10 turn the orange into white, because the camera does not adapt to the light.
+	Light->GetLightComponent()->SetIntensity(3.0f);
 }
 
 void AXpiredGameMode::PlaceCamera()

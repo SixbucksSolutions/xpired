@@ -5,8 +5,13 @@
 	"Modules": [
 		{
 			"Name": "Xpired",
-			"Type": "Runtime",
-			"LoadingPhase": "Default"
+			"Type": "Runtime"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "Cascade",
+			"Enabled": true
 		}
 	]
 }
