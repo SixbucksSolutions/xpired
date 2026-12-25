@@ -2,7 +2,8 @@ use xpired_engine::events::{Event, Order, ShotResult, TeamId, UNKNOWN_UNIT, Unit
 use xpired_engine::map_data::{HIGH, NORTH_EDGE, ObstacleData, Position, UNBREAKABLE, WEST_EDGE};
 
 use crate::helpers::{
-    Fight, alien, at, door, edge, field, floor, hut, names, soldier, upstairs, wall, without_tiles,
+    Fight, alien, at, door, edge, field, floor, from_both_sides, hut, names, other_team, soldier,
+    upstairs, wall, without_tiles,
 };
 
 /// Close off the rows 0 to 2 of a map between the columns 3 and 4.
@@ -29,10 +30,12 @@ fn remembered(fight: &Fight, team: TeamId, enemy: u32) -> Option<Position> {
 
 /// Return what the soldiers learned from the last order, apart from the tiles in view.
 fn news(fight: &Fight) -> Vec<Event> {
+    news_of(fight, TeamId::Soldiers)
+}
+
+fn news_of(fight: &Fight, team: TeamId) -> Vec<Event> {
     let last = fight.1.last();
-    last.map_or_else(Vec::new, |each| {
-        without_tiles(each.learned_by(TeamId::Soldiers))
-    })
+    last.map_or_else(Vec::new, |each| without_tiles(each.learned_by(team)))
 }
 
 #[test]
@@ -376,63 +379,63 @@ fn a_soldier_who_dies_in_the_blast_that_opens_a_wall_still_tells_what_is_behind_
 
 #[test]
 fn a_team_learns_of_a_death_in_a_building_only_if_it_saw_the_enemy_there() {
-    // Alien 3 is on the roof. Soldier 4 stands where it can see that, or is too short-sighted.
+    // Unit 3 is on the roof. Its enemy 4 stands where it can see that, or is too short-sighted.
     for is_seen in [true, false] {
-        let units = vec![
+        let units = [
             sees_only(3, soldier(1, at(0, 4))),
             sees_only(if is_seen { 9 } else { 1 }, soldier(4, at(0, 9))),
             sees_only(0, alien(3, upstairs(5, 5, 1))),
             sees_only(0, alien(2, at(11, 0))),
         ];
-        let mut fight = Fight::new(hut(12), units, &[]);
-        fight.throw(1, at(3, 4));
-        fight.end_turn();
-        let team = TeamId::Soldiers;
-        assert_eq!(fight.0.known(team).spotted().contains(&3), is_seen);
-        let events = fight.end_turn();
-        let (unit, amount, hp) = (3, 5, 0);
-        let damage = Event::UnitDamaged { unit, amount, hp };
-        let death = Event::UnitKilled { unit, by: 1 };
-        assert!(events.contains(&death));
-        let mut expected = if is_seen { vec![damage, death] } else { vec![] };
-        expected.push(Event::TurnStarted { turn: 2, team });
-        let told: Vec<Event> = news(&fight).into_iter().skip(1).collect();
-        assert_eq!(told, expected);
-        // The aliens see no soldier, so they do not learn who it was.
-        let by = UNKNOWN_UNIT;
-        let learned = fight.learned_by(TeamId::Aliens);
-        assert!(learned.contains(&Event::UnitKilled { unit, by }));
+        for (team, mut fight) in from_both_sides(&hut(12), &units) {
+            fight.throw(1, at(3, 4));
+            fight.end_turn();
+            assert_eq!(fight.0.known(team).spotted().contains(&3), is_seen);
+            let events = fight.end_turn();
+            let (unit, amount, hp) = (3, 5, 0);
+            let damage = Event::UnitDamaged { unit, amount, hp };
+            let death = Event::UnitKilled { unit, by: 1 };
+            assert!(events.contains(&death));
+            let mut expected = if is_seen { vec![damage, death] } else { vec![] };
+            expected.push(Event::TurnStarted { turn: 2, team });
+            let told: Vec<Event> = news_of(&fight, team).into_iter().skip(1).collect();
+            assert_eq!(told, expected);
+            // The team of the dead sees nobody, so it does not learn who it was.
+            let by = UNKNOWN_UNIT;
+            let learned = fight.learned_by(other_team(team));
+            assert!(learned.contains(&Event::UnitKilled { unit, by }));
+        }
     }
 }
 
 #[test]
 fn a_team_forgets_whom_it_last_knew_in_a_building_that_collapses() {
-    // Alien 3 is on the roof, alien 4 on the ground floor and alien 5 beside the hut. Soldier 6 sees
-    // them and goes away. Then alien 4 leaves, and nobody notices.
-    let units = vec![
+    // Unit 3 is on the roof, unit 4 on the ground floor and unit 5 beside the hut. Their enemy 6 sees
+    // them and goes away. Then unit 4 leaves, and nobody notices.
+    let units = [
         sees_only(3, soldier(1, at(0, 4))),
         sees_only(7, soldier(6, at(5, 11))),
         alien(3, upstairs(5, 5, 1)),
         alien(4, at(5, 4)),
         alien(5, at(5, 6)),
     ];
-    let mut fight = Fight::new(hut(12), units, &[]);
-    let team = TeamId::Soldiers;
-    let known = |fight: &Fight| [3, 4, 5].map(|enemy| remembered(fight, team, enemy));
-    fight.walk(6, &[6, 7, 8, 9, 10, 11].map(|x| at(x, 11)));
-    fight.throw(1, at(3, 4));
-    fight.end_turn();
-    fight.walk(4, &[at(5, 3), at(6, 2), at(7, 1)]);
-    assert_eq!(fight.0.known(team).spotted().len(), 0);
-    let before = [Some(upstairs(5, 5, 1)), Some(at(5, 4)), Some(at(5, 6))];
-    assert_eq!(known(&fight), before);
-    fight.end_turn();
-    // The grenade did 3 damage to alien 4 before it left.
-    assert_eq!((fight.hp(3), fight.hp(4)), (0, 2));
-    assert_eq!(known(&fight), [None, None, Some(at(5, 6))]);
-    // Nothing says that somebody was forgotten, or that somebody died.
-    let expected = ["BuildingCollapsed", "TurnStarted"];
-    assert_eq!(names(&news(&fight)), expected);
+    for (team, mut fight) in from_both_sides(&hut(12), &units) {
+        let known = |fight: &Fight| [3, 4, 5].map(|enemy| remembered(fight, team, enemy));
+        fight.walk(6, &[6, 7, 8, 9, 10, 11].map(|x| at(x, 11)));
+        fight.throw(1, at(3, 4));
+        fight.end_turn();
+        fight.walk(4, &[at(5, 3), at(6, 2), at(7, 1)]);
+        assert_eq!(fight.0.known(team).spotted().len(), 0);
+        let before = [Some(upstairs(5, 5, 1)), Some(at(5, 4)), Some(at(5, 6))];
+        assert_eq!(known(&fight), before);
+        fight.end_turn();
+        // The grenade did 3 damage to unit 4 before it left.
+        assert_eq!((fight.hp(3), fight.hp(4)), (0, 2));
+        assert_eq!(known(&fight), [None, None, Some(at(5, 6))], "{team:?}");
+        // Nothing says that somebody was forgotten, or that somebody died.
+        let expected = ["BuildingCollapsed", "TurnStarted"];
+        assert_eq!(names(&news_of(&fight, team)), expected);
+    }
 }
 
 #[test]

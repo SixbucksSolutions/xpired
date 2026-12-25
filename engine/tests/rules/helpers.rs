@@ -289,6 +289,39 @@ pub(crate) fn setup(map: MapData, units: Vec<UnitSetup>) -> BattleSetup {
     }
 }
 
+/// Start the same battle twice, once as it is and once with the two teams in each other's place. Each
+/// comes with the team of the first unit, and that team can give orders now.
+///
+/// A mistake can be about one team alone, and a test that looks only at the soldiers misses it.
+pub(crate) fn from_both_sides(map: &MapData, units: &[UnitSetup]) -> [(TeamId, Fight); 2] {
+    let first = units.first().map(|unit| unit.team);
+    [false, true].map(|is_swapped| {
+        let mut units = units.to_vec();
+        for unit in units.iter_mut().filter(|_| is_swapped) {
+            unit.team = other_team(unit.team);
+        }
+        let mut fight = Fight::new(map.clone(), units, &[]);
+        let team = if is_swapped {
+            first.map(other_team)
+        } else {
+            first
+        };
+        let team = team.unwrap_or(TeamId::Soldiers);
+        if team != fight.0.team_moving() {
+            fight.end_turn();
+        }
+        (team, fight)
+    })
+}
+
+pub(crate) fn other_team(team: TeamId) -> TeamId {
+    if team == TeamId::Soldiers {
+        TeamId::Aliens
+    } else {
+        TeamId::Soldiers
+    }
+}
+
 /// A battle in which a test says what the dice roll. Next to the battle is what came of its start
 /// and of every order so far.
 ///

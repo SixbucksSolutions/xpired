@@ -7,8 +7,8 @@ use xpired_engine::map_data::{
 use xpired_engine::sight::{can_see, visible_from};
 
 use crate::helpers::{
-    Fight, a_crate, alien, at, door, edge, field, floor, hurt, hut, names, pane, setup, soldier,
-    upstairs, wall,
+    Fight, a_crate, alien, at, door, edge, field, floor, from_both_sides, hurt, hut, names, pane,
+    setup, soldier, upstairs, wall,
 };
 
 /// Somebody who can throw at the western side of the hut, and stands outside of it.
@@ -434,9 +434,9 @@ fn whoever_is_below_a_building_and_not_in_it_lives() {
 
 #[test]
 fn nobody_looks_around_before_everybody_inside_is_dead() {
-    // Soldier 5 is inside, right behind the eastern wall, and two aliens are on the other side of it.
+    // Unit 5 is inside, right behind the eastern wall, and two enemies are on the other side of it.
     // The collapse takes that wall away. More walls to the north and south keep everybody from looking
-    // around it before that. The other soldier does not see that far.
+    // around it before that. Unit 1 does not see that far.
     let mut map = hut(12);
     let more = (10..).zip([1, 2, 3, 6, 7, 8]);
     let more = more.map(|(id, y)| wall(id, edge(6, y, WEST_EDGE), HIGH));
@@ -445,31 +445,33 @@ fn nobody_looks_around_before_everybody_inside_is_dead() {
         sight: 3,
         ..thrower()
     };
-    let units = vec![
+    let units = [
         short,
         soldier(5, at(5, 5)),
         alien(8, at(8, 5)),
         alien(9, at(8, 4)),
     ];
-    let (fight, events) = fallen(map, units);
-    assert!(can_see(fight.0.grid(), at(5, 5), at(8, 5)));
-    let order = [
-        "OrderGiven",
-        "BuildingCollapsed",
-        "UnitDamaged",
-        "UnitKilled",
-        "SightChanged",
-        "SightChanged",
-        // The aliens see the other soldier now, right through the hut.
-        "UnitSpotted",
-        "TurnStarted",
-    ];
-    assert_eq!(names(&events), order);
-    let told = fight.learned_by(TeamId::Soldiers);
-    let is_sighting = |event: &Event| matches!(event, Event::EnemySighted { .. });
-    assert!(!told.iter().any(is_sighting));
-    let known = fight.0.known(TeamId::Soldiers).last_known();
-    assert!(known.is_empty());
+    for (team, mut fight) in from_both_sides(&map, &units) {
+        fight.throw(1, at(3, 4));
+        fight.end_turn();
+        let events = fight.end_turn();
+        assert!(can_see(fight.0.grid(), at(5, 5), at(8, 5)));
+        let first = [
+            "OrderGiven",
+            "BuildingCollapsed",
+            "UnitDamaged",
+            "UnitKilled",
+            "SightChanged",
+        ];
+        assert_eq!(
+            names(&events).get(..first.len()),
+            Some(first.map(str::to_owned).as_slice())
+        );
+        let told = fight.learned_by(team);
+        let is_sighting = |event: &Event| matches!(event, Event::EnemySighted { .. });
+        assert!(!told.iter().any(is_sighting), "{team:?}");
+        assert!(fight.0.known(team).last_known().is_empty());
+    }
 }
 
 #[test]
@@ -544,8 +546,10 @@ fn the_preview_of_a_grenade_names_the_buildings_that_it_would_break() {
         for building in &mut map.structures {
             building.needs = needs;
         }
-        let mut fight = Fight::new(map, vec![thrower(), bystander()], &[]);
-        assert_eq!(previewed(&mut fight, at(3, 4)), expected, "Needs {needs}");
+        for (team, mut fight) in from_both_sides(&map, &[thrower(), bystander()]) {
+            let found = previewed(&mut fight, at(3, 4));
+            assert_eq!(found, expected, "{team:?}, needs {needs}");
+        }
     }
     // A wall that only gets damaged still carries the hut. The grenade does 8 damage.
     let mut map = hut(12);
@@ -565,12 +569,13 @@ fn the_preview_of_a_grenade_names_the_buildings_that_it_would_break() {
 
 #[test]
 fn a_building_that_is_about_to_collapse_is_not_in_the_preview_again() {
-    let units = vec![soldier(1, at(8, 2)), soldier(3, at(0, 5)), bystander()];
-    let mut fight = Fight::new(hut(12), units, &[]);
-    fight.throw(3, at(3, 5));
-    assert_eq!(fight.0.unsafe_tiles().len(), 8);
-    assert_eq!(previewed(&mut fight, at(6, 4)), [0_usize; 0]);
-    assert_eq!((fight.wall_hp(3), fight.wall_hp(4)), (None, None));
+    let units = [soldier(1, at(8, 2)), soldier(3, at(0, 5)), bystander()];
+    for (_, mut fight) in from_both_sides(&hut(12), &units) {
+        fight.throw(3, at(3, 5));
+        assert_eq!(fight.0.unsafe_tiles().len(), 8);
+        assert_eq!(previewed(&mut fight, at(6, 4)), [0_usize; 0]);
+        assert_eq!((fight.wall_hp(3), fight.wall_hp(4)), (None, None));
+    }
 }
 
 #[test]

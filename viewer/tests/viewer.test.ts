@@ -230,18 +230,23 @@ void test("A building that is about to collapse says so, and leaves only rubble 
   }
   assert.equal(describeAt(4, roof), "");
   assert.equal(describeAt(4, floor), "Floor");
-  // The aliens saw two soldiers in there and lost sight of them, and one right outside.
+  // Each side saw two enemies in there and lost sight of them, and one right outside.
   const outside = map.links.find((link) =>
     building.tiles.some((tile) => sameTile(tile, link.b)),
   )?.a;
   assert.ok(outside !== undefined);
   const after = stateAfter(longer, 3);
-  const { lastSeen } = after.sight.aliens;
-  for (const [id, tile] of [roof, floor, outside].entries()) {
-    lastSeen.set(id, tile);
+  const markers = Object.values(after.sight).map(({ lastSeen }) => lastSeen);
+  assert.equal(markers.length, 2);
+  for (const lastSeen of markers) {
+    for (const [id, tile] of [roof, floor, outside].entries()) {
+      lastSeen.set(id, tile);
+    }
   }
   applyEvent(after, { type: "building_collapsed", building: 0, rubble: [rubble] });
-  assert.deepEqual([...lastSeen.values()], [outside]);
+  for (const lastSeen of markers) {
+    assert.deepEqual([...lastSeen.values()], [outside]);
+  }
   assert.deepEqual(
     building.obstacles.filter((id) => after.obstacles.has(id)),
     [support.id],

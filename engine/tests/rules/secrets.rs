@@ -11,7 +11,9 @@ use xpired_engine::map_data::{HIGH, Position, WEST_EDGE};
 use xpired_engine::scenario::new_battle;
 use xpired_engine::seed::Seed;
 
-use crate::helpers::{Fight, alien, at, door, edge, field, hut, setup, soldier, wall};
+use crate::helpers::{
+    Fight, alien, at, door, edge, field, from_both_sides, hut, setup, soldier, wall,
+};
 
 fn generated(seed: u32) -> BattleSetup {
     let Ok(setup) = new_battle(Seed::from(seed)) else {
@@ -170,12 +172,13 @@ fn the_news_of_a_team_is_exactly_what_it_sees() {
 /// No battle in here has anybody with this ID or a higher one.
 const TOO_HIGH_ID: u32 = 20;
 
-/// Ask for everything that whoever commands the soldiers can find out without giving an order. The
-/// answers are text.
+/// Ask for everything that whoever commands the team that moves can find out without giving an order.
+/// The answers are text.
 ///
 /// - `places` are tiles where somebody hidden could be. They are asked about too.
 fn ask_everything(battle: &Battle, places: &BTreeSet<Position>) -> Vec<String> {
-    let view = battle.view(TeamId::Soldiers);
+    let team = battle.team_moving();
+    let view = battle.view(team);
     let mut answers: Vec<String> = [CAREFUL, HUNTER]
         .map(|temper| format!("{:?}", next_order(&view, &temper)))
         .into();
@@ -184,7 +187,7 @@ fn ask_everything(battle: &Battle, places: &BTreeSet<Position>) -> Vec<String> {
     let choices = battle.choices();
     answers.push(format!("{choices:?}"));
     // This leaves out when a tile went out of view. That is counted in events, and those of the
-    // aliens count too.
+    // other team count too.
     answers.push(format!("{:?} {:?}", view.sight(), view.last_known()));
     let (enemies, starts) = (view.enemies(), view.starts());
     answers.push(format!("{enemies:?} {starts:?} {:?}", view.unsafe_tiles()));
@@ -220,9 +223,9 @@ fn ask_everything(battle: &Battle, places: &BTreeSet<Position>) -> Vec<String> {
                 .map(|order| format!("{:?}", battle.check(order))),
         );
     }
-    // The soldiers may not order an alien around, whether there is one or not.
+    // Nobody may order an enemy around, whether there is one or not.
     for unit in battle.setup().units.iter().map(|unit| unit.id) {
-        if battle.team_of(unit) == Some(TeamId::Aliens) {
+        if battle.team_of(unit) != Some(team) {
             let refusal = battle.check(&Order::Overwatch { unit });
             let expected = format!("Unit {unit} cannot take orders now.");
             assert_eq!(refusal.map_err(|error| error.to_string()), Err(expected));
@@ -430,37 +433,36 @@ fn what_somebody_does_out_of_view_is_no_news_and_their_grenade_names_nobody() {
 
 #[test]
 fn nobody_finds_out_by_asking_whether_somebody_died_in_a_building() {
-    // Soldier 3 sees alien 9 in the hut and goes away. In one battle the alien leaves, and in the
-    // other one it dies there when the hut collapses. The soldiers notice neither.
+    // Unit 3 sees its enemy 9 in the hut and goes away. In one battle that enemy leaves, and in the
+    // other one it dies there when the hut collapses. The team of unit 3 notices neither.
+    let mut units = [
+        soldier(1, at(0, 4)),
+        soldier(3, at(5, 11)),
+        alien(9, at(5, 5)),
+        alien(2, at(11, 0)),
+    ];
+    for (unit, sight) in units.iter_mut().zip([3, 6]) {
+        unit.sight = sight;
+    }
     let play = |leaves: bool| {
-        let mut units = vec![
-            soldier(1, at(0, 4)),
-            soldier(3, at(5, 11)),
-            alien(9, at(5, 5)),
-            alien(2, at(11, 0)),
-        ];
-        for (unit, sight) in units.iter_mut().zip([3, 6]) {
-            unit.sight = sight;
-        }
-        let mut fight = Fight::new(hut(12), units, &[]);
-        fight.walk(3, &[at(6, 11), at(7, 11), at(8, 11)]);
-        fight.throw(1, at(3, 4));
-        let known = fight.0.known(TeamId::Soldiers).last_known();
-        assert_eq!(known.get(&9), Some(&at(5, 5)));
-        fight.end_turn();
-        if leaves {
-            fight.walk(9, &[at(5, 4), at(5, 3), at(6, 2)]);
-        }
-        fight.end_turn();
-        fight
+        from_both_sides(&hut(12), &units).map(|(team, mut fight)| {
+            fight.walk(3, &[at(6, 11), at(7, 11), at(8, 11)]);
+            fight.throw(1, at(3, 4));
+            let known = fight.0.known(team).last_known();
+            assert_eq!(known.get(&9), Some(&at(5, 5)));
+            fight.end_turn();
+            if leaves {
+                fight.walk(9, &[at(5, 4), at(5, 3), at(6, 2)]);
+            }
+            fight.end_turn();
+            (team, fight)
+        })
     };
-    let (alive, dead) = (play(true), play(false));
-    assert_eq!((alive.hp(9), dead.hp(9)), (5, 0));
-    assert_eq!(
-        alive.learned_by(TeamId::Soldiers),
-        dead.learned_by(TeamId::Soldiers)
-    );
-    let places = [at(5, 5), at(6, 2), at(7, 11), at(3, 4)].into();
-    let answers = ask_everything(&alive.0, &places);
-    assert_eq!(answers, ask_everything(&dead.0, &places));
+    for ((team, alive), (_, dead)) in play(true).into_iter().zip(play(false)) {
+        assert_eq!((alive.hp(9), dead.hp(9)), (5, 0));
+        assert_eq!(alive.learned_by(team), dead.learned_by(team));
+        let places = [at(5, 5), at(6, 2), at(7, 11), at(3, 4)].into();
+        let answers = ask_everything(&alive.0, &places);
+        assert_eq!(answers, ask_everything(&dead.0, &places), "{team:?}");
+    }
 }
