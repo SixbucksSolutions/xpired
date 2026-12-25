@@ -3,12 +3,22 @@
 // We wrote ours ourselves, and thank Epic for the template. NOTICE.md at the top of this repository says
 // how to reach us if something in here should go.
 
+using System.IO;
 using UnrealBuildTool;
 
 public class Xpired : ModuleRules
 {
 	public Xpired(ReadOnlyTargetRules Target) : base(Target)
 	{
-		PrivateDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "RHI" });
+		PrivateDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "Json", "RHI" });
+
+		// The library with the `SimMediator`. unreal/build.py has built it before. The game loads it by its path,
+		// so nothing is linked here. If a file were not listed, the game would only work on this computer.
+		string Rust = Path.GetFullPath(Path.Combine(ModuleDirectory, "../../../engine"));
+		PrivateIncludePaths.Add(Path.Combine(Rust, "adapter/include"));
+		foreach (string File in new[] { "xpired_adapter.dll", "xpired_adapter.pdb" })
+		{
+			RuntimeDependencies.Add("$(BinaryOutputDir)/" + File, Path.Combine(Rust, "target/release", File));
+		}
 	}
 }

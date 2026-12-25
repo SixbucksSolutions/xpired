@@ -7,8 +7,10 @@ from pathlib import Path
 import pytest
 from PIL import Image, ImageDraw
 
-from build import listed_by_older_launcher, run
+from battles import difference, files_with
+from build import listed_by_older_launcher
 from picture import what_is_wrong
+from programs import run
 
 ROOT = Path(__file__).resolve().parent.parent
 SIZE = (320, 180)
@@ -114,6 +116,34 @@ def test_a_program_that_takes_too_long_ends_with_a_sentence(tmp_path: Path) -> N
     forever = [sys.executable, "-c", "import time; time.sleep(60)"]
     with pytest.raises(SystemExit, match=r"^It took too long\.$"):
         run(forever, tmp_path / "log", 1, "It took too long.")
+
+
+@pytest.mark.parametrize(
+    ("inside", "outside", "expected"),
+    [
+        (["same", "1 2 3"], ["same", "1 2 3"], None),
+        (["same", "1 2 3"], ["same", "1 5 3"], "Answer 2, letter 3: '1 2 3' in the game, and"),
+        (["longer"], ["long"], "Answer 1, letter 5: 'longer' in the game, and 'long' outside."),
+        (["same"], ["same", "more"], "1 answers in the game, and 2 outside."),
+    ],
+    ids=["the same", "another letter", "shorter", "one answer missing"],
+)
+def test_the_first_difference_is_found(
+    inside: list[str], outside: list[str], expected: str | None
+) -> None:
+    for one, other in [(inside, outside), (outside, inside)]:
+        assert (difference(one, other) is None) == (expected is None)
+    if expected:
+        assert str(difference(inside, outside)).startswith(expected)
+
+
+def test_a_seed_is_found_in_both_encodings_and_in_any_folder(tmp_path: Path) -> None:
+    folder = tmp_path / "deep" / "Kämpfe"
+    folder.mkdir(parents=True)
+    (folder / "a").write_bytes(b"\xff\x00seed 8461")
+    (tmp_path / "b").write_text("seed 8461", encoding="utf-16")
+    (tmp_path / "c").write_text("seed 846 1", encoding="utf-8")
+    assert files_with("8461", tmp_path) == [tmp_path / "b", folder / "a"]
 
 
 def test_the_unreal_project_is_only_small_text() -> None:
