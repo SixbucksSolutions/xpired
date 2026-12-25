@@ -200,7 +200,7 @@ void xpired_free(XpiredAdapter *adapter);
 //                  "tiles":[{"at":[0,0,0],"terrain":"grass","height":0,"up":0,"rise":0,"in_view":true}],
 //                  "obstacles":[],"links":[],"buildings":[],
 //                  "units":[{"id":1,"name":"Unit 1","team":"soldiers","at":[0,0,0],"height":0,"hp":5,"full_hp":5,
-//                      "is_dead":false,"overwatch":false}],
+//                      "is_dead":false,"overwatch":false,"cover":[0,0,0,0]}],
 //                  "markers":[]},
 //              "notices":[]}}
 //
@@ -386,7 +386,13 @@ void xpired_free(XpiredAdapter *adapter);
 // A unit: everybody on the team, the enemies in view, and the dead whom the team knows of. `height` is that of its feet.
 // When a floor falls, a body on it comes down to the next tile below.
 //
-// Unit: {"id":1,"name":"Unit 1","team":"soldiers","at":[0,4,0],"height":0,"hp":5,"full_hp":5,"is_dead":false,"overwatch":false}
+// `cover` is what the cover on each side of the tile takes off the chance to hit that unit, in percent: north, east, south and
+// west, in this order, and 0 where there is none. A `step` in part 3 has the same four numbers. They change without a step of
+// the unit too, for example when somebody opens a door beside it or a crate breaks, and then the unit is in `changed`. The dead
+// have four zeros.
+//
+// Unit: {"id":1,"name":"Unit 1","team":"soldiers","at":[0,4,0],"height":0,"hp":5,"full_hp":5,"is_dead":false,"overwatch":false,
+//              "cover":[0,0,0,0]}
 //
 // A marker, which is where the team last saw an enemy who is out of view now. `unit` is the ID of the enemy. The enemy may be
 // somewhere else by now, or dead. Somebody whom nobody saw gets no marker, not even after a shot: the event `unit_revealed`

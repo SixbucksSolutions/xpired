@@ -7,6 +7,7 @@ use xpired_engine::battle::battlefield::unit::Fallen;
 use xpired_engine::battle::terrain_grid::{
     Obstacle as RealObstacle, PendingCollapse, Spot, TerrainGrid,
 };
+use xpired_engine::cover::cover_around;
 use xpired_engine::events::{Event, TeamId, UnitSetup};
 use xpired_engine::map_data::{DIRECTIONS, Edge, Position};
 use xpired_scene::things::{Building, Link, Marker, Obstacle, Place, Scene, Tile, Unit};
@@ -192,6 +193,7 @@ fn units(battle: &Battle, team: TeamId, whereabouts: &Whereabouts) -> BTreeMap<u
             full_hp: setup.hp,
             is_dead: false,
             overwatch: false,
+            cover: [0; 4],
         };
         if let Some(alive) = battle.unit(id) {
             return (is_ours || spotted.contains(&id)).then(|| Unit {
@@ -199,6 +201,7 @@ fn units(battle: &Battle, team: TeamId, whereabouts: &Whereabouts) -> BTreeMap<u
                 height: middle(battle.grid(), alive.position()).unwrap_or(i32::MIN),
                 hp: alive.hp(),
                 overwatch: alive.is_on_overwatch(),
+                cover: cover_around(battle.grid(), alive.position()),
                 ..unit
             });
         }
