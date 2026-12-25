@@ -137,9 +137,10 @@ def check_obstacle(obstacle: Thing, pieces: list[Thing], colors: Colors) -> None
         expect_one_on_each(pieces, obstacle["tiles"])
         for piece in pieces:
             expect(piece["box"][3] - piece["box"][0] <= TILE, "it is wider than its tile")
-    # The handle of a door is dark.
-    seen = {piece["color"] for piece in pieces} - {DARK}
-    colors["obstacle", obstacle["kind"], obstacle["in_view"]].update(seen)
+    seen = {piece["color"] for piece in pieces}
+    if obstacle["is_open"] is not None and top > foot:
+        expect(DARK in seen, "it is a door without a handle")
+    colors["obstacle", obstacle["kind"], obstacle["in_view"]].update(seen - {DARK})
 
 
 def check_edge(obstacle: Thing, box: Box) -> None:

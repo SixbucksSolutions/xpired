@@ -66,8 +66,6 @@ FVector2D ABattleHud::Measure(const FString& Text, const FSlateFontInfo& Font) c
 void ABattleHud::DrawLine(const FString& Line, const FSlateFontInfo& Font, uint32 Color, const FVector2D& Corner)
 {
 	FCanvasTextItem Item(Corner, FText::FromString(Line), Font, InColor(Color));
-	// Without this too, Unreal draws nothing.
-	Item.Font = Inter;
 	Canvas->DrawItem(Item);
 }
 
