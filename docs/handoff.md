@@ -10,7 +10,7 @@ Delete what is done or has moved to a better place, and the whole file when noth
 ## Where things stand
 
 - **Next: Sprint01 (#0158),** which Sprint Planning (#0080) worked out on December 25, 2026. At its end, Terry plays a whole battle in Unreal Engine 5 against
-  the bots. The epic has the turns, the order and who builds what. **Nothing starts before Terry gives the word for turn 1.** Look on the board whether that has happened.
+  the bots. The epic has the turns, the order and who builds what, and [a handoff of its own](handoff-0158.md) has what the cards do not say. **Nothing starts before Terry gives the word for turn 1.** Look on the board whether that has happened.
 - **What turn 1 needs:** #0160 and #0139 run on our usual host and can start at once. #0159 runs on Terry's laptop. The keeper installs two things there first (the comments on #0080 say which), and
   waits for Terry's yes in the keeper's own session.
 - **After the stories come PSC010 to PSC060,** which #0174 keeps track of. [AGENTS.md](../AGENTS.md#after-every-sprint) has the steps. They hold up the planning of Sprint02 (#0175).
