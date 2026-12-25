@@ -28,6 +28,13 @@ Nobody has worked on these yet. Do not answer them alone and present the result,
 
 1. **Who builds it, and where?** Our hosts are Linux on Arm. The Unreal Editor is on Terry's laptop, which is Windows with Intel Arc graphics of 4 GB. The desktop has a hardware
    failure. Agents have built nothing on the laptop so far, and Terry works on it.
+   **Terry offers a host of its own for Unreal,** with Arm or x86-64 processors, and with a better graphics card. Then agents could work in Unreal without taking over the
+   laptop. Find out before the meeting, because nobody has checked any of it:
+   - Does the editor run on Linux with Arm processors, or only with x86-64?
+   - Which hosts with a graphics card can the keeper lease, and what do they cost in an hour?
+   - How does Unreal get there? The download for Linux probably needs Terry's account at Epic, and only Terry logs in.
+   - How do we see the picture: in a window from afar, or only as pictures and films that Unreal saves?
+   - The game is for Windows in the end, so something still has to be tried on a real Windows computer.
 2. **How does Unreal reach the `SimMediator`?** As a library inside the game, or as a small program beside it that it talks to? [ADR0007](adr/0007-rust-for-the-wave-2-engine.md) has what
    it looked at, and [ADR0006](adr/0006-old-saves-keep-working.md) wants a library for each version of the sim engine later (#56). For the web page, #74 wants a small server in Rust,
    and that could be the program beside it.
