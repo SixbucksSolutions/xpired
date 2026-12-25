@@ -428,18 +428,18 @@ def _shorten(rust: Program, case: _Case) -> _Case:
     return case
 
 
-def _first_difference(python: object, rust: object, at: str = "") -> str:
+def first_difference(python: object, rust: object, at: str = "") -> str:
     left, right = python, rust
     if isinstance(python, dict) and isinstance(rust, dict):
         ours, theirs = cast("dict[str, object]", python), cast("dict[str, object]", rust)
         for key in ours:
             if key in theirs and ours[key] != theirs[key]:
-                return _first_difference(ours[key], theirs[key], f"{at}.{key}")
+                return first_difference(ours[key], theirs[key], f"{at}.{key}")
     if isinstance(python, list) and isinstance(rust, list):
         ours, theirs = cast("list[object]", python), cast("list[object]", rust)
         for index, (our, their) in enumerate(zip(ours, theirs, strict=False)):
             if our != their:
-                return _first_difference(our, their, f"{at}[{index}]")
+                return first_difference(our, their, f"{at}[{index}]")
         shorter = min(len(ours), len(theirs))
         at, left, right = f"{at}[{shorter}:]", ours[shorter:], theirs[shorter:]
     where = at.removeprefix(".") or "The whole answer"
@@ -467,7 +467,7 @@ def _report(rust: Program, name: str, first: _Case) -> str:
         f"  Shortened to {len(case.orders)} orders, {len(case.setup.units)} units, "
         f"{len(data.tiles)} tiles and {len(data.obstacles)} obstacles\n"
         f"  Question: {text(asked):.600}\n"
-        f"  First difference: {_first_difference(python, rust_answer)}\n  Saved in {file}"
+        f"  First difference: {first_difference(python, rust_answer)}\n  Saved in {file}"
     )
 
 
