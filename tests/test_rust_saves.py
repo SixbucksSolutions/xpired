@@ -1,9 +1,11 @@
 """What only a finished build of the SimMediator can show.
 
-That is how long she takes to load the longest battles there are and to start a new one, and what a
-crash says about the code.
+That is how long she takes to load the longest battles there are and to start a new one, how long
+the Adapter takes to work out what there is to draw then, and what a crash says about the code.
 """
 
+import ctypes
+import json
 import re
 import subprocess
 import sys
@@ -11,6 +13,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from time import perf_counter
+from typing import Any
 
 import pytest
 
@@ -24,6 +27,9 @@ from xpired.events import BattleStarted, EndTurn, Move, OrderGiven
 from xpired.games import choices_for
 from xpired.scenario import new_battle
 
+# A game asks for this after every order, and the player MUST NOT notice.
+DRAWING_LIMIT_SECONDS = 0.1
+LIBRARY = "xpired_adapter.dll" if sys.platform == "win32" else "libxpired_adapter.so"
 PROGRAM = ENGINE / "target" / "release" / ("battles.exe" if sys.platform == "win32" else "battles")
 
 
@@ -41,9 +47,44 @@ class Battles:
         return done.stdout
 
 
+class Adapter:
+    """Asks the finished library, as a game in C++ does."""
+
+    def __init__(self, folder: Path) -> None:
+        self._library = ctypes.CDLL(str(PROGRAM.with_name(LIBRARY)))
+        # Without this, Python cuts a pointer down to 32 bits.
+        self._library.xpired_new.restype = ctypes.c_void_p
+        self._library.xpired_ask.restype = ctypes.c_void_p
+        self._adapter = ctypes.c_void_p()
+        path = str(folder).encode()
+        self._take(self._library.xpired_new(path, b"Test", ctypes.byref(self._adapter)))
+
+    def close(self) -> None:
+        self._library.xpired_free(self._adapter)
+
+    def _take(self, answer: int) -> dict[str, Any]:
+        text = ctypes.string_at(answer)
+        self._library.xpired_free_text(ctypes.c_void_p(answer))
+        reply: dict[str, Any] = json.loads(text)
+        return reply
+
+    def ask(self, name: str, **about: object) -> tuple[dict[str, Any], float]:
+        """Return the answer, and the shortest time of three tries in seconds."""
+        request = json.dumps({name: about}).encode()
+        times: list[float] = []
+        reply: dict[str, Any] = {}
+        for _ in range(3):
+            before = perf_counter()
+            answer = self._library.xpired_ask(self._adapter, request)
+            times.append(perf_counter() - before)
+            reply = self._take(answer)
+        return reply["answer"], min(times)
+
+
 @pytest.fixture(scope="session")
 def built() -> None:
-    build = ["cargo", "build", "--quiet", "--release", "--locked", "--package", "xpired-mediator"]
+    packages = ["--package", "xpired-mediator", "--package", "xpired-adapter"]
+    build = ["cargo", "build", "--quiet", "--release", "--locked", *packages]
     subprocess.run(build, cwd=ENGINE, check=True)  # noqa: S603  Nothing here comes from outside
 
 
@@ -106,6 +147,34 @@ def test_rust_loads_and_starts_the_longest_battles_in_time(
     before = perf_counter()
     battles.run("play", setup.seed)
     assert perf_counter() - before < LOAD_LIMIT_SECONDS
+    _check_that_drawing_is_quick(battles.folder, battle_id, len(orders))
+
+
+def _check_that_drawing_is_quick(folder: Path, battle_id: str, orders: int) -> None:
+    """Ask for everything that a game needs to draw the end of a battle.
+
+    The last order is left out, so that the aliens can still do something. All that they did in
+    their turn is new to the soldiers, as it is for a player after the turn of the bots.
+    """
+    adapter = Adapter(folder)
+    players = {"soldiers": "person", "aliens": "person"}
+    adapter.ask("load", battle_id=battle_id, players=players, orders=orders - 1)
+    for team, unit in (("soldiers", 1), ("aliens", 5)):
+        about = {"battle_id": battle_id, "team": team}
+        update, _ = adapter.ask("update", **about, known=0)
+        kinds = [event["type"] for event in update["events"]]
+        turn = len(kinds) - 1 - kinds[::-1].index("turn_started")
+        # A battle in which hardly anything happened would show nothing.
+        assert len(kinds) > 2000
+        assert len(kinds) - turn > 50
+        asked = [
+            adapter.ask("scene", **about, known=len(kinds)),
+            adapter.ask("changes", **about, known=turn),
+            adapter.ask("click", **about, unit=unit, on={"tile": [0, 0, 0]}, throwing=False),
+        ]
+        assert max(seconds for _, seconds in asked) < DRAWING_LIMIT_SECONDS
+        assert len(asked[1][0]["changes"]) == len(kinds) - turn
+    adapter.close()
 
 
 def test_a_crash_in_a_finished_build_says_where_it_was(built: None) -> None:  # noqa: ARG001

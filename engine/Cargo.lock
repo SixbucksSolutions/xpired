@@ -423,6 +423,7 @@ dependencies = [
  "uuid",
  "xpired-engine",
  "xpired-mediator",
+ "xpired-scene",
 ]
 
 [[package]]

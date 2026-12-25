@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use xpired_scene::changes::Change;
+use xpired_scene::showing::Change;
 use xpired_scene::things::Scene;
 
 /// Put everything in its place that a change has, and take away what is gone. Whatever is gone has to have

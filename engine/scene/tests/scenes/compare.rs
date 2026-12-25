@@ -2,28 +2,30 @@
 
 use std::collections::BTreeMap;
 use std::error::Error;
-use std::thread;
+use std::thread::{self, ScopedJoinHandle};
 
 use xpired_engine::battle::Battle;
 use xpired_engine::events::{BattleSetup, Event, Order, Outcome, TeamId, UNKNOWN_UNIT};
-use xpired_scene::changes::{Change, changes_since, scene_after};
+use xpired_scene::showing::{Change, changes_since, scene_after};
 use xpired_scene::things::{Scene, Turn};
 
 use crate::Tested;
-use crate::battles::{Played, at_random, of_bots, saved};
+use crate::battles::{at_random, of_bots, saved};
 use crate::shown::show;
 use crate::truth::{Unclear, Whereabouts, scene_of, without_floor};
 
 const TEAMS: [TeamId; 2] = [TeamId::Soldiers, TeamId::Aliens];
-/// How many battles each of the threads plays, of both kinds.
-const BATTLES: u32 = 3;
+/// How many battles each of the threads plays of both kinds.
+const BATTLES: u32 = 20;
 const THREADS: u32 = 6;
 
 /// How often something came up.
 type Counts = BTreeMap<&'static str, usize>;
 
 fn count(counts: &mut Counts, what: &'static str, often: usize) {
-    *counts.entry(what).or_default() += often;
+    if often > 0 {
+        *counts.entry(what).or_default() += often;
+    }
 }
 
 /// A game sees a battle only through its events. This follows them as a game does, and asks the battle
@@ -120,7 +122,11 @@ impl Game {
         assert_same(&scene, &self.screen, place);
         assert_eq!(turn, self.turn, "{place}");
         let later = changes_since(&self.learned, self.known);
-        assert_eq!(self.changes.get(self.known..), Some(&later[..]), "{place}");
+        assert_eq!(
+            self.changes.get(self.known..),
+            Some(later.as_slice()),
+            "{place}"
+        );
     }
 }
 
@@ -218,47 +224,90 @@ fn count_scene(
     count(counts, "Dead whose floor is gone", deeper.count());
 }
 
-/// Compare battles in several threads, and add up what came up in them.
-fn compare_all(battles: &[Played]) -> Result<Counts, Box<dyn Error>> {
- let t=std::time::Instant::now();
+#[test]
+fn a_scene_is_what_is_true_in_every_saved_battle() -> Tested {
     let mut counts = Counts::new();
-    for (name, setup, orders) in battles {
-        compare(name, setup, orders, &mut counts)?;
+    for (name, setup, orders) in saved()? {
+        compare(&name, &setup, &orders, &mut counts)?;
     }
-    println!("cmp {:?} {}",t.elapsed(),battles.len());
-    Ok(counts)
+    // These battles were saved because of what happens in them. If one of them is not in here any more, the
+    // comparison no longer looks at that.
+    for (what, least) in [
+        ("Collapses with a marker inside", 1),
+        ("Held doors, for whoever pushes", 1),
+        ("Held doors, for the others", 1),
+        ("Dead whose floor is gone", 1),
+        ("Obstacles without a floor", 1),
+        ("Pieces of rubble", 10),
+    ] {
+        let often = counts.get(what).copied().unwrap_or(0);
+        assert!(often >= least, "{what}: {often}. All: {counts:#?}");
+    }
+    Ok(())
 }
 
-#[test]
-fn a_scene_is_what_is_true() -> Tested {
+/// Compare many battles, in as many threads as there are.
+fn compare_many() -> Result<Counts, Box<dyn Error>> {
     let play = |first: u32| -> Result<Counts, String> {
         let play = || -> Result<Counts, Box<dyn Error>> {
-            let mut battles = Vec::new();
+            let mut counts = Counts::new();
             for number in 0..BATTLES {
                 let seed = first + number * THREADS;
-                battles.push(of_bots(seed)?);
-                battles.push(at_random(seed)?);
+                for (name, setup, orders) in [of_bots(seed)?, at_random(seed)?] {
+                    compare(&name, &setup, &orders, &mut counts)?;
+                }
             }
-            println!("made");if first == 0 {
-                battles.extend(saved()?);
-            }
-            compare_all(&battles)
+            Ok(counts)
         };
         play().map_err(|error| error.to_string())
     };
     let found = thread::scope(|scope| {
-        let threads: Vec<_> = (0..THREADS)
-            .map(|first| scope.spawn(move || play(first)))
-            .collect();
-        let found = threads.into_iter().map(thread::ScopedJoinHandle::join);
+        let start = |first| scope.spawn(move || play(first));
+        let threads: Vec<_> = (0..THREADS).map(start).collect();
+        let found = threads.into_iter().map(ScopedJoinHandle::join);
         found.collect::<Result<Vec<_>, _>>()
     });
     let mut counts = Counts::new();
-    for part in found.map_err(|_| "A thread has said above what is wrong.")? {
+    for part in found.map_err(|_panic| "A thread has said above what is wrong.")? {
         for (what, often) in part? {
             count(&mut counts, what, often);
         }
     }
+    Ok(counts)
+}
+
+#[test]
+#[expect(
+    clippy::print_stdout,
+    clippy::use_debug,
+    reason = "Whoever runs it with `--nocapture` wants to see how often everything came up"
+)]
+#[cfg_attr(
+    debug_assertions,
+    ignore = "It takes minutes without `--release`. `check.py` runs it"
+)]
+fn a_scene_is_what_is_true_in_many_battles() -> Tested {
+    let counts = compare_many()?;
     println!("{counts:#?}");
+    // A comparison proves nothing about what never came up.
+    for (what, least) in [
+        ("Scenes", 40_000),
+        ("Collapses", 100),
+        ("Collapses with a marker inside", 10),
+        ("Pieces of rubble", 500),
+        ("Dead whose floor is gone", 100),
+        ("Shots out of the dark", 500),
+        ("Grenades out of the dark", 100),
+        ("Open doors", 1_000),
+        ("Enemies on overwatch", 100),
+        ("Markers compared with the sim engine", 10_000),
+        ("Markers of those who gave themselves away", 100),
+        ("Markers of those who died unseen", 10),
+    ] {
+        let often = counts.get(what).copied().unwrap_or(0);
+        assert!(often >= least, "{what}: {often}. All: {counts:#?}");
+    }
+    // On our own maps, a building has everything in its list that stands on its floors.
+    assert_eq!(counts.get("Obstacles without a floor"), None);
     Ok(())
 }

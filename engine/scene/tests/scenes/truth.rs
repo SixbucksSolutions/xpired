@@ -4,7 +4,9 @@ use std::collections::BTreeMap;
 
 use xpired_engine::battle::Battle;
 use xpired_engine::battle::battlefield::unit::Fallen;
-use xpired_engine::battle::terrain_grid::{Obstacle as RealObstacle, Spot, TerrainGrid};
+use xpired_engine::battle::terrain_grid::{
+    Obstacle as RealObstacle, PendingCollapse, Spot, TerrainGrid,
+};
 use xpired_engine::events::{Event, TeamId, UnitSetup};
 use xpired_engine::map_data::Position;
 use xpired_scene::things::{Building, Link, Marker, Obstacle, Place, Scene, Tile, Unit};
@@ -37,9 +39,7 @@ fn tiles(battle: &Battle, team: TeamId) -> BTreeMap<Position, Tile> {
         let terrain = terrain.find(|terrain| terrain.letter == tile.terrain);
         let drawn = Tile {
             at: tile.at,
-            terrain: terrain
-                .map(|terrain| terrain.name.clone())
-                .unwrap_or_default(),
+            terrain: terrain.map_or_else(String::new, |terrain| terrain.name.clone()),
             height: tile.height,
             up: tile.up,
             rise: tile.rise,
@@ -123,7 +123,7 @@ fn buildings(grid: &TerrainGrid) -> BTreeMap<usize, Building> {
             number,
             name: building.structure().name.clone(),
             tiles: building.structure().tiles.clone(),
-            falls_after_turn_of: pending.map(|pending| pending.falls_after_turn_of()),
+            falls_after_turn_of: pending.map(PendingCollapse::falls_after_turn_of),
         };
         (number, drawn)
     });
@@ -216,9 +216,9 @@ pub(crate) struct Whereabouts {
     pub seen_dying: Vec<u32>,
     /// Where each enemy really was when it went out of view. A tile is taken out when the team has seen it
     /// since, or when it was in a building that fell.
-    last_seen: BTreeMap<u32, Position>,
-    positions: BTreeMap<u32, Position>,
-    in_view: Vec<u32>,
+    pub last_seen: BTreeMap<u32, Position>,
+    pub positions: BTreeMap<u32, Position>,
+    pub in_view: Vec<u32>,
 }
 
 impl Whereabouts {
@@ -240,7 +240,6 @@ impl Whereabouts {
             Event::UnitLost { team, unit } if *team == me => {
                 self.in_view.retain(|id| id != unit);
                 let at = self.positions.get(unit).copied();
-                // It can be gone from a tile that the team still sees only by stepping away from there.
                 self.last_seen.extend(at.map(|at| (*unit, at)));
             }
             Event::SightChanged { team, gained, .. } if *team == me => {

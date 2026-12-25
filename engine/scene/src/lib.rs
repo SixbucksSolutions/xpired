@@ -5,8 +5,8 @@
 //! learned, and makes a [`Scene`](things::Scene) out of them: where every tile, wall, unit and marker is, and how
 //! high. `docs/glossary.md#scene` has the word.
 //!
-//! - [`scene_after`](changes::scene_after) is the whole scene after some events.
-//! - [`changes_since`](changes::changes_since) says for every later event what it changes, with a text for the player.
+//! - [`scene_after`](showing::scene_after) is the whole scene after some events.
+//! - [`changes_since`](showing::changes_since) says for every later event what it changes, with a text for the player.
 //! - [`order_for`](click::order_for) says which order a click means.
 //!
 //! # What it never does
@@ -18,8 +18,8 @@
 //! - **It remembers nothing.** Every call goes through all events from the first one on. So nothing can be
 //!   out of date after somebody has loaded a battle or gone back in it.
 
-pub mod changes;
 pub mod click;
+pub mod showing;
 mod story;
 mod texts;
 pub mod things;

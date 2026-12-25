@@ -45,6 +45,7 @@ difference counts as a mistake. That finds a lot, because two programs written s
 | --- | --- | --- | --- |
 | Sim engine | [`engine`](../engine) | [`battle.py`](../src/xpired/battle.py) and what it uses | Decides what happened. It opens no files, reads no clock and does not know how a battle is drawn. |
 | `SimMediator` | [`engine/mediator`](../engine/mediator) | [`games.py`](../src/xpired/games.py) does her work | Runs the turns, saves, loads and, in Rust, writes logs. |
+| Scene | [`engine/scene`](../engine/scene) | The page does it itself, in [`viewer/src`](../viewer/src) | Works out what there is to draw from the events that a team has learned, says each event in words, and says which order a click means. [More below](#what-there-is-to-draw). |
 | Adapter | [`engine/adapter`](../engine/adapter), for programs in C++ | [`server.py`](../src/xpired/server.py), for the page in the browser | Takes a request in JSON, calls the right function of the `SimMediator`, or of `games.py`, and returns the answer in JSON. |
 
 The page in the browser is in [`viewer`](../viewer), and is written in TypeScript. It talks to `server.py`.
@@ -206,6 +207,20 @@ request. The answer says it instead, in `detail`.
 
 **No request has a seed,** and no answer. Whoever wants the same battle twice uses `start_again`, or `load` with `orders` 0.
 
+#### What there is to draw
+
+An event says what happened, and not what that looks like. When a building collapses, for example, its floors, walls and ladders go, there
+is rubble, and markers disappear. If Unreal had to know that, only somebody with Unreal could test it. So a package of its own does it,
+[`engine/scene`](../engine/scene). It turns what a team has learned into a [scene](glossary.md#scene), and Unreal puts each thing in its place. The Adapter
+has three requests for it: `scene`, `changes` and `click`.
+
+- **It is not in the sim engine,** which does not know how a battle is drawn, and the `SimMediator` does not know about it either.
+- **It remembers nothing.** Each request goes through all events of the battle again, from the first one on. That sounds slow, and takes about 10
+  milliseconds in the longest battle. For that, nothing can be out of date after loading a save.
+- **It compares the scene before and after each event,** and returns what differs. So nobody has to write down for each kind of event what it changes,
+  and nobody can forget something there.
+- **It gets only what the team has learned.** The two events that no team ever gets make it panic.
+
 #### What happens after a panic
 
 When a panic leaves a function that C++ has called, Rust ends the whole program. So the Adapter catches every panic that nobody has caught
@@ -347,6 +362,7 @@ kind of test has its own job:
 | The two sim engines differ | `compare_maps.py`, `compare_engines.py` and `compare_fights.py` in [`tests`](../tests). [ADR0003](adr/0003-python-engine-as-witness.md#how-they-are-compared) says what each of them compares. |
 | Both sim engines are wrong in the same way about who sees whom | [`slow_sight.py`](../tests/slow_sight.py), a third program for sight alone |
 | A program in C++ gets another answer than she gives, loses memory, or ends because of a panic | [`engine/adapter/tests/cpp`](../engine/adapter/tests/cpp) builds a small program in C++ and plays whole battles with it. On Linux, AddressSanitizer watches it. That is a part of the compiler, and stops a program that uses memory in a wrong way or never gives it back. |
+| What Unreal is told to draw is not true, or an event has no text | [`engine/scene/tests`](../engine/scene/tests/scenes) follows hundreds of battles as a game does, and compares with the sim engine after every order, for both teams |
 | Another computer gives other battles | [`check_fingerprints.py`](../tests/check_fingerprints.py) plays 600 battles and boils them down to one number, which has to be the same everywhere. And [`clippy.toml`](../engine/clippy.toml) forbids what can differ between computers, such as the clock. |
 | Somebody learns what their team does not know | `secrets.rs`, `knowledge.rs` and `views.rs` among the written tests, and `test_games.py` and `test_server.py` for the browser |
 | The browser shows something that is not true | `test_viewer.py`, and [`viewer/tests`](../viewer/tests) |

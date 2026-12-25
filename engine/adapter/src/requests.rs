@@ -11,9 +11,12 @@ use xpired_engine::events::{Order, TeamId};
 use xpired_engine::map_data::Position;
 use xpired_mediator::crash::Crash;
 use xpired_mediator::log::CodeLocation;
-use xpired_mediator::mediator::SimMediator;
+use xpired_mediator::mediator::{SimMediator, TeamUpdate};
 use xpired_mediator::players::Players;
 use xpired_mediator::problem::{Problem, ProblemKind};
+use xpired_scene::click::{Target, order_for};
+use xpired_scene::showing::{Change, changes_since, scene_after};
+use xpired_scene::things::{Scene, Turn};
 
 #[cfg(all(feature = "panics-for-tests", not(debug_assertions)))]
 compile_error!("A finished build must not have the request that panics on purpose.");
@@ -27,6 +30,9 @@ const NOT_UNDERSTOOD: &str =
 /// `{"close":{"battle_id":"..."}}`.
 ///
 /// There is one for each function of the [`SimMediator`] that a game needs, and the name is the same.
+/// `Scene`, `Changes` and `Click` are different: she knows nothing about drawing, so these ask her for an
+/// update, and [`xpired_scene`] works out the rest from it.
+///
 /// The two that take a seed or a whole setup are left out. Only the sim engine and the save may know a
 /// seed, and a game has no use for it.
 #[derive(Debug, Deserialize)]
@@ -64,6 +70,23 @@ enum Request {
         unit: u32,
         at: Position,
     },
+    Scene {
+        battle_id: Uuid,
+        team: TeamId,
+        known: usize,
+    },
+    Changes {
+        battle_id: Uuid,
+        team: TeamId,
+        known: usize,
+    },
+    Click {
+        battle_id: Uuid,
+        team: TeamId,
+        unit: u32,
+        on: Target,
+        throwing: bool,
+    },
     Close {
         battle_id: Uuid,
     },
@@ -84,6 +107,28 @@ enum Request {
 enum Reply<Answer> {
     Answer(Answer),
     Problem(Problem),
+}
+
+// An update hands out each notice only once. So whatever asks for one has to pass its notices on, or the
+// player would never see them.
+
+#[derive(Debug, Serialize)]
+struct WholeScene {
+    turn: Option<Turn>,
+    scene: Scene,
+    notices: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+struct Changes {
+    changes: Vec<Change>,
+    notices: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+struct Clicked {
+    order: Option<Order>,
+    notices: Vec<String>,
 }
 
 /// Do what a request asks for. The answer is in JSON already, because each request has another type.
@@ -115,6 +160,23 @@ pub(crate) fn carry_out(mediator: &mut SimMediator, request: &str) -> Result<Str
             unit,
             at,
         } => answer(mediator.preview(battle_id, team, unit, at)?),
+        Request::Scene {
+            battle_id,
+            team,
+            known,
+        } => answer(whole_scene(mediator, battle_id, team, known)?),
+        Request::Changes {
+            battle_id,
+            team,
+            known,
+        } => answer(changes(mediator, battle_id, team, known)?),
+        Request::Click {
+            battle_id,
+            team,
+            unit,
+            on,
+            throwing,
+        } => answer(click(mediator, battle_id, team, (unit, on, throwing))?),
         Request::Close { battle_id } => answer(mediator.close(battle_id)?),
         Request::CloseWithoutSaving { battle_id } => {
             answer(mediator.close_without_saving(battle_id)?)
@@ -124,6 +186,72 @@ pub(crate) fn carry_out(mediator: &mut SimMediator, request: &str) -> Result<Str
         #[cfg(feature = "panics-for-tests")]
         Request::PanicForTests {} => panic_for_tests(),
     })
+}
+
+fn whole_scene(
+    mediator: &mut SimMediator,
+    id: Uuid,
+    team: TeamId,
+    known: usize,
+) -> Result<WholeScene, Problem> {
+    let update = everything(mediator, id, team, known)?;
+    let events = update.events.get(..known).unwrap_or(&update.events);
+    let (scene, turn) = scene_after(events);
+    Ok(WholeScene {
+        turn,
+        scene,
+        notices: update.notices,
+    })
+}
+
+fn changes(
+    mediator: &mut SimMediator,
+    id: Uuid,
+    team: TeamId,
+    known: usize,
+) -> Result<Changes, Problem> {
+    let update = everything(mediator, id, team, known)?;
+    Ok(Changes {
+        changes: changes_since(&update.events, known),
+        notices: update.notices,
+    })
+}
+
+fn click(
+    mediator: &mut SimMediator,
+    id: Uuid,
+    team: TeamId,
+    (unit, on, throwing): (u32, Target, bool),
+) -> Result<Clicked, Problem> {
+    let update = everything(mediator, id, team, 0)?;
+    let (scene, _) = scene_after(&update.events);
+    if scene.units.get(&unit).is_none_or(|unit| unit.team != team) {
+        return Err(not_understood(&format!("Unit {unit} is not on this team.")));
+    }
+    // Somebody who is dead has no choices, and nobody has any while another team moves.
+    let mut choices = update.choices.iter();
+    let choices = choices.find(|choices| choices.unit == unit);
+    Ok(Clicked {
+        order: choices.and_then(|choices| order_for(&scene, choices, on, throwing)),
+        notices: update.notices,
+    })
+}
+
+/// Ask for an update with everything that a team has learned since the start. `known` is how many events
+/// the game says that it has, and it cannot have more than there are.
+fn everything(
+    mediator: &mut SimMediator,
+    id: Uuid,
+    team: TeamId,
+    known: usize,
+) -> Result<TeamUpdate, Problem> {
+    let update = mediator.update(id, team, 0)?;
+    if known > update.known {
+        let there_are = update.known;
+        let detail = format!("`known` is {known}, and the team has learned {there_are} events.");
+        return Err(not_understood(&detail));
+    }
+    Ok(update)
 }
 
 #[cfg(feature = "panics-for-tests")]

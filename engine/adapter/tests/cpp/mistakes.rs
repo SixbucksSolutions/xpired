@@ -3,6 +3,7 @@
 use serde_json::{Value, json};
 
 use crate::Tested;
+use crate::battles::small_battle;
 use crate::folder::Folder;
 use crate::game::{finished, for_tests};
 
@@ -58,6 +59,52 @@ fn a_request_that_makes_no_sense_is_a_problem_that_says_why() -> Tested {
             assert!(detail.contains(expected), "{shown}: {detail}");
             assert_eq!(game.answer(&json!({"saves": {}}))?, json!([]));
         }
+        Ok(())
+    })
+}
+
+/// What is drawn is worked out in the Adapter, where a panic would close the battle. So these mistakes have to
+/// be noticed before.
+#[test]
+fn a_mistake_about_a_scene_or_a_click_leaves_the_battle_open() -> Tested {
+    let folder = Folder::new();
+    let id = small_battle(&folder)?;
+    finished()?.play(&folder, |game| {
+        let players = json!({"soldiers": "person", "aliens": "hunter_bot"});
+        game.answer(&json!({"load": {"battle_id": id, "players": players}}))?;
+        let about = |known: u64| json!({"battle_id": id, "team": "soldiers", "known": known});
+        let known = game.answer(&json!({"update": about(0)}))?["known"].as_u64();
+        let known = known.ok_or("There is no number.")?;
+        let click = |unit: u32| {
+            json!({"battle_id": id, "team": "soldiers", "unit": unit, "on": {"unit": 2},
+                "throwing": false})
+        };
+        for (request, expected) in [
+            (json!({"scene": about(known + 1)}), "the team has learned"),
+            (json!({"changes": about(known + 1)}), "the team has learned"),
+            (json!({"click": click(2)}), "Unit 2 is not on this team."),
+            (json!({"click": click(77)}), "Unit 77 is not on this team."),
+        ] {
+            let problem = game.problem(&request)?;
+            assert_eq!(problem["kind"], "mistake", "{request}");
+            let detail = problem["detail"].as_str().unwrap_or_default();
+            assert!(detail.contains(expected), "{request}: {detail}");
+        }
+        // These two are the first and the last moment that there is.
+        let nothing = game.answer(&json!({"scene": about(0)}))?;
+        assert_eq!(nothing["turn"], Value::Null);
+        assert_eq!(nothing["scene"]["units"], json!([]));
+        let all = game.answer(&json!({"changes": about(known)}))?;
+        assert_eq!(all["changes"], json!([]));
+
+        // While the others move, and when the battle is over, a click means nothing.
+        let last = json!({"type": "end_turn"});
+        while game.answer(&json!({"update": about(0)}))?["is_over"] == false {
+            let order = json!({"battle_id": id, "team": "soldiers", "order": last});
+            game.answer(&json!({ "order": order }))?;
+        }
+        let order = &game.answer(&json!({"click": click(1)}))?["order"];
+        assert_eq!(order, &Value::Null);
         Ok(())
     })
 }

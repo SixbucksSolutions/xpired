@@ -1,9 +1,11 @@
 //! What the package says there is to draw, compared with what is true in the sim engine.
 
 #![expect(
+    clippy::indexing_slicing,
     clippy::panic_in_result_fn,
     clippy::shadow_unrelated,
-    reason = "A test reads best with plain names, and has to stop when something is wrong"
+    clippy::wildcard_enum_match_arm,
+    reason = "A test has to stop when something is wrong, and most events do not matter to most of them"
 )]
 
 use std::error::Error;

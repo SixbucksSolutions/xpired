@@ -63,6 +63,8 @@ pub(crate) fn at_random(seed: u32) -> Result<Played, Box<dyn Error>> {
     Ok((format!("Random orders with the seed {seed}"), setup, orders))
 }
 
+/// Click on something at random that the choices offer. The battle refuses an order that is not allowed, and
+/// then the test stops. So this also checks that every such click means an order that the rules allow.
 fn random_order(
     battle: &Battle,
     choices: &[UnitChoices],
@@ -70,18 +72,18 @@ fn random_order(
 ) -> Option<Order> {
     let ready = choices.iter().filter(|each| each.actions > 0);
     let unit = pick(&ready.collect::<Vec<_>>(), dice)?;
+    // Nobody is drawn here, so nobody stands in the way of a click on a tile.
+    let click = |on, throwing| order_for(&Scene::default(), unit, on, throwing);
     let kind = dice.roll(1, 10);
-    let shot = pick(&unit.shots, dice).filter(|_| kind <= 3);
-    if let Some(shot) = shot {
-        let (unit, target) = (unit.unit, shot.target);
-        return Some(Order::Shoot { unit, target });
+    if kind <= 3
+        && let Some(shot) = pick(&unit.shots, dice)
+    {
+        return click(Target::Unit(shot.target), false);
     }
-    let door = pick(&unit.doors, dice).filter(|_| kind <= 4);
-    if let Some(door) = door {
-        return Some(Order::UseDoor {
-            unit: unit.unit,
-            door,
-        });
+    if kind <= 4
+        && let Some(door) = pick(&unit.doors, dice)
+    {
+        return click(Target::Obstacle(door), false);
     }
     if kind == 5 && unit.overwatch {
         return Some(Order::Overwatch { unit: unit.unit });
@@ -89,10 +91,7 @@ fn random_order(
     if kind <= 7
         && let Some(at) = near(&unit.throws, &supports(battle), dice)
     {
-        return Some(Order::ThrowGrenade {
-            unit: unit.unit,
-            at,
-        });
+        return click(Target::Tile(at), true);
     }
     let goals: Vec<Position> = if dice.roll(1, 2) == 1 {
         battle.units().iter().map(|unit| unit.position()).collect()
@@ -102,9 +101,7 @@ fn random_order(
         tiles.collect()
     };
     let steps: Vec<Position> = unit.steps.iter().map(|step| step.to).collect();
-    let tile = near(&steps, &goals, dice)?;
-    // Nobody is drawn here, so nobody is in the way of the click.
-    order_for(&Scene::default(), unit, Target::Tile(tile), false)
+    click(Target::Tile(near(&steps, &goals, dice)?), false)
 }
 
 /// List the tiles beside what carries a building.
