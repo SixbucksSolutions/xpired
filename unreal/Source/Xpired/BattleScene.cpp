@@ -13,10 +13,23 @@ namespace
 constexpr double FloorThickness = 15.0;
 constexpr double WallThickness = 16.0;
 constexpr double BarThickness = 10.0;
+/** How far the bars around a building go above its highest floor. */
+constexpr double HeightAboveRoof = 180.0;
+/** Of a frame, compared with its tile. The frames of a blast fit into those of a walk. */
+constexpr double WideFrame = 0.88;
+constexpr double NarrowFrame = 0.7;
+/** Of the ring around the feet of who is chosen, in centimeters. It fits between them and the bars for their cover. */
+constexpr double RingWidth = 140.0;
 /** The dark lines along all edges. With them, one can count the tiles, and tell a wall from the wall behind it. */
 constexpr double EdgeLine = 3.0;
 /** A door has a bold frame, for those who cannot tell its color from that of a wall. */
 constexpr double DoorLine = 16.0;
+/** Of the bars that show cover, in centimeters: from the middle of the tile to them, and how long and thick they are. */
+constexpr double ToCover = 82.0;
+constexpr double CoverLength = 100.0;
+constexpr double CoverThickness = 7.0;
+/** How high a bar is for each percent that the cover takes off the chance to hit */
+constexpr double CoverHeight = 1.25;
 /** What is around a figure. No strong red is bright, so aliens need a line in white to be seen on dark ground. */
 constexpr FLine Dark{Colors::Outline, 6.0};
 constexpr FLine AroundSoldiers[] = {Dark};
@@ -146,6 +159,7 @@ void ABattleScene::Show(const FJsonObject& Scene)
 {
 	TArray<FString> Names;
 	Clear(Steps);
+	Clear(Blast);
 	Clear(Effect);
 	Things.GetKeys(Names);
 	for (const FString& Name : Names)
@@ -201,9 +215,12 @@ void ABattleScene::SetHighestLevel(int32 Level)
 			Piece->ShowUpTo(HighestLevel);
 		}
 	}
-	for (UPiece* Piece : Steps.Pieces)
+	for (const FThing* Frames : {&Steps, &Blast})
 	{
-		Piece->ShowUpTo(HighestLevel);
+		for (UPiece* Piece : Frames->Pieces)
+		{
+			Piece->ShowUpTo(HighestLevel);
+		}
 	}
 	PlaceSigns();
 }
@@ -214,7 +231,7 @@ void ABattleScene::Choose(const FString& Unit)
 	PlaceSigns();
 }
 
-void ABattleScene::ShowChoices(const TSharedPtr<FJsonObject>& Choices)
+void ABattleScene::ShowChoices(const TSharedPtr<FJsonObject>& Choices, bool bIsThrowing)
 {
 	Clear(Steps);
 	for (TPair<FString, FThing>& Thing : Things)
@@ -227,17 +244,17 @@ void ABattleScene::ShowChoices(const TSharedPtr<FJsonObject>& Choices)
 	}
 	Current = &Steps;
 	CurrentList = TEXT("steps");
+	if (bIsThrowing)
+	{
+		for (const TSharedPtr<FJsonValue>& At : Choices->GetArrayField(TEXT("throws")))
+		{
+			AddTileFrame(At, WideFrame, Colors::Soldier);
+		}
+		return;
+	}
 	for (const TSharedPtr<FJsonValue>& One : Choices->GetArrayField(TEXT("steps")))
 	{
-		const TSharedPtr<FJsonValue> At = One->AsObject()->TryGetField(TEXT("to"));
-		if (const FThing* Tile = FindTile(At))
-		{
-			CurrentKey = KeyText(*At);
-			CurrentLevel = Numbers(At->AsArray())[2];
-			// Just above the ground, on which it would flicker
-			const FVector Size(TileLength * 0.88, TileLength * 0.88, Tile->Rise);
-			PaintFaces(*Place(EShape::Frame, Size, 0.0, Tile->Place + FVector(0.0, 0.0, 2.0), Tile->Rise, Tile->Up), Colors::Soldier);
-		}
+		AddTileFrame(One->AsObject()->TryGetField(TEXT("to")), WideFrame, Colors::Soldier);
 	}
 	for (const TSharedPtr<FJsonValue>& One : Choices->GetArrayField(TEXT("shots")))
 	{
@@ -253,9 +270,55 @@ void ABattleScene::ShowChoices(const TSharedPtr<FJsonObject>& Choices)
 	}
 }
 
-const FThing* ABattleScene::FindTile(const TSharedPtr<FJsonValue>& At) const
+void ABattleScene::AddTileFrame(const TSharedPtr<FJsonValue>& At, double Part, uint32 Color)
 {
-	return Things.Find(TEXT("tiles ") + KeyText(*At));
+	if (const FThing* Tile = FindTile(At))
+	{
+		CurrentKey = KeyText(*At);
+		CurrentLevel = Tile->Level;
+		// Just above the ground, on which it would flicker
+		const FVector Size(TileLength * Part, TileLength * Part, Tile->Rise * Part);
+		PaintFaces(*Place(EShape::Frame, Size, 0.0, Tile->Place + FVector(0.0, 0.0, 2.0), Size.Z, Tile->Up), Color);
+	}
+}
+
+void ABattleScene::ShowPreview(const TSharedPtr<FJsonObject>& Preview)
+{
+	Clear(Blast);
+	for (TPair<FString, FThing>& Thing : Things)
+	{
+		Thing.Value.Odds.Reset();
+	}
+	if (!Preview)
+	{
+		return;
+	}
+	Current = &Blast;
+	CurrentList = TEXT("blast");
+	for (const TSharedPtr<FJsonValue>& At : Preview->GetArrayField(TEXT("tiles")))
+	{
+		AddTileFrame(At, NarrowFrame, Colors::Warning);
+	}
+	for (const TSharedPtr<FJsonValue>& Number : Preview->GetArrayField(TEXT("buildings")))
+	{
+		CurrentKey = KeyText(*Number);
+		if (const FThing* Building = Things.Find(TEXT("buildings ") + CurrentKey))
+		{
+			AddBars(*Building);
+		}
+	}
+	for (const TSharedPtr<FJsonValue>& Unit : Preview->GetArrayField(TEXT("units")))
+	{
+		if (FThing* Hurt = Things.Find(TEXT("units ") + KeyText(*Unit)))
+		{
+			Hurt->Odds = TEXT("would be hurt");
+		}
+	}
+}
+
+FString ABattleScene::NameOf(const TSharedPtr<FJsonValue>& At)
+{
+	return KeyText(*At);
 }
 
 void ABattleScene::AddFlash(const FVector& Middle, double Size)
@@ -326,7 +389,11 @@ void ABattleScene::PlaceSigns()
 	{
 		CurrentList = TEXT("ring");
 		CurrentKey = Chosen;
-		Add(EShape::Cylinder, Colors::Text, Unit->Place + FVector(0.0, 0.0, 3.0), FVector(150.0, 150.0, 6.0));
+		// On the ground, which can be a slope, and higher than the frame on a tile
+		const FThing* Tile = Things.Find(TEXT("tiles ") + Unit->Tiles[0]);
+		const double Rise = Tile ? Tile->Rise * RingWidth / TileLength : 0.0;
+		const FVector Size(RingWidth, RingWidth, Rise);
+		PaintFaces(*Place(EShape::Ring, Size, 0.0, Unit->Place + FVector(0.0, 0.0, 3.0), Rise, Tile ? Tile->Up : 0), Colors::Text);
 	}
 	CurrentList = TEXT("poles");
 	for (const TPair<FString, FThing>& Thing : Things)
@@ -408,7 +475,7 @@ void ABattleScene::PutTile(const FJsonObject& Tile)
 	const FVector Middle = MiddleOf(Tile);
 	const uint32 Bright = StyleOf(Tile.GetStringField(TEXT("terrain"))).Color;
 	const uint32 Color = Tile.GetBoolField(TEXT("in_view")) ? Bright : Colors::GroundOutOfView(Bright);
-	CurrentLevel = At[2];
+	CurrentLevel = Current->Level = At[2];
 	Current->Place = Middle + FVector(0.0, 0.0, Rise / 2);
 	Current->Rise = Rise;
 	Current->Up = Tile.GetIntegerField(TEXT("up"));
@@ -436,6 +503,7 @@ void ABattleScene::PutObstacle(const FJsonObject& Obstacle)
 	const double Top = FMath::Max(Obstacle.GetNumberField(TEXT("top")) * Step, Foot + Step);
 	for (const TSharedPtr<FJsonValue>& Value : Obstacle.GetArrayField(TEXT("tiles")))
 	{
+		Current->Tiles.Add(KeyText(*Value));
 		const TArray<int32> At = Numbers(Value->AsArray());
 		CurrentLevel = At[2];
 		FVector Middle = MiddleOf(At, 0.0);
@@ -547,6 +615,12 @@ void ABattleScene::PutLink(const FJsonObject& Link)
 
 void ABattleScene::PutBuilding(const FJsonObject& Building)
 {
+	Current->Name = Building.GetStringField(TEXT("name"));
+	Current->Tiles.Reset();
+	for (const TSharedPtr<FJsonValue>& At : Building.GetArrayField(TEXT("tiles")))
+	{
+		Current->Tiles.Add(KeyText(*At));
+	}
 	FString Team;
 	if (!Building.TryGetStringField(TEXT("falls_after_turn_of"), Team))
 	{
@@ -570,9 +644,41 @@ void ABattleScene::PutBuilding(const FJsonObject& Building)
 			Around += Tile->Place;
 		}
 	}
+	AddBars(*Current);
 	// Higher than the names of those who are in there
 	Current->Place = FVector(Around.GetCenter().X, Around.GetCenter().Y, Around.Max.Z + Storey * Step / 2);
-	Current->Label = FString::Printf(TEXT("%s  about to collapse"), *Building.GetStringField(TEXT("name")));
+	Current->Label = FString::Printf(TEXT("%s  collapses when the %s end their turn"), *Current->Name, *Team);
+}
+
+void ABattleScene::AddBars(const FThing& Building)
+{
+	FBox Around(ForceInit);
+	for (const FString& At : Building.Tiles)
+	{
+		if (const FThing* Tile = Things.Find(TEXT("tiles ") + At))
+		{
+			Around += Tile->Place;
+		}
+	}
+	// Outside of the walls
+	Around = Around.ExpandBy(FVector(TileLength / 2 + BarThickness, TileLength / 2 + BarThickness, 0.0));
+	// They stay when the floors of the building are hidden.
+	CurrentLevel = 0;
+	const FVector Half(BarThickness / 2, BarThickness / 2, 0.0);
+	const double Top = Around.Max.Z + HeightAboveRoof;
+	for (const FVector2D& Corner : {FVector2D(Around.Min), FVector2D(Around.Max.X, Around.Min.Y), FVector2D(Around.Max), FVector2D(Around.Min.X, Around.Max.Y)})
+	{
+		AddBox(Colors::Warning, FVector(Corner, Around.Min.Z) - Half, FVector(Corner, Top) + Half);
+	}
+	const FVector Bar(0.0, 0.0, BarThickness);
+	for (const double Y : {Around.Min.Y, Around.Max.Y})
+	{
+		AddBox(Colors::Warning, FVector(Around.Min.X, Y, Top) - Half, FVector(Around.Max.X, Y, Top) + Half + Bar);
+	}
+	for (const double X : {Around.Min.X, Around.Max.X})
+	{
+		AddBox(Colors::Warning, FVector(X, Around.Min.Y, Top) - Half, FVector(X, Around.Max.Y, Top) + Half + Bar);
+	}
 }
 
 void ABattleScene::PutUnit(const FJsonObject& Unit)
@@ -583,12 +689,15 @@ void ABattleScene::PutUnit(const FJsonObject& Unit)
 	Current->Place = Feet;
 	Current->Team = Unit.GetStringField(TEXT("team"));
 	Current->bIsDead = Unit.GetBoolField(TEXT("is_dead"));
+	Current->Level = Numbers(Unit.GetArrayField(TEXT("at")))[2];
+	Current->Name = Unit.GetStringField(TEXT("name"));
+	Current->Tiles = {KeyText(*Unit.TryGetField(TEXT("at")))};
 	// Units are never hidden, on whichever floor they are. So their level stays 0.
 	if (Current->bIsDead)
 	{
 		// One can walk over a body, so a click goes through it to the tile.
 		bCanBeClicked = false;
-		Add(EShape::Box, Colors::ThingOutOfView(Color), Feet + FVector(0.0, 0.0, 12.0), FVector(150.0, 50.0, 24.0));
+		Add(EShape::Box, Colors::Dead(Color), Feet + FVector(0.0, 0.0, 12.0), FVector(150.0, 50.0, 24.0));
 		return;
 	}
 	// Soldiers are slim and aliens are round, for those who cannot tell the colors apart.
@@ -606,13 +715,44 @@ void ABattleScene::PutUnit(const FJsonObject& Unit)
 	{
 		AddFigure(EShape::Ball, Colors::Text, Feet + FVector(0.0, 0.0, 205.0), FVector(28.0, 28.0, 28.0), {Dark});
 	}
-	const int32 Level = Numbers(Unit.GetArrayField(TEXT("at")))[2];
-	Current->Level = Level;
+	if (bIsSoldier)
+	{
+		AddCover(Unit, Color, AroundSoldiers);
+	}
+	else
+	{
+		AddCover(Unit, Color, AroundAliens);
+	}
 	Current->Health = Unit.GetIntegerField(TEXT("hp"));
 	Current->FullHealth = Unit.GetIntegerField(TEXT("full_hp"));
-	Current->Name = Unit.GetStringField(TEXT("name"));
 	Current->Label = FString::Printf(TEXT("%s%s%s"), *Current->Name,
-		Level > 0 ? *FString::Printf(TEXT("  floor %d"), Level) : TEXT(""), bWaits ? TEXT("  on overwatch") : TEXT(""));
+		Current->Level > 0 ? *FString::Printf(TEXT("  floor %d"), Current->Level) : TEXT(""), bWaits ? TEXT("  on overwatch") : TEXT(""));
+}
+
+void ABattleScene::AddCover(const FJsonObject& Unit, uint32 Color, TConstArrayView<FLine> Lines)
+{
+	// They are taken away together with the unit, and have a name of their own only for the checks.
+	CurrentList = TEXT("cover");
+	bCanBeClicked = false;
+	const FThing* Tile = Things.Find(TEXT("tiles ") + Current->Tiles[0]);
+	const TArray<int32> Cover = Numbers(Unit.GetArrayField(TEXT("cover")));
+	// In the order north, east, south and west
+	const FVector Sides[] = {{0, -1, 0}, {1, 0, 0}, {0, 1, 0}, {-1, 0, 0}};
+	for (int32 Side = 0; Side < 4; Side++)
+	{
+		if (Cover[Side] <= 0)
+		{
+			continue;
+		}
+		const FVector Along(Sides[Side].Y, Sides[Side].X, 0.0);
+		FVector Size = Along.GetAbs() * CoverLength + Sides[Side].GetAbs() * CoverThickness;
+		// On a slope, a bar goes from the lowest ground below it to so far above the highest one.
+		const FVector Uphill = Tile ? Sides[Tile->Up] * Tile->Rise / TileLength : FVector::ZeroVector;
+		const double Ground = Current->Place.Z + (Uphill | Sides[Side]) * ToCover;
+		const double Uneven = FMath::Abs(Uphill | Along) * CoverLength / 2;
+		Size.Z = Cover[Side] * CoverHeight + Uneven * 2;
+		AddFigure(EShape::Box, Color, FVector(Current->Place.X, Current->Place.Y, Ground - Uneven + Size.Z / 2) + Sides[Side] * ToCover, Size, Lines);
+	}
 }
 
 void ABattleScene::PutMarker(const FJsonObject& Marker)
@@ -623,8 +763,8 @@ void ABattleScene::PutMarker(const FJsonObject& Marker)
 	Current->Label = FString::Printf(TEXT("%s  was here"), *Marker.GetStringField(TEXT("name")));
 	// A click goes through it to its tile.
 	bCanBeClicked = false;
-	// The lines of somebody who is there, but dark inside
-	AddAlien(Colors::Outline, AroundMarkers, Feet);
+	// The body and the lines of an alien, but dark inside. With a head too, its wide lines would cross when seen from above.
+	AddFigure(EShape::Ball, Colors::Outline, Feet + FVector(0.0, 0.0, 60.0), FVector(115.0, 115.0, 120.0), AroundMarkers);
 }
 
 UPiece* ABattleScene::Place(
@@ -741,7 +881,12 @@ UMaterialInstanceDynamic* ABattleScene::Paint(uint32 Color, int32 Light)
 
 FString ABattleScene::Describe() const
 {
-	return Describe([](const UPiece& Piece) { return Piece.List != TEXT("steps"); });
+	return Describe([](const UPiece& Piece) { return Piece.List != TEXT("steps") && Piece.List != TEXT("blast"); });
+}
+
+FString ABattleScene::DescribeBlast() const
+{
+	return Describe([](const UPiece& Piece) { return Piece.List == TEXT("blast"); });
 }
 
 FString ABattleScene::DescribeSteps() const

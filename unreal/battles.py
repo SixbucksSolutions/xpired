@@ -17,6 +17,7 @@ from programs import ENGINE, GAME, SAVED, build_library, play
 
 FOLDER = SAVED / "battles"
 LONGEST_BATTLES = ENGINE.parent / "tests/longest_battles.py"
+SAVES_TO_SHOW = ENGINE.parent / "tests/saves_to_show.py"
 # Text goes to Rust and back in another encoding than Unreal has, so this is not only in English.
 NOT_ENGLISH = "Kämpfe 戦い 🎲"
 SAVES = NOT_ENGLISH
@@ -57,6 +58,14 @@ class Played(NamedTuple):
 
 def line(request: dict[str, Any]) -> str:
     return json.dumps(request, ensure_ascii=False) + "\n"
+
+
+def write_saves(folder: Path) -> tuple[dict[str, str], list[dict[str, Any]]]:
+    """Return the ID of each battle by its name, and the orders for the one named `to-follow`."""
+    command = [sys.executable, SAVES_TO_SHOW, folder]
+    made = subprocess.run(command, check=True, capture_output=True, encoding="utf-8")  # noqa: S603  Our own
+    answer = json.loads(made.stdout)
+    return answer["ids"], answer["orders"]
 
 
 def play_inside(name: str, requests: list[dict[str, Any]], library: Path | None = None) -> Played:

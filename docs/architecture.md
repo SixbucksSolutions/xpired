@@ -76,7 +76,7 @@ same, the page is deleted, together with its server in Python, and it MUST NOT c
 needs to keep working. Until then, a small server in Rust MAY take the place of the one in Python, if the page itself does not change
 (#0074).
 
-**So far, one can play a whole battle in Unreal, in basic shapes: walk, shoot, use a door, reload, and win or lose.** It is in
+**So far, one can play a whole battle in Unreal, in basic shapes: walk, shoot, throw grenades, go on overwatch, use a door, reload, bring a building down, and win or lose.** It is in
 [`unreal`](../unreal), and uses the [Adapter](#how-a-program-in-c-calls-her). On Windows, with Rust, Unreal Engine 5.9, the Microsoft C++ compiler and the
 .NET Framework SDK 4.8.1, one command builds the library and the game, and [checks the finished game](#how-the-game-in-unreal-is-checked):
 
@@ -94,6 +94,8 @@ After that, this starts the game on the right half of the monitor on which the m
 uv run python unreal/start.py
 ```
 
+With `--show hut`, it begins with a building that one grenade brings down, and with `--show last-shot` right before a shot into a house.
+
 At the bottom of the window is a button for everything that the player can do now, with its key, and below them are the keys of the camera. The code has three parts, and each can be changed without the others:
 
 - [`BattleScene.cpp`](../unreal/Source/Xpired/BattleScene.cpp) draws. It puts each thing of a [scene](glossary.md#scene) in its place, takes it away, and
@@ -102,7 +104,11 @@ At the bottom of the window is a button for everything that the player can do no
 - [`BattleController.cpp`](../unreal/Source/Xpired/BattleController.cpp) takes the clicks and the keys, sends the orders, and shows the events one after the
   other. As long as some are left, nobody can give another order. It asks the library which order a click means, and where a soldier can walk, whom they
   can shoot and with which chance comes from there too. One table in it has every button, with its key and what it does.
-- [`BattleCamera.cpp`](../unreal/Source/Xpired/BattleCamera.cpp) is the camera, with its own keys.
+  Before a grenade flies, it shows what the library says that it would do. When a building would come down with people of the team in it, it asks first.
+- [`BattleCamera.cpp`](../unreal/Source/Xpired/BattleCamera.cpp) is the camera, with its own keys. It also goes by itself to where something happens, such as to
+  somebody who shoots and their target, and hides the floors above them. It asks Unreal whether a wall is in the way, and then looks from
+  another side. When the player moves it, they want to see something, so it stays there until their next order. Where something happens comes from the
+  library. So when somebody shoots from the dark, the camera shows who is shot at and from where the shot comes, as far as the team knows.
 
 [Colors of the 3D graphics](colors.md) says which color everything gets, and why. Nothing in the game has a light, so that each color is on the screen exactly
 as it is there. The sides of a thing are a little darker than its top, which tells them apart.
@@ -131,7 +137,11 @@ No test in `check.py` sees what Unreal shows. So `unreal/build.py` lets a progra
    [contrast](https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio) of everything that is in front with what is behind it: at least 7 to 1 for units, markers and texts,
    at least 3 to 1 for everything else that is in view, and at least 2 to 1 for what is out of view. The lines around a thing count too, and for an alien
    only they do. No text may lie on another one, or outside of the window.
-5. **Things that should never happen are tried too:** a missing file, a crash in the library, an answer that is no JSON, a save of another version, one that
+5. **The camera follows a whole battle,** whose last shot is inside a house. After each order, the game asks Unreal what is between the camera and
+   each unit, and the program outside works out whether they are in the picture and large enough.
+6. **A hut comes down** after a grenade from a click, with people inside, on its roof and beside it. The warning, the question before the throw and
+   who dies are compared with what the library says.
+7. **Things that should never happen are tried too:** a missing file, a crash in the library, an answer that is no JSON, a save of another version, one that
    cannot be written, and a click when nobody of the team is alive. The player has to read what is wrong, and the game goes on whenever it can. Before
    something is lost, it asks.
 

@@ -11,7 +11,7 @@ namespace
 constexpr int32 Around = 16;
 /** From the bottom of a ball to its top */
 constexpr int32 Rows = 8;
-/** Of a frame, in centimeters: how wide the strip is, and each of the dark lines beside it */
+/** Of a frame or a ring, in centimeters: how wide the strip is, and each of the dark lines beside it */
 constexpr double StripWidth = 9.0;
 constexpr double StripLine = 4.0;
 
@@ -142,9 +142,25 @@ TArray<FVector> TopOf(const FShapeSize& Of, const FVector& Half)
 	return Top;
 }
 
+/** Return the corners of a flat circle. Like the top of a wedge, it can go up to one side. */
+TArray<FVector> CircleOf(const FShapeSize& Of, const FVector& Half)
+{
+	const FVector Uphill = FVector(FMath::RoundToDouble(FMath::Sin(UE_DOUBLE_HALF_PI * Of.Up)), -FMath::RoundToDouble(FMath::Cos(UE_DOUBLE_HALF_PI * Of.Up)), 0.0);
+	TArray<FVector> Circle;
+	for (int32 Side = 0; Side < Around; Side++)
+	{
+		const double Angle = UE_DOUBLE_TWO_PI * Side / Around;
+		const FVector Direction(FMath::Cos(Angle), FMath::Sin(Angle), 0.0);
+		Circle.Add(Direction * Half + FVector(0.0, 0.0, (Direction | Uphill) * Half.Z));
+	}
+	return Circle;
+}
+
+/** Return which way a flat face looks, from its corners in order around it. */
 FVector OutOf(const TArray<FVector>& Top)
 {
-	return ((Top[2] - Top[0]) ^ (Top[3] - Top[1])).GetSafeNormal();
+	const int32 Quarter = Top.Num() / 4;
+	return ((Top[2 * Quarter] - Top[0]) ^ (Top[3 * Quarter] - Top[Quarter])).GetSafeNormal();
 }
 
 void AddBlock(FBuilder& Builder, const TArray<FVector>& Top, double Bottom)
@@ -222,6 +238,9 @@ UStaticMesh* BuildShape(const FShapeSize& Of, UObject* Owner)
 		case EShape::Frame:
 			Builder.AddStrip(TopOf(Of, Half), OutOf(TopOf(Of, Half)));
 			break;
+		case EShape::Ring:
+			Builder.AddStrip(CircleOf(Of, Half), OutOf(CircleOf(Of, Half)));
+			break;
 		case EShape::Cylinder:
 			AddRound(Builder, Half, {{1.0, -1.0}, {1.0, 1.0}});
 			break;
@@ -258,7 +277,7 @@ UStaticMesh* BuildShape(const FShapeSize& Of, UObject* Owner)
 	Params.bAllowCpuAccess = true;
 	Result->BuildFromMeshDescriptions({&Builder.Mesh}, Params);
 
-	if (Of.Shape == EShape::Frame)
+	if (Of.Shape == EShape::Frame || Of.Shape == EShape::Ring)
 	{
 		return Result;
 	}

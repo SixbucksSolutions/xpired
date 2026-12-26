@@ -45,6 +45,8 @@ uint32 WithLuminance(uint32 Color, double Luminance);
 /** How a ground and a thing look out of view. The dark grounds stay dark, and the bright ones become dark. */
 uint32 GroundOutOfView(uint32 Color);
 uint32 ThingOutOfView(uint32 Color);
+/** How somebody looks who is dead: never brighter than a thing out of view, and much darker than the living. */
+uint32 Dead(uint32 Color);
 }
 
 /** How one kind of tile or obstacle looks. */

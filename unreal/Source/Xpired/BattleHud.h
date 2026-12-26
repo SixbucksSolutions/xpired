@@ -21,6 +21,10 @@ public:
 
 	/** Where every text is in the window. None may touch another one. */
 	const TArray<FBox2D>& GetPlates() const { return Plates; }
+	/** Every line of text that is in the window, in the order in which it was drawn. */
+	const TArray<FString>& GetTexts() const { return Texts; }
+	/** Where the news is that the player has to read before anything else. It is empty without any. */
+	const FBox2D& GetNewsPlate() const { return News; }
 	/** Every button that is in the window now, and where it is. */
 	const TArray<TPair<const FButton*, FBox2D>>& GetButtons() const { return Buttons; }
 	/** The button at a point of the window, or null. */
@@ -47,5 +51,7 @@ private:
 	/** How high a line is, in pixels */
 	double TextSize = 0.0;
 	TArray<FBox2D> Plates;
+	FBox2D News;
+	TArray<FString> Texts;
 	TArray<TPair<const FButton*, FBox2D>> Buttons;
 };

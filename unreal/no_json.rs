@@ -1,9 +1,10 @@
-//! A library that can take the place of the one with the `SimMediator`, and never answers in JSON.
+//! A library that can take the place of the one with the `SimMediator`, for what the real one hardly ever does.
 //!
-//! The real one always does, so screen.py uses this to see what the player reads if it ever does not.
+//! It answers `load` with two notices at once, and everything else with something that is no JSON. So screen.py
+//! can see what the player reads then.
 //! `engine/adapter/include/xpired_adapter.h` describes these four functions.
 
-use std::ffi::{c_char, c_void};
+use std::ffi::{CStr, c_char, c_void};
 use std::ptr::null_mut;
 
 #[unsafe(no_mangle)]
@@ -18,9 +19,15 @@ pub extern "C" fn xpired_new(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn xpired_ask(_adapter: *const c_void, _request: *const c_char) -> *mut c_char {
+pub extern "C" fn xpired_ask(_adapter: *const c_void, request: *const c_char) -> *mut c_char {
+    let request = unsafe { CStr::from_ptr(request) }.to_bytes();
+    let answer = if request.windows(6).any(|part| part == br#""load""#) {
+        cr#"{"answer":{"battle_id":"1","is_over":false,"notices":["One.","Two."]}}"#
+    } else {
+        c"This is not in JSON."
+    };
     // The game only reads it.
-    c"This is not in JSON.".as_ptr().cast_mut()
+    answer.as_ptr().cast_mut()
 }
 
 #[unsafe(no_mangle)]

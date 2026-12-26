@@ -22,6 +22,11 @@ FVector Point(const TArray<TSharedPtr<FJsonValue>>& Numbers)
 {
 	return FVector(Numbers[0]->AsNumber(), Numbers[1]->AsNumber(), Numbers[2]->AsNumber());
 }
+
+FString InJson(const FBox2D& Plate)
+{
+	return FString::Printf(TEXT("[%.0f,%.0f,%.0f,%.0f]"), Plate.Min.X, Plate.Min.Y, Plate.Max.X, Plate.Max.Y);
+}
 }
 
 ABattleChecker::ABattleChecker()
@@ -45,6 +50,7 @@ void ABattleChecker::BeginPlay()
 	}
 	Player = CastChecked<ABattleController>(GetWorld()->GetFirstPlayerController());
 	Player->OnShown = [this] { WriteScreen(); };
+	Player->bAimsWithMouse = false;
 	// Whoever types or clicks on this computer meanwhile changes nothing.
 	GetWorld()->GetGameViewport()->SetIgnoreInput(true);
 }
@@ -56,7 +62,8 @@ void ABattleChecker::Tick(float Seconds)
 	LongestFrame = FMath::Max(LongestFrame, Now - LastTick - SecondsToWrite);
 	LastTick = Now;
 	SecondsToWrite = 0.0;
-	if (bWaitsForFile || FramesToWait-- > 0)
+	SecondsToWait -= Seconds;
+	if (bWaitsForFile || FramesToWait-- > 0 || SecondsToWait > 0.0)
 	{
 		return;
 	}
@@ -70,18 +77,22 @@ void ABattleChecker::Tick(float Seconds)
 		}
 		const FView& View = Player->BattleCamera->GetView();
 		const TArray<FString>& Lines = Player->GetLines();
-		Write(TEXT("after"), FString::Printf(TEXT("{\"longest_frame_ms\":%.1f,\"view\":[%f,%f,%f,%f,%f],\"line\":%s}"),
-			LongestFrame * 1000, View.Middle.X, View.Middle.Y, View.Yaw, View.Pitch, View.Distance,
-			*EscapeJsonString(Lines.IsEmpty() ? FString() : Lines.Last())));
+		Write(TEXT("after"), FString::Printf(TEXT("{\"longest_frame_ms\":%.1f,\"longest_search_ms\":%.2f,\"view\":[%f,%f,%f,%f,%f],\"line\":%s,\"highest_level\":%d,%s}"),
+			LongestFrame * 1000, Player->BattleCamera->GetLongestSearch() * 1000, View.Middle.X, View.Middle.Y, View.Yaw, View.Pitch, View.Distance,
+			*EscapeJsonString(Lines.IsEmpty() ? FString() : Lines.Last()), Player->BattleScene->GetHighestLevel(), *DescribeGoal()));
 	}
 	const bool bIsLast = Next == Steps.Num();
 	if (Player->IsBusy() && (bIsLast || !Steps[Next]->HasField(TEXT("at_once"))))
 	{
-		while (Player->IsBusy())
-		{
-			Player->ShowNext();
-		}
+		Player->ShowRest();
+		// The camera goes there with the next frame.
+		FramesToWait = 2;
+		return;
+	}
+	if (Player->IsShowing() && (bIsLast || !Steps[Next]->HasField(TEXT("at_once"))))
+	{
 		// In the next frame, so that this one does not count for the next step.
+		Player->StopShowing();
 		return;
 	}
 	if (bIsLast)
@@ -144,6 +155,12 @@ void ABattleChecker::Take(const FJsonObject& Step)
 	{
 		Click(Point(*Numbers));
 	}
+	else if (Step.TryGetArrayField(TEXT("aim"), Numbers))
+	{
+		FVector2D OnScreen = FVector2D::ZeroVector;
+		Player->ProjectWorldLocationToScreen(Point(*Numbers), OnScreen);
+		Player->Aim(OnScreen);
+	}
 	else if (Step.TryGetStringField(TEXT("button"), Text))
 	{
 		ClickButton(Text);
@@ -158,6 +175,17 @@ void ABattleChecker::Take(const FJsonObject& Step)
 		Press(Text, IE_Pressed);
 		Held = Text;
 		FramesToWait = 10;
+		Step.TryGetNumberField(TEXT("seconds"), SecondsToWait);
+	}
+	else if (Step.TryGetObjectField(TEXT("order"), Object))
+	{
+		FString Order;
+		FJsonSerializer::Serialize(Object->ToSharedRef(), TJsonWriterFactory<>::Create(&Order));
+		Player->GiveOrder(Order);
+	}
+	else if (Step.HasField(TEXT("wait")))
+	{
+		SecondsToWait = Step.GetNumberField(TEXT("wait"));
 	}
 	else if (Step.TryGetStringField(TEXT("picture"), Text))
 	{
@@ -201,9 +229,7 @@ void ABattleChecker::ClickAt(const FVector2D& OnScreen)
 void ABattleChecker::TakePicture(const FString& File)
 {
 	const FIntPoint Size = GetWorld()->GetGameViewport()->Viewport->GetSizeXY();
-	const auto PlateText = [](const FBox2D& Plate)
-	{ return FString::Printf(TEXT("[%.0f,%.0f,%.0f,%.0f]"), Plate.Min.X, Plate.Min.Y, Plate.Max.X, Plate.Max.Y); };
-	const FString Plates = FString::JoinBy(CastChecked<ABattleHud>(Player->GetHUD())->GetPlates(), TEXT(","), PlateText);
+	const FString Plates = FString::JoinBy(CastChecked<ABattleHud>(Player->GetHUD())->GetPlates(), TEXT(","), InJson);
 	Write(TEXT("picture"), FString::Printf(TEXT("{\"file\":%s,\"size\":[%d,%d],\"plates\":[%s]}"), *EscapeJsonString(File), Size.X, Size.Y, *Plates));
 	bWaitsForFile = true;
 	FScreenshotRequest::OnScreenshotRequestProcessed().Clear();
@@ -211,8 +237,36 @@ void ABattleChecker::TakePicture(const FString& File)
 	FScreenshotRequest::RequestScreenshot(File, /* bInShowUI */ false, /* bAddFilenameSuffix */ false);
 }
 
+FString ABattleChecker::DescribeGoal() const
+{
+	const FView& Goal = Player->BattleCamera->GetGoal();
+	TArray<FString> Hidden;
+	for (const TPair<FString, FThing>& Thing : Player->BattleScene->GetThings())
+	{
+		if (!Thing.Key.StartsWith(TEXT("units ")))
+		{
+			continue;
+		}
+		FHitResult Hit;
+		// The middle of somebody. For the dead, this is just above them.
+		const FVector End = Thing.Value.Place + FVector(0.0, 0.0, 65.0);
+		if (GetWorld()->LineTraceSingleByChannel(Hit, Goal.Eye(), End, ECC_Visibility))
+		{
+			const UPiece* Piece = Cast<UPiece>(Hit.GetComponent());
+			const FString Name = Piece ? Piece->List + TEXT(" ") + Piece->Key : FString(TEXT("something"));
+			if (Name != Thing.Key)
+			{
+				Hidden.Add(EscapeJsonString(Thing.Key) + TEXT(":") + EscapeJsonString(Name));
+			}
+		}
+	}
+	return FString::Printf(TEXT("\"goal\":[%f,%f,%f,%f,%f,%f],\"hidden\":{%s}"), Goal.Middle.X, Goal.Middle.Y, Goal.Middle.Z, Goal.Yaw,
+		Goal.Pitch, Goal.Distance, *FString::Join(Hidden, TEXT(",")));
+}
+
 void ABattleChecker::WriteState()
 {
+	const double Start = FPlatformTime::Seconds();
 	TArray<FString> Keys;
 	for (const FButton& Button : ABattleController::AllButtons())
 	{
@@ -221,10 +275,14 @@ void ABattleChecker::WriteState()
 			Keys.Add(EscapeJsonString(Button.Key.ToString()));
 		}
 	}
+	const ABattleHud* Hud = CastChecked<ABattleHud>(Player->GetHUD());
+	const FIntPoint Window = GetWorld()->GetGameViewport()->Viewport->GetSizeXY();
+	const FString Texts = FString::JoinBy(Hud->GetTexts(), TEXT(","), EscapeJsonString);
 	Write(TEXT("state"),
-		FString::Printf(TEXT("{\"supplies\":%s,\"news\":%s,\"buttons\":[%s],\"labels\":%s,\"steps\":%s}"), *EscapeJsonString(Player->GetSupplies()),
-			*EscapeJsonString(Player->GetNews()), *FString::Join(Keys, TEXT(",")), *Player->BattleScene->DescribeLabels(),
-			*Player->BattleScene->DescribeSteps()));
+		FString::Printf(TEXT("{\"texts\":[%s],\"supplies\":%s,\"news\":%s,\"news_plate\":%s,\"window\":[%d,%d],\"buttons\":[%s],\"labels\":%s,\"steps\":%s,\"blast\":%s,\"has_effect\":%s,\"highest_level\":%d,%s}"), *Texts, *EscapeJsonString(Player->GetSupplies()),
+			*EscapeJsonString(Player->GetNews()), *InJson(Hud->GetNewsPlate()), Window.X, Window.Y, *FString::Join(Keys, TEXT(",")), *Player->BattleScene->DescribeLabels(),
+			*Player->BattleScene->DescribeSteps(), *Player->BattleScene->DescribeBlast(), Player->BattleScene->HasEffect() ? TEXT("true") : TEXT("false"), Player->BattleScene->GetHighestLevel(), *DescribeGoal()));
+	SecondsToWrite += FPlatformTime::Seconds() - Start;
 }
 
 void ABattleChecker::WriteScreen()

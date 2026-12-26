@@ -4,16 +4,30 @@
 
 The window is as high as the monitor and has no border. build.py builds the game first. Battles are
 saved in unreal/Saved/played, which Git ignores, and stay there when the game is built again.
+
+    uv run python unreal/start.py --show hut
+
+This begins with a battle in which there is something to see. `hut`: throw a grenade at a building
+with people in it. `last-shot`: shoot at the last alien, who is inside a house. It starts over each
+time, and the battles that were played before stay as they are.
 """
 
+import argparse
 import ctypes
+import shutil
 import subprocess
 import sys
+import tempfile
+from pathlib import Path
 
+from battles import write_saves
 from programs import GAME, SAVED
 
 # Not "battles", because the checks empty that folder
 BATTLES = SAVED / "played"
+# Only for a battle to show
+SHOWN = SAVED / "shown"
+TO_SHOW = {"hut": "people-in-a-hut", "last-shot": "last-shot"}
 LOG = SAVED / "game.log"
 # What Windows calls the nearest monitor, and a program that knows how large each monitor really is
 MONITOR_DEFAULTTONEAREST = 2
@@ -62,12 +76,26 @@ def on_the_right_half(monitor: Rectangle) -> str:
     return f"-windowed {size} -WinX={middle} -WinY={top} {BORDERLESS}"
 
 
+def write_only(name: str) -> None:
+    """Write the save of a battle into an empty folder, so that the game goes on with it."""
+    shutil.rmtree(SHOWN, ignore_errors=True)
+    with tempfile.TemporaryDirectory() as folder:
+        saves = Path(folder) / "saves"
+        names, _ = write_saves(saves)
+        shutil.copytree(saves / names[name], SHOWN / names[name])
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Start the finished game.")
+    parser.add_argument("--show", choices=TO_SHOW, help="begin with a battle that shows something")
+    show = parser.parse_args().show
     if not GAME.exists():
         sys.exit("There is no finished game yet. Build it with: uv run python unreal/build.py")
     window = on_the_right_half(monitor_with_the_mouse())
+    if show:
+        write_only(TO_SHOW[show])
     # As many pictures as the monitor can show, and no more, so that the computer stays cool
-    command = f'"{GAME}" {window} -vsync -Saves="{BATTLES}" -abslog="{LOG}"'
+    command = f'"{GAME}" {window} -vsync -Saves="{SHOWN if show else BATTLES}" -abslog="{LOG}"'
     code = subprocess.run(command, check=False).returncode  # noqa: S603  Our own game
     if code:
         sys.exit(f"The game ended with {code}. {LOG} says why.")

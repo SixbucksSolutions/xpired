@@ -22,6 +22,7 @@ ground, and its dark outline has 7 to 1 on a bright ground. On a medium one, nei
   people cannot tell red from green.
 - What is out of view SHOULD get colors of its own: the same hue, and about 0.01 for a dark ground, 0.045 for a bright one, and 0.15 for things. A gray veil over
   everything moves sand and snow into the middle.
+- The dead SHOULD keep the hue of their team, with a third of its luminance and at most 0.15.
 
 These are colors on the screen. Light and shade change them in Unreal, so the finished picture decides, and not this page.
 
@@ -61,7 +62,7 @@ all signs that has the least contrast there, with its fill or a line around it.
 - Street is also for cobbles, water for creeks and fords, dirt for mud and tracks, and floor for decks and stairs. Metal is also for vehicles.
 - A warning comes in stripes with the color of the outline, like the tape around a building site. Text stands on a plate in the color of the outline.
 - **Soldiers are blue and aliens are red,** as in every wargame, where people say blue force and red force. The red is as strong as a screen can show it.
-- Tiles to walk to have a frame in the color of the soldiers. A marker is the outline of an alien with all of its lines, and is not filled.
+- Tiles to walk to have a frame in the color of the soldiers. A marker is the body of an alien without its head, with all of its lines, and is not filled.
 
 ## The font
 
