@@ -201,7 +201,7 @@ To follow it in the code, begin here:
 
 Two things are built so that nobody can cheat, not even by accident:
 
-- **A UI subsystem gets only what its own team knows.** If it got everything, anybody who looks into the memory of the game could read
+- **A UI subsystem gets only what its own team knows.** If it got everything, one small mistake in it would show
   where the hidden aliens are.
 - **A bot chooses from a `TeamView`.** That is a type of its own, which has no field and no function for what the team does
   not know. It says from which tile somebody unseen fired, and not who that was. So in Rust, a bot that peeks does not even
