@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from hashlib import sha256
 from itertools import count, product
 from math import dist
+from pathlib import Path
 from typing import Any
 
 from battles import (
@@ -33,6 +34,8 @@ from compare import (
     Thing,
     check_aim,
     check_colors,
+    check_no_and_back,
+    check_question,
     check_state,
     compare,
     expect,
@@ -84,6 +87,9 @@ LEAST_PIXELS = 40
 LONG_ENOUGH_TO_GLIDE = 0.8
 SHORTER_THAN_AN_EVENT = 0.1
 ENOUGH_FROM_THE_DARK = 3
+# In these battles, soldiers are inside of houses and upstairs. How often to look in each of them.
+TO_CHOOSE_FROM = ("people-in-a-hut", "to-follow", "seed-24", "seed-9", "seed-29")
+MOMENTS_TO_CHOOSE = 8
 # A pixel in a window of 1280 x 720
 IN_THE_FIRST_BUTTON = (100, 632)
 # How often each of the longest battles is loaded. The fastest try counts, because other programs on
@@ -114,6 +120,8 @@ class Done:
     hidden: dict[str, str] = field(default_factory=dict[str, str])
     # The highest floor that is shown right after the step, when its events are not over yet
     level: int = 0
+    # How long the camera has looked for a view at most so far, in milliseconds
+    longest_search: float = 0
     # The newest line that the player can read
     line: str = ""
     # What the player can do when everything is shown
@@ -126,13 +134,13 @@ def load(battle_id: str, **more: int) -> Thing:
     return {"battle_id": battle_id, "players": PLAYERS, **more}
 
 
-def run_steps(name: str, steps: list[Thing], options: str) -> list[Done]:
+def run_steps(name: str, steps: list[Thing], options: str, saves: Path | None = None) -> list[Done]:
     """Let the game do the steps, and return what it wrote for each."""
     folder = FOLDER / name
     folder.mkdir()
     asked, report, log = folder / "steps.jsonl", folder / "report.jsonl", folder / "game.log"
     asked.write_text("".join(json.dumps(step) + "\n" for step in steps), encoding="utf-8")
-    files = f'-Steps="{asked}" -Report="{report}" -Saves="{FOLDER / "saves"}"'
+    files = f'-Steps="{asked}" -Report="{report}" -Saves="{saves or FOLDER / "saves"}"'
     code = play(f"{files} {options}", log)
     done = [Done() for _ in steps]
     lines = report.read_text(encoding="utf-8").splitlines() if report.exists() else []
@@ -148,6 +156,7 @@ def run_steps(name: str, steps: list[Thing], options: str) -> list[Done]:
             if after := each.get("after"):
                 step.longest_frame, step.view = after["longest_frame_ms"], after["view"]
                 step.line, step.level = after["line"], after["highest_level"]
+                step.longest_search = after["longest_search_ms"]
             if there := each.get("state") or each.get("after"):
                 x, y, z, yaw, pitch, distance = there["goal"]
                 step.goal, step.hidden = View((x, y, z), yaw, pitch, distance), there["hidden"]
@@ -200,6 +209,8 @@ def check_saved_battles(library: Outside, battles: list[str], colors: Colors) ->
         if [screen["shown"] for screen in screens] != list(range(1, known + 1)):
             sys.exit(f"The game did not show every event of the battle {battle_id}.")
         check_battle(library, battle_id, screens, colors)
+        if done[first + 1].state["news"]:
+            sys.exit(f"After one event, the game says how the battle {battle_id} ends.")
         events += known
     print(f"The screen was right after each of {events} events in {len(battles)} saved battles.")
 
@@ -324,6 +335,18 @@ def make_newest(battle_id: str, saved_at: int, version: int | None = None) -> No
         save.write_bytes(after + last.replace(checksum_of(before), checksum_of(after)))
 
 
+def expect_a_question(step: Done) -> None:
+    if "could not be saved" not in step.state["news"] or "Y" not in step.state["buttons"]:
+        sys.exit("Nobody asks the player before something is lost.")
+    if step.screens:
+        sys.exit("A new battle begins before the player has agreed to lose the old one.")
+    try:
+        check_question(step.state)
+        check_no_and_back(step.state, is_aiming=False, is_asked=True)
+    except ScreenError as wrong:
+        sys.exit(f"When the game asks before something is lost, {wrong}")
+
+
 def check_what_does_not_work(library: Outside, battle_id: str, old: str) -> None:
     """Load an old save, lose a battle that cannot be written, and load the last good save."""
     make_newest(old, LONG_FROM_NOW + 1, version=1)
@@ -333,20 +356,23 @@ def check_what_does_not_work(library: Outside, battle_id: str, old: str) -> None
     blocked = FOLDER / "saves" / battle_id / "save.tmp"
     blocked.mkdir()
     steps = [{"begin": begin}, {"begin": {"load": load(old)}}, end, {"key": "N"}, end]
-    steps += [{"key": "Escape"}, {"button": "N"}, {"button": "Y"}, {"button": "L"}]
+    # N means no while the game asks, and Esc means back.
+    steps += [{"key": "Escape"}, {"button": "N"}, {"key": "Escape"}, {"key": "Escape"}]
+    steps += [{"button": "N"}, {"button": "Y"}, {"button": "L"}]
     done = run_steps("trouble", steps, WINDOW)
     blocked.rmdir()
     message = message_of(library, {"load": load(old)})
     if "older version" not in message or done[1].line != message:
         sys.exit(f"Of an old save, the player reads {done[1].line!r}, and not {message!r}.")
-    _, _, lost, asked, went_on, stays, again, new, loaded = done
+    _, _, lost, asked, went_on, stays, no, again, back, once_more, new, loaded = done
     if "could not be saved" not in lost.state["news"]:
         sys.exit("Nobody tells the player that the battle could not be saved.")
-    for each in (asked, stays, again):
-        if "could not be saved" not in each.state["news"] or "Y" not in each.state["buttons"]:
-            sys.exit("Nobody asks the player before something is lost.")
-        if each.screens:
-            sys.exit("A new battle begins before the player has agreed to lose the old one.")
+    for each in (asked, stays, again, once_more):
+        expect_a_question(each)
+    for each in (no, back):
+        # It still says that the battle could not be saved, but does not ask any more.
+        if each.screens or "Y" in each.state["buttons"] or "Quit" not in each.state["texts"]:
+            sys.exit("The player says no, and the question does not go away.")
     if not went_on.screens or "Y" in went_on.state["buttons"]:
         sys.exit("The battle does not go on when the player does not want to lose it.")
     if not new.screens or new.state["news"]:
@@ -399,32 +425,31 @@ def check_camera(battle_id: str) -> None:
     print("The keys of the camera move it where they should.")
 
 
-def seen_last(events: list[Thing], scene: Thing) -> list[Thing]:
-    """Return the units that somebody has to see to understand what happened last."""
-    units: dict[int, Thing] = {unit["id"]: unit for unit in scene["units"]}
-    for event in reversed(events):
-        about = [event.get("unit"), event.get("target")]
-        # Whoever comes into view is described in full.
-        numbers: list[Any] = [each["id"] if isinstance(each, dict) else each for each in about]
-        who = [units[number] for number in numbers if number in units]
-        if who and event["type"] != "unit_lost":
-            return who
+def seen_last(changes: list[Thing]) -> list[list[int]]:
+    """Return the positions that somebody has to see to understand what happened last."""
+    for change in reversed(changes):
+        # Where somebody goes out of view, there is nothing to see.
+        if change["where"] and change["event"]["type"] != "unit_lost":
+            return change["where"]
     return []
 
 
-def expect_to_see(units: list[Thing], step: Done, size: tuple[int, int]) -> None:
-    """Check that the camera goes to where each unit is on the screen, large, and not hidden."""
+def expect_to_see(where: list[Any], scene: Thing, step: Done, size: tuple[int, int]) -> None:
+    """Check that the camera goes to where each position is on the screen, large, and not hidden."""
     if step.goal is None:
         sys.exit("The game does not say where the camera goes.")
-    for unit in units:
-        x, y, z = middle_of(unit["at"], unit["height"])
+    tiles = {tuple(tile["at"]): tile for tile in scene["tiles"]}
+    for at in where:
+        tile = tiles[tuple(at)]
+        x, y, z = middle_of(at, tile["height"] + tile["rise"] / 2)
         middle = (x, y, z + BELLY)
-        name = f"{unit['name']} (unit {unit['id']})"
+        there = next((unit for unit in scene["units"] if unit["at"] == at), None)
+        name = f"{there['name']} on {at}" if there else f"the tile {at}"
         if not step.goal.on_screen(middle, size):
             sys.exit(f"The camera goes to {step.goal}, and does not show {name}.")
         if step.goal.pixels_per_centimeter(middle, size[0]) * HEIGHT_OF_SOMEBODY < LEAST_PIXELS:
             sys.exit(f"The camera goes to {step.goal}, and {name} is too small there.")
-        if in_the_way := step.hidden.get(f"units {unit['id']}"):
+        if there and (in_the_way := step.hidden.get(f"units {there['id']}")):
             sys.exit(f"The camera goes to {step.goal}, where {in_the_way} hides {name}.")
 
 
@@ -444,6 +469,8 @@ def check_what_the_camera_shows(library: Outside, battle_id: str, orders: list[T
         at_the_end = [
             {"wait": LONG_ENOUGH_TO_GLIDE, "at_once": True},
             {"picture": str(file), "at_once": True},
+            {"wait": 0},
+            {"picture": str(FOLDER / f"end-{wide}x{high}.png")},
         ]
         # Moved again, the camera MUST still go to what the next order brings.
         moved: list[Thing] = [{"hold": "D", "seconds": 1}, others[0]]
@@ -460,11 +487,12 @@ def check_what_the_camera_shows(library: Outside, battle_id: str, orders: list[T
             before, known = known, library.answer("order", **about, order=order)["known"]
             scene = library.answer("scene", **about, known=known)["scene"]
             changes = library.answer("changes", **about, known=before)["changes"]
-            expect_to_see(seen_last([each["event"] for each in changes], scene), step, (wide, high))
+            expect_to_see(seen_last(changes), scene, step, (wide, high))
         # Only the shot, before it hurts anybody
-        shot = next(each["event"] for each in changes if each["event"]["type"] == "shot_fired")
-        units: dict[int, Thing] = {unit["id"]: unit for unit in scene["units"]}
-        expect_to_see([units[shot["unit"]], units[shot["target"]]], rest[-2], (wide, high))
+        shot = next(each for each in changes if each["event"]["type"] == "shot_fired")
+        expect_to_see(shot["where"], scene, rest[-4], (wide, high))
+        if not rest[-1].state["news"] or not rest[-1].plates:
+            sys.exit("The game does not say how the battle has ended.")
         if held.goal != held.first_goal or held.goal == again.goal:
             sys.exit("The camera does not stay where the player has moved it.")
         levels = [each.state["highest_level"] for each in (again, roofs, no_roofs)]
@@ -524,6 +552,9 @@ def check_a_collapse(library: Outside, battle_id: str) -> None:
         click = aim_at(tiles[tuple(at)], "click")
         # A second click MUST NOT count as an answer. Then the player thinks again.
         asked = [*click, {**click[1], "at_once": True}, {"key": "G"}, {"key": "G"}, *click]
+        # With N and once with Esc, only the question goes away. Another time, Esc ends the aiming.
+        asked += [{"key": "N"}, click[1], {"button": "N"}, click[1], {"key": "Escape"}]
+        asked += [{"key": "Escape"}, {"key": "G"}, *click]
         end = [{"key": "Y"}, {"picture": str(file)}, {"key": "Enter"}]
         steps = [
             *begin,
@@ -532,13 +563,19 @@ def check_a_collapse(library: Outside, battle_id: str) -> None:
             *end,
         ]
         done = run_steps(f"collapse-{high}", steps, f"-windowed -ResX={wide} -ResY={high}")
-        _, start, _, on_safe, _, on_nothing, _, on_danger, _, clicked, twice, no, again, *_ = done
+        _, start, _, on_safe, _, on_nothing, _, on_danger, _, clicked, twice, no, again, *more = (
+            done
+        )
+        _, third, with_n, fourth, with_button, fifth, with_escape, stopped, *_ = more
         try:
             check_aim(start.state, choices, before, None)
             check_aim(on_safe.state, choices, before, safe)
             check_aim(on_nothing.state, choices, before, None)
             check_aim(on_danger.state, choices, before, danger)
-            for each in (clicked, twice, done[-4]):
+            for each in (with_n, with_button, with_escape):
+                check_aim(each.state, choices, before, danger)
+            check_state(stopped.state, choices, before)
+            for each in (clicked, twice, third, fourth, fifth, done[-4]):
                 check_aim(each.state, choices, before, danger, is_asked=True)
                 expect(each.click["order"] is None, "it throws before the player has agreed")
             check_state(no.state, choices, before)
@@ -655,7 +692,7 @@ def check_where_it_collapsed(library: Outside, battle_id: str) -> None:
 
 
 def check_a_shot_from_the_dark(library: Outside, battles: list[str]) -> None:
-    """Check that the camera shows who is shot at, and not where the shot comes from."""
+    """Check that the camera shows who is shot at, and from where as far as the team knows."""
     tried = 0
     for battle_id in battles:
         library.answer("load", **load(battle_id))
@@ -670,17 +707,48 @@ def check_a_shot_from_the_dark(library: Outside, battles: list[str]) -> None:
                 continue
             done = look_at_event(f"dark-{tried}", battle_id, number)
             tried += 1
-            target = units[event["target"]]
-            expect_to_see([target], done, (1280, 720))
-            x, y, z = middle_of(target["at"], target["height"])
-            if done.goal is None or dist(done.goal.middle, (x, y, z + BELLY)) > 1:
-                sys.exit(f"After a shot from the dark, the camera goes to {done.goal}.")
+            if len(change["where"]) != 2:  # noqa: PLR2004  From where, and at whom
+                sys.exit(f"A shot from the dark happens at {change['where']}.")
+            expect_to_see(change["where"], scene, done, (1280, 720))
             break
         if tried == ENOUGH_FROM_THE_DARK:
             break
     if not tried:
         sys.exit("Nobody shoots from the dark in any battle.")
-    print(f"After {tried} shots from the dark, the camera shows only who was shot at.")
+    print(f"After {tried} shots from the dark, the camera shows from where, and at whom.")
+
+
+def check_who_is_chosen(library: Outside, battles: list[str]) -> None:
+    """Choose one soldier after the other with the key, and check that the camera shows each."""
+    seen: Counter[str] = Counter()
+    steps: list[Thing] = []
+    shown: list[tuple[int, Thing, Thing]] = []
+    for battle_id in battles:
+        orders = library.answer("check", battle_id=battle_id)["orders"]
+        for played in range(0, orders + 1, max(1, orders // MOMENTS_TO_CHOOSE)):
+            library.answer("load", **load(battle_id, orders=played))
+            about = {"battle_id": battle_id, "team": TEAM}
+            update = library.answer("update", **about, known=0)
+            scene = library.answer("scene", **about, known=update["known"])["scene"]
+            mine = [u for u in scene["units"] if u["team"] == TEAM and not u["is_dead"]]
+            if not update["choices"]:
+                continue
+            steps.append({"begin": {"load": load(battle_id, orders=played)}})
+            roofs = {tuple(t["at"][:2]) for t in scene["tiles"] if t["at"][2]}
+            # The first one is chosen from the start.
+            for unit in [*mine[1:], mine[0]]:
+                steps.append({"key": "Tab"})
+                shown.append((len(steps) - 1, unit, scene))
+                is_inside = not unit["at"][2] and tuple(unit["at"][:2]) in roofs
+                seen["upstairs" if unit["at"][2] else "inside" if is_inside else "outside"] += 1
+    done = run_steps("chosen", steps, WINDOW)
+    for number, unit, scene in shown:
+        expect_to_see([unit["at"]], scene, done[number], (1280, 720))
+    if not seen["upstairs"] or not seen["inside"]:
+        sys.exit(f"Nobody is chosen upstairs or inside: {seen}")
+    where = ", ".join(f"{number} {what}" for what, number in seen.items())
+    print(f"The camera shows everybody who is chosen: {where}.")
+    print(f"To find a view took {done[-1].longest_search:.1f} ms at most.")
 
 
 def find_in_a_scene(
@@ -763,7 +831,15 @@ def check_the_start(library: Outside, battle_id: str, over: str, old: str) -> No
         if len(set((FOLDER / "saves").iterdir()) - saves) != 1 or new.state["news"]:
             sys.exit(f"The game does not start with a new battle {name.replace('-', ' ')}.")
         make_newest(old, LONG_FROM_NOW + 1, version=1)
-    print("The game starts with the last battle, or with a new one when that is over.")
+    empty, broken = FOLDER / "no-saves", FOLDER / "only-an-old-one"
+    empty.mkdir()
+    shutil.copytree(FOLDER / "saves" / old, broken / old)
+    says = {empty: "", broken: "There is no save that can be loaded."}
+    for folder, line in says.items():
+        [begun] = run_steps(f"start-{folder.name}", [{"start": True}], WINDOW, folder)
+        if not begun.screens or begun.line != line or begun.state["news"]:
+            sys.exit(f"With {folder.name}, the game starts with {begun.line!r}.")
+    print("The game starts with the last battle, or with a new one when there is none.")
 
 
 def check_without_soldiers(library: Outside, battle_id: str) -> None:
@@ -788,7 +864,7 @@ def check_without_soldiers(library: Outside, battle_id: str) -> None:
 
 
 def check_answers_without_json() -> None:
-    """Let another library answer with something that is no JSON. The game MUST go on."""
+    """Let another library answer with something that is no JSON, and with two notices at once."""
     folder = FOLDER / "no-json"
     folder.mkdir()
     library = folder / "no_json.dll"
@@ -800,6 +876,10 @@ def check_answers_without_json() -> None:
     for step in run_steps("without-json", steps, f'{WINDOW} -Adapter="{library}"'):
         if step.screens or not step.line.startswith("The game hit a mistake"):
             sys.exit(f"Of an answer that is no JSON, the player reads {step.line!r}.")
+    begin = {"begin": {"load": load("00000000-0000-4000-8000-000000000000")}}
+    [told] = run_steps("two-notices", [begin], f'{WINDOW} -Adapter="{library}"')
+    if told.state["news"] != "One. Two.":
+        sys.exit(f"Of two notices at once, the player reads {told.state['news']!r}.")
     print("When an answer is no JSON, the player is told, and the game goes on.")
 
 
@@ -847,6 +927,7 @@ def check() -> None:
     check_camera(names["seed-9"])
     check_what_the_camera_shows(library, names["to-follow"], orders)
     check_a_shot_from_the_dark(library, list(names.values()))
+    check_who_is_chosen(library, [names[name] for name in TO_CHOOSE_FROM])
     check_the_floors(names["people-in-a-hut"])
     check_a_collapse(library, names["people-in-a-hut"])
     check_where_it_collapsed(library, names["people-in-a-hut"])

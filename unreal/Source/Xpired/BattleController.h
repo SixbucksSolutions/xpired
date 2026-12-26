@@ -24,10 +24,10 @@ struct FButton
 {
 	FKey Key;
 	/** What is on the button, after the name of the key. */
-	const TCHAR* Text;
-	void (ABattleController::*Action)();
+	const TCHAR* Text = nullptr;
+	void (ABattleController::*Action)() = nullptr;
 	/** Whether it does anything now. There is a button only then. */
-	bool (ABattleController::*IsOffered)() const;
+	bool (ABattleController::*IsOffered)() const = nullptr;
 };
 
 /**
@@ -80,6 +80,8 @@ public:
 	FString GetSupplies() const;
 	/** What the player has to read before anything else, or nothing: who has won, a warning or a question. */
 	FString GetNews() const;
+	/** Whether the news is only how the battle has ended. Everything else MUST NOT cover what it is about. */
+	bool IsEnding() const { return !IsAsked() && Warning.IsEmpty(); }
 	/** How many events are shown. */
 	int32 GetShown() const { return Shown; }
 
@@ -149,8 +151,12 @@ private:
 	void StopThrowing();
 	/** Throw it, although a building could fall on people of the team. */
 	void ThrowAnyway();
-	/** The newest save that has no problem, or null. */
-	TSharedPtr<FJsonObject> FindLastSave();
+	/** Take back the question, and lose nothing. Whoever was about to throw a grenade can aim again. */
+	void TakeBack();
+	/** Take back the question if there is one, and stop aiming otherwise. */
+	void GoBack();
+	/** The newest save that has no problem, or null. Without any save, only somebody who wants one is told. */
+	TSharedPtr<FJsonObject> FindLastSave(bool bIsWanted);
 	void Load(const FJsonObject& Save);
 	/** Go on with the newest save that can be loaded. */
 	void LoadLast();
@@ -166,6 +172,9 @@ private:
 
 	bool Always() const { return true; }
 	bool IsQuiet() const { return !IsBusy(); }
+	bool CanBeginAgain() const { return IsQuiet() && !IsAsked(); }
+	bool CanGoBack() const { return IsAsked() || bIsThrowing; }
+	bool CanQuit() const { return !CanGoBack(); }
 	bool CanCommand() const { return !IsBusy() && !Choices.IsEmpty(); }
 	bool CanReload() const;
 	bool CanWatch() const;
@@ -202,7 +211,7 @@ private:
 	FString Dangerous;
 	/** What to ask the player when something would be lost, and what to do again if they agree. */
 	FString Question;
-	/** What the player has to know apart from the battle, such as that it could not be saved. It stays until the next order. */
+	/** Everything that the player has to know apart from the battle, such as that it could not be saved. It stays until the next order. */
 	FString Warning;
 	TFunction<void()> Again;
 };

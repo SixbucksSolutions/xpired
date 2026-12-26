@@ -44,7 +44,7 @@ everything that you can do now.
 | O | Go on overwatch |
 | R | Reload |
 | Enter | End the turn |
-| Y | Yes, when the game asks something |
+| Y and N | Yes and no, when the game asks something |
 | W, A, S and D | Move the camera |
 | Q and E | Turn the camera |
 | Z and X | Look from higher or lower |
@@ -53,9 +53,12 @@ everything that you can do now.
 | Page Up and Page Down | Show one floor more, or one less |
 | J | Show again what happened last |
 | Space | Skip to the end of what is being shown |
-| N | New battle |
+| N | New battle, when the game does not ask anything |
 | L | Load the last save |
-| Esc | Quit. The battle is saved after every order |
+| Esc | Back, while the game asks something or you aim a grenade. Otherwise, quit. The battle is saved after every order |
+
+The white ring is around the soldier who gets your orders. A bar on the ground beside somebody, in the color of their team, shows that they have cover on
+that side. The higher it is, the more it takes off the chance to hit them. The dead lie on the ground and are dim.
 
 ## Weapons
 

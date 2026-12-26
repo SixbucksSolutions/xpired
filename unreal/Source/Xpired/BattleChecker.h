@@ -29,8 +29,8 @@ class ABattleController;
  *
  * The report has two lines for each step: one with the longest pause after it and where the camera is, and one with
  * what the player can do and read when everything is shown. Both say where the camera goes and who is hidden from there.
- * It also has one for each event that is shown, with everything that stands on the screen then. unreal/screen.py compares it with what should be there. The game quits after the
- * last step.
+ * It also has one for each event that is shown, with everything that stands on the screen then. unreal/screen.py
+ * compares it with what should be there. The game quits after the last step.
  */
 UCLASS()
 class ABattleChecker : public AActor

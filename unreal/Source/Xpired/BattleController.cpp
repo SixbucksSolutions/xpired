@@ -74,6 +74,7 @@ TConstArrayView<FButton> ABattleController::AllButtons()
 	static const FButton Buttons[] = {
 		{EKeys::Y, TEXT("Go on without saving"), &ThisClass::LoseRest, &ThisClass::IsAskedToLose},
 		{EKeys::Y, TEXT("Throw it"), &ThisClass::ThrowAnyway, &ThisClass::IsAskedToThrow},
+		{EKeys::N, TEXT("No"), &ThisClass::TakeBack, &ThisClass::IsAsked},
 		{EKeys::SpaceBar, TEXT("Skip to the end"), &ThisClass::ShowRest, &ThisClass::IsBusy},
 		{EKeys::Enter, TEXT("End the turn"), &ThisClass::EndTurn, &ThisClass::CanCommand},
 		{EKeys::Tab, TEXT("Next soldier"), &ThisClass::ChooseNext, &ThisClass::CanCommand},
@@ -83,9 +84,10 @@ TConstArrayView<FButton> ABattleController::AllButtons()
 		{EKeys::G, TEXT("Do not throw"), &ThisClass::StopThrowing, &ThisClass::IsThrowing},
 		{EKeys::F, TEXT("Roofs"), &ThisClass::ShowOrHideRoofs, &ThisClass::Always},
 		{EKeys::J, TEXT("Show what happened last"), &ThisClass::ShowLast, &ThisClass::HasLast},
-		{EKeys::N, TEXT("New battle"), &ThisClass::NewBattle, &ThisClass::IsQuiet},
+		{EKeys::N, TEXT("New battle"), &ThisClass::NewBattle, &ThisClass::CanBeginAgain},
 		{EKeys::L, TEXT("Load the last save"), &ThisClass::LoadLast, &ThisClass::IsQuiet},
-		{EKeys::Escape, TEXT("Quit"), &ThisClass::Quit, &ThisClass::Always},
+		{EKeys::Escape, TEXT("Back"), &ThisClass::GoBack, &ThisClass::CanGoBack},
+		{EKeys::Escape, TEXT("Quit"), &ThisClass::Quit, &ThisClass::CanQuit},
 	};
 	return Buttons;
 }
@@ -156,7 +158,7 @@ TSharedPtr<FJsonValue> ABattleController::Take(const FString& Request)
 	{
 		for (const TSharedPtr<FJsonValue>& Notice : *Notices)
 		{
-			Warning = Notice->AsString();
+			Warning += (Warning.IsEmpty() ? TEXT("") : TEXT(" ")) + Notice->AsString();
 		}
 	}
 	return Good;
@@ -171,7 +173,7 @@ TSharedPtr<FJsonObject> ABattleController::Ask(const TCHAR* What, const FString&
 
 void ABattleController::Start()
 {
-	const TSharedPtr<FJsonObject> Last = FindLastSave();
+	const TSharedPtr<FJsonObject> Last = FindLastSave(/* bIsWanted */ false);
 	if (Last && !Last->GetObjectField(TEXT("label"))->GetBoolField(TEXT("is_over")))
 	{
 		Load(*Last);
@@ -305,7 +307,7 @@ FString ABattleController::GetNews() const
 	{
 		return Warning;
 	}
-	return IsBusy() ? FString() : Ending;
+	return IsBusy() || Shown != Known ? FString() : Ending;
 }
 
 void ABattleController::ShowAt(int32 At)
@@ -399,11 +401,10 @@ void ABattleController::ShowNext()
 	Next++;
 	Shown++;
 	bIsShowing = true;
-	const FJsonObject& Event = *Change->GetObjectField(TEXT("event"));
 	// A building that comes down is gone after it.
-	const TArray<FToSee> Before = ABattleCamera::WhatToSee(Event, *BattleScene);
+	const TArray<FToSee> Before = ABattleCamera::WhatToSee(*Change, *BattleScene);
 	BattleScene->Change(*Change);
-	BattleCamera->Follow(Event, Before, *BattleScene);
+	BattleCamera->Follow(*Change, Before, *BattleScene);
 	BattleScene->ShowEffect(Change->GetObjectField(TEXT("event")));
 	ShowFloor();
 	ReadTurn(*Change);
@@ -520,7 +521,7 @@ void ABattleController::ChooseNext()
 	ChooseLiving();
 	if (const FThing* Unit = BattleScene->FindUnit(Chosen))
 	{
-		BattleCamera->LookAt(Unit->Place);
+		BattleCamera->LookAt(*Unit, TEXT("units ") + Chosen);
 	}
 }
 
@@ -648,11 +649,28 @@ void ABattleController::StopThrowing()
 	AimedAt.Reset();
 	if (IsAskedToThrow())
 	{
-		Dangerous.Reset();
-		Question.Reset();
+		TakeBack();
 	}
 	ShowPreview(nullptr);
 	ShowChoices();
+}
+
+void ABattleController::TakeBack()
+{
+	Dangerous.Reset();
+	Question.Reset();
+}
+
+void ABattleController::GoBack()
+{
+	if (IsAsked())
+	{
+		TakeBack();
+	}
+	else
+	{
+		StopThrowing();
+	}
 }
 
 void ABattleController::ThrowAnyway()
@@ -712,7 +730,7 @@ void ABattleController::NewBattle()
 	Begin(FString::Printf(TEXT("{\"start_random\":{%s}}"), Players));
 }
 
-TSharedPtr<FJsonObject> ABattleController::FindLastSave()
+TSharedPtr<FJsonObject> ABattleController::FindLastSave(bool bIsWanted)
 {
 	if (const TSharedPtr<FJsonValue> Saves = Take(TEXT("{\"saves\":{}}")))
 	{
@@ -723,7 +741,10 @@ TSharedPtr<FJsonObject> ABattleController::FindLastSave()
 				return Save->AsObject();
 			}
 		}
-		Say(TEXT("There is no save that can be loaded."));
+		if (bIsWanted || !Saves->AsArray().IsEmpty())
+		{
+			Say(TEXT("There is no save that can be loaded."));
+		}
 	}
 	return nullptr;
 }
@@ -735,7 +756,7 @@ void ABattleController::Load(const FJsonObject& Save)
 
 void ABattleController::LoadLast()
 {
-	if (const TSharedPtr<FJsonObject> Last = FindLastSave())
+	if (const TSharedPtr<FJsonObject> Last = FindLastSave(/* bIsWanted */ true))
 	{
 		Load(*Last);
 	}

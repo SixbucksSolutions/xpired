@@ -263,18 +263,25 @@ void ABattleHud::DrawHUD()
 	const double Height = Measure(Lines[0], Medium).Y * Lines.Num() + Padding * 2;
 	const double Top = Canvas->SizeY - Margin - Height;
 	Write(Lines, Medium, Colors::Text, FVector2D(Margin, Top));
-	WriteButtons(*Player, Top - Padding);
-	if (const FString News = Player->GetNews(); !News.IsEmpty())
+	const double AboveButtons = WriteButtons(*Player, Top - Padding);
+	News = FBox2D(ForceInit);
+	if (const FString Said = Player->GetNews(); !Said.IsEmpty())
 	{
 		// Twice as large as everything else, so that nobody overlooks it
 		const FSlateFontInfo Large(Inter, Points * 2, TEXT("SemiBold"));
-		const TArray<FString> Text = Wrap(News, Large, Width * 0.8);
-		double Widest = 0.0;
+		const TArray<FString> Text = Wrap(Said, Large, Width * (Player->IsEnding() ? 0.8 : 0.45));
+		FVector2D Size(Padding * 2);
 		for (const FString& Line : Text)
 		{
-			Widest = FMath::Max(Widest, Measure(Line, Large).X);
+			const FVector2D Of = Measure(Line, Large);
+			Size = FVector2D(FMath::Max(Size.X, Of.X + Padding * 2), Size.Y + Of.Y);
 		}
-		Write(Text, Large, Colors::Warning, FVector2D((Canvas->SizeX - Widest) / 2 - Padding, FMath::Max(Corner.Y + Margin, Canvas->SizeY * 0.2)));
+		// What a question is about is mostly in the middle.
+		const FVector2D Where = Player->IsEnding()
+			? FVector2D((Canvas->SizeX - Size.X) / 2, FMath::Max(Corner.Y + Margin, Canvas->SizeY * 0.2))
+			: FVector2D(Canvas->SizeX - Margin - Size.X, AboveButtons - Size.Y);
+		Write(Text, Large, Colors::Warning, Where);
+		News = Plates.Last();
 	}
 
 	// From the lowest one up, so that whoever is in front keeps the place right above their head.
