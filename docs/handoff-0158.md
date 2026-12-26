@@ -7,9 +7,11 @@
 This is for the architect who leads Sprint01, and starts with a session that knows nothing. The epic #0158 has the demo, the turns, who builds what, and what we cut first. Each story has its own card. Here is
 only what the cards do not say. [AGENTS.md](../AGENTS.md) and [handoff.md](handoff.md) have the rest. Delete this file when the sprint is done.
 
-## Next: the demo, over coffee
+## Next: reading, and then the demo
 
-**Terry plays what the sprint has built, in the morning of December 26, 2026.** That is PSC005, and #0181 is its card, with every question that only a person can answer. The architect
+**PSC010 comes first, only this once,** because the demo has to wait for the laptop. It has [a handoff of its own](handoff-psc010.md).
+
+**Then Terry plays what the sprint has built.** That is PSC005, and #0181 is its card, with every question that only a person can answer. The architect
 asks one thing at a time, and writes down what Terry says, word for word, on #0181.
 
 **On hold since December 26, 2026:** agentspace needs the whole laptop until its version 1.15 is installed there. Until then, Xpired MUST NOT run anything on it: no build, no test and no demo.
@@ -33,8 +35,7 @@ uv run python unreal/start.py --show hut
 
 A button at the bottom shows everything that one can do now. [playing.md](playing.md#keys) has all keys. Quitting is always safe, because the game saves after every order.
 
-**After the demo,** the ceremonies go on in the order of their numbers, one after the other, and #0174 keeps track. For the next one, PSC010, Terry asks for a session for Mara and chooses
-the size of the host.
+**After the demo,** the ceremonies go on in the order of their numbers, one after the other, and #0174 keeps track.
 
 ## Where it stands
 
@@ -46,8 +47,8 @@ the size of the host.
 - **Terry had many ideas for later that day:** enemies that act more cleverly at a higher level (#0185), research about real squads (#0186), and arcs that show from where danger comes (#0191). They are in Backlog, and #0175 has
   what Terry said about the next sprint.
 
-**The web page is gone** since December 26, 2026 (#0136). Terry wants no half measures there: whatever we miss without it gets built in Unreal. So #0074, the web page on Rust, is OBE. In an older checkout, `viewer/node_modules` and `viewer/dist` stay behind, and then `test_links.py`
-fails. Delete the folder `viewer` there.
+**The web page is gone** since December 26, 2026 (#0136). Terry wants no half measures there: whatever we miss without it gets built in Unreal. So #0074, the web page on Rust, is OBE.
+In an older checkout, `viewer/node_modules` and `viewer/dist` stay behind, and then `test_links.py` fails. Delete the folder `viewer` there.
 
 ## The host
 
