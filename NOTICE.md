@@ -52,7 +52,9 @@ Direct3D, Microsoft, PowerShell, Visual C++, Visual Studio and Windows are trade
 
 Each of these has a license of its own, and belongs to the people who made it. **Thank you** to all of them.
 
-- **Libraries in Rust:** serde, serde_json, getrandom, sha2, uuid, proptest and cc, with everything that they need themselves.
+- **Libraries in Rust:** serde, serde_json, getrandom, sha2, uuid, proptest, cc and pprof, with everything that they need themselves.
+  pprof is by the TiKV Project Authors, under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). It only measures our
+  code, and nothing of it is in the game.
   [This table](docs/adr/0007-rust-for-the-wave-2-engine.md#crates) has the license of each and what we use it for, and
   [Cargo.lock](engine/Cargo.lock) has the complete list.
 - **Tools for Python:** uv and Ruff from Astral, pytest and Hypothesis. ReportLab, fontTools and HarfBuzz draw our posters and
