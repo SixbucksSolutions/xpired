@@ -105,6 +105,9 @@ folder keeps its older name, `XSpired`.
   TypeScript 7.x, Rust, the Microsoft C++ compiler and the rest. Update them
   before starting work that needs them. `typescript-eslint` does not support TypeScript 7
   yet, so the viewer uses Oxlint with `oxlint-tsgolint`, plus Prettier.
+- Our C++ MUST be C++20, which is the newest finished standard that Unreal Engine 5.9 allows. For the game in Unreal, the Microsoft compiler
+  SHOULD be the newest that Epic supports for our version of Unreal, which can be older than the newest stable one. When a new version of Unreal
+  allows a newer finished standard, move to that.
 - The version of Rust is pinned in [rust-toolchain.toml](rust-toolchain.toml), as Python's is in
   `.python-version`. Moving to a new version MUST be a commit of its own. Before it is merged,
   `check.py`, `tests/check_fingerprints.py --python` and `tests/compare_fights.py --long` MUST pass.
@@ -233,18 +236,22 @@ The Post Sprint Ceremonies (PSC) begin when everything is built, and the next Sp
 2. **Look alone.** The architect and Mara, our L7, read the new code, and neither hears first what the other found. Only then does
    an agent who did not write it hunt for weak tests, with mistakes on purpose. What the two found says where to look first, and after
    that come the places where nothing else checks us.
-3. **One meeting with Terry.** It begins with a walk through what was built, and Terry's questions. Then come the findings, and each is
+3. **Measure the speed.** One agent measures the sim engine with the `SimMediator`, and another one the UI subsystem. Each compares the
+   version from before the sprint with today's, on the same computer, and makes a profile of where the time goes. So nobody notices late
+   that something got slower.
+4. **One meeting with Terry.** It begins with a walk through what was built, and Terry's questions. Then come the findings, and each is
    for now, for Backlog or for never. Last comes a look back: what went wrong in how we worked, and which rule changes?
-4. **One cleanup, of two turns at most.** Its list is closed, and the rest goes to Backlog. After it, an agent looks for a newer release
+5. **One cleanup, of two turns at most.** Its list is closed, and the rest goes to Backlog. After it, an agent looks for a newer release
    of everything in `vendored`, and takes it or says why not. The documents come last, and somebody new to them tries every step. At the very
    end, all checks MUST pass on Linux/arm64, Linux/amd64 and Windows/amd64.
-5. **Groom the Backlog.** An agent reads every card in it: is it still true, is it still wanted, and does it wait for the right card?
+6. **Groom the Backlog.** An agent reads every card in it: is it still true, is it still wanted, and does it wait for the right card?
    The architect corrects the cards. What is done or OBE gets archived when Terry has said yes, and its first line says what overtook it.
 
 A sprint has two parts: first all stories, and then all PSCs. A PSC has no turn and no story number. The title of its card begins with
 a number of its own instead, as in `PSC010: Read the new code, each alone`. The numbers go up by ten, like lines in BASIC, so that a
-new step fits in between, and each PSC waits for the one before: PSC005 is the demo, PSC010 is reading alone, PSC020 the hunt, PSC030 the meeting,
-PSC040 the cleanup, PSC045 what is vendored, PSC050 the documents with the checks on every platform, and PSC060 the Backlog.
+new step fits in between, and each PSC waits for the one before: PSC005 is the demo, PSC010 is reading alone, PSC020 the hunt, PSC022 the
+speed of the sim engine, PSC024 that of the UI subsystem, PSC030 the meeting, PSC040 the cleanup, PSC045 what is vendored, PSC050 the documents
+with the checks on every platform, and PSC060 the Backlog.
 One card on the board keeps track of all of them, which is #0174. Whoever adds, renames, moves or archives a PSC MUST correct that card in
 the same piece of work.
 

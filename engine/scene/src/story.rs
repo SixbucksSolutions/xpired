@@ -7,8 +7,9 @@ use std::collections::BTreeMap;
 use std::iter;
 
 use xpired_engine::battle::terrain_grid::TerrainGrid;
+use xpired_engine::cover::cover_around;
 use xpired_engine::events::{Event, TeamBriefing, TeamId, UNKNOWN_UNIT, UnitSetup};
-use xpired_engine::map_data::{DIRECTIONS, MapData, ObstacleData, Position, WEST_EDGE};
+use xpired_engine::map_data::{DIRECTIONS, Edge, MapData, ObstacleData, Position, WEST_EDGE};
 
 use crate::things::{Building, Link, Marker, Obstacle, Place, Scene, Tile, Turn, Unit};
 
@@ -18,7 +19,8 @@ type Tiles = BTreeMap<Position, Tile>;
 /// What a team knows so far.
 #[derive(Debug, Default)]
 pub(crate) struct Story {
-    /// Which obstacles and links are in view is right only after [`Story::look_at_things`].
+    /// Which obstacles and links are in view, and who has cover, is right only after
+    /// [`Story::look_at_things`].
     pub scene: Scene,
     pub turn: Option<Turn>,
     /// Is `None` until the team has its briefing, which is its first event.
@@ -30,9 +32,10 @@ pub(crate) struct Story {
 pub(crate) struct Ground {
     /// The map as it was when the battle started. Only what never changes is taken from here.
     map: MapData,
-    /// **Only for floors and heights.** Where a wall stands beside a hole in a floor is a rule
-    /// (`docs/rules.md#sight`), and this knows it. Obstacles in here stay as they were at the start. What
-    /// became of them is in the scene, and comes from the events.
+    /// **Only for floors, heights and cover.** Where a wall stands beside a hole in a floor is a rule
+    /// (`docs/rules.md#sight`), and so is what protects somebody (`docs/rules.md#cover`). This knows both.
+    /// The events say what breaks, which door moves and what collapses, and all of that happens in here too.
+    /// The obstacles to draw are in the scene.
     grid: TerrainGrid,
     glass_height: i32,
 }
@@ -73,10 +76,11 @@ impl Ground {
     ///
     /// **This is no rule, and only about drawing.** For the rules, whoever died on a floor stays where the
     /// floor was. A picture would show them in the air.
+    /// `Story::tile_at` uses it too, for the tile below a wall that stands beside no floor.
     ///
     /// It is `None` when there is nothing below, not even ground. Our own maps have ground everywhere, but
     /// the rules allow a map with a hole in it, and a building over that hole.
-    fn resting_place(&self, at: Position) -> Option<Place> {
+    pub(crate) fn resting_place(&self, at: Position) -> Option<Place> {
         let below = self.grid.column(at.x, at.y).iter();
         let mut below = below.filter(|spot| spot.position().level <= at.level);
         self.place(below.next_back()?.position())
@@ -205,6 +209,7 @@ impl Ground {
             full_hp: setup.hp,
             is_dead: false,
             overwatch,
+            cover: [0; 4],
         }
     }
 }
@@ -217,18 +222,21 @@ fn small(number: u32) -> i32 {
     i32::try_from(number).expect("A tile is outside of every map.")
 }
 
+/// Return the two tiles that share an edge. One of them can be missing on the map, or both.
+pub(crate) fn sides_of(edge: Edge) -> [Position; 2] {
+    let (x, y, level) = (edge.x, edge.y, edge.level);
+    let tile = Position { x, y, level };
+    let (dx, dy) = if edge.axis == WEST_EDGE {
+        (-1, 0)
+    } else {
+        (0, -1)
+    };
+    [tile, tile.beside(dx, dy)]
+}
+
 /// Say whether an obstacle is drawn as one in view. [`Obstacle::in_view`] has what that means.
 fn is_in_view(obstacle: &Obstacle, tiles: &Tiles) -> bool {
-    let beside_edge = obstacle.edge.map(|edge| {
-        let (x, y, level) = (edge.x, edge.y, edge.level);
-        let tile = Position { x, y, level };
-        let (dx, dy) = if edge.axis == WEST_EDGE {
-            (-1, 0)
-        } else {
-            (0, -1)
-        };
-        [tile, tile.beside(dx, dy)]
-    });
+    let beside_edge = obstacle.edge.map(sides_of);
     let around_tiles = obstacle.tiles.iter().flat_map(|&tile| {
         let beside = DIRECTIONS.map(|(dx, dy)| tile.beside(dx, dy));
         iter::once(tile).chain(beside)
@@ -259,8 +267,9 @@ impl Story {
         story
     }
 
-    /// Work out which obstacles and links are in view. That follows from the tiles, so it is right after
-    /// every kind of event, also after a collapse.
+    /// Work out which obstacles and links are in view, and what cover everybody has. That follows from the
+    /// tiles, the obstacles and where the units are, so it is right after every kind of event, also after a
+    /// collapse.
     ///
     /// [`go_on`](Self::go_on) does not do this itself, because a request goes through thousands of events,
     /// and needs it only for those that it answers with.
@@ -273,6 +282,15 @@ impl Story {
             let ends = [link.a.at, link.b.at];
             let mut ends = ends.iter().filter_map(|at| tiles.get(at));
             link.in_view = ends.any(|tile| tile.in_view);
+        }
+        if let Some(Ground { grid, .. }) = &self.ground {
+            for unit in self.scene.units.values_mut() {
+                unit.cover = if unit.is_dead {
+                    [0; 4]
+                } else {
+                    cover_around(grid, unit.at)
+                };
+            }
         }
     }
 
@@ -306,14 +324,20 @@ impl Story {
                     self.unit(*unit).overwatch = false;
                 }
             }
-            Event::ObstacleDamaged { obstacle, hp, .. } => {
+            Event::ObstacleDamaged {
+                obstacle,
+                amount,
+                hp,
+            } => {
                 self.obstacle(*obstacle).hp = *hp;
+                self.grid().damage(*obstacle, *amount);
                 if *hp == 0 {
                     self.scene.obstacles.remove(obstacle);
                 }
             }
             Event::DoorUsed { door, is_open, .. } => {
                 self.obstacle(*door).is_open = Some(*is_open);
+                self.grid().use_door(*door);
             }
             Event::BuildingWeakened { building, team } => {
                 self.building(*building).falls_after_turn_of = Some(*team);
@@ -348,6 +372,17 @@ impl Story {
             panic!("A team learned something before its briefing.")
         };
         ground
+    }
+
+    #[expect(
+        clippy::panic,
+        reason = "The SimMediator gives out the events of a team from its briefing on"
+    )]
+    const fn grid(&mut self) -> &mut TerrainGrid {
+        let Some(ground) = &mut self.ground else {
+            panic!("Something on the map changed before the briefing.")
+        };
+        &mut ground.grid
     }
 
     #[expect(

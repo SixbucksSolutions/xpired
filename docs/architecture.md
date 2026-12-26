@@ -273,6 +273,8 @@ has three requests for it: `scene`, `changes` and `click`.
   about 15 milliseconds in the longest battle. For that, nothing can be out of date after loading a save.
 - **It compares the scene before and after each event,** and returns what differs. So nobody has to write down for each kind of event what it changes,
   and nobody can forget something there.
+- **It says where each event happens,** in the field `where` of a change: from whom, and to whom. So a camera can go there, and Unreal does not have to
+  know what each kind of event means. When the team does not see who did it, `where` tells no more than the event itself.
 - **It gets only what the team has learned.** The two events that no team ever gets make it panic.
 
 #### What happens after a panic
