@@ -7,11 +7,13 @@
 This is for the architect who leads Sprint01, and starts with a session that knows nothing. The epic #0158 has the demo, the turns, who builds what, and what we cut first. Each story has its own card. Here is
 only what the cards do not say. [AGENTS.md](../AGENTS.md) and [handoff.md](handoff.md) have the rest. Delete this file when the sprint is done.
 
-## Next: the demo
+## Next: the hunt, and then the demo
 
 **PSC010 is done.** It came first, only this once, because the demo has to wait for the laptop. What Mara and the architect found in the code is on #0172, and where to look for weak tests is on #0169. [The architect's notes](<L7-L8 Review/Architect - 2026-12-26 - PSC010, the code of Sprint01.md>) say what to bring to the meeting.
 
-**Now Terry plays what the sprint has built.** That is PSC005, and #0181 is its card, with every question that only a person can answer. The architect
+**The hunt for weak tests (#0169) comes next,** also only this once. Terry wants Mara and the architect to do it together, while the code is fresh in their minds.
+
+**Then Terry plays what the sprint has built.** That is PSC005, and #0181 is its card, with every question that only a person can answer. The architect
 asks one thing at a time, and writes down what Terry says, word for word, on #0181.
 
 **On hold since December 26, 2026:** agentspace needs the whole laptop until its version 1.15 is installed there. Until then, Xpired MUST NOT run anything on it: no build, no test and no demo.
