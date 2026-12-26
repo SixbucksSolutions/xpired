@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 from collections import Counter, defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from hashlib import sha256
 from itertools import count, product
@@ -28,7 +29,10 @@ from battles import (
     write_saves,
 )
 from compare import (
+    COVER_HEIGHT,
+    SIDES,
     TEAM,
+    TO_COVER,
     Colors,
     ScreenError,
     Thing,
@@ -784,28 +788,42 @@ def check_who_is_chosen(library: Outside, battles: list[str]) -> None:
 
 
 def find_in_a_scene(
-    library: Outside, battles: list[str], what: str, kind: str
+    library: Outside, battles: list[str], what: str, is_wanted: Callable[[Thing], object]
 ) -> tuple[str, Thing]:
-    """Return a battle that has a thing in its last scene, and the thing."""
+    """Return a battle that has a certain thing in its last scene, and the thing."""
     for battle_id in battles:
         library.answer("load", **load(battle_id))
         about = {"battle_id": battle_id, "team": TEAM}
         known = library.answer("update", **about, known=0)["known"]
         for thing in library.answer("scene", **about, known=known)["scene"][what]:
-            if thing.get("kind", kind) == kind:
+            if is_wanted(thing):
                 return battle_id, thing
-    sys.exit(f"No battle ends with a {kind} on its map.")
+    sys.exit(f"In none of the {what} at the end of a battle is what this looks for.")
 
 
 def check_clicks_through(library: Outside, battles: list[str]) -> None:
-    """Click all over a ladder and a marker, and check that this hits what is behind them."""
-    in_ladder, ladder = find_in_a_scene(library, battles, "links", "ladder")
+    """Click all over a ladder, a marker and a bar for cover, and check that nothing hits them."""
+    in_ladder, ladder = find_in_a_scene(
+        library, battles, "links", lambda link: link["kind"] == "ladder"
+    )
     ends = [middle_of(ladder[end]["at"], ladder[end]["height"]) for end in ("a", "b")]
     middle = [sum(each) / 2 for each in zip(*ends, strict=True)]
-    in_marker, marker = find_in_a_scene(library, battles, "markers", "marker")
+    in_marker, marker = find_in_a_scene(library, battles, "markers", lambda _: True)
     # A marker is as high as somebody who stands there.
     x, y, z = middle_of(marker["at"], marker["height"])
-    places = [("link", in_ladder, middle), ("marker", in_marker, [x, y, z + BELLY])]
+    in_cover, unit = find_in_a_scene(
+        library, battles, "units", lambda unit: not unit["is_dead"] and any(unit["cover"])
+    )
+    side, percent = next((side, percent) for side, percent in enumerate(unit["cover"]) if percent)
+    bar = [
+        at + part * TO_COVER
+        for at, part in zip(middle_of(unit["at"], unit["height"]), (*SIDES[side], 0), strict=True)
+    ]
+    places = [
+        ("links", in_ladder, middle),
+        ("markers", in_marker, [x, y, z + BELLY]),
+        ("cover", in_cover, [bar[0], bar[1], bar[2] + percent * COVER_HEIGHT / 2]),
+    ]
     for name, battle_id, (x, y, z) in places:
         steps: list[Thing] = [{"begin": {"load": load(battle_id)}}]
         for yaw in (0, 90, 180, 270):
@@ -815,9 +833,10 @@ def check_clicks_through(library: Outside, battles: list[str]) -> None:
                 at = (x + beside, y, z + beside) if yaw % 180 else (x, y + beside, z + beside)
                 steps.append({"click": at})
         done = run_steps(f"through-{name}", steps, WINDOW)
-        if any(f'"{name}"' in json.dumps(each.click) for each in done):
-            sys.exit(f"A click hits a {name}, and not what is behind it.")
-    print("A click goes through a ladder, and through a marker.")
+        # In a click, a thing has the name of its list without the last letter.
+        if any(f'"{name[:-1]}"' in json.dumps(each.click) for each in done):
+            sys.exit(f"A click hits something of the {name}, and not what is behind it.")
+    print("A click goes through a ladder, through a marker, and through a bar that shows cover.")
 
 
 def check_new_battle(library: Outside, battle_id: str) -> None:
