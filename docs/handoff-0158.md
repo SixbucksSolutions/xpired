@@ -9,7 +9,7 @@ only what the cards do not say. [AGENTS.md](../AGENTS.md) and [handoff.md](hando
 
 ## Where it stands
 
-- **Turns 1 to 4 are built and merged, apart from #0184,** which waits for a run on Windows. #0165 made a whole battle playable in Unreal. The last comments on the cards say what the next reader needs. A battle plays inside the built game in Unreal, and gives the same answers as outside.
+- **Turns 1 to 4 are built and merged.** #0165 made a whole battle playable in Unreal. The last comments on the cards say what the next reader needs. A battle plays inside the built game in Unreal, and gives the same answers as outside.
 - **Terry gave the word for everything up to the end of the sprint,** #0164 to #0167. #0167 was in turn 6 first, and is `Sprint01-T05-S02` now, because the laptop worked on it together with #0166. Only something fatal stops the work. Nobody waits until Terry has played: whatever only a person
   can judge goes onto #0181, PSC005, which is the demo at the end.
 - **#0168 waits** for agentspace 1.15, in Needs Terry. Its host needs MSVC 14.50 and the .NET Framework SDK 4.8.1 too.
@@ -26,7 +26,7 @@ only what the cards do not say. [AGENTS.md](../AGENTS.md) and [handoff.md](hando
 - **Before PSC010, ask Terry for the size again.** An XL, m9g.4xlarge, with 16 processors, is enough for reading and for the hunt. If the cleanup (#0171) gets about five stories at a time, that takes a 2XL, m9g.8xlarge, with 32 processors
   and 128 GB.
 
-## Turns 3 to 5
+## Turns 3 to 6
 
 All four stories go to the session on the laptop, one after the other. It begins the next one on top of its own branch, while the architect still reads the last one.
 
