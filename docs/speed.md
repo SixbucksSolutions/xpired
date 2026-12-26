@@ -113,7 +113,7 @@ events, and with more on the map. About a third of its time goes into the questi
 more than half into finding what is different. In `scene`, it is mostly the work of getting the map ready and of going
 through all events.
 
-`tests/test_rust_saves.py` measures the longest battles, and fails above a limit. The programs for these two tables belong to #0187.
+`tests/test_rust_saves.py` measures the longest battles, and fails above a limit. The programs for these two tables are attached to #0187.
 
 ## Words you need for the rest
 
