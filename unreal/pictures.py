@@ -7,7 +7,8 @@ are also for people. A program cannot say whether somebody understands a picture
 
 from collections import Counter
 from collections.abc import Callable, Iterator
-from itertools import dropwhile, islice
+from functools import partial
+from itertools import dropwhile, islice, product
 from math import dist
 from pathlib import Path
 from random import Random
@@ -45,6 +46,8 @@ FARTHEST_LINE = 400
 # The thinnest line around a figure, in centimeters, as in BattleScene.cpp. Far away it gets so thin
 # that all of its pixels are mixed with others. This is how many it needs to be found for sure.
 THINNEST_LINE, WIDE_ENOUGH = 6, 3
+# How far above and below the middle of a figure to look for its lines too, in pixels
+OTHER_ROWS = (0, -15, 15, -30, 30)
 # Whoever is nearer than this to the left or right side of the window can be cut off.
 NEAR_THE_EDGE = 60
 WIDER_THAN_AN_EDGE = 2
@@ -150,12 +153,12 @@ def belly_of(unit: Thing) -> Point:
     return x, y, z + BELLY
 
 
-def find_moments(library: Outside, loads: list[Thing]) -> Iterator[Moment]:
-    """Look for the best moment for each picture in some finished battles.
+type Best = tuple[float, str, int, Thing, Thing]
 
-    `loads` has the request that loads each of them.
-    """
-    best: dict[str, tuple[float, str, int, Thing, Thing]] = {}
+
+def find_best(library: Outside, loads: list[Thing]) -> dict[str, Best]:
+    """Look for the best moment for each picture in some finished battles."""
+    best: dict[str, Best] = {}
     for load in loads:
         battle_id = library.answer("load", **load)["battle_id"]
         about = {"battle_id": battle_id, "team": TEAM}
@@ -168,6 +171,15 @@ def find_moments(library: Outside, loads: list[Thing]) -> Iterator[Moment]:
                     score = 0 if unit.get("is_dead") else score_of(unit, scene)
                     if score > best.get(name, (0,))[0]:
                         best[name] = (score, battle_id, known, scene, unit)
+    return best
+
+
+def find_moments(library: Outside, large: list[Thing], small: list[Thing]) -> Iterator[Moment]:
+    """Find a moment for each picture, in a large battle if there is one, and in a small one if not.
+
+    `large` and `small` have the request that loads each battle.
+    """
+    best = find_best(library, small) | find_best(library, large)
     choose = Random(1)  # noqa: S311  Always the same choices
     for name in SCORES:
         if name not in best:
@@ -278,6 +290,10 @@ def difference(one: Color, other: Color) -> int:
     return max(abs(here - there) for here, there in zip(one, other, strict=True))
 
 
+def is_like(one: Color, other: Color) -> bool:
+    return difference(one, other) <= SAME
+
+
 def pixels(part: Image.Image) -> Counter[Color]:
     """Count how often each color is in a picture."""
     return Counter(zip(*[iter(part.tobytes())] * 3, strict=True))
@@ -317,15 +333,21 @@ def lines_around(
     picture: Image.Image, seen: Seen, at: tuple[float, float], color: Color
 ) -> list[Color]:
     """Return the colors of the lines around a thing, or nothing when nobody can see them."""
-    for step in (-1, 1):
-        beside = colors_beside(picture, *at, step)
+    x, y = at
+    # Between the head and the body of a figure, the lines of both cross. So a thing has only one
+    # row in which to look, and a figure has some more.
+    for row, step in product(OTHER_ROWS if seen.team else (0,), (-1, 1)):
+        if not 0 <= y + row < picture.height:
+            continue
+        beside = colors_beside(picture, x, y + row, step)
         if not seen.team:
             if line := next((each for each in beside if luminance(each) <= DARK_LINE), None):
                 return [line]
             continue
         wanted = lines_of(seen.team, is_marker="marker" in seen.on)
         # First comes the thing itself.
-        outside = dropwhile(lambda each: difference(each, color) <= SAME, beside)
+        inside = next(beside, color)
+        outside = dropwhile(partial(is_like, inside), beside)
         there = list(islice(outside, len(wanted)))
         if len(there) == len(wanted) and all(
             difference(each, color_of(line)) <= SAME

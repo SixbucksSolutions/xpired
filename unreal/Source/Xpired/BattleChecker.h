@@ -17,6 +17,7 @@ class ABattleController;
  *   {"show_later":true}           Show each event after that.
  *   {"look":{"middle":[x,y,z],"yaw":-60,"pitch":35,"distance":1600}}   Move the camera.
  *   {"click":[x,y,z]}             Click where the camera shows this point of the world, in centimeters.
+ *   {"aim":[x,y,z]}               Aim there with a grenade.
  *   {"button":"Enter"}            Click the button of this key in the window, if it is there.
  *   {"key":"Enter"}               Press a key.
  *   {"order":{...}}               Give an order without a click.
@@ -27,8 +28,8 @@ class ABattleController;
  * With `"at_once":true` in it, a step does not wait until the events before it are shown.
  *
  * The report has two lines for each step: one with the longest pause after it and where the camera is, and one with
- * what the player can do when everything is shown. Both say where the camera goes and who is hidden from there. It also has one for each event that is shown, with everything
- * that stands on the screen then. unreal/screen.py compares it with what should be there. The game quits after the
+ * what the player can do and read when everything is shown. Both say where the camera goes and who is hidden from there.
+ * It also has one for each event that is shown, with everything that stands on the screen then. unreal/screen.py compares it with what should be there. The game quits after the
  * last step.
  */
 UCLASS()

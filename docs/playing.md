@@ -31,6 +31,32 @@ ground nobody in your squad has seen yet is nearly black.
 | Space | Skip ahead to your next decision. When you watch bots or a recording, play or pause |
 | Left and right arrows | Step back and forward through what happened |
 
+### The keys in Unreal Engine 5
+
+The [game in Unreal](architecture.md#from-the-browser-page-to-unreal-engine-5) has the same rules and other keys. At the bottom of its window is a button for
+everything that you can do now.
+
+| Key | What it does |
+| --- | --- |
+| Left mouse button | Choose a soldier, walk to a tile with a blue frame, shoot at an alien, or open and close a door |
+| Tab | Next soldier |
+| G | Aim a grenade with the mouse, or put it away. A click throws it |
+| O | Go on overwatch |
+| R | Reload |
+| Enter | End the turn |
+| Y | Yes, when the game asks something |
+| W, A, S and D | Move the camera |
+| Q and E | Turn the camera |
+| Z and X | Look from higher or lower |
+| Mouse wheel | Zoom |
+| F | Show the roofs, or hide everything above the floor of your soldier |
+| Page Up and Page Down | Show one floor more, or one less |
+| J | Show again what happened last |
+| Space | Skip to the end of what is being shown |
+| N | New battle |
+| L | Load the last save |
+| Esc | Quit. The battle is saved after every order |
+
 ## Weapons
 
 Every soldier carries a different weapon, with three or four shots before it needs a reload.

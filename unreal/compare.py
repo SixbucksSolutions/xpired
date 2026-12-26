@@ -10,7 +10,7 @@ from collections import defaultdict
 from collections.abc import Callable
 from math import dist
 from statistics import mean
-from typing import Any
+from typing import Any, NamedTuple
 
 from contrast import color_of, luminance
 
@@ -38,6 +38,11 @@ TEAM_COLORS = {"soldiers": "A9D5FB", "aliens": "FC2A2D"}
 DARK, WHITE = "080A0E", "F9F9F9"
 # What lies on each tile of a building that is about to collapse: a dark plate with stripes
 PIECES_OF_A_WARNING = 4
+# Four posts at the corners of a building, and four bars between them
+BARS = 8
+YELLOW = "FECF3F"
+# How wide the frame on a tile is, compared with the tile
+WIDE, NARROW = 0.88, 0.7
 
 type Thing = dict[str, Any]
 type Key = tuple[str, str]
@@ -57,6 +62,14 @@ KEYS = {
 
 class ScreenError(Exception):
     """What is on the screen is not what should be there."""
+
+
+class Look(NamedTuple):
+    """How a frame on a tile looks."""
+
+    color: str
+    # How wide it is, compared with the tile
+    part: float
 
 
 def expect(is_right: object, text: str) -> None:
@@ -183,7 +196,27 @@ def check_building(building: Thing, pieces: list[Thing], _colors: Colors) -> Non
     for x, y, level in building["tiles"]:
         here = [piece for piece in pieces if is_on_tile(piece, x, y, level)]
         expect(len(here) == PIECES_OF_A_WARNING, f"the warning on {[x, y, level]} is wrong")
-    expect(len(pieces) == PIECES_OF_A_WARNING * len(building["tiles"]), "it warns elsewhere too")
+    on_tiles = PIECES_OF_A_WARNING * len(building["tiles"])
+    # The posts and bars are not hidden together with the floors.
+    bars = [piece for piece in pieces if piece["shown"] and piece["box"][5] > highest_of(building)]
+    check_bars(bars, building)
+    expect(len(pieces) == on_tiles + BARS, "it warns elsewhere too")
+
+
+def highest_of(building: Thing) -> float:
+    """Return how high the highest floor of a building could be at most, in centimeters."""
+    return max(level for _, _, level in building["tiles"]) * STOREY * STEP + STEP
+
+
+def check_bars(bars: list[Thing], building: Thing) -> None:
+    """Check that the bars go around all tiles of a building, and higher than its roof."""
+    expect(len(bars) == BARS, f"{len(bars)} bars are around the {building['name']}")
+    expect({bar["color"] for bar in bars} == {YELLOW}, "a bar has the wrong color")
+    low, high = around(bars)
+    for axis in (0, 1):
+        ends = [at[axis] * TILE for at in building["tiles"]]
+        is_around = low[axis] <= min(ends) and high[axis] >= max(ends) + TILE
+        expect(is_around, f"the bars do not go around the {building['name']}")
 
 
 def is_on_tile(piece: Thing, x: int, y: int, level: int) -> bool:
@@ -252,7 +285,7 @@ def label_of(name: str, thing: Thing) -> list[str]:
     if name == "markers":
         return [thing["name"], "was here"]
     if name == "buildings" and thing["falls_after_turn_of"]:
-        return [thing["name"], "about to collapse"]
+        return [thing["name"], f"collapses when the {thing['falls_after_turn_of']} end their turn"]
     return []
 
 
@@ -347,22 +380,111 @@ def check_effect(event: Thing, pieces: list[Thing], scene: Thing) -> None:
         expect(not pieces, f"something flashes, and there is only {event['type']}")
 
 
+def check_frames(pieces: list[Thing], wanted: list[Any], scene: Thing, look: Look) -> None:
+    """Check that there is a frame on each of these tiles, and nowhere else."""
+    tiles = {json.dumps(tile["at"]): tile for tile in scene["tiles"]}
+    frames = {json.dumps(piece["key"]): piece for piece in pieces}
+    expect(len(frames) == len(pieces), "a tile has two frames")
+    keys = {json.dumps(at) for at in wanted} & tiles.keys()
+    expect(frames.keys() == keys, f"these frames are wrong: {frames.keys() ^ keys}")
+    for key, frame in frames.items():
+        tile = tiles[key]
+        low, high = around([frame])
+        expect_middle((low, high), tile["at"])
+        expect(is_close(high[0] - low[0], TILE * look.part), f"the frame on {key} is too wide")
+        # It lies on the slope, and does not reach the edges of the tile.
+        middle, half = tile["height"] + tile["rise"] / 2, tile["rise"] * look.part / 2
+        ends = (middle - half) * STEP, (middle + half) * STEP
+        is_right = all(map(is_close, (low[UP], high[UP]), ends, strict=True))
+        expect(is_right, f"the frame on {key} is not on the ground")
+        expect(frame["color"] == look.color, "a frame has the wrong color")
+
+
+def check_buttons(state: Thing, choices: Thing | None, more: set[str]) -> None:
+    buttons = {"N", "L", "F", "Escape"} | more
+    if choices:
+        buttons |= {"Enter", "Tab"}
+        can = {"R": choices["reload"], "O": choices["overwatch"], "G": choices["throws"]}
+        buttons |= {key for key, is_there in can.items() if is_there}
+    # Whether there is something to show with J depends on what has happened.
+    seen = [key for key in state["buttons"] if key != "J"]
+    expect(sorted(seen) == sorted(buttons), f"the buttons are {seen}, and not {sorted(buttons)}")
+
+
+def check_texts(state: Thing) -> None:
+    """Check that what the game wants to say is drawn too, on however many lines."""
+    drawn = " ".join(state["texts"])
+    for what in ("news", "supplies"):
+        expect(state[what] in drawn, f"the window does not say {state[what]!r}")
+    # Nobody has a label who is outside of the window, or who has no room for one.
+    for each in state["labels"]:
+        if each["label"] in state["texts"] and each["odds"]:
+            expect(each["odds"] in state["texts"], f"{each['odds']!r} is not above {each['label']}")
+
+
+def listed(names: list[str]) -> str:
+    return " and ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
+
+
+def ours_in_danger(scene: Thing, preview: Thing) -> list[str]:
+    """Name everybody of the player's team in a building that a grenade would make collapse."""
+    falling = [each for each in scene["buildings"] if each["number"] in preview["buildings"]]
+    return [
+        unit["name"]
+        for building in falling
+        for unit in scene["units"]
+        if unit["team"] == TEAM and not unit["is_dead"] and unit["at"] in building["tiles"]
+    ]
+
+
+def check_aim(
+    state: Thing, choices: Thing, scene: Thing, preview: Thing | None, *, is_asked: bool = False
+) -> None:
+    """Check what the player sees who is about to throw a grenade.
+
+    `preview` is what the library says about it, or nothing when it cannot be thrown there.
+    """
+    would = preview or {"tiles": [], "units": [], "buildings": []}
+    check_frames(state["steps"], choices["throws"], scene, Look(TEAM_COLORS[TEAM], WIDE))
+    frames = [piece for piece in state["blast"] if isinstance(piece["key"], list)]
+    check_frames(frames, would["tiles"], scene, Look(YELLOW, NARROW))
+    buildings = {each["number"]: each for each in scene["buildings"]}
+    for number in would["buildings"]:
+        bars = [piece for piece in state["blast"] if piece["key"] == number]
+        check_bars(bars, buildings[number])
+    is_all = len(state["blast"]) == len(frames) + BARS * len(would["buildings"])
+    expect(is_all, "there are bars around a building that would not collapse")
+    seen = {each["thing"]: each["odds"] for each in state["labels"] if each["odds"]}
+    hurt = {f"units {unit}": "would be hurt" for unit in would["units"]}
+    expect(seen == hurt, f"above the units is {seen}, and not {hurt}")
+    names = {unit["id"]: unit["name"] for unit in scene["units"]}
+    says = f"{names[choices['unit']]}, {choices['grenades'][0]['name']}: "
+    if preview:
+        who = [names[unit] for unit in would["units"]] or ["nobody that you can see"]
+        says += f"It would hurt {listed(who)}."
+        for number in would["buildings"]:
+            says += f" {buildings[number]['name']} would be about to collapse."
+    else:
+        says += "Aim at a tile with a frame."
+    expect(state["supplies"] == says, f"it says {state['supplies']!r}, and not {says!r}")
+    check_buttons(state, choices, {"Y"} if is_asked else set())
+    asks = ""
+    if is_asked:
+        asks = (
+            f"{listed(ours_in_danger(scene, would))} would be in a building that is about to"
+            " collapse. You have the rest of this turn to get them out. Throw the grenade?"
+        )
+    expect(state["news"] == asks, f"it asks {state['news']!r}, and not {asks!r}")
+    check_texts(state)
+
+
 def check_state(state: Thing, choices: Thing | None, scene: Thing) -> None:
     """Check that the player sees what the chosen unit can do. Without choices, that is nothing."""
-    tiles = {json.dumps(tile["at"]): tile for tile in scene["tiles"]}
     names = {unit["id"]: unit["name"] for unit in scene["units"]}
-    steps = {json.dumps(piece["key"]): piece for piece in state["steps"]}
-    expect(len(steps) == len(state["steps"]), "a tile has two frames")
-    can = choices or {"steps": [], "shots": [], "reload": False}
-    wanted = {json.dumps(step["to"]) for step in can["steps"]}
-    expect(steps.keys() == wanted, f"these frames are wrong: {steps.keys() ^ wanted}")
-    for key, frame in steps.items():
-        tile = tiles[key]
-        expect_middle(around([frame]), tile["at"])
-        ends = tile["height"] * STEP, (tile["height"] + tile["rise"]) * STEP
-        is_right = all(map(is_close, (frame["box"][2], frame["box"][5]), ends, strict=True))
-        expect(is_right, f"the frame on {key} is not on the ground")
-        expect(frame["color"] == TEAM_COLORS[TEAM], "a frame has the wrong color")
+    can = choices or {"steps": [], "shots": []}
+    walks = [step["to"] for step in can["steps"]]
+    check_frames(state["steps"], walks, scene, Look(TEAM_COLORS[TEAM], WIDE))
+    expect(not state["blast"], "it shows what a grenade would do, and nobody throws one")
     odds = {
         f"units {shot['target']}": f"{shot['chance']}% to hit, {shot['critical']}% critical, "
         + ("flanked" if shot["flanked"] else f"cover takes {shot['cover']}%")
@@ -379,13 +501,8 @@ def check_state(state: Thing, choices: Thing | None, scene: Thing) -> None:
         ]
         supplies = f"{names[choices['unit']]}: {', '.join(counted)}"
     expect(state["supplies"] == supplies, f"it says {state['supplies']!r}, and not {supplies!r}")
-    buttons = {"N", "L", "F", "Escape"}
-    if choices:
-        buttons |= {"Enter", "Tab"}
-    if can["reload"]:
-        buttons.add("R")
-    # Whether there is something to show with J depends on what has happened.
-    expect(set(state["buttons"]) - {"J"} == buttons, f"the buttons are {state['buttons']}")
+    check_buttons(state, choices, set())
+    check_texts(state)
 
 
 def compare(screen: Thing, scene: Thing, event: Thing, colors: Colors) -> None:

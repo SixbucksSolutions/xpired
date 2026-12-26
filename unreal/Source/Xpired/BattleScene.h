@@ -59,13 +59,15 @@ struct FThing
 	FString Name;
 	/** What to write above it, or nothing. */
 	FString Label;
-	/** What a shot of the chosen unit would do, or nothing when it cannot shoot there. */
+	/** What a shot or the grenade of the chosen unit would do, or nothing when it does nothing there. */
 	FString Odds;
 	/** For a row of small bars below the label. Without any, both are 0. */
 	int32 Health = 0;
 	int32 FullHealth = 0;
 	/** The floor of a unit or a tile. */
 	int32 Level = 0;
+	/** Where a unit stands, or all tiles of a building, as the library writes them, such as [4,5,0]. */
+	TArray<FString> Tiles;
 	// Only for a unit
 	FString Team;
 	bool bIsDead = false;
@@ -98,8 +100,13 @@ public:
 	int32 GetHighestLevel() const { return HighestLevel; }
 	/** Put the ring that marks who gets the orders under this unit. */
 	void Choose(const FString& Unit);
-	/** Show where a unit can walk and how likely its shots hit, or take that away when there is nothing. This is what the library says about a unit in `choices`. */
-	void ShowChoices(const TSharedPtr<FJsonObject>& Choices);
+	/**
+	 * Show where a unit can walk and how likely its shots hit, or how far it can throw. Without choices, take that away.
+	 * This is what the library says about a unit in `choices`.
+	 */
+	void ShowChoices(const TSharedPtr<FJsonObject>& Choices, bool bIsThrowing);
+	/** Show what a grenade would do, or take that away when there is nothing. This is what the library answers to `preview`. */
+	void ShowPreview(const TSharedPtr<FJsonObject>& Preview);
 	/** Show a line for a shot and a flash for an explosion, until the next event is shown. All others have nothing, and neither has null. */
 	void ShowEffect(const TSharedPtr<FJsonObject>& Event);
 
@@ -107,12 +114,14 @@ public:
 	const TMap<FString, FThing>& GetThings() const { return Things; }
 	const FThing* FindUnit(const FString& Unit) const { return Things.Find(TEXT("units ") + Unit); }
 	/** A tile as the library writes it, such as [4,5,0], or null when there is none. */
+	const FThing* FindBuilding(int32 Number) const { return Things.Find(FString::Printf(TEXT("buildings %d"), Number)); }
 	const FThing* FindTile(const TSharedPtr<FJsonValue>& At) const;
 
 	/** Say what really stands on the screen, read from the pieces themselves: a list in JSON. */
 	FString Describe() const;
-	/** The same, only for the frames on tiles to walk to. */
+	/** The same, only for the frames on tiles to walk or throw to, or on those that a grenade would hit. */
 	FString DescribeSteps() const;
+	FString DescribeBlast() const;
 	bool HasEffect() const { return !Effect.Pieces.IsEmpty(); }
 	/** Say which text belongs above which thing: a list in JSON. */
 	FString DescribeLabels() const;
@@ -122,8 +131,10 @@ private:
 	void TakeAway(const FString& Name);
 	/** Put the ring under who is chosen, and a pole under everybody whose floor is hidden. */
 	void PlaceSigns();
-	/** Put a frame on every tile to which the chosen unit can walk. */
-	void PlaceSteps();
+	/** Put a frame on a tile, as wide as this part of it. */
+	void AddTileFrame(const TSharedPtr<FJsonValue>& At, double Part, uint32 Color);
+	/** Put bars around the tiles of a building, so that it can be seen from far away. */
+	void AddBars(const FThing& Building);
 	void AddFlash(const FVector& Middle, double Size);
 	FString Describe(TFunctionRef<bool(const UPiece&)> IsWanted) const;
 
@@ -173,6 +184,8 @@ private:
 	FThing Signs;
 	UPROPERTY()
 	FThing Steps;
+	UPROPERTY()
+	FThing Blast;
 	/** What flashes for a moment */
 	UPROPERTY()
 	FThing Effect;

@@ -45,6 +45,7 @@ void ABattleChecker::BeginPlay()
 	}
 	Player = CastChecked<ABattleController>(GetWorld()->GetFirstPlayerController());
 	Player->OnShown = [this] { WriteScreen(); };
+	Player->bAimsWithMouse = false;
 	// Whoever types or clicks on this computer meanwhile changes nothing.
 	GetWorld()->GetGameViewport()->SetIgnoreInput(true);
 }
@@ -148,6 +149,12 @@ void ABattleChecker::Take(const FJsonObject& Step)
 	else if (Step.TryGetArrayField(TEXT("click"), Numbers))
 	{
 		Click(Point(*Numbers));
+	}
+	else if (Step.TryGetArrayField(TEXT("aim"), Numbers))
+	{
+		FVector2D OnScreen = FVector2D::ZeroVector;
+		Player->ProjectWorldLocationToScreen(Point(*Numbers), OnScreen);
+		Player->Aim(OnScreen);
 	}
 	else if (Step.TryGetStringField(TEXT("button"), Text))
 	{
@@ -265,10 +272,11 @@ void ABattleChecker::WriteState()
 			Keys.Add(EscapeJsonString(Button.Key.ToString()));
 		}
 	}
+	const FString Texts = FString::JoinBy(CastChecked<ABattleHud>(Player->GetHUD())->GetTexts(), TEXT(","), EscapeJsonString);
 	Write(TEXT("state"),
-		FString::Printf(TEXT("{\"supplies\":%s,\"news\":%s,\"buttons\":[%s],\"labels\":%s,\"steps\":%s,\"has_effect\":%s,\"highest_level\":%d,%s}"), *EscapeJsonString(Player->GetSupplies()),
+		FString::Printf(TEXT("{\"texts\":[%s],\"supplies\":%s,\"news\":%s,\"buttons\":[%s],\"labels\":%s,\"steps\":%s,\"blast\":%s,\"has_effect\":%s,\"highest_level\":%d,%s}"), *Texts, *EscapeJsonString(Player->GetSupplies()),
 			*EscapeJsonString(Player->GetNews()), *FString::Join(Keys, TEXT(",")), *Player->BattleScene->DescribeLabels(),
-			*Player->BattleScene->DescribeSteps(), Player->BattleScene->HasEffect() ? TEXT("true") : TEXT("false"), Player->BattleScene->GetHighestLevel(), *DescribeGoal()));
+			*Player->BattleScene->DescribeSteps(), *Player->BattleScene->DescribeBlast(), Player->BattleScene->HasEffect() ? TEXT("true") : TEXT("false"), Player->BattleScene->GetHighestLevel(), *DescribeGoal()));
 	SecondsToWrite += FPlatformTime::Seconds() - Start;
 }
 

@@ -67,6 +67,7 @@ void ABattleHud::DrawLine(const FString& Line, const FSlateFontInfo& Font, uint3
 {
 	FCanvasTextItem Item(Corner, FText::FromString(Line), Font, InColor(Color));
 	Canvas->DrawItem(Item);
+	Texts.Add(Line);
 }
 
 TArray<FString> ABattleHud::Wrap(const FString& Text, const FSlateFontInfo& Font, float Width) const
@@ -226,6 +227,7 @@ void ABattleHud::DrawHUD()
 	Medium = FSlateFontInfo(Inter, Points, TEXT("Medium"));
 	SemiBold = FSlateFontInfo(Inter, Points, TEXT("SemiBold"));
 	Plates.Reset();
+	Texts.Reset();
 
 	const float Width = Canvas->SizeX - (Margin + Padding) * 2;
 	FVector2D Corner(Margin, Margin);
@@ -233,7 +235,7 @@ void ABattleHud::DrawHUD()
 	{
 		if (!Line.IsEmpty())
 		{
-			Corner.Y += Write({Line}, SemiBold, Colors::Text, Corner);
+			Corner.Y += Write(Wrap(Line, SemiBold, Width), SemiBold, Colors::Text, Corner);
 		}
 	}
 	TArray<FString> Happened;

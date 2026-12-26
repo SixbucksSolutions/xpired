@@ -25,6 +25,7 @@ from compare import (
     Colors,
     ScreenError,
     Thing,
+    check_aim,
     check_colors,
     check_state,
     compare,
@@ -250,6 +251,11 @@ def check_states(player: Player, done: list[Done]) -> None:
             check_state(done[number].state, choices, scene)
         except ScreenError as wrong:
             sys.exit(f"In step {number} of the battle {player.battle_id}, {wrong}")
+    for number, aim in player.aims.items():
+        try:
+            check_aim(done[number].state, *aim[:3], is_asked=aim.is_asked)
+        except ScreenError as wrong:
+            sys.exit(f"In step {number} of the battle {player.battle_id}, {wrong}")
 
 
 def check_what_was_saved(library: Outside, battles: list[str]) -> None:
@@ -291,6 +297,7 @@ def check_after_a_panic(battle_id: str) -> None:
             each.state[name].sort(key=json.dumps)
         # A battle that has just been loaded has nothing that happened last.
         each.state["buttons"] = [key for key in each.state["buttons"] if key != "J"]
+        del each.state["texts"]
     if loaded.state != before.state or loaded.screens[-1]["shown"] != before.screens[-1]["shown"]:
         sys.exit("After a panic, the button loads something else than the last save.")
     if not went_on.screens:
@@ -350,12 +357,13 @@ def check_what_does_not_work(library: Outside, battle_id: str, old: str) -> None
     print("What does not work is told to the player, and nothing is lost before they agree.")
 
 
-def check_pictures(library: Outside, battles: list[str]) -> None:
+def check_pictures(library: Outside, large: list[str], small: list[str]) -> None:
     """Take pictures in the battles that the game has just played."""
     worst = Contrasts(*[(HIGHEST_CONTRAST, "nothing")] * 4)
     try:
-        loads = [load(each) for each in battles]
-        moments = [*find_moments(library, loads), find_somebody_who_aims(library, loads)]
+        loads = [load(each) for each in large]
+        found = find_moments(library, loads, [load(each) for each in small])
+        moments = [*found, find_somebody_who_aims(library, loads)]
         for wide, high in PICTURE_SIZES:
             files = [FOLDER / f"{moment.name}-{wide}x{high}.png" for moment in moments]
             steps: list[Thing] = []
@@ -462,6 +470,83 @@ def check_what_the_camera_shows(library: Outside, battle_id: str, orders: list[T
     print(f"The camera shows what happens after each of {len(orders)} orders, and the last shot.")
 
 
+def check_a_collapse(library: Outside, battle_id: str) -> None:
+    """Bring a building down with a grenade from a click, with people in it, on it and beside it."""
+    library.answer("load", **load(battle_id, orders=0))
+    about = {"battle_id": battle_id, "team": TEAM}
+    update = library.answer("update", **about, known=0)
+    before = library.answer("scene", **about, known=update["known"])["scene"]
+    choices = min(update["choices"], key=lambda each: each["unit"])
+    unit = choices["unit"]
+    previews = [
+        (at, library.answer("preview", **about, unit=unit, at=at)) for at in choices["throws"]
+    ]
+    at, danger = next(each for each in previews if each[1]["buildings"])
+    safe_at, safe = next(each for each in previews if not each[1]["buildings"])
+    elsewhere = next(t["at"] for t in before["tiles"] if t["at"] not in choices["throws"])
+    tiles = {tuple(tile["at"]): tile for tile in before["tiles"]}
+
+    def aim(at: list[int], what: str = "aim") -> list[Thing]:
+        tile = tiles[tuple(at)]
+        point = middle_of(at, tile["height"] + tile["rise"] / 2)
+        return [{"look": View(point, 0, 85, 1500).as_step()}, {what: point}]
+
+    pictures = {size: FOLDER / f"collapse-{size[0]}x{size[1]}.png" for size in PICTURE_SIZES}
+    for (wide, high), file in pictures.items():
+        begin = [{"begin": {"load": load(battle_id, orders=0)}}, {"key": "G"}]
+        click = aim(at, "click")
+        # A second click MUST NOT count as an answer. Then the player thinks again.
+        asked = [*click, {**click[1], "at_once": True}, {"key": "G"}, {"key": "G"}, *click]
+        end = [{"key": "Y"}, {"picture": str(file)}, {"key": "Enter"}]
+        steps = [*begin, *aim(safe_at), *aim(elsewhere), *aim(at), *asked, *end]
+        done = run_steps(f"collapse-{high}", steps, f"-windowed -ResX={wide} -ResY={high}")
+        _, start, _, on_safe, _, on_nothing, _, on_danger, _, clicked, twice, no, again, *_ = done
+        try:
+            check_aim(start.state, choices, before, None)
+            check_aim(on_safe.state, choices, before, safe)
+            check_aim(on_nothing.state, choices, before, None)
+            check_aim(on_danger.state, choices, before, danger)
+            for each in (clicked, twice, done[-4]):
+                check_aim(each.state, choices, before, danger, is_asked=True)
+                expect(each.click["order"] is None, "it throws before the player has agreed")
+            check_state(no.state, choices, before)
+            check_aim(again.state, choices, before, None)
+        except ScreenError as wrong:
+            sys.exit(f"Before a building collapses, {wrong}")
+        library.answer("load", **load(battle_id, orders=0))
+        order = {"type": "throw_grenade", "unit": unit, "at": at}
+        thrown = library.answer("order", **about, order=order)
+        warned = library.answer("scene", **about, known=thrown["known"])["scene"]
+        fallen = library.answer("order", **about, order={"type": "end_turn"})
+        after = library.answer("scene", **about, known=fallen["known"])["scene"]
+        check_who_dies(before, warned, after)
+        screens = [screen for step in done for screen in step.screens]
+        if screens[-1]["shown"] != fallen["known"]:
+            sys.exit(f"The game showed {screens[-1]['shown']} events, and not {fallen['known']}.")
+        check_battle(library, battle_id, screens, defaultdict(set))
+        if done[-3].state["news"] or "Y" in done[-3].state["buttons"]:
+            sys.exit("After the throw, the game still asks.")
+    print("A building collapses after a click and a warning. Whoever was in it or on it is dead.")
+
+
+def check_who_dies(before: Thing, warned: Thing, after: Thing) -> None:
+    """Check that this battle is what we want to see: people in a building, on it, and beside it."""
+    [building] = [each for each in warned["buildings"] if each["falls_after_turn_of"]]
+    dead = {unit["id"]: unit["is_dead"] for unit in after["units"]}
+    floors: dict[int, int] = {}
+    for unit in warned["units"]:
+        is_in = unit["at"] in building["tiles"]
+        if is_in != dead[unit["id"]] or unit["is_dead"]:
+            sys.exit(f"{unit['name']} should die exactly when the building collapses on them.")
+        floors[unit["at"][2] if is_in else -1] = unit["id"]
+    if floors.keys() != {-1, 0, 1} or any(
+        e["name"] == building["name"] for e in after["buildings"]
+    ):
+        sys.exit("The building has to collapse with somebody inside, on its roof and beside it.")
+    if len(after["obstacles"]) >= len(before["obstacles"]):
+        sys.exit("The walls of the building are still there.")
+
+
 def check_a_shot_from_the_dark(library: Outside, battles: list[str]) -> None:
     """Check that the camera shows who is shot at, and not where the shot comes from."""
     tried = 0
@@ -557,8 +642,11 @@ def check_the_start(library: Outside, battle_id: str, over: str, old: str) -> No
     """Start the game after a battle that goes on, after one that is over, and after an old save."""
     end = {"key": "Enter"}
     begin = {"begin": {"load": load(battle_id, orders=0)}}
-    _, before, goes_on = run_steps("start", [begin, end, {"start": True}], WINDOW)
-    if goes_on.screens[-1]["shown"] != before.screens[-1]["shown"] or goes_on.line:
+    _, before = run_steps("before", [begin, end], WINDOW)
+    # As a new program, so that no battle is open.
+    [goes_on] = run_steps("start", [{"start": True}], WINDOW)
+    shown = goes_on.screens and goes_on.screens[-1]["shown"]
+    if shown != before.screens[-1]["shown"] or goes_on.line:
         sys.exit("The game does not start with the battle that the player has not finished.")
     library.answer("load", **load(over))
     if not library.answer("update", battle_id=over, team=TEAM, known=0)["is_over"]:
@@ -649,10 +737,12 @@ def check() -> None:
     check_saved_battles(library, saved, colors)
     played = [names[name] for name in names if name.startswith(PLAYED)]
     check_clicks(library, played, colors)
-    check_pictures(library, [names[name] for name in names if name.startswith(PLAYED[0])])
+    large, small = ([names[each] for each in names if each.startswith(kind)] for kind in PLAYED)
+    check_pictures(library, large, small)
     check_camera(names["seed-9"])
     check_what_the_camera_shows(library, names["to-follow"], orders)
     check_a_shot_from_the_dark(library, list(names.values()))
+    check_a_collapse(library, names["people-in-a-hut"])
     check_clicks_through(library, list(names.values()))
     check_new_battle(library)
     check_without_soldiers(library, names["both-teams-dead"])
