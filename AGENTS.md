@@ -108,6 +108,9 @@ folder keeps its older name, `XSpired`.
 - Our C++ MUST be C++20, which is the newest finished standard that Unreal Engine 5.9 allows. For the game in Unreal, the Microsoft compiler
   SHOULD be the newest that Epic supports for our version of Unreal, which can be older than the newest stable one. When a new version of Unreal
   allows a newer finished standard, move to that.
+- The game in Unreal is made for Terry's workstation, with a Ryzen 7 9800X3D and a GeForce RTX 5070 Ti. There, it MUST draw at least 60 pictures
+  per second natively at 3840 x 2160, which means without DLSS and without generated pictures. It SHOULD reach 100 or more, and DLSS and frame
+  generation MAY help with that. Nobody has measured it there yet, and #0175 has what Terry said about it. The laptop is only for the time until then.
 - The version of Rust is pinned in [rust-toolchain.toml](rust-toolchain.toml), as Python's is in
   `.python-version`. Moving to a new version MUST be a commit of its own. Before it is merged,
   `check.py`, `tests/check_fingerprints.py --python` and `tests/compare_fights.py --long` MUST pass.
