@@ -23,10 +23,6 @@ VIEWER = ROOT / "viewer"
 
 AT_ONCE = 8
 
-# Our C++ and C# for Unreal joins the checks below when it has been put into the style of
-# .clang-format. Then this line goes, and what uses it.
-NOT_YET = "unreal/Source/"
-
 
 def cpp(*patterns: str) -> str:
     """Return our files that match, for a command. Git knows them, also those that are still new."""
@@ -37,11 +33,7 @@ def cpp(*patterns: str) -> str:
         encoding="utf-8",
         check=True,
     )
-    return shlex.join(
-        file
-        for file in found.stdout.splitlines()
-        if not file.startswith(NOT_YET) and (ROOT / file).exists()
-    )
+    return shlex.join(file for file in found.stdout.splitlines() if (ROOT / file).exists())
 
 
 class Check(NamedTuple):
