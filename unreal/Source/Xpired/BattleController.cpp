@@ -710,18 +710,23 @@ TArray<FString> ABattleController::OursInDanger() const
 	{
 		return Names;
 	}
-	for (const TSharedPtr<FJsonValue>& Number : Preview->GetArrayField(TEXT("buildings")))
+	// By their numbers, because the things on the screen are in no order.
+	TMap<int32, FString> InDanger;
+	for (const TSharedPtr<FJsonValue>& Falling : Preview->GetArrayField(TEXT("buildings")))
 	{
-		const FThing* Building = BattleScene->FindBuilding(static_cast<int32>(Number->AsNumber()));
+		const FThing* Building = BattleScene->FindBuilding(static_cast<int32>(Falling->AsNumber()));
 		for (const TPair<FString, FThing>& Thing : BattleScene->GetThings())
 		{
 			const FThing& Unit = Thing.Value;
-			if (Building && Thing.Key.StartsWith(TEXT("units ")) && Unit.Team == Team && !Unit.bIsDead && Building->Tiles.Contains(Unit.Tiles[0]))
+			FString Number;
+			if (Building && Thing.Key.Split(TEXT("units "), nullptr, &Number) && Unit.Team == Team && !Unit.bIsDead && Building->Tiles.Contains(Unit.Tiles[0]))
 			{
-				Names.AddUnique(Unit.Name);
+				InDanger.Add(FCString::Atoi(*Number), Unit.Name);
 			}
 		}
 	}
+	InDanger.KeySort(TLess<int32>());
+	InDanger.GenerateValueArray(Names);
 	return Names;
 }
 

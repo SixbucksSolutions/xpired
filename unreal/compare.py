@@ -519,11 +519,11 @@ def listed(names: list[str]) -> str:
 def ours_in_danger(scene: Thing, preview: Thing) -> list[str]:
     """Name everybody of the player's team in a building that a grenade would make collapse."""
     falling = [each for each in scene["buildings"] if each["number"] in preview["buildings"]]
+    tiles = [at for building in falling for at in building["tiles"]]
     return [
         unit["name"]
-        for building in falling
         for unit in scene["units"]
-        if unit["team"] == TEAM and not unit["is_dead"] and unit["at"] in building["tiles"]
+        if unit["team"] == TEAM and not unit["is_dead"] and unit["at"] in tiles
     ]
 
 
