@@ -56,6 +56,11 @@ def main() -> None:
     saves["to-follow"] = save_of(Battle(fight.setup), id_for("to-follow"))
     saves["people-in-a-hut"] = save_of(people_in_a_hut(), id_for("people-in-a-hut"))
     given = [event for event in fight.events if isinstance(event, OrderGiven)]
+    # The same battle right before that shot, for somebody who wants to give the order.
+    before_the_end = Battle(fight.setup)
+    for event in given[:-1]:
+        before_the_end.submit(event.order)
+    saves["last-shot"] = save_of(before_the_end, id_for("last-shot"))
     orders = [codec.encode(event.order) for event in given if event.side == "soldiers"]
     for name, save in saves.items():
         folder = Path(sys.argv[1]) / id_for(name)

@@ -94,6 +94,8 @@ After that, this starts the game on the right half of the monitor on which the m
 uv run python unreal/start.py
 ```
 
+With `--show hut`, it begins with a building that one grenade brings down, and with `--show last-shot` right before a shot into a house.
+
 At the bottom of the window is a button for everything that the player can do now, with its key, and below them are the keys of the camera. The code has three parts, and each can be changed without the others:
 
 - [`BattleScene.cpp`](../unreal/Source/Xpired/BattleScene.cpp) draws. It puts each thing of a [scene](glossary.md#scene) in its place, takes it away, and

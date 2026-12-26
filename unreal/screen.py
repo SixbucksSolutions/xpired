@@ -16,10 +16,16 @@ from dataclasses import dataclass, field
 from hashlib import sha256
 from itertools import count
 from math import dist
-from pathlib import Path
 from typing import Any
 
-from battles import FOR_TESTS, LOAD_LIMIT_MS, PANIC, expect_no_seed, write_longest_battles
+from battles import (
+    FOR_TESTS,
+    LOAD_LIMIT_MS,
+    PANIC,
+    expect_no_seed,
+    write_longest_battles,
+    write_saves,
+)
 from compare import (
     TEAM,
     Colors,
@@ -50,7 +56,6 @@ from programs import ENGINE, SAVED, UNREAL, build_library, play
 from view import View
 
 FOLDER = SAVED / "screen"
-SAVES_TO_SHOW = ENGINE.parent / "tests/saves_to_show.py"
 PLAYERS = {"soldiers": "person", "aliens": "hunter_bot"}
 # Somebody plays these with clicks from the beginning until they are over. The rough ones are small,
 # and full of stairs, ladders, doors and slopes.
@@ -111,14 +116,6 @@ class Done:
     state: Thing = field(default_factory=dict[str, Any])
     # Where the texts are in a picture
     plates: list[tuple[int, int, int, int]] = field(default_factory=list[Any])
-
-
-def write_saves(folder: Path) -> tuple[dict[str, str], list[Thing]]:
-    """Return the ID of each battle by its name, and the orders for the one named `to-follow`."""
-    command = [sys.executable, SAVES_TO_SHOW, folder]
-    made = subprocess.run(command, check=True, capture_output=True, encoding="utf-8")  # noqa: S603  Our own
-    answer = json.loads(made.stdout)
-    return answer["ids"], answer["orders"]
 
 
 def load(battle_id: str, **more: int) -> Thing:
