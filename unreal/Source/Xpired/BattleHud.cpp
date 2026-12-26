@@ -28,19 +28,14 @@ constexpr double BarGapPart = 0.17;
 /** Nobody counts more bars than this, so a number takes their place. */
 constexpr int32 MostBars = 12;
 
-/** What the keys do. Each stays in one line. */
-const TCHAR* const Keys[] = {
+/** What there is no button for. Each stays in one line. */
+const TCHAR* const Help[] = {
 	TEXT("Click: choose a soldier, walk, shoot, or use a door"),
-	TEXT("Tab: next soldier"),
-	TEXT("Enter: end the turn"),
-	TEXT("Space: skip to the end"),
 	TEXT("W A S D: move"),
 	TEXT("Q E: turn"),
-	TEXT("R F: look from higher or lower"),
+	TEXT("Z X: look from higher or lower"),
 	TEXT("Wheel: zoom"),
 	TEXT("Page Up and Down: show more or fewer floors"),
-	TEXT("N: new battle"),
-	TEXT("Esc: quit"),
 };
 
 FLinearColor InColor(uint32 Color)
@@ -71,12 +66,10 @@ FVector2D ABattleHud::Measure(const FString& Text, const FSlateFontInfo& Font) c
 void ABattleHud::DrawLine(const FString& Line, const FSlateFontInfo& Font, uint32 Color, const FVector2D& Corner)
 {
 	FCanvasTextItem Item(Corner, FText::FromString(Line), Font, InColor(Color));
-	// Without this too, Unreal draws nothing.
-	Item.Font = Inter;
 	Canvas->DrawItem(Item);
 }
 
-TArray<FString> ABattleHud::Wrap(const FString& Text, float Width) const
+TArray<FString> ABattleHud::Wrap(const FString& Text, const FSlateFontInfo& Font, float Width) const
 {
 	TArray<FString> Words;
 	Text.ParseIntoArray(Words, TEXT(" "));
@@ -84,7 +77,7 @@ TArray<FString> ABattleHud::Wrap(const FString& Text, float Width) const
 	for (const FString& Word : Words)
 	{
 		const FString Longer = Lines.IsEmpty() ? Word : Lines.Last() + TEXT(" ") + Word;
-		if (Lines.IsEmpty() || Measure(Longer, Medium).X > Width)
+		if (Lines.IsEmpty() || Measure(Longer, Font).X > Width)
 		{
 			Lines.Add(Word);
 		}
@@ -132,6 +125,50 @@ bool ABattleHud::FindRoom(FVector2D& Corner, const FVector2D& Size, bool bIsUp) 
 	return true;
 }
 
+const FButton* ABattleHud::ButtonAt(const FVector2D& Point) const
+{
+	for (const auto& [Button, Plate] : Buttons)
+	{
+		if (Plate.IsInside(Point))
+		{
+			return Button;
+		}
+	}
+	return nullptr;
+}
+
+double ABattleHud::WriteButtons(const ABattleController& Player, double Bottom)
+{
+	Buttons.Reset();
+	const double Height = Measure(TEXT("X"), SemiBold).Y + Padding * 4;
+	double Left = Margin;
+	for (const FButton& Button : ABattleController::AllButtons())
+	{
+		if (!Player.IsOffered(Button))
+		{
+			continue;
+		}
+		const FString Key = Button.Key == EKeys::Escape ? TEXT("Esc") : Button.Key == EKeys::SpaceBar ? TEXT("Space") : Button.Key.ToString();
+		const FVector2D KeySize = Measure(Key, Medium);
+		const double Width = KeySize.X + Measure(Button.Text, SemiBold).X + Padding * 6;
+		if (Left + Width > Canvas->SizeX - Margin)
+		{
+			Left = Margin;
+			Bottom -= Height + Padding;
+		}
+		const FBox2D Plate(FVector2D(Left, Bottom - Height), FVector2D(Left + Width, Bottom));
+		// A bright frame, so that nobody takes it for a text that only says something
+		DrawRect(InColor(Colors::Text), Plate.Min.X, Plate.Min.Y, Width, Height);
+		DrawRect(InColor(Colors::Outline), Plate.Min.X + 1.5, Plate.Min.Y + 1.5, Width - 3.0, Height - 3.0);
+		DrawLine(Key, Medium, Colors::Warning, Plate.Min + FVector2D(Padding * 2));
+		DrawLine(Button.Text, SemiBold, Colors::Text, Plate.Min + FVector2D(KeySize.X + Padding * 4, Padding * 2));
+		Buttons.Add({&Button, Plate});
+		Plates.Add(Plate);
+		Left += Width + Padding;
+	}
+	return Bottom - Height - Padding;
+}
+
 void ABattleHud::WriteLabel(const FThing& Thing, const FVector2D& Middle)
 {
 	const int32 Bars = Thing.FullHealth > MostBars ? 0 : Thing.FullHealth;
@@ -139,12 +176,13 @@ void ABattleHud::WriteLabel(const FThing& Thing, const FVector2D& Middle)
 		? FString::Printf(TEXT("%s  %d of %d health"), *Thing.Label, Thing.Health, Thing.FullHealth)
 		: Thing.Label;
 	const FVector2D Text = Measure(Label, SemiBold);
+	const FVector2D Odds = Thing.Odds.IsEmpty() ? FVector2D::ZeroVector : Measure(Thing.Odds, SemiBold);
 	const double BarWidth = FMath::RoundToDouble(TextSize * BarWidthPart);
 	const double BarHeight = FMath::RoundToDouble(TextSize * BarHeightPart);
 	const double BarGap = FMath::RoundToDouble(TextSize * BarGapPart);
 	const double BarsWidth = Bars * (BarWidth + BarGap) - BarGap;
 	const double BarsHeight = Bars ? BarHeight + BarGap : 0.0;
-	const FVector2D Size(FMath::Max(Text.X, BarsWidth) + Padding * 2, Text.Y + BarsHeight + Padding * 2);
+	const FVector2D Size(FMath::Max3(Text.X, Odds.X, BarsWidth) + Padding * 2, Text.Y + Odds.Y + BarsHeight + Padding * 2);
 	FVector2D Corner(Middle.X - Size.X / 2, Middle.Y - Size.Y);
 	Corner.X = FMath::Clamp(Corner.X, 0.0, FMath::Max(0.0, Canvas->SizeX - Size.X));
 	Corner.Y = FMath::Max(Corner.Y, 0.0);
@@ -157,7 +195,11 @@ void ABattleHud::WriteLabel(const FThing& Thing, const FVector2D& Middle)
 	const uint32 Color = Thing.Team == TEXT("soldiers") ? Colors::Soldier : Colors::Alien;
 	// The red of the aliens is not bright enough for letters.
 	DrawLine(Label, SemiBold, Thing.Team.IsEmpty() ? Colors::Warning : Colors::Text, Corner + FVector2D((Size.X - Text.X) / 2, Padding));
-	const double Top = Corner.Y + Padding + Text.Y + BarGap;
+	if (!Thing.Odds.IsEmpty())
+	{
+		DrawLine(Thing.Odds, SemiBold, Colors::Text, Corner + FVector2D((Size.X - Odds.X) / 2, Padding + Text.Y));
+	}
+	const double Top = Corner.Y + Padding + Text.Y + Odds.Y + BarGap;
 	for (int32 Point = 0; Point < Bars; Point++)
 	{
 		const double Left = Corner.X + (Size.X - BarsWidth) / 2 + Point * (BarWidth + BarGap);
@@ -187,34 +229,51 @@ void ABattleHud::DrawHUD()
 
 	const float Width = Canvas->SizeX - (Margin + Padding) * 2;
 	FVector2D Corner(Margin, Margin);
-	if (!Player->GetTurn().IsEmpty())
+	for (const FString& Line : {Player->GetTurn(), Player->GetSupplies()})
 	{
-		Corner.Y += Write({Player->GetTurn()}, SemiBold, Colors::Text, Corner);
+		if (!Line.IsEmpty())
+		{
+			Corner.Y += Write({Line}, SemiBold, Colors::Text, Corner);
+		}
 	}
 	TArray<FString> Happened;
 	for (const FString& Line : Player->GetLines())
 	{
-		Happened.Append(Wrap(Line, Width));
+		Happened.Append(Wrap(Line, Medium, Width));
 	}
 	if (!Happened.IsEmpty())
 	{
-		Write(Happened, Medium, Colors::Text, Corner);
+		Corner.Y += Write(Happened, Medium, Colors::Text, Corner);
 	}
-	TArray<FString> Help;
-	for (const TCHAR* Key : Keys)
+	TArray<FString> Lines;
+	for (const TCHAR* Key : Help)
 	{
-		const FString Longer = Help.IsEmpty() ? Key : Help.Last() + TEXT("     ") + Key;
-		if (Help.IsEmpty() || Measure(Longer, Medium).X > Width)
+		const FString Longer = Lines.IsEmpty() ? Key : Lines.Last() + TEXT("     ") + Key;
+		if (Lines.IsEmpty() || Measure(Longer, Medium).X > Width)
 		{
-			Help.Add(Key);
+			Lines.Add(Key);
 		}
 		else
 		{
-			Help.Last() = Longer;
+			Lines.Last() = Longer;
 		}
 	}
-	const double Height = Measure(Help[0], Medium).Y * Help.Num() + Padding * 2;
-	Write(Help, Medium, Colors::Text, FVector2D(Margin, Canvas->SizeY - Margin - Height));
+	const double Height = Measure(Lines[0], Medium).Y * Lines.Num() + Padding * 2;
+	const double Top = Canvas->SizeY - Margin - Height;
+	Write(Lines, Medium, Colors::Text, FVector2D(Margin, Top));
+	WriteButtons(*Player, Top - Padding);
+	if (const FString News = Player->GetNews(); !News.IsEmpty())
+	{
+		// Twice as large as everything else, so that nobody overlooks it
+		const FSlateFontInfo Large(Inter, Points * 2, TEXT("SemiBold"));
+		const TArray<FString> Text = Wrap(News, Large, Width * 0.8);
+		double Widest = 0.0;
+		for (const FString& Line : Text)
+		{
+			Widest = FMath::Max(Widest, Measure(Line, Large).X);
+		}
+		Write(Text, Large, Colors::Warning, FVector2D((Canvas->SizeX - Widest) / 2 - Padding, FMath::Max(Corner.Y + Margin, Canvas->SizeY * 0.2)));
+	}
 
 	// From the lowest one up, so that whoever is in front keeps the place right above their head.
 	TArray<TPair<FVector2D, const FThing*>> Labels;

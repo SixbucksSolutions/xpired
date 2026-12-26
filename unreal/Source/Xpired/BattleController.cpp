@@ -2,8 +2,10 @@
 
 #include "Adapter.h"
 #include "BattleCamera.h"
+#include "BattleHud.h"
 #include "BattleScene.h"
 #include "Engine/GameInstance.h"
+#include "Engine/GameViewportClient.h"
 #include "HAL/PlatformMisc.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
@@ -12,13 +14,19 @@ namespace
 {
 /** The person plays this team. */
 const TCHAR* const Team = TEXT("soldiers");
-const TCHAR* const Start = TEXT("{\"start_random\":{\"players\":{\"soldiers\":\"person\",\"aliens\":\"hunter_bot\"}}}");
+const TCHAR* const Players = TEXT("\"players\":{\"soldiers\":\"person\",\"aliens\":\"hunter_bot\"}");
 /** How long an event stays before the next one comes. One without a text only moves something. */
 constexpr double SecondsToRead = 0.9;
 constexpr double SecondsToSee = 0.15;
 constexpr int32 LinesToKeep = 6;
 /** More events than any battle has. The scene has everything that the old ones say, so nobody has to read them. */
 constexpr int32 Beyond = 1000000000;
+
+/** "1 shot", but "2 shots" */
+FString Count(int32 Number, const TCHAR* What)
+{
+	return FString::Printf(TEXT("%d %s%s"), Number, What, Number == 1 ? TEXT("") : TEXT("s"));
+}
 
 FString InJson(const TSharedRef<FJsonObject>& Object)
 {
@@ -33,86 +41,204 @@ ABattleController::ABattleController()
 	bShowMouseCursor = true;
 }
 
+TConstArrayView<FButton> ABattleController::AllButtons()
+{
+	using ThisClass = ABattleController;
+	static const FButton Buttons[] = {
+		{EKeys::Y, TEXT("Go on without saving"), &ThisClass::LoseRest, &ThisClass::IsAsked},
+		{EKeys::SpaceBar, TEXT("Skip to the end"), &ThisClass::ShowRest, &ThisClass::IsBusy},
+		{EKeys::Enter, TEXT("End the turn"), &ThisClass::EndTurn, &ThisClass::CanCommand},
+		{EKeys::Tab, TEXT("Next soldier"), &ThisClass::ChooseNext, &ThisClass::CanCommand},
+		{EKeys::R, TEXT("Reload"), &ThisClass::Reload, &ThisClass::CanReload},
+		{EKeys::N, TEXT("New battle"), &ThisClass::NewBattle, &ThisClass::IsQuiet},
+		{EKeys::L, TEXT("Load the last save"), &ThisClass::LoadLast, &ThisClass::IsQuiet},
+		{EKeys::Escape, TEXT("Quit"), &ThisClass::Quit, &ThisClass::Always},
+	};
+	return Buttons;
+}
+
 void ABattleController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
 	const auto Bind = [this](const FKey& Key, void (ABattleController::*Action)())
 	{ InputComponent->BindKey(Key, IE_Pressed, this, Action); };
-	// The camera looks after its own keys. BattleHud.cpp tells the player about all of them.
+	for (const FButton& Button : AllButtons())
+	{
+		FInputKeyBinding Binding(FInputChord(Button.Key), IE_Pressed);
+		// The table is always there, and so is this button of it.
+		Binding.KeyDelegate.GetDelegateForManualSet().BindWeakLambda(this, [this, &Button] { Press(Button); });
+		InputComponent->KeyBindings.Add(MoveTemp(Binding));
+	}
+	// The camera looks after its own keys. BattleHud.cpp tells the player about them and about these.
 	Bind(EKeys::LeftMouseButton, &ABattleController::ClickWithMouse);
-	Bind(EKeys::Tab, &ABattleController::ChooseNext);
-	Bind(EKeys::Enter, &ABattleController::EndTurn);
-	Bind(EKeys::SpaceBar, &ABattleController::ShowRest);
 	Bind(EKeys::PageUp, &ABattleController::ShowMoreLevels);
 	Bind(EKeys::PageDown, &ABattleController::ShowFewerLevels);
 	Bind(EKeys::MouseScrollUp, &ABattleController::ZoomIn);
 	Bind(EKeys::MouseScrollDown, &ABattleController::ZoomOut);
-	Bind(EKeys::N, &ABattleController::NewBattle);
-	Bind(EKeys::Escape, &ABattleController::Quit);
+	// The window of a game closes at once, unless somebody objects.
+	GetWorld()->GetGameViewport()->OnWindowCloseRequested().BindUObject(this, &ABattleController::Close);
 }
 
 void ABattleController::EndPlay(const EEndPlayReason::Type Reason)
 {
-	if (!Battle.IsEmpty())
-	{
-		Take(FString::Printf(TEXT("{\"close\":{\"battle_id\":\"%s\"}}"), *Battle));
-	}
+	Close();
 	Super::EndPlay(Reason);
 }
 
-TSharedPtr<FJsonObject> ABattleController::Take(const FString& Request)
+bool ABattleController::Close()
+{
+	if (!Battle.IsEmpty() && !Take(FString::Printf(TEXT("{\"close\":{\"battle_id\":\"%s\"}}"), *Battle)) && IsAsked())
+	{
+		Again = [this] { Quit(); };
+		return false;
+	}
+	Battle.Reset();
+	return true;
+}
+
+TSharedPtr<FJsonValue> ABattleController::Take(const FString& Request)
 {
 	const FAnswer Answer = GetGameInstance()->GetSubsystem<UAdapter>()->Ask(Request);
 	const TSharedPtr<FJsonObject>* Problem;
 	if (Answer.Json->TryGetObjectField(TEXT("problem"), Problem))
 	{
 		// The Adapter has written the `detail` into the log. It is not for the player.
-		Say((*Problem)->GetStringField(TEXT("message")));
+		const FString Message = (*Problem)->GetStringField(TEXT("message"));
+		Say(Message);
+		if ((*Problem)->GetStringField(TEXT("kind")) == TEXT("unsaved"))
+		{
+			Question = Message;
+		}
 		return nullptr;
 	}
-	const TSharedPtr<FJsonObject>* Good;
-	if (!Answer.Json->TryGetObjectField(TEXT("answer"), Good))
-	{
-		// To close a battle has worked, and there is nothing to say about it.
-		return nullptr;
-	}
+	const TSharedPtr<FJsonValue> Good = Answer.Json->TryGetField(TEXT("answer"));
+	const TSharedPtr<FJsonObject>* Fields;
 	const TArray<TSharedPtr<FJsonValue>>* Notices;
-	if ((*Good)->TryGetArrayField(TEXT("notices"), Notices))
+	if (Good->TryGetObject(Fields) && (*Fields)->TryGetArrayField(TEXT("notices"), Notices))
 	{
 		for (const TSharedPtr<FJsonValue>& Notice : *Notices)
 		{
-			Say(Notice->AsString());
+			Warning = Notice->AsString();
 		}
 	}
-	return *Good;
+	return Good;
 }
 
 TSharedPtr<FJsonObject> ABattleController::Ask(const TCHAR* What, const FString& Fields)
 {
-	return Take(FString::Printf(
+	const TSharedPtr<FJsonValue> Answer = Take(FString::Printf(
 		TEXT("{\"%s\":{\"battle_id\":\"%s\",\"team\":\"%s\",%s}}"), What, *Battle, Team, *Fields));
+	return Answer ? Answer->AsObject() : nullptr;
 }
 
-void ABattleController::Begin(const FString& Request)
+void ABattleController::Start()
 {
+	const TSharedPtr<FJsonObject> Last = FindLastSave();
+	if (Last && !Last->GetObjectField(TEXT("label"))->GetBoolField(TEXT("is_over")))
+	{
+		Load(*Last);
+	}
+	if (Battle.IsEmpty())
+	{
+		// Why the last one cannot go on has to stay on the screen.
+		const TArray<FString> Before = Lines;
+		NewBattle();
+		Lines.Insert(Before, 0);
+	}
+}
+
+bool ABattleController::Begin(const FString& Request)
+{
+	Question.Reset();
+	Warning.Reset();
 	// If a battle is open, this closes it.
-	const TSharedPtr<FJsonObject> Begun = Take(Request);
+	const TSharedPtr<FJsonValue> Begun = Take(Request);
 	if (!Begun)
 	{
-		return;
+		Again = [this, Request] { Begin(Request); };
+		return false;
 	}
-	Battle = Begun->GetStringField(TEXT("battle_id"));
+	Battle = Begun->AsObject()->GetStringField(TEXT("battle_id"));
 	Lines.Reset();
 	const TSharedPtr<FJsonObject> Update = Ask(TEXT("update"), FString::Printf(TEXT("\"known\":%d"), Beyond));
 	if (!Update)
 	{
-		return;
+		return false;
 	}
 	Known = Update->GetIntegerField(TEXT("known"));
+	ReadChoices(*Update);
 	// The same number can be somebody else now.
 	Choose(FString());
 	ShowAt(Known);
 	ChooseNext();
+	return true;
+}
+
+void ABattleController::Press(const FButton& Button)
+{
+	if (IsOffered(Button))
+	{
+		(this->*Button.Action)();
+	}
+}
+
+void ABattleController::ReadChoices(const FJsonObject& Answer)
+{
+	Choices = Answer.GetArrayField(TEXT("choices"));
+	Ending.Reset();
+	if (Answer.GetBoolField(TEXT("is_over")))
+	{
+		// The last event says who has won.
+		if (const TSharedPtr<FJsonObject> Last = Ask(TEXT("changes"), FString::Printf(TEXT("\"known\":%d"), Known - 1)))
+		{
+			Last->GetArrayField(TEXT("changes"))[0]->AsObject()->TryGetStringField(TEXT("text"), Ending);
+		}
+	}
+}
+
+TSharedPtr<FJsonObject> ABattleController::ChoicesNow() const
+{
+	if (!IsBusy() && Shown == Known)
+	{
+		for (const TSharedPtr<FJsonValue>& Unit : Choices)
+		{
+			if (FString::FromInt(Unit->AsObject()->GetIntegerField(TEXT("unit"))) == Chosen)
+			{
+				return Unit->AsObject();
+			}
+		}
+	}
+	return nullptr;
+}
+
+void ABattleController::ShowChoices()
+{
+	BattleScene->ShowChoices(ChoicesNow());
+}
+
+FString ABattleController::GetSupplies() const
+{
+	const TSharedPtr<FJsonObject> Now = ChoicesNow();
+	const FThing* Unit = BattleScene->FindUnit(Chosen);
+	if (!Now || !Unit)
+	{
+		return FString();
+	}
+	return FString::Printf(TEXT("%s: %s left, %s left"), *Unit->Name, *Count(Now->GetIntegerField(TEXT("actions")), TEXT("action")),
+		*Count(Now->GetIntegerField(TEXT("ammo")), TEXT("shot")));
+}
+
+FString ABattleController::GetNews() const
+{
+	if (IsAsked())
+	{
+		return Question;
+	}
+	if (!Warning.IsEmpty())
+	{
+		return Warning;
+	}
+	return IsBusy() ? FString() : Ending;
 }
 
 void ABattleController::ShowAt(int32 At)
@@ -127,6 +253,7 @@ void ABattleController::ShowAt(int32 At)
 	BattleScene->Show(*Answer->GetObjectField(TEXT("scene")));
 	ReadTurn(*Answer);
 	Shown = At;
+	ShowChoices();
 	OnShown();
 }
 
@@ -141,6 +268,7 @@ void ABattleController::ShowLater()
 		Changes = Later->GetArrayField(TEXT("changes"));
 		Next = 0;
 		SecondsToNext = 0.0;
+		ShowChoices();
 	}
 }
 
@@ -161,12 +289,15 @@ void ABattleController::GiveOrder(const FString& Order)
 	{
 		return;
 	}
+	Question.Reset();
+	Warning.Reset();
 	const TSharedPtr<FJsonObject> Answer = Ask(TEXT("order"), TEXT("\"order\":") + Order);
 	if (!Answer)
 	{
 		return;
 	}
 	Known = Answer->GetIntegerField(TEXT("known"));
+	ReadChoices(*Answer);
 	ShowLater();
 }
 
@@ -178,6 +309,10 @@ void ABattleController::Tick(float Seconds)
 	{
 		ShowNext();
 	}
+	if (SecondsToNext <= 0.0)
+	{
+		BattleScene->ShowEffect(nullptr);
+	}
 }
 
 void ABattleController::ShowNext()
@@ -186,6 +321,7 @@ void ABattleController::ShowNext()
 	Next++;
 	Shown++;
 	BattleScene->Change(*Change);
+	BattleScene->ShowEffect(Change->GetObjectField(TEXT("event")));
 	ShowFloor();
 	ReadTurn(*Change);
 	FString Text;
@@ -193,13 +329,14 @@ void ABattleController::ShowNext()
 	{
 		Say(Text);
 	}
-	OnShown();
 	SecondsToNext = Text.IsEmpty() ? SecondsToSee : SecondsToRead;
 	const FThing* Unit = BattleScene->FindUnit(Chosen);
 	if (!IsBusy() && (!Unit || Unit->bIsDead))
 	{
 		ChooseNext();
 	}
+	ShowChoices();
+	OnShown();
 }
 
 void ABattleController::ShowRest()
@@ -225,6 +362,7 @@ void ABattleController::Choose(const FString& Unit)
 	BattleScene->Choose(Unit);
 	Floor = INDEX_NONE;
 	ShowFloor();
+	ShowChoices();
 }
 
 void ABattleController::ShowFloor()
@@ -262,6 +400,12 @@ void ABattleController::ChooseNext()
 FClick ABattleController::Click(const FVector2D& Point)
 {
 	FClick Result;
+	if (const FButton* Button = CastChecked<ABattleHud>(GetHUD())->ButtonAt(Point))
+	{
+		Result.On = FString::Printf(TEXT("{\"button\":\"%s\"}"), *Button->Key.ToString());
+		Press(*Button);
+		return Result;
+	}
 	FHitResult Hit;
 	if (!GetHitResultAtScreenPosition(Point, ECC_Visibility, /* bTraceComplex */ false, Hit))
 	{
@@ -284,9 +428,9 @@ FClick ABattleController::Click(const FVector2D& Point)
 		Choose(Piece->Key);
 		return Result;
 	}
-	if (Chosen.IsEmpty())
+	if (!ChoicesNow())
 	{
-		// Nobody of the team lives.
+		// Nobody is chosen, or the battle is over.
 		return Result;
 	}
 	const TSharedPtr<FJsonObject> Answer = Ask(TEXT("click"),
@@ -318,11 +462,59 @@ void ABattleController::EndTurn()
 	GiveOrder(TEXT("{\"type\":\"end_turn\"}"));
 }
 
+bool ABattleController::CanReload() const
+{
+	const TSharedPtr<FJsonObject> Now = ChoicesNow();
+	return Now && Now->GetBoolField(TEXT("reload"));
+}
+
+void ABattleController::Reload()
+{
+	GiveOrder(FString::Printf(TEXT("{\"type\":\"reload\",\"unit\":%s}"), *Chosen));
+}
+
 void ABattleController::NewBattle()
 {
-	if (!IsBusy())
+	Begin(FString::Printf(TEXT("{\"start_random\":{%s}}"), Players));
+}
+
+TSharedPtr<FJsonObject> ABattleController::FindLastSave()
+{
+	if (const TSharedPtr<FJsonValue> Saves = Take(TEXT("{\"saves\":{}}")))
 	{
-		Begin(Start);
+		for (const TSharedPtr<FJsonValue>& Save : Saves->AsArray())
+		{
+			if (Save->AsObject()->HasTypedField<EJson::Null>(TEXT("problem")))
+			{
+				return Save->AsObject();
+			}
+		}
+		Say(TEXT("There is no save that can be loaded."));
+	}
+	return nullptr;
+}
+
+void ABattleController::Load(const FJsonObject& Save)
+{
+	Begin(FString::Printf(TEXT("{\"load\":{\"battle_id\":\"%s\",%s}}"), *Save.GetStringField(TEXT("battle_id")), Players));
+}
+
+void ABattleController::LoadLast()
+{
+	if (const TSharedPtr<FJsonObject> Last = FindLastSave())
+	{
+		Load(*Last);
+	}
+}
+
+void ABattleController::LoseRest()
+{
+	if (Take(FString::Printf(TEXT("{\"close_without_saving\":{\"battle_id\":\"%s\"}}"), *Battle)))
+	{
+		Battle.Reset();
+		Question.Reset();
+		const TFunction<void()> Then = Again;
+		Then();
 	}
 }
 
@@ -348,5 +540,8 @@ void ABattleController::ZoomOut()
 
 void ABattleController::Quit()
 {
-	FPlatformMisc::RequestExit(/* Force */ false);
+	if (Close())
+	{
+		FPlatformMisc::RequestExit(/* Force */ false);
+	}
 }

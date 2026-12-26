@@ -8,6 +8,8 @@ So a mistake in how the game draws cannot be in both.
 import json
 from collections import defaultdict
 from collections.abc import Callable
+from math import dist
+from statistics import mean
 from typing import Any
 
 from contrast import color_of, luminance
@@ -24,6 +26,8 @@ STOREY = 8
 BELOW_FLOOR = 6
 # For everything that has been rounded
 CLOSE = 3
+# The number of the axis Z
+UP = 2
 THICKEST_WALL = 20
 FLATTEST_LIVING = 100
 # How bright a tile out of view may be, compared with the same one in view
@@ -133,9 +137,10 @@ def check_obstacle(obstacle: Thing, pieces: list[Thing], colors: Colors) -> None
         expect_one_on_each(pieces, obstacle["tiles"])
         for piece in pieces:
             expect(piece["box"][3] - piece["box"][0] <= TILE, "it is wider than its tile")
-    # The handle of a door is dark.
-    seen = {piece["color"] for piece in pieces} - {DARK}
-    colors["obstacle", obstacle["kind"], obstacle["in_view"]].update(seen)
+    seen = {piece["color"] for piece in pieces}
+    if obstacle["is_open"] is not None and top > foot:
+        expect(DARK in seen, "it is a door without a handle")
+    colors["obstacle", obstacle["kind"], obstacle["in_view"]].update(seen - {DARK})
 
 
 def check_edge(obstacle: Thing, box: Box) -> None:
@@ -307,8 +312,82 @@ def check_signs(on_screen: dict[Key, list[Thing]], scene: Thing, highest: int) -
         expect(chosen[0]["team"] == TEAM, "an enemy is chosen")
 
 
-def compare(screen: Thing, scene: Thing, colors: Colors) -> None:
-    """Raise `ScreenError` when something on the screen is not as in the scene."""
+# In centimeters, how far the ball at the end of a shot can reach beyond it
+END_OF_SHOT = 30
+
+
+def check_effect(event: Thing, pieces: list[Thing], scene: Thing) -> None:
+    """Check the line of a shot and the flash of an explosion. No other event has anything."""
+    heights = {tuple(tile["at"]): tile["height"] + tile["rise"] / 2 for tile in scene["tiles"]}
+
+    def is_there(at: list[int]) -> bool:
+        x, y, z = middle_of(at, heights[tuple(at)])
+        # Where people hold a weapon, above the ground and below their heads
+        middles = [tuple(map(mean, zip(*around([piece]), strict=True))) for piece in pieces]
+        return any(dist((x, y, z + 90), middle) <= STEP + CLOSE for middle in middles)
+
+    if event["type"] == "shot_fired":
+        ends = [middle_of(event[end], heights[tuple(event[end])]) for end in ("start", "end")]
+        low, high = around(pieces) if pieces else ((0, 0, 0), (0, 0, 0))
+        for axis in range(3):
+            first, last = sorted(end[axis] for end in ends)
+            above = 120 if axis == UP else 0
+            # There is a small ball at the end, which reaches beyond it.
+            before, after = first + above - low[axis], high[axis] - last - above
+            is_right = 0 <= before <= END_OF_SHOT and 0 <= after <= END_OF_SHOT
+            expect(is_right, "the line of a shot does not go from its start to its end")
+        expect(is_there(event["end"]), "a shot does not flash where it ends")
+    elif event["type"] == "grenade_exploded":
+        tiles = [at for at in event["tiles"] if tuple(at) in heights]
+        expect(all(map(is_there, tiles)), "an explosion does not flash on each of its tiles")
+        expect(len(pieces) == len(tiles), "an explosion flashes elsewhere too")
+    elif event["type"] == "unit_revealed":
+        expect(is_there(event["at"]) and len(pieces) == 1, "nothing flashes where somebody is")
+    else:
+        expect(not pieces, f"something flashes, and there is only {event['type']}")
+
+
+def check_state(state: Thing, choices: Thing | None, scene: Thing) -> None:
+    """Check that the player sees what the chosen unit can do. Without choices, that is nothing."""
+    tiles = {json.dumps(tile["at"]): tile for tile in scene["tiles"]}
+    names = {unit["id"]: unit["name"] for unit in scene["units"]}
+    steps = {json.dumps(piece["key"]): piece for piece in state["steps"]}
+    expect(len(steps) == len(state["steps"]), "a tile has two frames")
+    can = choices or {"steps": [], "shots": [], "reload": False}
+    wanted = {json.dumps(step["to"]) for step in can["steps"]}
+    expect(steps.keys() == wanted, f"these frames are wrong: {steps.keys() ^ wanted}")
+    for key, frame in steps.items():
+        tile = tiles[key]
+        expect_middle(around([frame]), tile["at"])
+        ends = tile["height"] * STEP, (tile["height"] + tile["rise"]) * STEP
+        is_right = all(map(is_close, (frame["box"][2], frame["box"][5]), ends, strict=True))
+        expect(is_right, f"the frame on {key} is not on the ground")
+        expect(frame["color"] == TEAM_COLORS[TEAM], "a frame has the wrong color")
+    odds = {
+        f"units {shot['target']}": f"{shot['chance']}% to hit, {shot['critical']}% critical, "
+        + ("flanked" if shot["flanked"] else f"cover takes {shot['cover']}%")
+        for shot in can["shots"]
+    }
+    seen = {each["thing"]: each["odds"] for each in state["labels"] if each["odds"]}
+    expect(seen == odds, f"the odds are {seen}, and not {odds}")
+    supplies = ""
+    if choices:
+        counted = [
+            f"{number} {what}{'' if number == 1 else 's'} left"
+            for number, what in ((choices["actions"], "action"), (choices["ammo"], "shot"))
+        ]
+        supplies = f"{names[choices['unit']]}: {', '.join(counted)}"
+    expect(state["supplies"] == supplies, f"it says {state['supplies']!r}, and not {supplies!r}")
+    buttons = {"N", "L", "Escape"}
+    if choices:
+        buttons |= {"Enter", "Tab"}
+    if can["reload"]:
+        buttons.add("R")
+    expect(set(state["buttons"]) == buttons, f"the buttons are {state['buttons']}")
+
+
+def compare(screen: Thing, scene: Thing, event: Thing, colors: Colors) -> None:
+    """Raise `ScreenError` when the screen is not as in the scene that comes after an event."""
     on_screen: dict[Key, list[Thing]] = defaultdict(list)
     outlines: dict[Key, list[Thing]] = defaultdict(list)
     for piece in screen["pieces"]:
@@ -320,6 +399,7 @@ def compare(screen: Thing, scene: Thing, colors: Colors) -> None:
         name, _, key = each["thing"].partition(" ")
         labels[key_of(name, json.loads(key))] = each["label"]
         health[key_of(name, json.loads(key))] = each["health"]
+    check_effect(event, on_screen.pop(key_of("effects", 0), []), scene)
     check_signs(on_screen, scene, screen["highest_level"])
     for name, check in CHECKS.items():
         for thing in scene[name]:
