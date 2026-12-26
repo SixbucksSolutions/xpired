@@ -36,10 +36,8 @@ the size of the host.
 
 ## Where it stands
 
-- **The host was given back on the evening of December 25, 2026.** The keeper takes a new one of the same size, m9g.2xlarge, when Terry or the architect asks. Everything is in this repository or on the board.
-- **Turns 1 to 5 are built and merged.** One can play a whole battle in Unreal, with everything that the epic asks for. The last comments on the cards say what the next reader needs.
-- **Turn 6 is only #0192,** the strict checks for our C++ in Unreal. The laptop works on it overnight, on the branch `sprint01/unreal-lint`. Nobody has read any of that yet. The demo does not wait for it, and PSC010 does.
-- **The last mistakes on purpose for #0166 and #0167 still run on the laptop,** and the report follows. If they find a hole in a test, that comes as a commit of its own on `sprint01/unreal-grenades`.
+- **All six turns are built and merged.** One can play a whole battle in Unreal, with everything that the epic asks for. The last comments on the cards say what the next reader needs.
+- **The host is a Medium since December 26, 2026,** m9g.xlarge, with 4 processors. That is enough to read and to merge, and not for PSC010.
 - **#0168 waits** for agentspace 1.15, in Needs Terry. Its first turn began on December 25, 2026. The architect of agentspace writes when a host can be made, and nobody plans one before that.
 - **Mara's session is archived.** Terry asks for a new one when PSC010 begins. She has written down what she would ask about each story, in
   [her notes](<L7-L8 Review/L7 - 2026-12-25 - Sprint Planning.md>).
