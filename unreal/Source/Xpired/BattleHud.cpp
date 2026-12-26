@@ -44,9 +44,8 @@ FLinearColor InColor(uint32 Color)
 }
 } // namespace
 
-ABattleHud::ABattleHud()
+ABattleHud::ABattleHud() : Inter(CreateDefaultSubobject<UFont>(TEXT("Inter")))
 {
-	Inter = CreateDefaultSubobject<UFont>(TEXT("Inter"));
 	Inter->FontCacheType = EFontCacheType::Runtime;
 	FTypeface& Weights = Inter->GetMutableInternalCompositeFont().DefaultTypeface;
 	for (const TCHAR* Weight : {TEXT("Medium"), TEXT("SemiBold")})

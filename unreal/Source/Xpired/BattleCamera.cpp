@@ -26,10 +26,9 @@ constexpr double PartOfWidth = 0.75;
 constexpr double PartOfHeight = 0.5;
 } // namespace
 
-ABattleCamera::ABattleCamera()
+ABattleCamera::ABattleCamera() : Camera(CreateDefaultSubobject<UCameraComponent>(TEXT("Camera")))
 {
 	PrimaryActorTick.bCanEverTick = true;
-	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	RootComponent = Camera;
 	// Otherwise, black bars fill a window that is not 16 to 9.
 	Camera->SetConstraintAspectRatio(false);

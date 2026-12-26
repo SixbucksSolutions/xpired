@@ -60,6 +60,8 @@ FString UAdapter::Load(const FString& File)
 	FreeText = reinterpret_cast<decltype(FreeText)>(
 		FPlatformProcess::GetDllExport(Library, TEXT("xpired_free_text")));
 	Free = reinterpret_cast<decltype(Free)>(FPlatformProcess::GetDllExport(Library, TEXT("xpired_free")));
+	// Cppcheck takes them for equal, because all of them begin as null.
+	// cppcheck-suppress knownConditionTrueFalse
 	if (!New || !AskHer || !FreeText || !Free)
 	{
 		return FString::Printf(TEXT("A function is missing in %s"), *File);

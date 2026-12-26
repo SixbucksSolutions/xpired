@@ -83,7 +83,7 @@ public:
 
 private:
 	/** Return the corners of the same face without a strip along each of its edges. */
-	TArray<FVector> MoveInwards(const TArray<FVector>& Corners, const FVector& Out, double Width) const
+	static TArray<FVector> MoveInwards(const TArray<FVector>& Corners, const FVector& Out, double Width)
 	{
 		FVector Middle = FVector::ZeroVector;
 		for (const FVector& Corner : Corners)

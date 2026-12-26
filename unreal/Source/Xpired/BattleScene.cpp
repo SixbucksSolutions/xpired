@@ -178,10 +178,10 @@ void ABattleScene::Show(const FJsonObject& Scene)
 	PlaceSigns();
 }
 
-void ABattleScene::Change(const FJsonObject& Change)
+void ABattleScene::Change(const FJsonObject& What)
 {
-	const TSharedPtr<FJsonObject> Gone = Change.GetObjectField(TEXT("gone"));
-	const TSharedPtr<FJsonObject> Changed = Change.GetObjectField(TEXT("changed"));
+	const TSharedPtr<FJsonObject> Gone = What.GetObjectField(TEXT("gone"));
+	const TSharedPtr<FJsonObject> Changed = What.GetObjectField(TEXT("changed"));
 	for (const auto& [List, Key] : Lists)
 	{
 		for (const TSharedPtr<FJsonValue>& One : Gone->GetArrayField(List))

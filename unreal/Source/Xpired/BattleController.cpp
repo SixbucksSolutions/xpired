@@ -275,10 +275,10 @@ FString ABattleController::GetSupplies() const
 	{
 		const FString Grenade =
 			Now->GetArrayField(TEXT("grenades"))[0]->AsObject()->GetStringField(TEXT("name"));
-		const FString Start = FString::Printf(TEXT("%s, %s: "), *Unit->Name, *Grenade);
+		const FString Beginning = FString::Printf(TEXT("%s, %s: "), *Unit->Name, *Grenade);
 		if (!Preview)
 		{
-			return Start + TEXT("Aim at a tile with a frame.");
+			return Beginning + TEXT("Aim at a tile with a frame.");
 		}
 		TArray<FString> Hurt;
 		for (const TSharedPtr<FJsonValue>& Each : Preview->GetArrayField(TEXT("units")))
@@ -289,7 +289,7 @@ FString ABattleController::GetSupplies() const
 				Hurt.Add(Who->Name);
 			}
 		}
-		FString Text = Start + TEXT("It would hurt ") +
+		FString Text = Beginning + TEXT("It would hurt ") +
 					   (Hurt.IsEmpty() ? TEXT("nobody that you can see") : Listed(Hurt)) + TEXT(".");
 		for (const TSharedPtr<FJsonValue>& Each : Preview->GetArrayField(TEXT("buildings")))
 		{

@@ -130,7 +130,7 @@ private:
 	void Choose(const FString& Unit);
 	/** Show the floor of the chosen unit, and nothing above it. Otherwise, a roof would hide who is inside. */
 	void ShowFloor();
-	void ShowLevel(int32 Level);
+	void ShowLevel(int32 NewLevel);
 	/** Show every floor, or only those up to that of the chosen soldier. */
 	void ShowOrHideRoofs();
 	void ShowLast();

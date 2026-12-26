@@ -94,7 +94,7 @@ public:
 	/** Take everything away, and draw this scene. */
 	void Show(const FJsonObject& Scene);
 	/** Take away what is `gone`, and draw what has `changed`. */
-	void Change(const FJsonObject& Change);
+	void Change(const FJsonObject& What);
 	/** Hide everything above this level, apart from units and markers. It stays between the ground and the highest level that there is. */
 	void SetHighestLevel(int32 Level);
 	int32 GetHighestLevel() const { return HighestLevel; }

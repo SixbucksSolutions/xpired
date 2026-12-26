@@ -44,7 +44,7 @@ public:
 
 private:
 	void Take(const FJsonObject& Step);
-	void Click(const FVector& Point);
+	void Click(const FVector& World);
 	void ClickButton(const FString& Key);
 	void ClickAt(const FVector2D& OnScreen);
 	void Press(const FString& Key, EInputEvent Event);
