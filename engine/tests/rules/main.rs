@@ -32,5 +32,6 @@ mod shots;
 mod sight;
 mod throws;
 mod turns;
+mod unseen_shots;
 mod views;
 mod weapons;

@@ -245,10 +245,10 @@ export interface ShotFired {
   readonly start: Position;
   readonly end: Position;
   readonly reaction: boolean;
-  readonly chance: number;
-  readonly cover: number;
-  readonly flanked: boolean;
-  readonly roll: number;
+  readonly chance: number | null;
+  readonly cover: number | null;
+  readonly flanked: boolean | null;
+  readonly roll: number | null;
   readonly result: ShotResult;
 }
 

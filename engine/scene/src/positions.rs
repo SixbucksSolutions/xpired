@@ -35,8 +35,8 @@ impl Story {
             | Event::UnitKilled { unit, .. }
             | Event::OverwatchSet { unit }
             | Event::Reloaded { unit } => (self.position_of(*unit), None),
-            // Everybody learns from which tile a shot came, also when they do not see who fired
-            // (docs/rules.md#what-a-team-knows).
+            // When the team does not see who fired, `start` is where the shot comes into its view
+            // (docs/rules.md#a-shot-from-out-of-view).
             Event::ShotFired {
                 unit,
                 target,

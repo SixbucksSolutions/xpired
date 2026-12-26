@@ -154,10 +154,7 @@ fn a_shot_out_of_the_dark_leaves_no_marker_and_names_nobody() {
         .collect();
     assert_eq!(
         texts,
-        [
-            Some("Somebody out of view fires at Unit 1 and misses."),
-            Some("Somebody out of view has given away where they are."),
-        ]
+        [Some("A shot from an unknown source misses Unit 1."), None]
     );
     let scene = scene(&fight, TeamId::Soldiers);
     assert!(scene.markers.is_empty());
