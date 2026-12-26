@@ -73,7 +73,8 @@ void ABattleCamera::LookAt(const FThing& Unit, const FString& Name)
 	if (bBegins)
 	{
 		bBegins = false;
-		FView There = View;
+		// From the usual distance, however near the player was before
+		FView There;
 		There.Middle = Wanted[0].Point;
 		Look(There);
 	}
