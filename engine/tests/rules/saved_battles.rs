@@ -27,17 +27,16 @@ use xpired_engine::sight::sight_lines;
 const WHAT_TO_DO: &str = "\
 A rule, an event or the layout of a recording has changed. Battles that people have saved would break.
   Was that not on purpose? Then undo it.
-  Was it? Then raise FORMAT in src/xpired/events.py, viewer/src/recording.ts and
-  engine/src/recordings.rs, and the one of the SimMediator in engine/mediator/src/save_file.rs. Then
-  run `uv run python tests/write_saved_battles.py`.
+  Was it? Then raise FORMAT in src/xpired/events.py and engine/src/recordings.rs, and the one of the
+  SimMediator in engine/mediator/src/save_file.rs. Then run
+  `uv run python tests/write_saved_battles.py`.
   Does tests/test_recordings.py say something else about this file? Then the two sim engines
   disagree. Stop, and follow \"When they disagree\" in docs/adr/0003-python-engine-as-witness.md.";
 
-/// Read all of them. One is in the folder of the viewer, which uses it too.
 fn saved_battles() -> Result<Vec<(String, String)>, Box<dyn Error>> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let mut paths = vec![root.join("../viewer/tests/battle.jsonl")];
-    for file in fs::read_dir(root.join("tests/recordings"))? {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/recordings");
+    let mut paths = Vec::new();
+    for file in fs::read_dir(folder)? {
         paths.push(file?.path());
     }
     paths.sort();

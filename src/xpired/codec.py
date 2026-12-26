@@ -18,7 +18,7 @@ type Reader = Callable[[Any], Any]
 
 
 class BadRecordingError(ValueError):
-    """This version cannot read the text of a recording or of a request."""
+    """This version cannot read the text of a recording or of a question."""
 
 
 def encode(value: Any) -> Any:
@@ -157,7 +157,7 @@ def _dataclass_reader(cls: Any) -> Reader:
     """Read an object that has exactly the fields of a dataclass.
 
     It ignores the `type`. `_union_reader` has looked at that, and whoever asks for one dataclass
-    alone, as the preview of a grenade does, gets no check of it.
+    alone, as the question what a grenade would do does, gets no check of it.
     """
     readers = {name: _reader(hint) for name, hint in field_hints(cls).items()}
 

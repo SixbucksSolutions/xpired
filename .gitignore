@@ -15,11 +15,6 @@ __pycache__/
 .ruff_cache/
 .coverage
 
-# Node and TypeScript
-node_modules/
-dist/
-*.tsbuildinfo
-
 # Logs, editors and operating systems
 *.log
 .idea/

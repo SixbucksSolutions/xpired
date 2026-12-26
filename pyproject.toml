@@ -1,7 +1,7 @@
 [project]
 name = "xpired"
 version = "0.1.0"
-description = "Xpired, a turn-based squad tactics game: the sim engine in Python, the server and the tools"
+description = "Xpired, a turn-based squad tactics game: the sim engine in Python and the tools"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -63,9 +63,7 @@ ignore = [
 "tests/compare_engines.py" = ["T201"]  # Same as the command line
 "tests/compare_fights.py" = ["T201"]  # Same as the command line
 "tests/compare_maps.py" = ["T201"]  # Same as the command line
-"tests/compare_mediator.py" = ["T201"]  # Same as the command line
 "tests/compare_speed.py" = ["T201"]  # Same as the command line
-"src/xpired/server.py" = ["T201"]  # Same as the command line
 "tests/compare_battles.py" = ["T201"]  # Same as the command line
 "tests/write_saved_battles.py" = ["T201"]  # Same as the command line
 "tests/longest_battles.py" = ["T201"]  # Same as the command line
@@ -75,7 +73,6 @@ ignore = [
 "unreal/tidy.py" = ["T201"]  # Same as the command line
 "tests/saves_to_show.py" = ["T201"]  # Same as the command line
 "src/xpired/codec.py" = ["ANN401"]      # Parsed JSON can be anything
-"src/xpired/typescript.py" = ["ANN401"] # Type hints can be anything
 
 [tool.ruff.lint.pydocstyle]
 convention = "pep257"

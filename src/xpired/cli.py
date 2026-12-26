@@ -1,4 +1,4 @@
-"""Fight battles, serve the browser game, check recordings and write files made from the code."""
+"""Fight battles between bots, check recordings and write the data for the sim engine in Rust."""
 
 import argparse
 import sys
@@ -6,7 +6,7 @@ from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from xpired import codec, game_data, server, typescript
+from xpired import codec, game_data
 from xpired.battle import first_difference, replay
 from xpired.bots import play
 from xpired.dice import seed_from_text
@@ -14,8 +14,6 @@ from xpired.events import SIDES, BattleEnded
 from xpired.scenario import new_battle
 
 RECORDINGS = Path("recordings")
-SAVES = Path("saves")
-VIEWER_TYPES = Path("viewer/src/events.ts")
 ENGINE_DATA = Path("engine/data/game.json")
 
 
@@ -111,13 +109,6 @@ def main() -> int:
     check = commands.add_parser("verify", help="Replay a recording and compare every event")
     check.add_argument("recording", type=Path)
 
-    serve = commands.add_parser("serve", help="Run the engine for the viewer")
-    serve.add_argument("--port", type=int, default=server.DEFAULT_PORT)
-    serve.add_argument("--saves", type=Path, default=SAVES, help="Where to keep saved games")
-
-    types = commands.add_parser("types", help="Write the viewer's TypeScript types")
-    types.add_argument("--out", type=Path, default=VIEWER_TYPES)
-
     data = commands.add_parser("data", help="Write the maps and squads for the Rust engine")
     data.add_argument("--out", type=Path, default=ENGINE_DATA)
 
@@ -129,9 +120,5 @@ def main() -> int:
             return run_batch(arguments.count, arguments.first_seed)
         case "verify":
             return verify(arguments.recording)
-        case "serve":
-            return server.serve(arguments.port, arguments.saves)
-        case "types":
-            return write(arguments.out, typescript.generate())
         case _:
             return write(arguments.out, game_data.generate())

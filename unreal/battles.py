@@ -26,7 +26,7 @@ FINISHED = ENGINE / "target/release/xpired_adapter.dll"
 FOR_TESTS = ENGINE / "target/debug/xpired_adapter.dll"
 # As in Adapter.cpp.
 WITHOUT_LIBRARY = 4
-# For the longest battle there is, as in tests/test_games.py.
+# For the longest battle there is, as in tests/test_rust_saves.py.
 LOAD_LIMIT_MS = 500
 
 PLAYERS = {"soldiers": "person", "aliens": "hunter_bot"}

@@ -2,7 +2,6 @@
 
 A recording is one event per line. The first event holds the whole setup, and
 every order is recorded too, so a recording is enough to run the battle again.
-The viewer's TypeScript types are generated from this file, among others.
 """
 
 from dataclasses import dataclass

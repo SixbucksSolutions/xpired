@@ -4,6 +4,7 @@ from collections.abc import Sequence
 
 from fight_counts import ORDERS
 from xpired.battle import Battle, Unit
+from xpired.choices import UnitChoices
 from xpired.dice import Dice
 from xpired.events import (
     UNKNOWN_UNIT,
@@ -17,7 +18,6 @@ from xpired.events import (
     UseDoor,
     other_side,
 )
-from xpired.games import UnitChoices
 from xpired.map_data import DIRECTIONS, Position, distance_squared
 
 # How often each kind of order is chosen when it is possible. Shots, throws and doors are rare

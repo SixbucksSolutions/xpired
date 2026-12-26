@@ -4,7 +4,8 @@ use serde_json::{Value, json};
 use xpired_engine::events::Order;
 use xpired_engine::recordings::{FORMAT, read, read_event};
 
-const RECORDING: &str = include_str!("../../../viewer/tests/battle.jsonl");
+/// Its setup has a building, a ladder and grenades, so every part of a setup is in it.
+const RECORDING: &str = include_str!("../recordings/forgotten-in-a-collapse.jsonl");
 
 #[test]
 fn a_recording_without_a_setup_or_in_another_format_is_refused() {

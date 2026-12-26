@@ -23,31 +23,29 @@ _ON_THE_WEB = re.compile(r"[a-z]+:")
 # What a comment points to, such as docs/rules.md#movement or ADR0004. A line number belongs to the
 # match, so that it can be refused.
 _POINTER = re.compile(
-    r"""(?<![\w./-])((?:docs|engine|src|tests|unreal|viewer)/[\w./-]*\.\w+)(\#[\w-]+|:\d+)?
+    r"""(?<![\w./-])((?:docs|engine|src|tests|unreal)/[\w./-]*\.\w+)(\#[\w-]+|:\d+)?
     |ADR\ ?(\d{4})
     """,
     re.VERBOSE,
 )
+# Notes of a meeting stay as they were written, so a file that they link to can be gone since.
+_RECORDS = "docs/L7-L8 Review/"
 _SOURCES = (
     ".cpp",
     ".cs",
-    ".css",
     ".h",
-    ".html",
     ".ini",
-    ".oxlintrc.json",
-    ".ps1",
     ".py",
     ".rs",
     ".toml",
-    ".ts",
 )
 
 
 def test_every_link_leads_somewhere() -> None:
     files = _files_of_the_project()
     documents = {name: _read(name) for name in files if name.endswith(".md")}
-    broken = list(_broken_links(documents, files))
+    links = _broken_links(documents, files)
+    broken = [link for link in links if not link.startswith(_RECORDS)]
     assert not broken, "\n".join(broken)
 
 
@@ -92,23 +90,23 @@ def test_every_pointer_in_the_code_leads_somewhere() -> None:
 def test_a_broken_pointer_is_found() -> None:
     documents = {"docs/a.md": "# What is new?\n", "docs/adr/0001-first.md": "# First\n"}
     sources = {
-        "viewer/src/x.ts": """// See docs/a.md#what-is-new, docs/a.md. Or `tests/y.ts`: ADR0001.
-// docs/gone.md docs/a.md#gone ADR0002 tests/gone.ts
-// docs/a.md:12 viewer/src/x.ts:3 viewer/src/x.ts#L3
+        "engine/src/x.rs": """// See docs/a.md#what-is-new, docs/a.md. Or `tests/y.rs`: ADR0001.
+// docs/gone.md docs/a.md#gone ADR0002 tests/gone.rs
+// docs/a.md:12 engine/src/x.rs:3 engine/src/x.rs#L3
 """,
     }
     broken = [
         "docs/gone.md",
         "docs/a.md#gone",
         "ADR0002",
-        "tests/gone.ts",
+        "tests/gone.rs",
         "docs/a.md:12",
-        "viewer/src/x.ts:3",
-        "viewer/src/x.ts#L3",
+        "engine/src/x.rs:3",
+        "engine/src/x.rs#L3",
     ]
-    files = {*documents, *sources, "viewer/tests/y.ts"}
+    files = {*documents, *sources, "engine/tests/y.rs"}
     assert list(_broken_pointers(sources, documents, files)) == [
-        f"viewer/src/x.ts: {pointer}" for pointer in broken
+        f"engine/src/x.rs: {pointer}" for pointer in broken
     ]
 
 
@@ -155,8 +153,7 @@ def _broken_pointers(
     The next edit moves a line, and then the pointer is wrong without anybody noticing. So
     WRITING.md asks for headings.
 
-    A path can start at the top of the project, at any folder that the source file is in, or in
-    `viewer`, because that is where Node.js runs.
+    A path can start at the top of the project, or at any folder that the source file is in.
     """
     headings = {name: _headings(text) for name, text in documents.items()}
     decisions = {PurePosixPath(name).name[:4] for name in files if name.startswith("docs/adr/")}
@@ -166,7 +163,7 @@ def _broken_pointers(
             if decision:
                 is_there = decision in decisions
             else:
-                starts = (*PurePosixPath(name).parents, PurePosixPath("viewer"))
+                starts = PurePosixPath(name).parents
                 target = next((at for start in starts if (at := str(start / path)) in files), None)
                 is_there = target is not None and (
                     not place or place.removeprefix("#") in headings.get(target, ())
