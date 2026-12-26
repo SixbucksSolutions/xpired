@@ -31,7 +31,7 @@ folder keeps its older name, `XSpired`.
   | Backlog | It says too little to be worked on, or Terry holds it back. Agents MAY create and edit cards here, and MUST NOT start the work. An agent that needs one of them done tells Terry which, and they talk about it. |
   | Ready For Work | Everything about it is clear, and it is on deck. |
   | In Progress | Somebody works on it. |
-  | Needs Terry | An agent works on it and cannot go on without something that only Terry can give. This is before Ready For Review. |
+  | Needs Terry | An agent works on it and cannot go on without something that only Terry can give. That includes whatever waits for agentspace, because Terry owns it. This is before Ready For Review. |
   | Blocked | Neither an agent nor Terry can do anything now, for example while we wait for an answer to a bug that we reported to the makers of Unreal Engine 5. |
   | Ready For Review | The work is done, and Terry can try it. |
   | Completed | Terry has accepted it. |
