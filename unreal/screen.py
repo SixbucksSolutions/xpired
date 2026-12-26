@@ -32,6 +32,7 @@ from compare import (
     Colors,
     ScreenError,
     Thing,
+    around,
     check_aim,
     check_colors,
     check_no_and_back,
@@ -83,6 +84,9 @@ CAMERA_SHAKE = 0.01
 # How high somebody is, in centimeters, and how high they have to be at least in a picture
 HEIGHT_OF_SOMEBODY = 130
 LEAST_PIXELS = 40
+# From where the camera looks when a battle begins, in centimeters. The first one is the usual one.
+# When something is in the way there, it takes one of the others.
+USUAL_DISTANCES = (2600, 2200, 3000)
 # In seconds. The camera needs 0.35, and a shot is shown for 0.9 after that.
 LONG_ENOUGH_TO_GLIDE = 0.8
 SHORTER_THAN_AN_EVENT = 0.1
@@ -302,13 +306,16 @@ def check_after_a_panic(battle_id: str) -> None:
     _, before, crashed, refused, loaded, went_on = done
     if not crashed.line.startswith("The game hit a mistake") or crashed.screens or refused.screens:
         sys.exit(f"After a panic, the player reads {crashed.line!r}.")
+    expect_to_begin_well(loaded)
     # The labels and the frames are in no order.
     for each in (loaded, before):
         for name in ("labels", "steps"):
             each.state[name].sort(key=json.dumps)
         # A battle that has just been loaded has nothing that happened last.
         each.state["buttons"] = [key for key in each.state["buttons"] if key != "J"]
-        del each.state["texts"]
+        # The camera was wherever the aliens did something last.
+        for name in ("texts", "goal", "hidden"):
+            del each.state[name]
     if loaded.state != before.state or loaded.screens[-1]["shown"] != before.screens[-1]["shown"]:
         sys.exit("After a panic, the button loads something else than the last save.")
     if not went_on.screens:
@@ -450,6 +457,27 @@ def expect_to_see(where: list[Any], scene: Thing, step: Done, size: tuple[int, i
             sys.exit(f"The camera goes to {step.goal}, and {name} is too small there.")
         if there and (in_the_way := step.hidden.get(f"units {there['id']}")):
             sys.exit(f"The camera goes to {step.goal}, where {in_the_way} hides {name}.")
+
+
+def expect_to_begin_well(begun: Done) -> None:
+    """Check the first picture of a battle: who is chosen is in its middle, with a lot around."""
+    if not begun.screens or begun.goal is None:
+        sys.exit("No battle has begun.")
+    screen, goal = begun.screens[-1], begun.goal
+    name = begun.state["supplies"].partition(":")[0]
+    # After two spaces, the label goes on with the floor and the like.
+    thing = next(each["thing"] for each in screen["labels"] if each["label"].split("  ")[0] == name)
+    body = [
+        piece
+        for piece in screen["pieces"]
+        if f"{piece['list']} {piece['key']}" == thing and not piece["is_outline"]
+    ]
+    low, high = around(body)
+    middle = [(low[axis] + high[axis]) / 2 for axis in (0, 1)]
+    if dist(goal.middle[:2], middle) > 1 or goal.distance not in USUAL_DISTANCES:
+        sys.exit(f"A battle begins at {goal}, but {name} is at {middle}.")
+    if thing in begun.hidden:
+        sys.exit(f"When a battle begins, {begun.hidden[thing]} hides {name}.")
 
 
 def check_what_the_camera_shows(library: Outside, battle_id: str, orders: list[Thing]) -> None:
@@ -723,6 +751,7 @@ def check_who_is_chosen(library: Outside, battles: list[str]) -> None:
     seen: Counter[str] = Counter()
     steps: list[Thing] = []
     shown: list[tuple[int, Thing, Thing]] = []
+    begun: list[int] = []
     for battle_id in battles:
         orders = library.answer("check", battle_id=battle_id)["orders"]
         for played in range(0, orders + 1, max(1, orders // MOMENTS_TO_CHOOSE)):
@@ -736,12 +765,15 @@ def check_who_is_chosen(library: Outside, battles: list[str]) -> None:
             steps.append({"begin": {"load": load(battle_id, orders=played)}})
             roofs = {tuple(t["at"][:2]) for t in scene["tiles"] if t["at"][2]}
             # The first one is chosen from the start.
+            begun.append(len(steps) - 1)
             for unit in [*mine[1:], mine[0]]:
                 steps.append({"key": "Tab"})
                 shown.append((len(steps) - 1, unit, scene))
                 is_inside = not unit["at"][2] and tuple(unit["at"][:2]) in roofs
                 seen["upstairs" if unit["at"][2] else "inside" if is_inside else "outside"] += 1
     done = run_steps("chosen", steps, WINDOW)
+    for number in begun:
+        expect_to_begin_well(done[number])
     for number, unit, scene in shown:
         expect_to_see([unit["at"]], scene, done[number], (1280, 720))
     if not seen["upstairs"] or not seen["inside"]:
@@ -795,13 +827,16 @@ def check_new_battle(library: Outside, battle_id: str) -> None:
     steps = [
         {"begin": {"load": load(battle_id, orders=0)}},
         {"order": {"type": "shoot", "unit": 3, "target": 8}},
+        # So near that the next battle has to begin from farther away
+        {"look": View((0, 0, 0), 90, 80, 600).as_step()},
         {"key": "N"},
         {"begin": unknown},
     ]
-    _, old, new, failed = run_steps("new", steps, WINDOW)
+    _, old, _, new, failed = run_steps("new", steps, WINDOW)
     folders = set((FOLDER / "saves").iterdir()) - before
     if len(folders) != 1 or not new.screens or not new.screens[-1]["pieces"]:
         sys.exit("The key N does not begin a new battle.")
+    expect_to_begin_well(new)
     if "J" not in old.state["buttons"] or "J" in new.state["buttons"]:
         sys.exit("In a new battle, the camera can still go to what happened in the last one.")
     expect_no_seed(folders.pop() / "save.jsonl", FOLDER)
@@ -821,6 +856,7 @@ def check_the_start(library: Outside, battle_id: str, over: str, old: str) -> No
     shown = goes_on.screens and goes_on.screens[-1]["shown"]
     if shown != before.screens[-1]["shown"] or goes_on.line:
         sys.exit("The game does not start with the battle that the player has not finished.")
+    expect_to_begin_well(goes_on)
     library.answer("load", **load(over))
     if not library.answer("update", battle_id=over, team=TEAM, known=0)["is_over"]:
         sys.exit(f"The battle {over} is not over.")
@@ -830,6 +866,7 @@ def check_the_start(library: Outside, battle_id: str, over: str, old: str) -> No
         [new] = run_steps(name, [{"start": True}], WINDOW)
         if len(set((FOLDER / "saves").iterdir()) - saves) != 1 or new.state["news"]:
             sys.exit(f"The game does not start with a new battle {name.replace('-', ' ')}.")
+        expect_to_begin_well(new)
         make_newest(old, LONG_FROM_NOW + 1, version=1)
     empty, broken = FOLDER / "no-saves", FOLDER / "only-an-old-one"
     empty.mkdir()
@@ -839,6 +876,7 @@ def check_the_start(library: Outside, battle_id: str, over: str, old: str) -> No
         [begun] = run_steps(f"start-{folder.name}", [{"start": True}], WINDOW, folder)
         if not begun.screens or begun.line != line or begun.state["news"]:
             sys.exit(f"With {folder.name}, the game starts with {begun.line!r}.")
+        expect_to_begin_well(begun)
     print("The game starts with the last battle, or with a new one when there is none.")
 
 

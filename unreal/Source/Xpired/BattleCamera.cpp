@@ -70,6 +70,14 @@ void ABattleCamera::GlideTo(const FView& NewView)
 void ABattleCamera::LookAt(const FThing& Unit, const FString& Name)
 {
 	const TArray<FToSee> Wanted = {ToSee(Unit, Name)};
+	if (bBegins)
+	{
+		bBegins = false;
+		// From the usual distance, however near the player was before
+		FView There;
+		There.Middle = Wanted[0].Point;
+		Look(There);
+	}
 	const FView Found = FindView(Wanted).Get(FromAbove(Wanted));
 	if (Found.Eye() != Goal.Eye() || Found.Middle != Goal.Middle)
 	{
@@ -151,6 +159,7 @@ void ABattleCamera::Forget()
 	Last.Reset();
 	WithIt.Reset();
 	bIsNew = false;
+	bBegins = true;
 }
 
 bool ABattleCamera::IsHidden(const FView& From, const FToSee& Wanted) const

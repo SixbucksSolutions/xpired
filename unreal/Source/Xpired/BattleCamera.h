@@ -54,7 +54,10 @@ public:
 
 	/** Be there at once. */
 	void Look(const FView& NewView);
-	/** Glide to a view that shows this unit, whose name is such as "units 3", unless the present one does. */
+	/**
+	 * Glide to a view that shows this unit, whose name is such as "units 3", unless the present one does. When a battle has
+	 * just begun, the camera is there at once, with the unit in the middle.
+	 */
 	void LookAt(const FThing& Unit, const FString& Name);
 	void Zoom(double Factor);
 	const FView& GetView() const { return View; }
@@ -112,6 +115,8 @@ private:
 	TArray<FToSee> WithIt;
 	/** Whether the camera still has to go there. */
 	bool bIsNew = false;
+	/** Whether a battle has just begun. The camera is still where the last one was, or at a corner of the map. */
+	bool bBegins = true;
 	double LongestSearch = 0.0;
 	UPROPERTY()
 	TObjectPtr<ABattleScene> Shown;
