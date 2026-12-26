@@ -20,12 +20,12 @@ None of their code, art, maps, music or text is in Xpired.
 
 ## Unreal Engine
 
-We are working on 3D graphics with Unreal Engine 5. **Thank you** to Epic Games for a tool of this size that a small free project can
+Our game is made with Unreal Engine 5. **Thank you** to Epic Games for a tool of this size that a small free project can
 use, and for the source code that comes with it.
 
 Unreal is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere. Unreal
 Engine comes from Epic under [an agreement of its own](https://www.unrealengine.com/eula/unrealengine), and not under
-our license. None of Epic's code or content is in this repository. Whoever wants to build the 3D graphics gets Unreal from
+our license. None of Epic's code or content is in this repository. Whoever wants to build the game gets Unreal from
 Epic, and agrees to Epic's terms.
 
 Every project in Unreal needs a few small files, and they can be written in only about one way. So five of ours look much
@@ -35,7 +35,7 @@ Epic wants something in them changed, we are happy to do that.
 
 ## Microsoft
 
-**Thank you** to Microsoft for the C++ compiler that most people call MSVC, and for TypeScript, Pyright and PowerShell.
+**Thank you** to Microsoft for the C++ compiler that most people call MSVC, and for Pyright and PowerShell.
 
 Direct3D, Microsoft, PowerShell, Visual C++, Visual Studio and Windows are trademarks of the Microsoft group of companies.
 
@@ -61,7 +61,6 @@ Each of these has a license of its own, and belongs to the people who made it. *
   [Apache License 2.0 with LLVM Exceptions](https://llvm.org/LICENSE.txt), and [Cppcheck](https://cppcheck.sourceforge.io/) by Daniel Marjamäki
   and everybody who works on it with him, under the GNU General Public License 3. The Scientific Software Center in Heidelberg
   packs the first two for Python, and msclock the third. They only check our code, and nothing of them is in the game.
-- **Tools for the page in the browser:** Node.js, Vite, Oxlint and Prettier.
 - **The font Inter,** in the pictures of our documents and in our game. [A copy](vendored/typefaces/inter/README.md) is in this repository. It is
   by Rasmus Andersson and the Inter Project Authors, under the
   [SIL Open Font License 1.1](https://openfontlicense.org/).

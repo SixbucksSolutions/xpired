@@ -54,6 +54,8 @@ one instead, for example the same number as a friend, to play the same battle. T
 - **The web page** still shows the seed when a battle is over, because we first decided to keep it secret only until then. That
   ends with the page. Its saves are [recordings](../glossary.md#recording), and those hold the seed as every save does.
 
+> **Note, December 26, 2026:** The web page is gone, and the second exception with it. Nobody who plays is told a seed any more.
+
 **A seed is a whole number from 0 to 2^256 - 1.** That has 78 digits, and nobody will ever try them all. In JSON it is
 text with nothing but its digits. JavaScript and many other programs round large numbers: they turn 9007199254740993
 into 9007199254740992, and that would be another battle. There is exactly one way to write each seed, so `007` is not
@@ -107,6 +109,9 @@ same seed, so the second one can show where the aliens start and what the dice r
 
 On the web page, there is an even easier way. The player loses the second battle on purpose. Then it is over, and the page shows
 the seed, from which every roll of the first battle follows. This way ends with the page, and the other one stays.
+
+> **Note, December 26, 2026:** The page is gone, and the button with it. The `SimMediator` can still start the same battle again, but the game in Unreal
+> does not offer it yet.
 
 Against bots, both are fine. A game between two people MUST NOT allow either.
 

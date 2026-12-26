@@ -19,7 +19,7 @@ bot, UI subsystem and Adapter. [The glossary](glossary.md#the-basics) explains t
 </picture>
 
 **The sim engine decides, and the screen shows.** The sim engine does not know how a battle looks. The screen shows what
-happened, and knows no rules. So [Unreal Engine 5 can take the place of the browser page](#from-the-browser-page-to-unreal-engine-5),
+happened, and knows no rules. So [the game in Unreal Engine 5](#the-game-in-unreal-engine-5) can look different tomorrow,
 and nobody has to touch a rule. The `SimMediator` stands between them, and makes sure that nobody learns more than their team has seen.
 
 **The same setup and the same orders always give the same battle, on every computer.** A battle is played by a program that
@@ -35,20 +35,19 @@ We get a lot for it:
 - Two programs can check each other, and that is the next point.
 
 **There are two sim engines.** The one in Rust is [about 16 times as fast](speed.md), and is the one that goes into
-the finished game. The browser game uses the one in Python for now. Every test run plays the same battles on both, and the smallest
+the game. The one in Python is there only to check it. Every test run plays the same battles on both, and the smallest
 difference counts as a mistake. That finds a lot, because two programs written separately rarely go wrong in the same way
 ([ADR0003](adr/0003-python-engine-as-witness.md)).
 
 ## Who is who
 
-| Part | In Rust | In Python | What it does |
-| --- | --- | --- | --- |
-| Sim engine | [`engine`](../engine) | [`battle.py`](../src/xpired/battle.py) and what it uses | Decides what happened. It opens no files, reads no clock and does not know how a battle is drawn. |
-| `SimMediator` | [`engine/mediator`](../engine/mediator) | [`games.py`](../src/xpired/games.py) does her work | Runs the turns, saves, loads and, in Rust, writes logs. |
-| Scene | [`engine/scene`](../engine/scene) | The page does it itself, in [`viewer/src`](../viewer/src) | Works out what there is to draw from the events that a team has learned, says each event in words, and says which order a click means. [More below](#what-there-is-to-draw). |
-| Adapter | [`engine/adapter`](../engine/adapter), for programs in C++ | [`server.py`](../src/xpired/server.py), for the page in the browser | Takes a request in JSON, calls the right function of the `SimMediator`, or of `games.py`, and returns the answer in JSON. |
-
-The page in the browser is in [`viewer`](../viewer), and is written in TypeScript. It talks to `server.py`.
+| Part | Where it is | What it does |
+| --- | --- | --- |
+| Sim engine | [`engine`](../engine), and a second one in Python: [`battle.py`](../src/xpired/battle.py) and what it uses | Decides what happened. It opens no files, reads no clock and does not know how a battle is drawn. |
+| `SimMediator` | [`engine/mediator`](../engine/mediator) | Runs the turns, saves, loads and writes logs. |
+| Scene | [`engine/scene`](../engine/scene) | Works out what there is to draw from the events that a team has learned, says each event in words, and says which order a click means. [More below](#what-there-is-to-draw). |
+| Adapter | [`engine/adapter`](../engine/adapter), for programs in C++ | Takes a request in JSON, calls the right function of the `SimMediator`, and returns the answer in JSON. |
+| UI subsystem | [`unreal`](../unreal), in C++ | Shows the battle, and takes the clicks and the keys. [More below](#the-game-in-unreal-engine-5). |
 
 **Where to look for a rule.** Most files have the same names in both languages, so you can compare them side by side:
 
@@ -59,22 +58,21 @@ The page in the browser is in [`viewer`](../viewer), and is written in TypeScrip
 | Who sees whom? | `sight.py` | `sight.rs` |
 | What stands where, and what protects whom? | `grid.py` | `battle/terrain_grid.rs`, `cover.rs` |
 | Does a shot hit? What does a grenade do? | `battle.py` | `shots.rs`, `explosions.rs` |
+| What can a unit do next, and what would a grenade do? | `choices.py` | `choices.rs` |
 | What does a bot do? | `bots.py` | `bots.rs` |
 | How is a map made? | `terrain.py`, and the folder `places` | `terrain.rs`, `land.rs` |
 
-**The browser game still runs on Python.** In Rust, `battles` is a small program without a page. This lets two bots play a battle and
-saves it:
+**You can try the sim engine without Unreal,** also on Linux. `battles` is a small program without graphics. This lets two bots play a battle
+and saves it:
 
 ```bash
 cargo run --release --manifest-path engine/Cargo.toml -p xpired-mediator --bin battles play
 ```
 
-### From the browser page to Unreal Engine 5
+### The game in Unreal Engine 5
 
-The page is the UI subsystem today, and Unreal Engine 5 will take its place. As soon as Unreal can do the
-same, the page is deleted, together with its server in Python, and it MUST NOT come back. So the page MUST NOT get new features, only what it
-needs to keep working. Until then, a small server in Rust MAY take the place of the one in Python, if the page itself does not change
-(#0074).
+This is the only UI subsystem. Until December 26, 2026, there was also a page in the browser, with a server in Python. It is deleted, and MUST NOT
+come back. When something is missing that the page could do, it MUST be built in Unreal.
 
 **So far, one can play a whole battle in Unreal, in basic shapes: walk, shoot, throw grenades, go on overwatch, use a door, reload, bring a building down, and win or lose.** It is in
 [`unreal`](../unreal), and uses the [Adapter](#how-a-program-in-c-calls-her). On Windows, with Rust, Unreal Engine 5.9, the Microsoft C++ compiler and the
@@ -157,8 +155,7 @@ Whether somebody understands a picture at a glance, no program can say. The pict
   <img alt="An order goes from the UI subsystem to the SimMediator and on to the sim engine, which checks it, carries it out and returns everything that happened. The SimMediator lets the bots play, saves the battle, and answers with what the person's team learned and can do now." src="pictures/one-order-light.svg">
 </picture>
 
-This is how it is in Rust, and with Unreal. In the browser game, the same steps happen in Python today, and a
-table below has both. The picture is about any order, and calls the soldier Vega.
+The picture is about any order, and calls the soldier Vega.
 
 Take a real shot, from the battle with the seed 38. The soldiers are the units 1 to 4, and the aliens 5 to 9. Unit 4 shoots at
 unit 6, an alien 16 tiles away:
@@ -188,23 +185,23 @@ unit 6, an alien 16 tiles away:
    This cannot be worked out later from the full list, because it depends on what a team saw at that very moment.
 6. **She lets the bots play, if it is their turn now, and saves the battle.** After a shot it is still the player's turn, so she only
    saves.
-7. **The player gets what their team learned,** and a list of what each unit can do now. The page draws that, and never has
+7. **The player gets what their team learned,** and a list of what each unit can do now. The UI subsystem draws that, and never has
    to know a rule.
 
 To follow it in the code, begin here:
 
-| Step | In Rust | In Python, as the browser game does it today |
+| Step | In the game | In the sim engine in Python |
 | --- | --- | --- |
-| 1 | No page yet (#0074) | `giveOrder` in [`viewer/src/engine.ts`](../viewer/src/engine.ts) sends it, and `do_POST` in `server.py` gets it |
-| 2 | `SimMediator::order` in [`mediator.rs`](../engine/mediator/src/mediator.rs) | `Games.give` in `games.py` |
+| 1 | `Click` and `GiveOrder` in [`BattleController.cpp`](../unreal/Source/Xpired/BattleController.cpp), and then `carry_out` in [`requests.rs`](../engine/adapter/src/requests.rs) | |
+| 2 | `SimMediator::order` in [`mediator.rs`](../engine/mediator/src/mediator.rs) | |
 | 3 | `Battle::submit` in [`battle.rs`](../engine/src/battle.rs), and then [`checks.rs`](../engine/src/battle/checks.rs) | `Battle.submit` and `_check_shot` in `battle.py` |
 | 4 | `fire` in [`actions.rs`](../engine/src/battle/actions.rs) | `_fire` in `battle.py` |
 | 5 | [`senses.rs`](../engine/src/battle/senses.rs) | `_as_known_to` in `battle.py` |
-| 6 | `let_bots_play` and `save` in [`open_battle.rs`](../engine/mediator/src/open_battle.rs) | `Games.give` in `games.py` |
+| 6 | `let_bots_play` and `save` in [`open_battle.rs`](../engine/mediator/src/open_battle.rs) | |
 
 Two things are built so that nobody can cheat, not even by accident:
 
-- **A page gets only what its own team knows.** If it got everything, anybody who opens the tools of the browser could read
+- **A UI subsystem gets only what its own team knows.** If it got everything, anybody who looks into the memory of the game could read
   where the hidden aliens are.
 - **A bot chooses from a `TeamView`.** That is a type of its own, which has no field and no function for what the team does
   not know. It says from which tile somebody unseen fired, and not who that was. So in Rust, a bot that peeks does not even
@@ -237,7 +234,7 @@ The calls about the open battle still want its ID. That is how a mistake of the 
 and gets a line in the log of the open battle, and nothing else happens.
 
 In the code, begin with `replace` in [`mediator.rs`](../engine/mediator/src/mediator.rs), and `Candidate` in
-[`open_battle.rs`](../engine/mediator/src/open_battle.rs). The browser game still keeps several battles open, in `games.py`.
+[`open_battle.rs`](../engine/mediator/src/open_battle.rs).
 
 ### How a program in C++ calls her
 
@@ -358,8 +355,6 @@ These are the names in Rust. Some things are not done in the way that you would 
 
 ## What a save holds
 
-This is about the saves of the `SimMediator`, in Rust. The browser game has [an older kind](#the-saves-of-the-browser-game).
-
 **A save is the start of a battle and every order since. Loading plays the orders again.** So a player can also go back to
 an earlier order, without a save from back then: we simply play fewer of them.
 
@@ -401,10 +396,10 @@ Loading asks five questions, in this order. At the first "no", it stops and tell
 was, why a bot gave an order, what was refused, a call that meant another battle, and every crash, with the file, the line and the
 functions that led there. Both files are in a folder that has the ID of the battle as its name.
 
-### The saves of the browser game
+### Recordings are something else
 
-They are recordings: one file with every event, and not only with the orders. That is from before the `SimMediator`. Its
-format has a number of its own.
+A [recording](glossary.md#recording) is one file with every event, and not only with the orders. The two sim engines compare them, and
+nobody who plays gets one. Their format has a number of its own.
 
 [ADR0006](adr/0006-old-saves-keep-working.md) says what we promise about old saves.
 
@@ -425,22 +420,22 @@ kind of test has its own job:
 | A rule changes, and saved battles break | Small [saved battles](../engine/tests/recordings) in which rare things happen, such as a building that falls on both teams. Both sim engines and the `SimMediator` have to play them exactly as they did. |
 | The two sim engines differ | `compare_maps.py`, `compare_engines.py` and `compare_fights.py` in [`tests`](../tests). [ADR0003](adr/0003-python-engine-as-witness.md#how-they-are-compared) says what each of them compares. |
 | Both sim engines are wrong in the same way about who sees whom | [`slow_sight.py`](../tests/slow_sight.py), a third program for sight alone |
-| The `SimMediator` tells a player something wrong, or a battle goes on in another way after loading | `compare_mediator.py` in [`tests`](../tests) gives her and `games.py` the same battles and orders. It calls her through the Adapter. It goes away together with the web page, and then only her written tests are left. |
+| The `SimMediator` tells a player something wrong, or a battle goes on in another way after loading | Her written tests, in [`engine/mediator/tests`](../engine/mediator/tests). Python also works out the bytes of [some saves](../engine/mediator/tests/saves), and she has to write the same. No second program checks everything else that she says. |
 | A program in C++ gets another answer than she gives, loses memory, or ends because of a panic | [`engine/adapter/tests/cpp`](../engine/adapter/tests/cpp) builds a small program in C++ and plays whole battles with it. On Linux, AddressSanitizer watches it. That is a part of the compiler, and stops a program that uses memory in a wrong way or never gives it back. |
 | What Unreal is told to draw is not true, or an event has no text | [`engine/scene/tests`](../engine/scene/tests/scenes) follows hundreds of battles as a game does, and compares with the sim engine after every order, for both teams |
 | Another computer gives other battles | [`check_fingerprints.py`](../tests/check_fingerprints.py) plays 600 battles and boils them down to one number, which has to be the same everywhere. And [`clippy.toml`](../engine/clippy.toml) forbids what can differ between computers, such as the clock. |
-| Somebody learns what their team does not know | `secrets.rs`, `knowledge.rs` and `views.rs` among the written tests, and `test_games.py` and `test_server.py` for the browser |
-| The browser shows something that is not true | `test_viewer.py`, and [`viewer/tests`](../viewer/tests) |
+| Somebody learns what their team does not know | `secrets.rs`, `knowledge.rs` and `views.rs` among the written tests, and `playing.rs` and `seeds.rs` among those of the `SimMediator` |
+| Loading a battle takes too long | `test_rust_saves.py` loads the longest battles with a finished build |
 | A place is drawn wrong | `test_places.py` |
 | The game in Unreal does not build, shows something that is not true, a click hits the wrong thing, or somebody has to wait too long | [`screen.py`](../unreal/screen.py), a part of `unreal/build.py`. `check.py` does not run it, because it needs Windows, Unreal and several minutes. [Here](#how-the-game-in-unreal-is-checked) is how it works. |
 | A new kind of tile or obstacle has no color in Unreal, or a color there is not the one in [the document](colors.md) | `test_unreal.py` |
 | In the finished game in Unreal, a battle goes another way than outside, a panic ends the game, a save loads too slowly, a file of the library is missing, or the seed gets into a file where it must not be | [`battles.py`](../unreal/battles.py), a part of `unreal/build.py` |
 | A link in a document, or a pointer in a comment, leads to something that is gone | `test_links.py` |
 
-Python has written tests only for what Rust does not have, such as the browser's games and the drawings of places.
+Python has written tests only for what Rust does not have, such as the drawings of places.
 
-**What no test notices:** when both sim engines make the same ugly map, when a bot chooses worse than it could, or when a color
-or a position in the browser is off. So look at those yourself after a change.
+**What no test notices:** when both sim engines make the same ugly map, when a bot chooses worse than it could, or when
+something in Unreal is right and still hard to understand. So look at those yourself after a change.
 
 ## Names from the book of design patterns
 

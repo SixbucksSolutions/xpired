@@ -76,6 +76,8 @@ This is how it is today, before version 1.0:
 | `FORMAT` of the recordings, which Python and the browser use | Old recordings can no longer be read, or no longer replay the same | A program that finds another number than its own says so and does not open the file. |
 | `FORMAT` of the saves of the `SimMediator` | The layout of a save, an event or the logic of a rule changes, a fix included | The same. The player is told that the save comes from an older or a newer version of the game. |
 
+> **Note, December 26, 2026:** The web page is gone. The recordings are there for the comparison of the two sim engines, and no player has one.
+
 [AGENTS.md](../../AGENTS.md) says in which files the two `FORMAT`s are, and what to run after a change.
 
 It is easy to forget one. So there are small [saved battles](../../engine/tests/recordings) in which everything rare

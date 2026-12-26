@@ -114,9 +114,9 @@ CHECKS = (
 # If they began with an empty folder, one of them would build it again while another one uses it,
 # and Windows does not allow that.
 FINISHED = Check("Finished Rust", ENGINE, "cargo build --quiet --locked --release --workspace")
-# How long loading takes can only be measured when nothing else keeps the processors busy. So this
-# one runs alone, after all the others.
-TIMING = Check("Python timing", ROOT, "uv run pytest -q -m timing")
+# How long the SimMediator takes to load a battle can only be measured when nothing else keeps the
+# processors busy. So this one runs alone, after all the others.
+TIMING = Check("Time to load", ROOT, "uv run pytest -q -m timing")
 
 
 def environment() -> dict[str, str]:

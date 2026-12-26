@@ -13,8 +13,7 @@ better. [How Xpired is built](architecture.md) says why there are two, and [the 
 
 **Loading a battle MUST take less than half a second,** also the longest one that the rules allow, because loading screens are
 no fun. Loading plays every order again, so it is the slowest thing that a player ever waits for. A
-[test](../tests/test_games.py) checks it for Python, and [another one](../tests/test_rust_saves.py) for Rust. Nothing else
-has a limit so far.
+[test](../tests/test_rust_saves.py) checks it for Rust, which is what the game runs on. For Python there is no limit, because no player waits for it.
 
 ## Ordinary battles
 
@@ -170,7 +169,7 @@ They SHOULD NOT be tried again while what they rest on is still the same.
 | **`#[inline]`** on all the small functions in the hot loop | Nothing | The compiler had already considered them. Only `#[inline(always)]` helps, which the next line is about, and it is needed only on `pass_floors`, which asks whether a line goes through a floor. Without it there, playing a battle again takes about 10% longer and a whole battle 8% (seeds 0 to 39, December 24, 2026). | The hot loop in `sight.rs` |
 | **`#[inline(always)]`** on more of them | Nothing more | On Arm with Rust 1.100, the compiler already puts the other small functions into `is_clear` by itself. Two of them have it too, `Route::next` and `gets_out`, where it changes nothing. Nobody has checked that on the processors of Intel and AMD, so it is still there. | The hot loop in `sight.rs` |
 | **Several threads for one battle,** so that several units look around at the same time | Not built | One look takes 0.05 to 0.1 milliseconds. To hand work to another thread and wait for it takes time too, and here it would eat up what we gain. To play many battles, run one on each processor. | `sight.rs`, and one battle being short |
-| **A faster sim engine in Python** | Not built | Python is there to check the one in Rust, and simple code is better at that. Once the browser game uses Rust (#0074), no player waits for it. | Python being the witness ([ADR0003](adr/0003-python-engine-as-witness.md)) |
+| **A faster sim engine in Python** | Not built | Python is there to check the one in Rust, and simple code is better at that. No player waits for it. | Python being the witness ([ADR0003](adr/0003-python-engine-as-witness.md)) |
 
 ## AMD against Graviton5
 

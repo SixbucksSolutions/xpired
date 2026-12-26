@@ -18,24 +18,24 @@ Two things are not ours to give:
 
 | You want to | Begin with |
 | --- | --- |
-| Change weapons, squads or places, or try a rule | The Python part, in [`src/xpired`](../src/xpired). You can play every change in the browser at once. |
+| Change weapons, squads or places, or try a rule | The Python part, in [`src/xpired`](../src/xpired). One command gives your numbers and maps to the Rust part, and with them to the game. |
 | Build a game of your own on our rules | The Rust part, in [`engine`](../engine). It is faster, and made to go into other programs. |
-| Make the game look different | The page in the browser, in [`viewer`](../viewer). It knows no rules, so you cannot break one. |
+| Make the game look different | Our game in Unreal Engine 5, in [`unreal`](../unreal). It is in C++, and knows no rules, so you cannot break one. [This](architecture.md#the-game-in-unreal-engine-5) is how it is built. |
 
 **The rules exist twice,** in Python and in Rust, and every test run compares the two. That finds many mistakes, and
 it means that a new rule has to be written twice. [You can leave one behind](#leave-behind-what-you-do-not-need).
 
 What works today, and what does not:
 
-- You can play single battles in the browser. That runs on Python.
-- The Rust part has the same rules, maps and bots, and saves battles. Programs in Rust and in C++ can use it. No game with graphics does yet.
-- There are no 3D graphics and no online play.
+- You can play single battles against bots in Unreal Engine 5, on Windows, in simple shapes. You have to build the game yourself. It runs on the Rust part.
+- The Rust part has the rules, the maps and the bots, and saves battles. Programs in Rust and in C++ can use it, also on Linux.
+- The Python part has the same rules, maps and bots, to check the ones in Rust. There is no game on it.
+- There is no online play.
 - Until version 1.0, saves can stop working with any update.
 
 ## Set it up
 
-You need [uv](https://docs.astral.sh/uv/), [Node.js](https://nodejs.org/) 26 or newer, and
-[Rust](https://rustup.rs/). The tests also build a small program in C++. For that, you need `g++` on Linux, and the
+You need [uv](https://docs.astral.sh/uv/) and [Rust](https://rustup.rs/), on Windows or Linux. The tests also build a small program in C++. For that, you need `g++` on Linux, and the
 [Build Tools for Visual Studio](https://visualstudio.microsoft.com/downloads/) with "Desktop development with C++" on
 Windows, which Rust asks for there anyway. uv gets everything that checks the C++ by itself. In the folder of your fork, this runs every check and every test:
 
@@ -45,9 +45,10 @@ uv run check.py
 
 It ends with "Every check passed." If it does not, before you have changed anything, then something is missing on
 your computer, and the text above says what. A warning of a compiler counts as an error here. In Rust, you can
-turn that off for one command with `CARGO_BUILD_WARNINGS=warn` in front of it. [The README](../README.md#play) says how to start the game.
+turn that off for one command with `CARGO_BUILD_WARNINGS=warn` in front of it. [The README](../README.md#play) says what else
+the game takes, and how to build and start it.
 
-These work without the browser:
+These work without the game, and without Unreal:
 
 | Command | What it does |
 | --- | --- |
@@ -65,7 +66,7 @@ These work without the browser:
    uv run xpired data
    ```
 
-3. Start the game and try it.
+3. On Windows, with Unreal: build the game again and try it, as [the README](../README.md#play) says.
 4. See whether battles are still fair. We like it when soldiers win between half and two thirds of them.
 
    ```bash
@@ -172,7 +173,8 @@ Your program sends a request as text in JSON, such as `{"saves":{}}`, and gets t
 
 ## Leave behind what you do not need
 
-**Only Python.** You do not have to install Rust. Leave the folder `engine` where it is, because some tests read files
+**Only Python.** You do not have to install Rust. But there is no game to play then, only battles between bots, because the game in Unreal
+needs the Rust part. Leave the folder `engine` where it is, because some tests read files
 in it. Then:
 
 1. Delete `test_compare_fights.py`, `test_compare_speed.py` and `test_rust_saves.py` in `tests`.

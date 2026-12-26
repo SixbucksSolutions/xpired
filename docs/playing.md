@@ -10,31 +10,21 @@ over, and nobody wins.
 Each soldier has two actions a turn. A move, a reload and opening or closing a door take one. **Firing,
 throwing a grenade and going on overwatch end the soldier's turn**, so move first.
 
-- **Move:** point at a highlighted tile to see the path there and the cover it gives, and click.
-- **Fire:** each alien the soldier can shoot shows the chance to hit. Click it. The sniper rifle needs both
+- **Move:** click a tile with a blue frame.
+- **Fire:** above each alien that the soldier can shoot is the chance to hit. Click the alien. The sniper rifle needs both
   actions, so its soldier cannot move and fire in the same turn.
 - **Overwatch:** the soldier fires once at the next alien that moves in view, with a lower chance than usual.
 
-Soldiers see 9 tiles and aliens see 11, unless something stands in the way. Ground out of sight is dim, and
-ground nobody in your squad has seen yet is nearly black.
+Soldiers see 9 tiles and aliens see 11, unless something stands in the way. Everything out of sight is dark.
 
-| Key | What it does |
-| --- | --- |
-| N | Pick the next soldier who can still act |
-| G | Aim a grenade, or put it away |
-| O | Go on overwatch |
-| R | Reload |
-| D | Open or close a door beside the soldier |
-| E | End the turn |
-| F and V | Look one floor up, or one floor down |
-| T | Color the ground by its height, with contour lines |
-| Space | Skip ahead to your next decision. When you watch bots or a recording, play or pause |
-| Left and right arrows | Step back and forward through what happened |
+The white ring is around the soldier who gets your orders. A bar on the ground beside somebody, in the color of their team, shows that they have cover on
+that side. The higher it is, the more it takes off the chance to hit them. The dead lie on the ground and are dim.
 
-### The keys in Unreal Engine 5
+An empty shape with a red line, and "was here" above it, is where your squad last saw an alien. It may be somewhere else by now.
 
-The [game in Unreal](architecture.md#from-the-browser-page-to-unreal-engine-5) has the same rules and other keys. At the bottom of its window is a button for
-everything that you can do now.
+## Keys
+
+At the bottom of the window is a button for everything that you can do now, with its key.
 
 | Key | What it does |
 | --- | --- |
@@ -57,9 +47,6 @@ everything that you can do now.
 | L | Load the last save |
 | Esc | Back, while the game asks something or you aim a grenade. Otherwise, quit. The battle is saved after every order |
 
-The white ring is around the soldier who gets your orders. A bar on the ground beside somebody, in the color of their team, shows that they have cover on
-that side. The higher it is, the more it takes off the chance to hit them. The dead lie on the ground and are dim.
-
 ## Weapons
 
 Every soldier carries a different weapon, with three or four shots before it needs a reload.
@@ -77,7 +64,7 @@ likely to be a critical one, which takes 2 more health.
 ## Cover
 
 Low cover makes you harder to hit, and high cover much harder. It helps only against shots from its own side.
-Point at a wall, a car or a crate to see how well it protects and what can break it.
+The chance above an alien counts its cover already, and says how much that takes off, or that the alien is flanked.
 
 You cannot shoot at cover itself. A shot at somebody behind it damages it when the cover stops the shot, or
 every time with the autocannon.
@@ -92,7 +79,7 @@ A closed door hides what is behind it, unless its top half is glass. Walking thr
 stays open. A soldier beside a door can also open or close it for one action, to look inside first or to shut
 it behind the squad.
 
-Every door swings to one side, which the text shows when you point at it. It is stuck while somebody or something
+Every door swings to one side. It is stuck while somebody or something
 stands there. That can be an enemy you have not seen. Then the soldier finds out by trying, which takes an
 action and tells both squads that somebody is there.
 
@@ -105,14 +92,15 @@ house, but not through a wall or a ceiling. A glass wall in the way breaks.
 The explosion breaks walls first. After that, a high wall or a floor that still stands protects whoever is
 behind it. A low wall does not.
 
-While you aim, the map marks every tile where people would be hurt once the walls have broken, and circles
-everybody you can see there. A warning names your own soldiers among them. If the blast also
-reaches another floor, a note says how many tiles it hits there.
+While you aim, a yellow frame is on every tile where people would be hurt once the walls have broken. The text at the top
+names everybody you can see there, your own soldiers too, and every building that would be about to collapse. When your
+own people are in such a building, the game asks before it throws.
 
 ## Buildings that come down
 
 The solid walls, windows and pillars on the ground floor carry a building, inside and outside. Blow away more
-than half of them, and it is about to collapse. Both teams are told, and the map marks the building in red.
+than half of them, and it is about to collapse. Both teams are told. The building gets
+yellow stripes, yellow bars around it, and a text that says when it comes down.
 
 It does not fall at once. The team that did not cause this gets one more turn, and the building comes down at the
 end of it. Everybody who is still in there or on the roof dies, however healthy they are. So get your own people out
@@ -122,28 +110,22 @@ buildings, such as a tea house with paper walls, never collapse.
 ## Floors and heights
 
 Some buildings have two or three floors. You can see, shoot and throw grenades up and down the stairs, but not
-through the floor beside them. **Floor** lists every level, and the view follows whoever acts. Somebody on
-another floor is faint, with an arrow for each floor between. Stairs or a ladder lead up to a flat roof. Nobody
-can stand on a steep roof or on a tent.
+through the floor beside them. The game hides the floors above the soldier who gets your orders. F shows the roofs, and
+Page Up and Page Down go floor by floor. Whoever is on a hidden floor stays in view, on a pole, and the floor is beside the
+name. Stairs or a ladder lead up to a flat roof. Nobody can stand on a steep roof or on a tent.
 
 The ground has heights too. The rim of a ditch is low cover, but only on the sides where the ground is higher:
 somebody who shoots along the ditch hits you in the open. The foot of a cliff is high cover. Soldiers climb a
 small step like a low wall, but need a slope or a ladder to get up a cliff. A shot from at least one floor
 above its target hits more often.
 
-## Saves, seeds and recordings
+## Saves
 
-- **Every order is saved** as you give it. Opening the page again continues your last unfinished battle, and
-  **Saves** lists the others.
-- **Restart** begins the same battle again from turn 1, as a new game. You cannot go back to a turn in between
-  yet.
-- **Seed** is the number that a battle grows from. Leave it empty for a random one. The same number always gives
-  the same map and the same start. For now, you see the number when the battle is over. The game with 3D graphics
-  will keep it to itself.
-- **Watch bots** plays a battle without you. Turn off **Fog of war** to see everything, or pick the team whose
-  view you want under **See as**. Click a line in the log to jump to it. When your own battle is over, you can
-  look back at it in the same way.
-- **Open recording** shows a battle from a file, such as one that `uv run xpired battle` saved.
+- **Every order is saved** as you give it, so you can quit at any time. When you start the game again, your last battle goes
+  on, or a new one begins if that one is over.
+- **L** loads the last save, and **N** begins a new battle on another map.
+- The saves are in `unreal/Saved/played`, one folder for each battle. The game has no list of them yet, and you cannot go back
+  to an earlier turn yet.
 
 ## Where you fight
 

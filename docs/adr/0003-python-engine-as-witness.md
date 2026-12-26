@@ -36,6 +36,9 @@ change what it does, and MAY change.
 the rules can break a save. A change to those two cannot, because a save has the finished map and every order. Until then, the
 page needs both of them in Python, and the comparison covers them.
 
+> **Note, December 26, 2026:** The web page is gone, with its games and its server in Python. The bots and the map generator are still in Python, and
+> the comparison covers them until somebody takes them out (#0132).
+
 ## Why
 
 Two programs written separately rarely make the same mistake. So a mistake in one of them shows up as a battle that

@@ -29,7 +29,7 @@ uv run python unreal/start.py --show hut
 | 2, about 1 minute | `--show last-shot` | Shoot at the alien in the house | Does the camera show who shoots at whom? |
 | 3, about 10 minutes | Nothing | A whole battle, until somebody has won | Is it fun? Was there a moment when you did not know what to do? |
 
-A button at the bottom shows everything that one can do now. [playing.md](playing.md#the-keys-in-unreal-engine-5) has all keys. Quitting is always safe, because the game saves after every order.
+A button at the bottom shows everything that one can do now. [playing.md](playing.md#keys) has all keys. Quitting is always safe, because the game saves after every order.
 
 **After the demo,** the ceremonies go on in the order of their numbers, one after the other, and #0174 keeps track. For the next one, PSC010, Terry asks for a session for Mara and chooses
 the size of the host.
@@ -44,7 +44,7 @@ the size of the host.
 - **Terry had many ideas for later that day:** enemies that act more cleverly at a higher level (#0185), research about real squads (#0186), and arcs that show from where danger comes (#0191). They are in Backlog, and #0175 has
   what Terry said about the next sprint.
 
-**One question is open for Terry, and nobody waits for it:** may #0074, the web page on Rust, be archived? It was the last choice in case Unreal did not work.
+**The web page is gone** since December 26, 2026 (#0136). Terry wants no half measures there: whatever we miss without it gets built in Unreal. So #0074, the web page on Rust, is OBE.
 
 ## The host
 
@@ -71,7 +71,8 @@ It is called "Xpired #0159: a box in Unreal, one command", runs at Opus/high, an
 
 - **What it may push:** our own text files, to a branch of its own. Terry said yes to that on December 25, 2026. A built game goes nowhere, and #0178 has what that would take.
 - **Nothing of Epic's gets into the repository.** Look at the files that resemble Epic's templates before the first push, because a push cannot be taken back.
-- **"Python timing" fails there now and then,** at 0.5 to 0.8 seconds. For Sprint01, Terry allows it to push its Unreal branches all the same. All other checks have to pass.
+- **"Python timing" failed there now and then,** and Terry allowed it to push its Unreal branches all the same. Those tests loaded battles in Python for the web page, and are gone with it. What is
+  left is called "Time to load" and is about Rust, so all checks have to pass now.
 - The keeper runs tests on Windows when you ask, in a worktree of its own. Tell both of them when one measures times.
 
 Terry says that the laptop is always in play, so nobody has to agree on a time first. It has 14 cores and 64 GB of memory. Only its graphics card is weak, so the lowest settings are right, and `scalability 0` worked in the first try.

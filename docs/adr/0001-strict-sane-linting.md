@@ -29,6 +29,9 @@ exempt our code with a supremely good reason. True in both Rust and C++."
 | Rust | Clippy | rustfmt | The compiler | rustc |
 | C++ | clang-tidy and Cppcheck | clang-format | The compiler | g++ on Linux, and MSVC on Windows |
 
+> **Note, December 26, 2026:** The web page is deleted, and with it all of our TypeScript, HTML and CSS, Oxlint, Prettier and `play.ps1`. What this
+> document says about them is about the time before.
+
 Python has no compiler that warns. The nearest thing are the warnings that it prints while a program runs, and each of those
 makes a test fail (`filterwarnings` in [`pyproject.toml`](../../pyproject.toml)).
 
