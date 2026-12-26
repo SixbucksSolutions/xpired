@@ -489,14 +489,14 @@ impl Mind<'_> {
         (self.place_to_search(), "Searching for the enemy")
     }
 
-    /// Return where to go to look at the tile where an enemy was last known to be, or `None` when that
-    /// brings nothing more.
+    /// Return where to go to look at the tile where an enemy was last known to be, or `None` when
+    /// that brings nothing more.
     ///
-    /// Usually that is the tile itself. As soon as somebody sees it without the enemy, the team forgets
-    /// it. But a shot out of the dark can come into view above a truck or some water, where nobody can
-    /// stand. Maybe nobody ever sees such a tile, and the bot would wait beside it forever. So it goes to
-    /// the nearest tile on the ground that somebody can stand on, and only for as long as nobody sees
-    /// that one.
+    /// Usually that is the tile itself. As soon as somebody sees it without the enemy, the team
+    /// forgets it. But a shot out of the dark can come into view above a truck or some water, where
+    /// nobody can stand. Maybe nobody ever sees such a tile, and the bot would wait beside it
+    /// forever. So it goes to the nearest tile on the ground that somebody can stand on, and only
+    /// for as long as nobody sees that one.
     fn place_to_check(&self, tile: Position) -> Option<Position> {
         let (view, here) = (self.view, self.unit.position());
         if view.grid().is_standable(tile) {
