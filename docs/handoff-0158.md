@@ -10,7 +10,7 @@ only what the cards do not say. [AGENTS.md](../AGENTS.md) and [handoff.md](hando
 ## Where it stands
 
 - **Turns 1 to 4 are built and merged, apart from #0184,** which waits for a run on Windows. #0165 made a whole battle playable in Unreal. The last comments on the cards say what the next reader needs. A battle plays inside the built game in Unreal, and gives the same answers as outside.
-- **Terry gave the word for everything up to the end of turn 6,** #0164 to #0167. Only something fatal stops the work. Nobody waits until Terry has played: whatever only a person
+- **Terry gave the word for everything up to the end of the sprint,** #0164 to #0167. #0167 was in turn 6 first, and is `Sprint01-T05-S02` now, because the laptop worked on it together with #0166. Only something fatal stops the work. Nobody waits until Terry has played: whatever only a person
   can judge goes onto #0181, PSC005, which is the demo at the end.
 - **#0168 waits** for agentspace 1.15, in Needs Terry. Its host needs MSVC 14.50 and the .NET Framework SDK 4.8.1 too.
 - **Mara's session is archived.** Terry asks for a new one when PSC010 begins. She has written down what she would ask about each story, in

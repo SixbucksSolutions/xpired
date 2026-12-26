@@ -113,6 +113,10 @@ folder keeps its older name, `XSpired`.
   `check.py`, `tests/check_fingerprints.py --python` and `tests/compare_fights.py --long` MUST pass.
 - A story of a sprint is named `SprintNN-Tnn-Smm`, as in `Sprint01-T02-S03`: turn 2, story 3. Every story goes into the first
   turn that its blockers allow, and all stories of a turn are worked on side by side.
+- **A turn of a sprint is everything that is worked on at the same time.** So two stories that are In Progress at once MUST be of the same turn, whichever
+  computer or agent works on them. The next turn begins when every story of this one is in Ready For Review, or in a lane in which it waits. When
+  somebody begins a story of a later turn while this one still runs, that story becomes a part of this turn. Whoever begins it renames its card
+  at once, and corrects the table on the card of the sprint. (In a battle, a turn is something else.)
 - Every sprint ends with the same [ceremonies](#after-every-sprint). The architect makes a card for each.
 
 ## Names
