@@ -42,7 +42,7 @@ A button at the bottom shows everything that one can do now. [playing.md](playin
 ## Where it stands
 
 - **All seven turns are built and merged.** Terry added the seventh on December 26, 2026: the small program that makes profiles (#0104), and the end of the web page (#0136). One can play a whole battle in Unreal, with everything that the epic asks for. The last comments on the cards say what the next reader needs.
-- **The host goes back to a Medium on December 26, 2026,** as Terry decided, until the laptop is free. It was an XL only for PSC010.
+- **The host is an XL since December 26, 2026,** and Terry wants to keep it or make it larger, because PSC022 (#0187) and PSC024 (#0188) measure speed. PSC024 needs the game, so it cannot run on this one.
 - **#0168 waits** for agentspace 1.15, in Needs Terry. Its second and last turn began on December 26, 2026. The architect of agentspace writes when a Windows host can be made. #0193, a Linux host on which our C++ is compiled, waits for the same version.
 - **Mara has read the code of the sprint,** and her list is in [her notes](<L7-L8 Review/L7 - 2026-12-26 - PSC010, the code of Sprint01.md>). Terry talks to her through the architect, who passes on every message
   word for word.
@@ -54,11 +54,10 @@ In an older checkout, `viewer/node_modules` and `viewer/dist` stay behind, and t
 
 ## The host
 
-**It is a Medium, m9g.xlarge, with 4 processors and 16 GB,** until the laptop is free. PSC010 had an XL, m9g.4xlarge, with 16 processors and 64 GB.
+**It is an XL, m9g.4xlarge, with 16 processors and 64 GB.**
 
 - Run `nproc` first. If it says something else, look at what [handoff.md](handoff.md#a-new-host) says about a new host.
-- It is enough for the architect, and for two agents who change something small. Every check then takes about 8 minutes, and about one minute on an XL.
-- **Before the hunt (#0169), ask Terry for an XL again.**
+- All checks together take about a minute.
 - If the cleanup (#0171) gets about five stories at a time, that takes a 2XL, m9g.8xlarge, with 32 processors and 128 GB. Ask Terry for it.
 
 ## What counts for everything in Unreal

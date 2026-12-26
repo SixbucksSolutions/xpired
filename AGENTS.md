@@ -37,9 +37,10 @@ folder keeps its older name, `XSpired`.
   | Completed | Terry has accepted it. |
 
 - Whoever writes down a decision MUST correct the cards that it overtakes, in the same piece of work.
-- A card that needs another host than usual says so in its first line, with a tag. Before starting any
-  card, an agent MUST compare that with the host (`nproc`). If the host is too small, it MUST ask
-  Terry before it starts. Whoever writes a card SHOULD add the tag when the work needs it.
+- Every card MUST say in its first line which host it needs, with a tag. Whoever writes the card writes that line too, as in
+  `**HOST: #agentspacemedium, Medium, m9g.xlarge (Linux/arm64, 4 processors).**`. Work that needs the game in Unreal names Windows or the
+  laptop there, because the game does not run on Arm. Before starting any card, an agent MUST compare the line with the host (`nproc`). If the host
+  is too small, it MUST ask Terry before it starts.
 
   Work in which code is reviewed or written MUST have a medium host or a larger one. When it is not
   clear which size is right, an agent MUST ask for the larger one, because time is worth much more to
@@ -49,10 +50,14 @@ folder keeps its older name, `XSpired`.
   | --- | --- | --- | --- | --- |
   | `#agentspacexs` | XS, c9g.large | 2 | 4 GB | Terry and the architect, only to talk |
   | `#agentspacesmall` | Small, m9g.large | 2 | 8 GB | Terry and the architect, to plan or to write documents |
-  | None | Medium, m9g.xlarge | 4 | 16 GB | Most work on code |
+  | `#agentspacemedium` | Medium, m9g.xlarge | 4 | 16 GB | Most work on code |
   | `#agentspacelarge` | Large, m9g.2xlarge | 8 | 32 GB | Several agents who build and test |
   | `#agentspacexlarge` | XL, m9g.4xlarge | 16 | 64 GB | Long runs of many battles |
   | `#agentspace2xl` | 2XL, m9g.8xlarge | 32 | 128 GB | A turn in which about five agents build and test at once |
+
+- Terry sees every host by its name, and what it costs. So whoever asks agentspace's keeper for one asks for this name too:
+  `agentspace - project: xpired - Win/amd64 - #0168` for the host of a card, and `agentspace - project: xpired - Linux/arm64 - architect` for the
+  one of the architect.
 
 - **Every assumption about a limit on resources MUST be challenged.** That is a standing order from Terry, for every agent. An agent MUST NOT plan
   around something that it seems to lack, such as a larger host, another kind of processor, a graphics card, a program, a
