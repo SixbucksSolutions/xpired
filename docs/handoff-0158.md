@@ -12,6 +12,8 @@ only what the cards do not say. [AGENTS.md](../AGENTS.md) and [handoff.md](hando
 **Terry plays what the sprint has built, in the morning of December 26, 2026.** That is PSC005, and #0181 is its card, with every question that only a person can answer. The architect
 asks one thing at a time, and writes down what Terry says, word for word, on #0181.
 
+**On hold since December 26, 2026:** agentspace needs the whole laptop until its version 1.15 is installed there. Until then, Xpired MUST NOT run anything on it: no build, no test and no demo.
+
 **Before Terry starts,** the architect asks the session on the laptop whether `.claude/worktrees/demo-2` is ready. It was to be built overnight from main, in which every battle begins with the
 chosen soldier in the middle. If it is not there, `.claude/worktrees/demo` works too, and is from main at `03e5f66`. In that one, a battle can begin with the camera on a corner of the map, so
 zoom out with the wheel first. Nobody builds in a folder in which Terry plays.
