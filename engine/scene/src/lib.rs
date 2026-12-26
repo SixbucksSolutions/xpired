@@ -6,7 +6,8 @@
 //! high. `docs/glossary.md#scene` has the word.
 //!
 //! - [`scene_after`](showing::scene_after) is the whole scene after some events.
-//! - [`changes_since`](showing::changes_since) says for every later event what it changes, with a text for the player.
+//! - [`changes_since`](showing::changes_since) says for every later event what it changes and
+//!   where it happens, with a text for the player.
 //! - [`order_for`](click::order_for) says which order a click means.
 //!
 //! # What it never does
@@ -20,6 +21,7 @@
 //!   out of date after somebody has loaded a battle or gone back in it.
 
 pub mod click;
+mod positions;
 pub mod showing;
 mod story;
 mod texts;

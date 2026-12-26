@@ -9,7 +9,7 @@ use std::iter;
 use xpired_engine::battle::terrain_grid::TerrainGrid;
 use xpired_engine::cover::cover_around;
 use xpired_engine::events::{Event, TeamBriefing, TeamId, UNKNOWN_UNIT, UnitSetup};
-use xpired_engine::map_data::{DIRECTIONS, MapData, ObstacleData, Position, WEST_EDGE};
+use xpired_engine::map_data::{DIRECTIONS, Edge, MapData, ObstacleData, Position, WEST_EDGE};
 
 use crate::things::{Building, Link, Marker, Obstacle, Place, Scene, Tile, Turn, Unit};
 
@@ -76,10 +76,11 @@ impl Ground {
     ///
     /// **This is no rule, and only about drawing.** For the rules, whoever died on a floor stays where the
     /// floor was. A picture would show them in the air.
+    /// `Story::tile_at` uses it too, for the tile below a wall that stands beside no floor.
     ///
     /// It is `None` when there is nothing below, not even ground. Our own maps have ground everywhere, but
     /// the rules allow a map with a hole in it, and a building over that hole.
-    fn resting_place(&self, at: Position) -> Option<Place> {
+    pub(crate) fn resting_place(&self, at: Position) -> Option<Place> {
         let below = self.grid.column(at.x, at.y).iter();
         let mut below = below.filter(|spot| spot.position().level <= at.level);
         self.place(below.next_back()?.position())
@@ -221,18 +222,21 @@ fn small(number: u32) -> i32 {
     i32::try_from(number).expect("A tile is outside of every map.")
 }
 
+/// Return the two tiles that share an edge. One of them can be missing on the map, or both.
+pub(crate) fn sides_of(edge: Edge) -> [Position; 2] {
+    let (x, y, level) = (edge.x, edge.y, edge.level);
+    let tile = Position { x, y, level };
+    let (dx, dy) = if edge.axis == WEST_EDGE {
+        (-1, 0)
+    } else {
+        (0, -1)
+    };
+    [tile, tile.beside(dx, dy)]
+}
+
 /// Say whether an obstacle is drawn as one in view. [`Obstacle::in_view`] has what that means.
 fn is_in_view(obstacle: &Obstacle, tiles: &Tiles) -> bool {
-    let beside_edge = obstacle.edge.map(|edge| {
-        let (x, y, level) = (edge.x, edge.y, edge.level);
-        let tile = Position { x, y, level };
-        let (dx, dy) = if edge.axis == WEST_EDGE {
-            (-1, 0)
-        } else {
-            (0, -1)
-        };
-        [tile, tile.beside(dx, dy)]
-    });
+    let beside_edge = obstacle.edge.map(sides_of);
     let around_tiles = obstacle.tiles.iter().flat_map(|&tile| {
         let beside = DIRECTIONS.map(|(dx, dy)| tile.beside(dx, dy));
         iter::once(tile).chain(beside)

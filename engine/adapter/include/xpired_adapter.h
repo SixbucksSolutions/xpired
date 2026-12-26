@@ -210,6 +210,12 @@ void xpired_free(XpiredAdapter *adapter);
 //
 //   event     The same as in the answer to the order
 //   text      What to tell the player, or null when there is nothing worth telling. Part 6 lists the events without one.
+//   where     Where on the map it happens, as a list of positions, so that a camera can go there. There are never more than two.
+//             With two, somebody did something to somebody else or to a tile, and the first one is where whoever did it is.
+//             With one, that is the place to look at. When the team does not see who fired a shot, the first of the two is the
+//             tile from which the shot came. When it does not see who threw a grenade, there is only the tile where it went
+//             off. The list is empty for `team_briefed`, `turn_started`, `order_given`, `sight_changed` and `battle_ended`.
+//             A shot from (2, 1) at somebody on (7, 1) has [[2,1,0],[7,1,0]].
 //   turn      Whose turn it is after this event
 //   changed   The things that are new or different now. They look the same as in a scene, and each is there as a whole.
 //   gone      What to take away: the `at` of a tile, the `number` of a link or a building, the `id` of an obstacle or a unit,
@@ -219,6 +225,7 @@ void xpired_free(XpiredAdapter *adapter);
 // Answer:  {"answer":{"changes":[
 //              {"event":{"type":"turn_started","turn":1,"side":"soldiers"},
 //                  "text":"Turn 1 of the soldiers begins.",
+//                  "where":[],
 //                  "turn":{"number":1,"team":"soldiers"},
 //                  "changed":{"tiles":[],"obstacles":[],"links":[],"buildings":[],"units":[],"markers":[]},
 //                  "gone":{"tiles":[],"obstacles":[],"links":[],"buildings":[],"units":[],"markers":[]}}],
