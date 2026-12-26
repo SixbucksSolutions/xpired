@@ -36,7 +36,7 @@ the size of the host.
 
 ## Where it stands
 
-- **All six turns are built and merged.** One can play a whole battle in Unreal, with everything that the epic asks for. The last comments on the cards say what the next reader needs.
+- **The first six turns are built and merged, and #0104 is the only story of a seventh:** the small program that makes profiles. Terry added it on December 26, 2026, and PSC010 waits for it. One can play a whole battle in Unreal, with everything that the epic asks for. The last comments on the cards say what the next reader needs.
 - **The host is a Medium since December 26, 2026,** m9g.xlarge, with 4 processors. That is enough to read and to merge, and not for PSC010.
 - **#0168 waits** for agentspace 1.15, in Needs Terry. Its first turn began on December 25, 2026. The architect of agentspace writes when a host can be made, and nobody plans one before that.
 - **Mara's session is archived.** Terry asks for a new one when PSC010 begins. She has written down what she would ask about each story, in
@@ -44,11 +44,7 @@ the size of the host.
 - **Terry had many ideas for later that day:** enemies that act more cleverly at a higher level (#0185), research about real squads (#0186), and arcs that show from where danger comes (#0191). They are in Backlog, and #0175 has
   what Terry said about the next sprint.
 
-**Three questions are open for Terry, and nobody waits for them:**
-
-1. May #0104, the small program that makes profiles, move to Ready For Work? PSC022 waits for it.
-2. May #0068 be archived? All of it is in #0185 now.
-3. May #0074, the web page on Rust, be archived? Unreal can do what it was for.
+**One question is open for Terry, and nobody waits for it:** may #0074, the web page on Rust, be archived? It was the last choice in case Unreal did not work.
 
 ## The host
 
