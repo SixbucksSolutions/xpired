@@ -35,6 +35,10 @@ loaded-dice = []
 xpired-engine = { path = ".", features = ["loaded-dice"] }
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 
+# For examples/profile. It does not compile on Windows, so nothing there may ask for it.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+pprof = { version = "0.15.0", default-features = false }
+
 [profile.release]
 # A sum that does not fit is a mistake. Stop there instead of going on with a wrong number. This costs
 # speed, and docs/speed.md#compiler-options says how much. docs/speed.md#dry-holes has what we tried besides.
@@ -48,6 +52,12 @@ debug = "line-tables-only"
 trim-paths = "object"
 # The SimMediator catches the panic when the sim engine stops, so `panic = "abort"` MUST NOT be set
 # (ADR0007).
+
+# What examples/profile measures: the same code as in `release`, with the whole names of all functions.
+# `line-tables-only` has `replay` where this has `<Battle>::replay`.
+[profile.profiling]
+inherits = "release"
+debug = "limited"
 
 [lints]
 workspace = true
