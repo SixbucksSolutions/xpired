@@ -99,18 +99,30 @@ shadow_reuse = "allow"              # A new name for the same thing says less
 single_call_fn = "allow"            # A part with a name is easier to follow
 tests_outside_test_module = "allow"  # The files in `tests` hold nothing else
 
-# The compiler has no group with everything in it. Missing here are rules for older editions, for
-# unfinished features and for macros, and `unused_results`, because `must_use` already marks the
-# answers that matter.
+# The compiler has no group with everything in it, so this names what is off otherwise. `rustc -W help`
+# has the whole list. Missing here are rules for older editions and for unfinished features, and these:
+#
+# - `linker_info`, because it is about what the linker says without anything being wrong
+# - `missing_docs`, because a clear name often says enough
+# - `unused_results`, because `must_use` already marks the answers that matter
 [workspace.lints.rust]
 unsafe_code = "forbid"
 ambiguous_negative_literals = "warn"
+closure_returning_async_block = "warn"
+dead_code_pub_in_binary = "warn"
+deprecated_in_future = "warn"
+deref_into_dyn_supertrait = "warn"
 elided_lifetimes_in_paths = "warn"
 explicit_outlives_requirements = "warn"
+ffi_unwind_calls = "warn"
+impl_trait_redundant_captures = "warn"
 let_underscore_drop = "warn"
+macro_use_extern_crate = "warn"
+meta_variable_misuse = "warn"
 missing_copy_implementations = "warn"
 missing_debug_implementations = "warn"
 non_ascii_idents = "warn"
+raw_borrows_via_references = "warn"
 redundant_imports = "warn"
 redundant_lifetimes = "warn"
 single_use_lifetimes = "warn"
@@ -119,6 +131,10 @@ trivial_numeric_casts = "warn"
 unit_bindings = "warn"
 unnameable_types = "warn"
 unreachable_pub = "warn"
+unused_crate_dependencies = "warn"
+unused_extern_crates = "warn"
+unused_import_braces = "warn"
 unused_lifetimes = "warn"
+unused_macro_rules = "warn"
 unused_qualifications = "warn"
 variant_size_differences = "warn"

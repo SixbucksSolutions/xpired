@@ -57,6 +57,10 @@ Each of these has a license of its own, and belongs to the people who made it. *
   [Cargo.lock](engine/Cargo.lock) has the complete list.
 - **Tools for Python:** uv and Ruff from Astral, pytest and Hypothesis. ReportLab, fontTools and HarfBuzz draw our posters and
   pictures, NumPy works out our colors in OKLab, which is by Björn Ottosson, and Pillow reads those that our game in Unreal takes of itself.
+- **Tools for C++:** clang-format and clang-tidy from the LLVM Project, under the
+  [Apache License 2.0 with LLVM Exceptions](https://llvm.org/LICENSE.txt), and [Cppcheck](https://cppcheck.sourceforge.io/) by Daniel Marjamäki
+  and everybody who works on it with him, under the GNU General Public License 3. The Scientific Software Center in Heidelberg
+  packs the first two for Python, and msclock the third. They only check our code, and nothing of them is in the game.
 - **Tools for the page in the browser:** Node.js, Vite, Oxlint and Prettier.
 - **The font Inter,** in the pictures of our documents and in our game. [A copy](vendored/typefaces/inter/README.md) is in this repository. It is
   by Rasmus Andersson and the Inter Project Authors, under the

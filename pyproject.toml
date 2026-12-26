@@ -102,6 +102,9 @@ filterwarnings = ["error"]
 
 [dependency-groups]
 dev = [
+    "clang-format>=23.1.8",
+    "clang-tidy>=23.1.8",
+    "cppcheck>=1.5.3",
     "hypothesis>=6.177.3",
     "pillow>=12",
     "pyright>=1.1.414",

@@ -37,14 +37,15 @@ What works today, and what does not:
 You need [uv](https://docs.astral.sh/uv/), [Node.js](https://nodejs.org/) 26 or newer, and
 [Rust](https://rustup.rs/). The tests also build a small program in C++. For that, you need `g++` on Linux, and the
 [Build Tools for Visual Studio](https://visualstudio.microsoft.com/downloads/) with "Desktop development with C++" on
-Windows, which Rust asks for there anyway. In the folder of your fork, this runs every check and every test:
+Windows, which Rust asks for there anyway. uv gets everything that checks the C++ by itself. In the folder of your fork, this runs every check and every test:
 
 ```bash
 uv run check.py
 ```
 
 It ends with "Every check passed." If it does not, before you have changed anything, then something is missing on
-your computer, and the text above says what. [The README](../README.md#play) says how to start the game.
+your computer, and the text above says what. A warning of a compiler counts as an error here. In Rust, you can
+turn that off for one command with `CARGO_BUILD_WARNINGS=warn` in front of it. [The README](../README.md#play) says how to start the game.
 
 These work without the browser:
 

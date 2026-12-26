@@ -23,6 +23,26 @@ VIEWER = ROOT / "viewer"
 
 AT_ONCE = 8
 
+# Our C++ and C# for Unreal joins the checks below when it has been put into the style of
+# .clang-format. Then this line goes, and what uses it.
+NOT_YET = "unreal/Source/"
+
+
+def cpp(*patterns: str) -> str:
+    """Return our files that match, for a command. Git knows them, also those that are still new."""
+    found = subprocess.run(  # noqa: S603  Only the patterns in this file get here
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "--", *patterns],  # noqa: S607  Everybody has Git here
+        cwd=ROOT,
+        capture_output=True,
+        encoding="utf-8",
+        check=True,
+    )
+    return shlex.join(
+        file
+        for file in found.stdout.splitlines()
+        if not file.startswith(NOT_YET) and (ROOT / file).exists()
+    )
+
 
 class Check(NamedTuple):
     name: str
@@ -79,11 +99,39 @@ CHECKS = (
         ROOT,
         "uv run python tests/check_fingerprints.py",
     ),
+    Check(
+        "C++ format",
+        ROOT,
+        f"uv run clang-format --dry-run -Werror {cpp('*.cpp', '*.h', '*.cs')}",
+    ),
+    Check(
+        "C++ lint",
+        ROOT,
+        # What is in `unreal` needs the headers of Unreal, so it is not here. The compiler looks at
+        # this program too, in the tests of the Adapter.
+        f"uv run clang-tidy --quiet {cpp('engine/*.cpp')} -- -std=c++20 -Iengine/adapter/include",
+    ),
+    Check(
+        "C++ lint without headers",
+        ROOT,
+        # Cppcheck goes on when a header is missing, so it can look at the code for Unreal on every
+        # computer. The options with `-D` say what the macros of Unreal stand for. It would like to
+        # replace most loops by the standard library, but Unreal has containers of its own.
+        "uv run cppcheck --quiet --std=c++20 --enable=all --disable=information,missingInclude"
+        " --inconclusive --check-level=exhaustive --inline-suppr --suppress=useStlAlgorithm"
+        " --error-exitcode=1 -Iengine/adapter/include '-DGENERATED_BODY()=' '-DUCLASS(...)='"
+        " '-DUPROPERTY(...)=' '-DUE_LOG(...)=Log(__VA_ARGS__)'"
+        f" '-DDEFINE_LOG_CATEGORY_STATIC(...)=' {cpp('*.cpp')}",
+    ),
     Check("Viewer lint", VIEWER, "npm run --silent lint"),
     Check("Viewer format", VIEWER, "npm run --silent format:check"),
     Check("Viewer types", VIEWER, "npm run --silent typecheck"),
     Check("Viewer tests", VIEWER, "npm run --silent test"),
 )
+# This one runs before all the others. Several of them build the finished library and then load it.
+# If they began with an empty folder, one of them would build it again while another one uses it,
+# and Windows does not allow that.
+FINISHED = Check("Finished Rust", ENGINE, "cargo build --quiet --locked --release --workspace")
 # How long loading takes can only be measured when nothing else keeps the processors busy. So this
 # one runs alone, after all the others.
 TIMING = Check("Python timing", ROOT, "uv run pytest -q -m timing")
@@ -146,11 +194,12 @@ def passes(check: Check) -> bool:
 
 def main() -> None:
     set_up()
+    results = [passes(FINISHED)]
     # A thread is enough for each check, because all it does is to start a program and wait for it.
     # The work is done in that program.
     with ThreadPoolExecutor(AT_ONCE) as pool:
         running = [pool.submit(passes, check) for check in CHECKS]
-        results = [each.result() for each in as_completed(running)]
+        results += [each.result() for each in as_completed(running)]
     results.append(passes(TIMING))
     failed = results.count(False)
     say(f"{failed} of {len(results)} checks failed." if failed else "Every check passed.")
