@@ -495,6 +495,12 @@ def check_the_floors(battle_id: str) -> None:
     print("The roof is shown while something happens there, and hidden again after it.")
 
 
+def aim_at(tile: Thing, what: str = "aim") -> list[Thing]:
+    """Return the steps that look at a tile from above, and aim or click there."""
+    point = middle_of(tile["at"], tile["height"] + tile["rise"] / 2)
+    return [{"look": View(point, 0, 85, 1500).as_step()}, {what: point}]
+
+
 def check_a_collapse(library: Outside, battle_id: str) -> None:
     """Bring a building down with a grenade from a click, with people in it, on it and beside it."""
     library.answer("load", **load(battle_id, orders=0))
@@ -510,20 +516,19 @@ def check_a_collapse(library: Outside, battle_id: str) -> None:
     safe_at, safe = next(each for each in previews if not each[1]["buildings"])
     elsewhere = next(t["at"] for t in before["tiles"] if t["at"] not in choices["throws"])
     tiles = {tuple(tile["at"]): tile for tile in before["tiles"]}
-
-    def aim(at: list[int], what: str = "aim") -> list[Thing]:
-        tile = tiles[tuple(at)]
-        point = middle_of(at, tile["height"] + tile["rise"] / 2)
-        return [{"look": View(point, 0, 85, 1500).as_step()}, {what: point}]
-
     pictures = {size: FOLDER / f"collapse-{size[0]}x{size[1]}.png" for size in PICTURE_SIZES}
     for (wide, high), file in pictures.items():
         begin = [{"begin": {"load": load(battle_id, orders=0)}}, {"key": "G"}]
-        click = aim(at, "click")
+        click = aim_at(tiles[tuple(at)], "click")
         # A second click MUST NOT count as an answer. Then the player thinks again.
         asked = [*click, {**click[1], "at_once": True}, {"key": "G"}, {"key": "G"}, *click]
         end = [{"key": "Y"}, {"picture": str(file)}, {"key": "Enter"}]
-        steps = [*begin, *aim(safe_at), *aim(elsewhere), *aim(at), *asked, *end]
+        steps = [
+            *begin,
+            *(step for each in (safe_at, elsewhere, at) for step in aim_at(tiles[tuple(each)])),
+            *asked,
+            *end,
+        ]
         done = run_steps(f"collapse-{high}", steps, f"-windowed -ResX={wide} -ResY={high}")
         _, start, _, on_safe, _, on_nothing, _, on_danger, _, clicked, twice, no, again, *_ = done
         try:
@@ -552,6 +557,32 @@ def check_a_collapse(library: Outside, battle_id: str) -> None:
         if done[-3].state["news"] or "Y" in done[-3].state["buttons"]:
             sys.exit("After the throw, the game still asks.")
     print("A building collapses after a click and a warning. Whoever was in it or on it is dead.")
+
+
+def check_nobody_is_asked(library: Outside, battle_id: str) -> None:
+    """Bring down a building in which there are only enemies. Another soldier looks first."""
+    library.answer("load", **load(battle_id, orders=0))
+    about = {"battle_id": battle_id, "team": TEAM}
+    update = library.answer("update", **about, known=0)
+    scene = library.answer("scene", **about, known=update["known"])["scene"]
+    first, second, *others = sorted(update["choices"], key=lambda each: each["unit"])
+    danger = (
+        tile
+        for tile in scene["tiles"]
+        if tile["at"] in first["throws"]
+        and library.answer("preview", **about, unit=first["unit"], at=tile["at"])["buildings"]
+    )
+    begin = [{"begin": {"load": load(battle_id, orders=0)}}, {"key": "G"}, {"key": "Tab"}]
+    back = [{"key": "Tab"}] * (len(others) + 1)
+    steps = [*begin, *back, {"key": "G"}, *aim_at(next(danger), "click")]
+    done = run_steps("nobody-asked", steps, WINDOW)
+    try:
+        check_state(done[2].state, second, scene)
+    except ScreenError as wrong:
+        sys.exit(f"When the next soldier is chosen while one aims, {wrong}")
+    if not done[-1].click["order"] or done[-1].state["news"]:
+        sys.exit("The game asks before a throw that is no danger to anybody of the team.")
+    print("Without anybody of the team in a building, a grenade flies at once.")
 
 
 def check_who_dies(before: Thing, warned: Thing, after: Thing) -> None:
@@ -799,6 +830,7 @@ def check() -> None:
     check_the_floors(names["people-in-a-hut"])
     check_a_collapse(library, names["people-in-a-hut"])
     check_where_it_collapsed(library, names["people-in-a-hut"])
+    check_nobody_is_asked(library, names["aliens-in-a-hut"])
     check_clicks_through(library, list(names.values()))
     check_new_battle(library, names["people-in-a-hut"])
     check_without_soldiers(library, names["both-teams-dead"])

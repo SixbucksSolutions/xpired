@@ -26,8 +26,11 @@ SEEDS = [24, 9, 29]
 SEED_TO_FOLLOW = 2645
 
 
-def people_in_a_hut() -> Battle:
-    """Put people in the hut of a saved battle, on its roof and beside it. One grenade is enough."""
+def people_in_a_hut(*, of_ours: bool = True) -> Battle:
+    """Put people in the hut of a saved battle, on its roof and beside it. One grenade is enough.
+
+    Without `of_ours`, only aliens are in it and on it, and all soldiers are beside it.
+    """
     lines = (SAVES / "forgotten-in-a-collapse.jsonl").read_text(encoding="utf-8").splitlines()
     start = json.loads(lines[2])["battle_setup"]
     setup = codec.decode(BattleStarted, {"type": BattleStarted.tag, "format": FORMAT, **start})
@@ -35,6 +38,8 @@ def people_in_a_hut() -> Battle:
     alien = next(unit for unit in setup.units if unit.side == "aliens")
     # Nobody dies before the hut does, and the aliens stay where they are.
     ours = [((2, 4, 0), thrower.grenades), ((8, 5, 0), ()), ((8, 4, 1), ()), ((8, 2, 0), ())]
+    if not of_ours:
+        ours[1:3] = [((8, 1, 0), ()), ((7, 1, 0), ())]
     theirs = [(10, 5, 0), (10, 5, 1), (15, 12, 0)]
     soldiers = [
         replace(thrower, id=number, name=f"Unit {number}", position=at, hp=30, grenades=grenades)
@@ -55,6 +60,8 @@ def main() -> None:
     fight = play(new_battle(SEED_TO_FOLLOW))
     saves["to-follow"] = save_of(Battle(fight.setup), id_for("to-follow"))
     saves["people-in-a-hut"] = save_of(people_in_a_hut(), id_for("people-in-a-hut"))
+    name = "aliens-in-a-hut"
+    saves[name] = save_of(people_in_a_hut(of_ours=False), id_for(name))
     given = [event for event in fight.events if isinstance(event, OrderGiven)]
     # The same battle right before that shot, for somebody who wants to give the order.
     before_the_end = Battle(fight.setup)
