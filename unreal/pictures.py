@@ -49,6 +49,8 @@ FARTHEST_LINE = 400
 THINNEST_LINE, WIDE_ENOUGH = 6, 3
 # How far above and below the middle of a figure to look for its lines too, in pixels
 OTHER_ROWS = (0, -15, 15, -30, 30)
+# How far below the middle of an alien its head is never in the way, in centimeters
+BELOW_THE_HEAD = 45
 # Whoever is nearer than this to the left or right side of the window can be cut off.
 NEAR_THE_EDGE = 60
 WIDER_THAN_AN_EDGE = 2
@@ -161,9 +163,9 @@ def belly_of(unit: Thing) -> Point:
 type Best = tuple[float, str, int, Thing, Thing]
 
 
-def find_best(library: Outside, loads: list[Thing]) -> dict[str, Best]:
-    """Look for the best moment for each picture in some finished battles."""
-    best: dict[str, Best] = {}
+def find_best(library: Outside, loads: list[Thing]) -> dict[str, list[Best]]:
+    """Look for good moments for each picture in some finished battles. The best one comes first."""
+    found: dict[str, list[Best]] = {}
     for load in loads:
         battle_id = library.answer("load", **load)["battle_id"]
         about = {"battle_id": battle_id, "team": TEAM}
@@ -174,9 +176,11 @@ def find_best(library: Outside, loads: list[Thing]) -> dict[str, Best]:
             for unit in [*scene["units"], *scene["markers"]]:
                 for name, score_of in SCORES.items():
                     score = 0 if unit.get("is_dead") else score_of(unit, scene)
-                    if score > best.get(name, (0,))[0]:
-                        best[name] = (score, battle_id, known, scene, unit)
-    return best
+                    if score > 0:
+                        found.setdefault(name, []).append((score, battle_id, known, scene, unit))
+    for moments in found.values():
+        moments.sort(key=lambda moment: moment[0], reverse=True)
+    return found
 
 
 def find_moments(library: Outside, large: list[Thing], small: list[Thing]) -> Iterator[Moment]:
@@ -189,14 +193,18 @@ def find_moments(library: Outside, large: list[Thing], small: list[Thing]) -> It
     for name in SCORES:
         if name not in best:
             raise ScreenError(f"no battle has a moment for the picture {name!r}")
-        _, battle_id, known, scene, unit = best[name]
-        others = [
-            box for on, box in solid_boxes(scene, unit["at"][2]) if on != {"unit": unit.get("id")}
-        ]
-        view = clear_view(belly_of(unit), others, choose, (1500, 1900))
-        if view is None:
+        for _, battle_id, known, scene, unit in best[name]:
+            others = [
+                box
+                for on, box in solid_boxes(scene, unit["at"][2])
+                if on != {"unit": unit.get("id")}
+            ]
+            # Somebody can stand where nobody sees them from any side.
+            if view := clear_view(belly_of(unit), others, choose, (1500, 1900)):
+                yield Moment(name, battle_id, known, scene, unit, view)
+                break
+        else:
             raise ScreenError(f"nobody can see the middle of the picture {name!r}")
-        yield Moment(name, battle_id, known, scene, unit, view)
 
 
 def find_somebody_who_aims(library: Outside, loads: list[Thing]) -> Moment:
@@ -255,7 +263,10 @@ class Seen(NamedTuple):
 def everything_to_see(scene: Thing, highest: int) -> Iterator[Seen]:
     for unit in scene["units"]:
         if not unit["is_dead"]:
-            yield Seen({"unit": unit["id"]}, unit["name"], belly_of(unit), unit["team"])
+            # From above, the head of an alien with its lines is in front of the middle of its body.
+            x, y, z = belly_of(unit)
+            at = (x, y, z) if unit["team"] == TEAM else (x, y, z - BELOW_THE_HEAD)
+            yield Seen({"unit": unit["id"]}, unit["name"], at, unit["team"])
     for marker in scene["markers"]:
         yield Seen({"marker": marker["unit"]}, "a marker", belly_of(marker), marker["team"])
     for obstacle in scene["obstacles"]:

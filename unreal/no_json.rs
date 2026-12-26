@@ -21,7 +21,7 @@ pub extern "C" fn xpired_new(
 #[unsafe(no_mangle)]
 pub extern "C" fn xpired_ask(_adapter: *const c_void, request: *const c_char) -> *mut c_char {
     let request = unsafe { CStr::from_ptr(request) }.to_bytes();
-    let answer = if request.starts_with(br#"{"load""#) {
+    let answer = if request.windows(6).any(|part| part == br#""load""#) {
         cr#"{"answer":{"battle_id":"1","is_over":false,"notices":["One.","Two."]}}"#
     } else {
         c"This is not in JSON."

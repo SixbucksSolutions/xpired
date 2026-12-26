@@ -87,8 +87,7 @@ LEAST_PIXELS = 40
 LONG_ENOUGH_TO_GLIDE = 0.8
 SHORTER_THAN_AN_EVENT = 0.1
 ENOUGH_FROM_THE_DARK = 3
-# In these battles, soldiers are inside of houses and upstairs. How often to look in each of them.
-TO_CHOOSE_FROM = ("people-in-a-hut", "to-follow", "seed-24", "seed-9", "seed-29")
+# How often to look in a battle where everybody is who can be chosen
 MOMENTS_TO_CHOOSE = 8
 # A pixel in a window of 1280 x 720
 IN_THE_FIRST_BUTTON = (100, 632)
@@ -927,7 +926,7 @@ def check() -> None:
     check_camera(names["seed-9"])
     check_what_the_camera_shows(library, names["to-follow"], orders)
     check_a_shot_from_the_dark(library, list(names.values()))
-    check_who_is_chosen(library, [names[name] for name in TO_CHOOSE_FROM])
+    check_who_is_chosen(library, [names["people-in-a-hut"], names["to-follow"], *played])
     check_the_floors(names["people-in-a-hut"])
     check_a_collapse(library, names["people-in-a-hut"])
     check_where_it_collapsed(library, names["people-in-a-hut"])
