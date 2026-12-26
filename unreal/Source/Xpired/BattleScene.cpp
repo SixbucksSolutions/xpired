@@ -763,8 +763,8 @@ void ABattleScene::PutMarker(const FJsonObject& Marker)
 	Current->Label = FString::Printf(TEXT("%s  was here"), *Marker.GetStringField(TEXT("name")));
 	// A click goes through it to its tile.
 	bCanBeClicked = false;
-	// The lines of somebody who is there, but dark inside
-	AddAlien(Colors::Outline, AroundMarkers, Feet);
+	// The body and the lines of an alien, but dark inside. With a head too, its wide lines would cross when seen from above.
+	AddFigure(EShape::Ball, Colors::Outline, Feet + FVector(0.0, 0.0, 60.0), FVector(115.0, 115.0, 120.0), AroundMarkers);
 }
 
 UPiece* ABattleScene::Place(

@@ -341,6 +341,7 @@ def check_marker(marker: Thing, pieces: list[Thing], _colors: Colors) -> None:
     expect_middle(box, marker["at"])
     expect(is_close(box[0][2], marker["height"] * STEP), "it is at the wrong height")
     expect({piece["color"] for piece in pieces} == {DARK}, "it is not dark inside")
+    expect(len(pieces) == 1, "it has more than one shape, whose lines would cross")
 
 
 CHECKS: dict[str, Callable[[Thing, list[Thing], Colors], None]] = {
