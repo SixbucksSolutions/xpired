@@ -1,0 +1,33 @@
+# What clang-tidy looks for in our C++ for Unreal, on top of what `.clang-tidy` at the top of the repository says.
+# Each of these reported something, and none of it was a mistake. Most of it comes from how Unreal is made.
+InheritParentConfig: true
+Checks:
+  - '-*-avoid-c-arrays' # Unreal does not use `std::array`, and its own `TStaticArray` does not count its elements by itself
+  - '-*-non-private-member-variables-in-classes' # What Unreal keeps for a class is often open to others there, as a `UPROPERTY`
+  - '-*-pro-bounds-avoid-unchecked-container-access' # `TArray` checks every index itself in the game that we build
+  - '-*-pro-bounds-constant-array-index' # Every loop over an array would have to go
+  - '-*-pro-type-union-access' # `X`, `Y` and `Z` of `FVector` are in a union
+  - '-*-special-member-functions' # `GENERATED_BODY` writes some of them
+  - '-bugprone-easily-swappable-parameters' # The middle of a shape and its size are both an `FVector`
+  - '-clang-diagnostic-cast-qual' # `TCHAR_TO_UTF8` and its neighbors do that
+  - '-clang-diagnostic-double-promotion' # Places are a `double` in Unreal, and time and widths of texts are a `float`
+  - '-clang-diagnostic-exit-time-destructors' # Every category for the log has one, and every table that a function keeps
+  - '-clang-diagnostic-extra-semi*' # `GENERATED_BODY` and `UE_LOG`
+  - '-clang-diagnostic-global-constructors' # Every category for the log, and an `FVector` that is always the same
+  - '-clang-diagnostic-implicit-float-conversion' # Unreal draws in a window with `float`, and measures with `double`
+  - '-clang-diagnostic-lifetime-safety-intra-tu-suggestions' # It wants a mark at every method that returns a reference
+  - '-misc-include-cleaner' # `CoreMinimal.h` brings along what everybody needs, and Unreal wants it that way
+  - '-modernize-use-designated-initializers' # In a table, every line would say the same names
+  - '-readability-make-member-function-const' # A method that changes the battle through a pointer would look harmless
+  - '-readability-math-missing-parentheses' # `a + b * c` is clear to everybody
+  - '-readability-trailing-comma' # With one, clang-format writes each element on a line of its own
+  - '-readability-use-anyofallof' # It wants those of the standard library, and Unreal has its own
+CheckOptions:
+  # `UE_LOG` alone has six levels. The next one counts levels too, and can leave out what a macro brings.
+  readability-function-size.NestingThreshold: none
+  readability-function-cognitive-complexity.IgnoreMacros: true
+  # The same as for the two conversions above. Whole numbers are still checked.
+  bugprone-narrowing-conversions.WarnOnFloatingPointNarrowingConversion: false
+  cppcoreguidelines-narrowing-conversions.WarnOnFloatingPointNarrowingConversion: false
+  # It is made to be copied, like a pointer.
+  performance-unnecessary-value-param.AllowedTypes: 'TFunctionRef'

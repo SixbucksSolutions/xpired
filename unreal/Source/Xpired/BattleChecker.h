@@ -39,12 +39,14 @@ class ABattleChecker : public AActor
 
 public:
 	ABattleChecker();
-	virtual void BeginPlay() override;
 	virtual void Tick(float Seconds) override;
+
+protected:
+	virtual void BeginPlay() override;
 
 private:
 	void Take(const FJsonObject& Step);
-	void Click(const FVector& Point);
+	void Click(const FVector& World);
 	void ClickButton(const FString& Key);
 	void ClickAt(const FVector2D& OnScreen);
 	void Press(const FString& Key, EInputEvent Event);

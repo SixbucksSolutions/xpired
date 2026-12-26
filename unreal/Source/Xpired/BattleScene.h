@@ -94,7 +94,7 @@ public:
 	/** Take everything away, and draw this scene. */
 	void Show(const FJsonObject& Scene);
 	/** Take away what is `gone`, and draw what has `changed`. */
-	void Change(const FJsonObject& Change);
+	void Change(const FJsonObject& What);
 	/** Hide everything above this level, apart from units and markers. It stays between the ground and the highest level that there is. */
 	void SetHighestLevel(int32 Level);
 	int32 GetHighestLevel() const { return HighestLevel; }
@@ -113,9 +113,15 @@ public:
 	/** All units and markers, by their list and key, such as "units 3". */
 	const TMap<FString, FThing>& GetThings() const { return Things; }
 	const FThing* FindUnit(const FString& Unit) const { return Things.Find(TEXT("units ") + Unit); }
-	const FThing* FindBuilding(int32 Number) const { return Things.Find(FString::Printf(TEXT("buildings %d"), Number)); }
+	const FThing* FindBuilding(int32 Number) const
+	{
+		return Things.Find(FString::Printf(TEXT("buildings %d"), Number));
+	}
 	/** A tile as the library writes it, such as [4,5,0], or null when there is none. */
-	const FThing* FindTile(const TSharedPtr<FJsonValue>& At) const { return Things.Find(TEXT("tiles ") + NameOf(At)); }
+	const FThing* FindTile(const TSharedPtr<FJsonValue>& At) const
+	{
+		return Things.Find(TEXT("tiles ") + NameOf(At));
+	}
 	/** The same text for the same tile, as in `FThing::Tiles`. */
 	static FString NameOf(const TSharedPtr<FJsonValue>& At);
 
@@ -156,16 +162,19 @@ private:
 	/** Two posts and a bar on top, for what people see through. */
 	void AddFrame(uint32 Color, const FVector& Low, const FVector& High);
 	/** Add a part of somebody whom the player has to find at once: one color from every side, and lines around it, from the inner one to the outer one. */
-	void AddFigure(EShape Shape, uint32 Color, const FVector& Middle, const FVector& Size, TConstArrayView<FLine> Lines);
+	void AddFigure(
+		EShape Shape, uint32 Color, const FVector& Middle, const FVector& Size, TConstArrayView<FLine> Lines);
 	void AddAlien(uint32 Color, TConstArrayView<FLine> Lines, const FVector& Feet);
 	/** Add a line around a shape, so wide that it can be seen outside of the ones before it. */
 	void AddOutline(EShape Shape, uint32 Color, const FVector& Middle, const FVector& Size, double Width);
 
 	/** Put a mesh of this shape and size there, still without a color. `Rise` and `Up` are for a wedge. */
-	UPiece* Place(EShape Shape, const FVector& Size, double LineWidth, const FVector& Middle, double Rise = 0.0, int32 Up = 0);
+	UPiece* Place(EShape Shape, const FVector& Size, double LineWidth, const FVector& Middle,
+		double Rise = 0.0, int32 Up = 0);
 	void PaintFaces(UPiece& Piece, uint32 Color, bool bHasShade = true);
+	static constexpr int32 FullLight = 100;
 	/** The material for a color, with this much of its luminance in percent. */
-	UMaterialInstanceDynamic* Paint(uint32 Color, int32 Light = 100);
+	UMaterialInstanceDynamic* Paint(uint32 Color, int32 Light = FullLight);
 
 	UPROPERTY()
 	TMap<FString, FThing> Things;

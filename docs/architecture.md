@@ -124,6 +124,9 @@ Two things about it are not what you may expect from a project in Unreal:
 
 #### How the game in Unreal is checked
 
+Before the build, [`tidy.py`](../unreal/tidy.py) lets clang-tidy look at our C++, which takes the headers of Unreal. `uv run python unreal/tidy.py` does only that.
+What it does not look for there, and why, is in [`unreal/.clang-tidy`](../unreal/.clang-tidy).
+
 No test in `check.py` sees what Unreal shows. So `unreal/build.py` lets a program play in the finished game after every build:
 
 1. **The game writes down what really stands on its screen,** after every event: each shape with its place, size and color. It reads that from Unreal, and

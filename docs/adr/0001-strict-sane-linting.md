@@ -111,8 +111,9 @@ about, so the few files outside of `unreal` follow it too. Names are not a part 
 the Adapter has names as in Rust, such as `xpired_ask`.
 
 **Why two linters for C++?** We wrote 42 small files with one mistake or one bad smell in each. clang-tidy noticed 38 of them, and
-Cppcheck 29, among them 3 that clang-tidy had missed. But clang-tidy needs every header, and those of Unreal are only on a computer with Unreal. Cppcheck goes on
-without them, and still found memory that is used after it was given back. So it can look at our code for Unreal on every
+Cppcheck 29, among them 3 that clang-tidy had missed. But clang-tidy needs every header, and those of Unreal are only on a computer with Unreal. So
+[`unreal/tidy.py`](../../unreal/tidy.py) runs it on our code for Unreal, as a part of `unreal/build.py`. Cppcheck goes on
+without the headers, and still found memory that is used after it was given back. So it can look at our code for Unreal on every
 computer. We tried two more, and they found nothing that these and the compilers had missed: `-fanalyzer` of g++, and
 `/analyze` of MSVC.
 

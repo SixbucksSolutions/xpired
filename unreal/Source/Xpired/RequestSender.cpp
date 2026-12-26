@@ -3,6 +3,7 @@
 #include "Adapter.h"
 #include "HAL/PlatformMisc.h"
 #include "Misc/FileHelper.h"
+#include "Subsystems/SubsystemCollection.h"
 #include "TestOption.h"
 
 void URequestSender::Initialize(FSubsystemCollectionBase& Collection)
@@ -21,9 +22,10 @@ void URequestSender::Initialize(FSubsystemCollectionBase& Collection)
 	FString Battle;
 	for (const FString& Request : Requests)
 	{
-		const FAnswer Answer = Adapter->Ask(Request.Replace(TEXT("BATTLE_ID"), *Battle, ESearchCase::CaseSensitive));
+		const FAnswer Answer =
+			Adapter->Ask(Request.Replace(TEXT("BATTLE_ID"), *Battle, ESearchCase::CaseSensitive));
 		Answers += Answer.Text + TEXT("\n");
-		const TSharedPtr<FJsonObject>* Inside;
+		const TSharedPtr<FJsonObject>* Inside = nullptr;
 		if (Answer.Json && Answer.Json->TryGetObjectField(TEXT("answer"), Inside))
 		{
 			(*Inside)->TryGetStringField(TEXT("battle_id"), Battle);

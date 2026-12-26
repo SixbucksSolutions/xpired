@@ -44,6 +44,7 @@ class ABattleController : public APlayerController
 public:
 	ABattleController();
 	virtual void Tick(float Seconds) override;
+	virtual void EndPlay(EEndPlayReason::Type Reason) override;
 
 	/** Go on with the last battle if it is not over, and begin a new one otherwise. */
 	void Start();
@@ -104,7 +105,6 @@ public:
 
 protected:
 	virtual void SetupInputComponent() override;
-	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
 	/** Send a request. Return the answer, or nothing after a problem, which is told to the player. */
@@ -130,7 +130,7 @@ private:
 	void Choose(const FString& Unit);
 	/** Show the floor of the chosen unit, and nothing above it. Otherwise, a roof would hide who is inside. */
 	void ShowFloor();
-	void ShowLevel(int32 Level);
+	void ShowLevel(int32 NewLevel);
 	/** Show every floor, or only those up to that of the chosen soldier. */
 	void ShowOrHideRoofs();
 	void ShowLast();
@@ -170,6 +170,7 @@ private:
 	void ZoomOut();
 	void Quit();
 
+	// NOLINTNEXTLINE(readability-convert-member-functions-to-static): The list of buttons takes only methods
 	bool Always() const { return true; }
 	bool IsQuiet() const { return !IsBusy(); }
 	bool CanBeginAgain() const { return IsQuiet() && !IsAsked(); }

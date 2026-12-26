@@ -38,21 +38,23 @@ constexpr uint32 Text = 0xf9f9f9;
 /** Around every figure, along every edge and behind every text */
 constexpr uint32 Outline = 0x080a0e;
 
+/** A color as Unreal calculates with it. */
+FLinearColor Linear(uint32 Color);
 /** How bright a color is, as WCAG measures it, from 0 for black to 1 for white. */
 double Luminance(uint32 Color);
 /** The same tint with another luminance. */
-uint32 WithLuminance(uint32 Color, double Luminance);
+uint32 WithLuminance(uint32 Color, double Wanted);
 /** How a ground and a thing look out of view. The dark grounds stay dark, and the bright ones become dark. */
 uint32 GroundOutOfView(uint32 Color);
 uint32 ThingOutOfView(uint32 Color);
 /** How somebody looks who is dead: never brighter than a thing out of view, and much darker than the living. */
 uint32 Dead(uint32 Color);
-}
+} // namespace Colors
 
 /** How one kind of tile or obstacle looks. */
 struct FStyle
 {
-	uint32 Color;
+	uint32 Color = 0;
 	EShape Shape = EShape::Box;
 	/** How much of the width of its tile it fills. */
 	float Width = 0.8f;

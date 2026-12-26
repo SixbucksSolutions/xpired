@@ -24,12 +24,11 @@ constexpr double FarthestToSee = 3200.0;
 /** Which part of the picture counts, from its middle to its sides. Texts cover the rest. */
 constexpr double PartOfWidth = 0.75;
 constexpr double PartOfHeight = 0.5;
-}
+} // namespace
 
-ABattleCamera::ABattleCamera()
+ABattleCamera::ABattleCamera() : Camera(CreateDefaultSubobject<UCameraComponent>(TEXT("Camera")))
 {
 	PrimaryActorTick.bCanEverTick = true;
-	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	RootComponent = Camera;
 	// Otherwise, black bars fill a window that is not 16 to 9.
 	Camera->SetConstraintAspectRatio(false);
@@ -137,8 +136,10 @@ void ABattleCamera::Follow(const FJsonObject& Change, const TArray<FToSee>& Befo
 	{
 		return;
 	}
-	const auto IsInLast = [this](const FToSee& Each)
-	{ return Last.ContainsByPredicate([&Each](const FToSee& Other) { return Other.Name == Each.Name && Other.Point == Each.Point; }); };
+	const auto IsInLast = [this](const FToSee& Each) {
+		return Last.ContainsByPredicate(
+			[&Each](const FToSee& Other) { return Other.Name == Each.Name && Other.Point == Each.Point; });
+	};
 	if (!Algo::AllOf(Wanted, IsInLast))
 	{
 		WithIt = Type == TEXT("enemy_sighted") ? Last : TArray<FToSee>();
@@ -165,9 +166,9 @@ void ABattleCamera::Forget()
 bool ABattleCamera::IsHidden(const FView& From, const FToSee& Wanted) const
 {
 	TArray<FHitResult> Hits;
-	GetWorld()->LineTraceMultiByObjectType(Hits, From.Eye(), Wanted.Point, FCollisionObjectQueryParams::AllObjects);
-	return Hits.ContainsByPredicate([&](const FHitResult& Hit)
-	{
+	GetWorld()->LineTraceMultiByObjectType(
+		Hits, From.Eye(), Wanted.Point, FCollisionObjectQueryParams::AllObjects);
+	return Hits.ContainsByPredicate([&](const FHitResult& Hit) {
 		const UPiece* Piece = Cast<UPiece>(Hit.GetComponent());
 		return Piece && Piece->List + TEXT(" ") + Piece->Key != Wanted.Name;
 	});
@@ -184,8 +185,9 @@ bool ABattleCamera::Shows(const FView& From, const TArray<FToSee>& Wanted) const
 	{
 		// In the directions of the camera: X is ahead, Y is right and Z is up.
 		const FVector There = From.Direction().UnrotateVector(Each.Point - From.Eye());
-		const bool bIsInside = There.X > 0.0 && There.X < FarthestToSee && FMath::Abs(There.Y) < There.X * Widest * PartOfWidth
-			&& FMath::Abs(There.Z) < There.X * Highest * PartOfHeight;
+		const bool bIsInside = There.X > 0.0 && There.X < FarthestToSee &&
+							   FMath::Abs(There.Y) < There.X * Widest * PartOfWidth &&
+							   FMath::Abs(There.Z) < There.X * Highest * PartOfHeight;
 		if (!bIsInside || IsHidden(From, Each))
 		{
 			return false;
@@ -218,7 +220,10 @@ FView ABattleCamera::FromAbove(const TArray<FToSee>& Wanted) const
 TOptional<FView> ABattleCamera::FindView(const TArray<FToSee>& Wanted)
 {
 	const double Began = FPlatformTime::Seconds();
-	ON_SCOPE_EXIT { LongestSearch = FMath::Max(LongestSearch, FPlatformTime::Seconds() - Began); };
+	ON_SCOPE_EXIT
+	{
+		LongestSearch = FMath::Max(LongestSearch, FPlatformTime::Seconds() - Began);
+	};
 	if (Shows(Goal, Wanted))
 	{
 		return Goal;
@@ -233,7 +238,8 @@ TOptional<FView> ABattleCamera::FindView(const TArray<FToSee>& Wanted)
 	// First without turning, then a bit to each side, and from higher up only when nothing else shows them
 	for (const double Pitch : {Goal.Pitch, 40.0, 50.0, 60.0, 70.0, 80.0})
 	{
-		for (const double Turn : {0.0, 20.0, -20.0, 40.0, -40.0, 60.0, -60.0, 90.0, -90.0, 120.0, -120.0, 150.0, -150.0, 180.0})
+		for (const double Turn :
+			{0.0, 20.0, -20.0, 40.0, -40.0, 60.0, -60.0, 90.0, -90.0, 120.0, -120.0, 150.0, -150.0, 180.0})
 		{
 			for (const double Distance : {FMath::Clamp(Goal.Distance, 1400.0, 2200.0), 2600.0, 3000.0})
 			{
@@ -282,8 +288,9 @@ void ABattleCamera::Tick(float Seconds)
 	Super::Tick(Seconds);
 	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
 	// 1 for the first key, -1 for the second one, and 0 for none or both
-	const auto Keys = [Player](const FKey& Plus, const FKey& Minus)
-	{ return (Player->IsInputKeyDown(Plus) ? 1.0 : 0.0) - (Player->IsInputKeyDown(Minus) ? 1.0 : 0.0); };
+	const auto Keys = [Player](const FKey& Plus, const FKey& Minus) {
+		return (Player->IsInputKeyDown(Plus) ? 1.0 : 0.0) - (Player->IsInputKeyDown(Minus) ? 1.0 : 0.0);
+	};
 	const double Forward = Keys(EKeys::W, EKeys::S);
 	const double Right = Keys(EKeys::D, EKeys::A);
 	const double Around = Keys(EKeys::E, EKeys::Q);

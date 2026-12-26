@@ -5,4 +5,5 @@
 
 #include "Modules/ModuleManager.h"
 
+// NOLINTNEXTLINE(clang-diagnostic-missing-*, clang-diagnostic-unused-member-function): Unreal's macro is made so
 IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, Xpired, "Xpired");
