@@ -26,7 +26,7 @@ only what the cards do not say. [AGENTS.md](../AGENTS.md) and [handoff.md](hando
 - **Before PSC010, ask Terry for the size again.** An XL, m9g.4xlarge, with 16 processors, is enough for reading and for the hunt. If the cleanup (#0171) gets about five stories at a time, that takes a 2XL, m9g.8xlarge, with 32 processors
   and 128 GB.
 
-## Turns 3 to 6
+## Turns 3 to 5
 
 All four stories go to the session on the laptop, one after the other. It begins the next one on top of its own branch, while the architect still reads the last one.
 
