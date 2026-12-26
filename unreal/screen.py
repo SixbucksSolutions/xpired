@@ -49,6 +49,7 @@ from pictures import (
     TEXTS,
     THINGS,
     Contrasts,
+    belly_of,
     check_picture,
     find_moments,
     find_somebody_who_aims,
@@ -723,6 +724,7 @@ def check_who_is_chosen(library: Outside, battles: list[str]) -> None:
     seen: Counter[str] = Counter()
     steps: list[Thing] = []
     shown: list[tuple[int, Thing, Thing]] = []
+    begun: list[tuple[int, Thing]] = []
     for battle_id in battles:
         orders = library.answer("check", battle_id=battle_id)["orders"]
         for played in range(0, orders + 1, max(1, orders // MOMENTS_TO_CHOOSE)):
@@ -736,12 +738,17 @@ def check_who_is_chosen(library: Outside, battles: list[str]) -> None:
             steps.append({"begin": {"load": load(battle_id, orders=played)}})
             roofs = {tuple(t["at"][:2]) for t in scene["tiles"] if t["at"][2]}
             # The first one is chosen from the start.
+            begun.append((len(steps) - 1, mine[0]))
             for unit in [*mine[1:], mine[0]]:
                 steps.append({"key": "Tab"})
                 shown.append((len(steps) - 1, unit, scene))
                 is_inside = not unit["at"][2] and tuple(unit["at"][:2]) in roofs
                 seen["upstairs" if unit["at"][2] else "inside" if is_inside else "outside"] += 1
     done = run_steps("chosen", steps, WINDOW)
+    for number, unit in begun:
+        goal = done[number].goal
+        if goal is None or dist(goal.middle, belly_of(unit)) > 1:
+            sys.exit(f"A battle begins at {goal}, and not with {unit['name']} in the middle.")
     for number, unit, scene in shown:
         expect_to_see([unit["at"]], scene, done[number], (1280, 720))
     if not seen["upstairs"] or not seen["inside"]:
