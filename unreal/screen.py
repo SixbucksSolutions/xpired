@@ -14,7 +14,7 @@ import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from hashlib import sha256
-from itertools import count
+from itertools import count, product
 from math import dist
 from typing import Any
 
@@ -84,6 +84,8 @@ LEAST_PIXELS = 40
 LONG_ENOUGH_TO_GLIDE = 0.8
 SHORTER_THAN_AN_EVENT = 0.1
 ENOUGH_FROM_THE_DARK = 3
+# A pixel in a window of 1280 x 720
+IN_THE_FIRST_BUTTON = (100, 632)
 # How often each of the longest battles is loaded. The fastest try counts, because other programs on
 # the computer can make one slower and never faster.
 TRIES = 3
@@ -574,12 +576,30 @@ def check_nobody_is_asked(library: Outside, battle_id: str) -> None:
     )
     begin = [{"begin": {"load": load(battle_id, orders=0)}}, {"key": "G"}, {"key": "Tab"}]
     back = [{"key": "Tab"}] * (len(others) + 1)
-    steps = [*begin, *back, {"key": "G"}, *aim_at(next(danger), "click")]
+    tile = next(danger)
+    x, y, z = middle_of(tile["at"], tile["height"] + tile["rise"] / 2)
+    # This way, the button that ends the turn is in front of the tile.
+    behind = next(
+        View((x + ahead, y + beside, z), 0, 85, 1500)
+        for ahead, beside in product(range(0, 1000, 10), range(0, 1500, 10))
+        if dist(
+            View((x + ahead, y + beside, z), 0, 85, 1500).on_screen((x, y, z), (1280, 720))
+            or (0, 0),
+            IN_THE_FIRST_BUTTON,
+        )
+        < 10  # noqa: PLR2004  Pixels
+    )
+    at_a_button = [{"key": "G"}, {"look": behind.as_step()}, {"aim": (x, y, z)}]
+    steps = [*begin, *back, *at_a_button, *aim_at(tile, "click")]
     done = run_steps("nobody-asked", steps, WINDOW)
     try:
         check_state(done[2].state, second, scene)
+        check_aim(done[-3].state, first, scene, None)
     except ScreenError as wrong:
-        sys.exit(f"When the next soldier is chosen while one aims, {wrong}")
+        sys.exit(f"When the next soldier is chosen, or the mouse is on a button, {wrong}")
+    [*_, clicked] = run_steps("button", [*begin[:1], *at_a_button, {"click": (x, y, z)}], WINDOW)
+    if "button" not in clicked.click["on"]:
+        sys.exit("The check did not aim at a button.")
     if not done[-1].click["order"] or done[-1].state["news"]:
         sys.exit("The game asks before a throw that is no danger to anybody of the team.")
     print("Without anybody of the team in a building, a grenade flies at once.")
