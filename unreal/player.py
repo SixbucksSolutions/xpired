@@ -92,6 +92,13 @@ def click_on_tile(tile: Thing) -> Click:
     return Click({"tile": at}, middle_of(at, tile["height"] + tile["rise"] / 2), at[2])
 
 
+def click_on_block(block: Thing, at: list[int]) -> Click:
+    """Click on something that stands on tiles, such as a crate, where it stands on this one."""
+    return Click(
+        {"obstacle": block["id"]}, middle_of(at, (block["foot"] + block["top"]) / 2), at[2]
+    )
+
+
 def click_on_door(door: Thing) -> Click:
     x, y, level, axis = door["edge"]
     z = door["foot"] * STEP + 60
@@ -195,14 +202,16 @@ class Player:
         return update
 
     def _something_to_hit(self, scene: Thing, choices: Thing) -> tuple[list[int], Click] | None:
-        """Find a tile for a grenade, and a click on it or on somebody who stands there.
-
-        Nobody can click on a tile that is under something, such as a crate.
-        """
+        """Find a tile for a grenade, and a click on it or on somebody or something on it."""
         tiles = {tuple(tile["at"]): tile for tile in scene["tiles"]}
         for at in self._choose.sample(choices["throws"], len(choices["throws"])):
             there = [each for each in scene["units"] if each["at"] == at and not each["is_dead"]]
             todo = click_on_unit(there[0]) if there else click_on_tile(tiles[tuple(at)])
+            if block := next((each for each in scene["obstacles"] if at in each["tiles"]), None):
+                # Whatever is on more than one tile means the first one that can be hit.
+                if at != next(tile for tile in block["tiles"] if tile in choices["throws"]):
+                    continue
+                todo = click_on_block(block, at)
             others = [box for on, box in solid_boxes(scene, todo.level) if on != todo.on]
             if clear_view(todo.at, others, self._choose):
                 return at, todo
@@ -214,6 +223,8 @@ class Player:
         self.steps.append({"key": "G"})
         self.aims[len(self.steps)] = Aim(choices, scene, None)
         order = self._ask("click", unit=unit, on=todo.on, throwing=True)["order"]
+        if order != {"type": "throw_grenade", "unit": unit, "at": at}:
+            sys.exit(f"A click on {todo.on} means {order}, and not a throw to {at}.")
         is_asked = bool(ours_in_danger(scene, preview))
         self._click(scene, todo, None if is_asked else order)
         # First aim there, and only then click.
@@ -269,7 +280,10 @@ class Player:
         return clear_view(click.at, others, self._choose)
 
     def _count(self, scene: Thing, click: Click) -> None:
-        what = "doors" if "obstacle" in click.on else "units"
+        what = "units"
+        if "obstacle" in click.on:
+            on = next(each for each in scene["obstacles"] if each["id"] == click.on["obstacle"])
+            what = "doors" if on["edge"] else "crates and the like"
         if "tile" in click.on:
             tile = next(tile for tile in scene["tiles"] if tile["at"] == click.on["tile"])
             what = kind_of(tile)
