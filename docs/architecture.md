@@ -107,8 +107,8 @@ At the bottom of the window is a button for everything that the player can do no
   Before a grenade flies, it shows what the library says that it would do. When a building would come down with people of the team in it, it asks first.
 - [`BattleCamera.cpp`](../unreal/Source/Xpired/BattleCamera.cpp) is the camera, with its own keys. It also goes by itself to where something happens, such as to
   somebody who shoots and their target, and hides the floors above them. It asks Unreal whether a wall is in the way, and then looks from
-  another side. When the player moves it, they want to see something, so it stays there until their next order. It knows only what is on the screen. So
-  when somebody shoots from the dark, it shows only who is shot at.
+  another side. When the player moves it, they want to see something, so it stays there until their next order. Where something happens comes from the
+  library. So when somebody shoots from the dark, the camera shows who is shot at and from where the shot comes, as far as the team knows.
 
 [Colors of the 3D graphics](colors.md) says which color everything gets, and why. Nothing in the game has a light, so that each color is on the screen exactly
 as it is there. The sides of a thing are a little darker than its top, which tells them apart.

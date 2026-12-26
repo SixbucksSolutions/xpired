@@ -5,6 +5,7 @@
 #include "Camera/CameraComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Misc/ScopeExit.h"
 
 namespace
 {
@@ -66,11 +67,14 @@ void ABattleCamera::GlideTo(const FView& NewView)
 	Glided = 0.0;
 }
 
-void ABattleCamera::LookAt(const FVector& Middle)
+void ABattleCamera::LookAt(const FThing& Unit, const FString& Name)
 {
-	FView Moved = Goal;
-	Moved.Middle = Middle;
-	GlideTo(Moved);
+	const TArray<FToSee> Wanted = {ToSee(Unit, Name)};
+	const FView Found = FindView(Wanted).Get(FromAbove(Wanted));
+	if (Found.Eye() != Goal.Eye() || Found.Middle != Goal.Middle)
+	{
+		GlideTo(Found);
+	}
 }
 
 void ABattleCamera::Zoom(double Factor)
@@ -81,50 +85,44 @@ void ABattleCamera::Zoom(double Factor)
 	Look(Moved);
 }
 
-TArray<FToSee> ABattleCamera::WhatToSee(const FJsonObject& Event, const ABattleScene& Scene)
+FToSee ABattleCamera::ToSee(const FThing& Unit, const FString& Name)
+{
+	return {Unit.Place + Belly, Name, Unit.Level};
+}
+
+TArray<FToSee> ABattleCamera::WhatToSee(const FJsonObject& Change, const ABattleScene& Scene)
 {
 	TArray<FToSee> Wanted;
-	const auto Add = [&Wanted](const FThing* Thing, const FString& Name)
+	for (const TSharedPtr<FJsonValue>& Position : Change.GetArrayField(TEXT("where")))
 	{
-		if (Thing)
+		const FThing* Tile = Scene.FindTile(Position);
+		if (!Tile)
 		{
-			Wanted.Add({Thing->Place + Belly, Name, Thing->Level});
+			continue;
 		}
-	};
-	const auto AddNamed = [&](const TCHAR* List, int32 Key)
-	{
-		const FString Name = FString::Printf(TEXT("%s %d"), List, Key);
-		Add(Scene.GetThings().Find(Name), Name);
-	};
-	int32 Number = 0;
-	// Whoever is not on the screen is unknown to the team. Then nobody is told where the shot came from.
-	for (const TCHAR* Field : {TEXT("unit"), TEXT("target")})
-	{
-		if (Event.TryGetNumberField(Field, Number))
+		FToSee& There = Wanted.Add_GetRef(ToSee(*Tile, FString()));
+		const FString Name = ABattleScene::NameOf(Position);
+		// Whoever or whatever is on the tile
+		for (const TPair<FString, FThing>& Thing : Scene.GetThings())
 		{
-			AddNamed(TEXT("units"), Number);
+			const bool bIsUnit = Thing.Key.StartsWith(TEXT("units "));
+			if ((bIsUnit || Thing.Key.StartsWith(TEXT("obstacles "))) && Thing.Value.Tiles.Contains(Name))
+			{
+				There.Name = Thing.Key;
+				if (bIsUnit && !Thing.Value.bIsDead)
+				{
+					break;
+				}
+			}
 		}
-	}
-	const TSharedPtr<FJsonObject>* Sighted;
-	if (Event.TryGetObjectField(TEXT("unit"), Sighted))
-	{
-		AddNamed(TEXT("units"), (*Sighted)->GetIntegerField(TEXT("id")));
-	}
-	if (Event.TryGetNumberField(TEXT("building"), Number))
-	{
-		AddNamed(TEXT("buildings"), Number);
-	}
-	if (Event.GetStringField(TEXT("type")) == TEXT("grenade_exploded"))
-	{
-		Add(Scene.FindTile(Event.TryGetField(TEXT("at"))), FString());
 	}
 	return Wanted;
 }
 
-void ABattleCamera::Follow(const FJsonObject& Event, const TArray<FToSee>& Before, ABattleScene& Scene)
+void ABattleCamera::Follow(const FJsonObject& Change, const TArray<FToSee>& Before, ABattleScene& Scene)
 {
-	const FString Type = Event.GetStringField(TEXT("type"));
-	const TArray<FToSee> After = WhatToSee(Event, Scene);
+	const FString Type = Change.GetObjectField(TEXT("event"))->GetStringField(TEXT("type"));
+	const TArray<FToSee> After = WhatToSee(Change, Scene);
 	const TArray<FToSee>& Wanted = After.IsEmpty() ? Before : After;
 	// Whoever goes out of sight leaves a marker. To look there would only tear the player away from their soldier.
 	if (Wanted.IsEmpty() || Type == TEXT("unit_lost"))
@@ -200,8 +198,18 @@ void ABattleCamera::ShowFloorOf(const TArray<FToSee>& Wanted)
 	}
 }
 
-TOptional<FView> ABattleCamera::FindView(const TArray<FToSee>& Wanted) const
+FView ABattleCamera::FromAbove(const TArray<FToSee>& Wanted) const
 {
+	FView There = Goal;
+	There.Middle = Wanted[0].Point;
+	There.Pitch = 60.0;
+	return There;
+}
+
+TOptional<FView> ABattleCamera::FindView(const TArray<FToSee>& Wanted)
+{
+	const double Began = FPlatformTime::Seconds();
+	ON_SCOPE_EXIT { LongestSearch = FMath::Max(LongestSearch, FPlatformTime::Seconds() - Began); };
 	if (Shows(Goal, Wanted))
 	{
 		return Goal;
@@ -248,16 +256,15 @@ void ABattleCamera::Show()
 		ShowFloorOf(Last);
 		Found = FindView(Last);
 	}
-	if (!Found)
+	if (!Found && Last.Num() > 1)
 	{
-		// Something hides them from everywhere, so at least go there.
-		Found = Goal;
-		Found->Middle = Last[0].Point;
-		Found->Pitch = 60.0;
+		// Whoever or whatever is hit says more than where it came from.
+		Found = FindView({Last.Last()});
 	}
-	if (Found->Eye() != Goal.Eye() || Found->Middle != Goal.Middle)
+	const FView There = Found.Get(FromAbove(Last));
+	if (There.Eye() != Goal.Eye() || There.Middle != Goal.Middle)
 	{
-		GlideTo(*Found);
+		GlideTo(There);
 	}
 }
 

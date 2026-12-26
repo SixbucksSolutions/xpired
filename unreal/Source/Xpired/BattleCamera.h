@@ -29,7 +29,7 @@ struct FView
 struct FToSee
 {
 	FVector Point = FVector::ZeroVector;
-	/** What is there, such as "units 3", or nothing. It cannot be in its own way. */
+	/** What is there, such as "units 3" or "obstacles 7", or nothing. It cannot be in its own way. */
 	FString Name;
 	int32 Level = 0;
 };
@@ -40,8 +40,8 @@ struct FToSee
  * It also goes by itself to where something happens, and shows who did it to whom. The player wins: after a move by
  * hand it stays where it is until their next order, because whoever moves it wants to look at something.
  *
- * It goes only by what is on the screen, which is what the team knows. So it never shows where a shot out of the dark
- * came from.
+ * The library says where something happens, as far as the team knows. So after a shot out of the dark, it shows from
+ * where the shot comes, and not where the shooter is.
  */
 UCLASS()
 class ABattleCamera : public AActor
@@ -54,21 +54,21 @@ public:
 
 	/** Be there at once. */
 	void Look(const FView& NewView);
-	/** Glide until this point is in the middle, and keep the direction and the distance. */
-	void LookAt(const FVector& Middle);
+	/** Glide to a view that shows this unit, whose name is such as "units 3", unless the present one does. */
+	void LookAt(const FThing& Unit, const FString& Name);
 	void Zoom(double Factor);
 	const FView& GetView() const { return View; }
 	/** Where it will be when it has arrived. */
 	const FView& GetGoal() const { return Goal; }
 	bool IsGliding() const { return Glided < 1.0; }
 
-	/** Everybody and everything that somebody has to see to understand an event. It is empty when there is nothing to see. */
-	static TArray<FToSee> WhatToSee(const FJsonObject& Event, const ABattleScene& Scene);
+	/** What somebody has to see to understand a change: what is where it happens. It is empty when there is nothing to see. */
+	static TArray<FToSee> WhatToSee(const FJsonObject& Change, const ABattleScene& Scene);
 	/**
-	 * Go to where an event has happened with the next frame, unless the player moves the camera or already sees it well.
+	 * Go to where a change has happened with the next frame, unless the player moves the camera or already sees it well.
 	 * `Before` is what there was to see before the scene changed, for what is gone now.
 	 */
-	void Follow(const FJsonObject& Event, const TArray<FToSee>& Before, ABattleScene& Scene);
+	void Follow(const FJsonObject& Change, const TArray<FToSee>& Before, ABattleScene& Scene);
 	/** Follow again, because the player has given an order. */
 	void FollowAgain() { bIsHeld = false; }
 	/** Go to where the last thing happened, even if the player has moved the camera. */
@@ -76,12 +76,17 @@ public:
 	bool HasLast() const { return !Last.IsEmpty(); }
 	/** Forget what happened, because another battle begins. */
 	void Forget();
+	/** How long it has looked for a view at most, in seconds. Nothing moves on the screen meanwhile. */
+	double GetLongestSearch() const { return LongestSearch; }
 
 private:
+	static FToSee ToSee(const FThing& Unit, const FString& Name);
 	/** Glide to a view that shows the last thing that happened, unless the present one does. */
 	void Show();
 	/** Find a view that shows all of them, as near to the present one as possible. */
-	TOptional<FView> FindView(const TArray<FToSee>& Wanted) const;
+	TOptional<FView> FindView(const TArray<FToSee>& Wanted);
+	/** The view for when something hides them from everywhere: at least go there. */
+	FView FromAbove(const TArray<FToSee>& Wanted) const;
 	/** Hide the roof above them. */
 	void ShowFloorOf(const TArray<FToSee>& Wanted);
 	/** Whether all of them are in the picture, large enough, and with nothing in the way. */
@@ -107,6 +112,7 @@ private:
 	TArray<FToSee> WithIt;
 	/** Whether the camera still has to go there. */
 	bool bIsNew = false;
+	double LongestSearch = 0.0;
 	UPROPERTY()
 	TObjectPtr<ABattleScene> Shown;
 };
