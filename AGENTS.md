@@ -244,7 +244,8 @@ The Post Sprint Ceremonies (PSC) begin when everything is built, and the next Sp
    that something got slower.
 4. **One meeting with Terry.** It begins with a walk through what was built, and Terry's questions. Then come the findings, and each is
    for now, for Backlog or for never. Last comes a look back: what went wrong in how we worked, and which rule changes?
-5. **One cleanup, of two turns at most.** Its list is closed, and the rest goes to Backlog. After it, an agent looks for a newer release
+5. **One cleanup, of two turns at most.** Its card is the epic for the debt that any of these ceremonies finds, and each piece is a story
+   under it. Its list is closed, and the rest goes to Backlog. After it, an agent looks for a newer release
    of everything in `vendored`, and takes it or says why not. The documents come last, and somebody new to them tries every step. At the very
    end, all checks MUST pass on Linux/arm64, Linux/amd64 and Windows/amd64.
 6. **Groom the Backlog.** An agent reads every card in it: is it still true, is it still wanted, and does it wait for the right card?
