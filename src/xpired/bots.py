@@ -399,15 +399,20 @@ class Bot:
                 key=lambda tile: (distance_squared(unit.position, tile), tile),
             )
             return nearest, "Closing in for a better shot"
-        if view.last_known:
+        # A shot out of the dark can come into view above something where nobody can stand, such as
+        # a truck. Maybe nobody ever sees that tile. So this goes to one beside it, and only for as
+        # long as nobody sees that one.
+        places = {tile: _open_tile_near(view.map, tile, unit.position) for tile in view.last_known}
+        known = [at for tile, at in places.items() if at == tile or at not in view.sight]
+        if known:
             nearest = min(
-                view.last_known,
+                known,
                 key=lambda tile: (distance_squared(unit.position, tile), tile),
             )
             return nearest, "Heading for an enemy's last known position"
         search = [_open_tile_near(view.map, tile, unit.position) for tile in self._search]
-        known = view.sight | view.last_seen.keys()
-        goal = next((tile for tile in search if tile not in known), None)
+        seen = view.sight | view.last_seen.keys()
+        goal = next((tile for tile in search if tile not in seen), None)
         if goal is None:
             # Whoever is left hides somewhere else, maybe upstairs. Start with places nobody has
             # looked at, which get a -1, then the ones seen longest ago, and take the closest of

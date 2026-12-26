@@ -96,6 +96,8 @@ _NAMES = (
     "A bot stopped in front of a held door",
     "A bot chose between enemies at the same distance",
     "A bot chose between last known positions at the same distance",
+    "A bot went beside a place where nobody can stand",
+    "A bot gave up on a place where nobody can stand",
     "A bot searched straight across the map",
     "A bot searched the middle of the map",
     "A bot searched a corner of the map",
@@ -355,7 +357,14 @@ class CountingBot(Bot):
         goal, why = super()._goal(unit, view)
         self._goal_at = goal
         here = unit.position
-        known = [enemy.position for enemy in view.enemies] or list(view.last_known)
+        near = [(tile, _nearest_open(tile, view)) for tile in view.last_known]
+        beside = [place for tile, place in near if place and place != tile]
+        new = [place for place in beside if place not in view.sight]
+        known = [enemy.position for enemy in view.enemies]
+        if not view.enemies:
+            known = [tile for tile, place in near if place == tile] + new
+            count("A bot went beside a place where nobody can stand", goal in new)
+            count("A bot gave up on a place where nobody can stand", len(new) < len(beside))
         if known:
             nearest = distance_squared(here, goal)
             equal = sum(distance_squared(here, tile) == nearest for tile in known) > 1

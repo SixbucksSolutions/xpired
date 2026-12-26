@@ -108,11 +108,11 @@ const fn is_grenade(event: &Event) -> bool {
 }
 
 #[test]
-fn a_shot_is_from_the_shooter_to_the_target_and_out_of_the_dark_from_where_it_came() {
+fn a_shot_is_from_the_shooter_to_the_target_and_out_of_the_dark_from_the_last_tile_out_of_view() {
     // Unit 1 stands behind a high wall and leans out to the north. Unit 2 sees only 3 tiles far in the second
-    // battle.
+    // battle. The first of those that it does not see is (3, 0).
     let map = field(9, 2, vec![wall(1, edge(1, 1, WEST_EDGE), HIGH)]);
-    for (sight, first) in [(10, at(0, 1)), (3, at(0, 0))] {
+    for (sight, first) in [(10, at(0, 1)), (3, at(3, 0))] {
         let mut target = alien(2, at(7, 1));
         target.sight = sight;
         let units = vec![soldier(1, at(0, 1)), target];
@@ -129,7 +129,7 @@ fn a_shot_is_from_the_shooter_to_the_target_and_out_of_the_dark_from_where_it_ca
         // Who sees unit 1 needs no event for this.
         let is_revealed = |event: &Event| matches!(event, Event::UnitRevealed { .. });
         let revealed = places(&fight, TeamId::Aliens, is_revealed).concat();
-        let expected: &[_] = if sight == 3 { &[at(0, 1)] } else { &[] };
+        let expected: &[_] = if sight == 3 { &[first] } else { &[] };
         assert_eq!(revealed, expected);
     }
 }

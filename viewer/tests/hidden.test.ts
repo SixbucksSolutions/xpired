@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
+import { drawAttack } from "../src/attacks.ts";
 import type { Perspective } from "../src/draw.ts";
 import { draw } from "../src/draw.ts";
-import type { Event, Position, Side } from "../src/events.ts";
+import type { Event, Position, ShotFired, Side } from "../src/events.ts";
 import { tileNumber } from "../src/paint.ts";
 import { showLog, showSquad } from "../src/panels.ts";
 import { parseRecording } from "../src/recording.ts";
@@ -142,4 +143,19 @@ void test("A side reads only what it learned", () => {
   assert.ok(first);
   assert.equal(read("everything", first.count).length, 1);
   assert.equal(read("everything", first.count - 1).length, 0);
+});
+
+void test("A shot from somebody out of view is drawn without its chance", () => {
+  const shot = recording.events.find((event) => event.type === "shot_fired");
+  assert.ok(shot);
+  const { map } = recording.setup;
+  const state = stateAfter(recording, 1);
+  function labelOf(attack: ShotFired): string {
+    const { context, drawn } = paper(map);
+    drawAttack(context, state, attack, 0);
+    return drawn.findLast((line) => line.startsWith("fillText")) ?? "";
+  }
+  assert.match(labelOf(shot), /% /u);
+  const label = labelOf({ ...shot, chance: null, cover: null, flanked: null, roll: null, unit: 0 });
+  assert.match(label, /"(?:Hit|Miss|Cover|Critical)"/u);
 });

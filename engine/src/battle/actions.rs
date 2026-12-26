@@ -184,13 +184,13 @@ impl Referee<'_> {
             start: odds.start,
             end: odds.end,
             reaction: is_reaction,
-            chance: odds.chance,
-            cover: odds.cover.amount,
-            flanked: odds.is_flanked,
-            roll,
+            chance: Some(odds.chance),
+            cover: Some(odds.cover.amount),
+            flanked: Some(odds.is_flanked),
+            roll: Some(roll),
             result,
         });
-        self.reveal(unit);
+        self.reveal_shot(unit, odds.start, odds.end);
         let panes = sight::shattered_by(self.battle.grid(), odds.start, odds.end, Flight::Line);
         self.shatter(&panes, unit);
         if let Some(owner) = odds.cover.owner

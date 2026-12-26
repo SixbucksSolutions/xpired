@@ -332,11 +332,48 @@ not flanked, so a second roll of up to 10 is critical. A third roll from 2 to 4 
 - Apart from [glass walls](#glass-walls), a shot damages only what can be broken by anything, such as a crate, a hedge or a paper wall. What takes an
   explosion to break, such as a plain wall or the wall below a window, does not notice it. Vehicles can be
   destroyed by shots too, and that is part of the fun.
-- Firing tells the other team where the shooter is. That team remembers the tile, and its bots may go there. Firing does not
-  tell who the shooter is, unless the team [sees them](#what-a-team-knows). A person sees the line of the shot
-  while it plays, and no marker stays on the map. That is on purpose: aliens see farther than soldiers, and a shot
-  from the dark should stay frightening (Terry, December 24, 2026). Throwing a grenade does not tell where
-  the thrower is.
+- Throwing a grenade does not tell where the thrower is. What a shot tells is in the next part.
+
+### A shot from out of view
+
+When a team sees the shooter, it is told everything about the shot. When it does not, it sees the shot only from where that
+**comes into its view**. So it learns from which direction the shot came, and not how far away the shooter is, or who it is.
+The rule is the same for both teams, and for persons and bots.
+
+What the team is told as the start of the shot is the first of these tiles that it does not see now. They go from the target back to the
+shooter:
+
+1. The tiles that the line of the shot passes over, without the two at its ends. The line goes from tile to tile as it does for
+   [sight](#sight). Exactly through a corner, it goes from one tile to the diagonal one. Where floors lie above each other, the
+   tile is the highest one whose surface is not above the line. Both are compared at the side or the corner where the line leaves the
+   tile on its way back to the shooter. Where there is no such tile, that place is left out.
+2. The tile where the line starts. The shooter stands on it, or leans into it.
+3. The tile where the shooter stands. The team never sees that one, or it would see the shooter.
+
+```text
+    x   0    1    2    3    4    5    6    7    8
+        T    .    .    .    #    #    #    #    S       T    The target, who sees 3 tiles far
+                            ^                           S    The shooter
+                            The team is told this one   #    Out of view
+```
+
+*Example: in the drawing, the shot starts at x = 8, and the team of the target is told 4. If the shooter stood on 4, it would be told
+4 too. So it cannot know which of the two it is.*
+
+- **The third tile counts only when somebody leans.** How far a unit sees counts to the tile where somebody stands. So the tile
+  that the shooter leans into can be near enough to be in view, and the shooter's own tile beside it too far away. The team is told
+  the shooter's own tile then, because the shot came from there into view.
+- A tile can be out of view although the ones behind it are in view, such as the bottom of a ditch. The first one from the target counts.
+- The team remembers the shooter on the tile that it is told, and its bots may go there. The event `unit_revealed` has the same
+  tile.
+- **The chance to hit, the cover, whether the target was flanked, and the roll** are not told either. The chance depends on the
+  distance. With enough shots, the rolls tell the chance. Cover and flanking depend on where the line starts, so they could
+  show that the shooter is not on the tile that the team was told.
+- Whether it hit, missed, was critical or was stopped by the cover is told, and also whether it was a shot on overwatch. So is every
+  obstacle that breaks. Glass that breaks out of view shows that the shot came from behind it.
+- A person sees the line of the shot from that tile on while it plays, and no marker stays on the map. That is on purpose: aliens
+  see farther than soldiers, and a shot from the dark should stay frightening (Terry, December 24, 2026). "I want the
+  team to know 'incoming fire from 11 o'clock but cannot see shooter'" (Terry, December 25, 2026).
 
 ### Glass walls
 
@@ -469,7 +506,7 @@ grenade breaks on its way, which can be supports too. A building that is about t
 - A soldier who dies in the blast that opens a wall still tells the squad what is behind it, and so does an alien. The teams look
   around when the wall breaks, and only then are people hurt.
 - Everybody notices every shot and every explosion, but a team is told who did it only if it sees them. Of a shot, it still
-  learns [from which tile it came](#rolls-and-damage). Of an explosion, it learns on which tile it was, and not from where somebody threw
+  learns [where it came into view](#a-shot-from-out-of-view). Of an explosion, it learns on which tile it was, and not from where somebody threw
   the grenade. What happens to an enemy out of view goes unnoticed. The function that decides this is `_as_known_to` in
   [`battle.py`](../src/xpired/battle.py), and in Rust it is in [`senses.rs`](../engine/src/battle/senses.rs).
 - The answer to an order that is not allowed tells a team nothing that it does not know. For example, an order to shoot somebody whom
@@ -486,7 +523,7 @@ Both sim engines MUST report the same events in the same order. That is how they
 ```text
 order_given      The order itself always comes first
 shot_fired       With the chance, the roll, and whether it hit
-unit_revealed    The aliens learn where the shooter is
+unit_revealed    The aliens learn from where the shot came into their view
 unit_damaged     Unit 6 loses 6 health
 unit_killed      Unit 6, by unit 4. This comes right after its damage
 sight_changed    The aliens no longer see what only unit 6 saw
@@ -518,8 +555,8 @@ next list explains. What stands in brackets happens only in some cases.
   and the end of an attack that hurt somebody.
 - **Damage to obstacles:** every one that was damaged. If one broke, what the teams see now, and then
   buildings that are about to collapse.
-- **A shot:** the shot, where the shooter is, broken glass, damaged cover, damage to the target. Where the shooter is comes only if the
-  other team does not see them.
+- **A shot:** the shot, where it [came into view](#a-shot-from-out-of-view), broken glass, damaged cover, damage to the target. Where it
+  came into view comes only if the other team does not see the shooter.
 - **Damage** is reported in full, also when it is more than somebody had left. So an alien with 4 health can lose 6, and has 0 then.
   The same goes for obstacles.
 - **A grenade:** broken glass, the explosion, the other damaged obstacles, and then who is hurt. The explosion

@@ -208,24 +208,28 @@ fn everybody_notices_doors_shots_and_explosions_but_not_who_did_it_out_of_view()
         };
         assert_eq!(told(Order::UseDoor { unit: 2, door: 1 }, &[]), [opened]);
 
-        // Of the shot at a soldier, they learn everything else, and who died of it.
+        // Of the shot at a soldier, they learn who was hit, and who died of it. Whoever does not see the
+        // shooter learns only from where the shot came into view. Here that is the tile right beside the
+        // target.
+        let is_seen = by != UNKNOWN_UNIT;
+        let start = if is_seen { at(6, 5) } else { at(3, 8) };
         let mut expected = vec![Event::ShotFired {
             unit: by,
             target: 3,
-            start: at(6, 5),
+            start,
             end: at(2, 8),
             reaction: false,
-            chance: 70,
-            cover: 0,
-            flanked: true,
-            roll: 1,
+            chance: is_seen.then_some(70),
+            cover: is_seen.then_some(0),
+            flanked: is_seen.then_some(true),
+            roll: is_seen.then_some(1),
             result: ShotResult::Hit,
         }];
         if by == UNKNOWN_UNIT {
             expected.push(Event::UnitRevealed {
                 team: TeamId::Soldiers,
                 unit: by,
-                at: at(6, 5),
+                at: start,
             });
         }
         let (unit, amount, hp) = (3, 2, 0);

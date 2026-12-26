@@ -54,6 +54,11 @@ void test("The log says what happened, to whom and who won", () => {
       "",
     ],
     [SHOT, `${name} fires at ${enemy} and hits`, odds],
+    [
+      { ...SHOT, chance: null, cover: null, flanked: null, roll: null },
+      `${name} fires at ${enemy} and hits`,
+      "",
+    ],
     [{ ...SHOT, result: "critical" }, `${name} fires at ${enemy} and lands a critical hit`, odds],
     [{ ...SHOT, result: "cover" }, `${name} fires at ${enemy} and hits the cover`, odds],
     [

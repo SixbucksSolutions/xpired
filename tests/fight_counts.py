@@ -7,6 +7,7 @@ from typing import override
 
 from xpired.battle import (
     Battle,
+    ShotOdds,
     Unit,
     blast_tiles,
     glass_in_the_way,
@@ -232,6 +233,12 @@ _NAMES = (
     "The first line was not the best one",
     "Only a teammate saw the target",
     "Somebody unseen by the target's side fired",
+    "An unseen shooter leaned into view",
+    "An unseen shooter stood on the last tile out of view",
+    "A shot came into view away from the shooter",
+    "A shot came into view over an upper floor",
+    "A shot came into view where nobody can stand",
+    "A shot went out of view and came back into it",
     "A weapon tore down cover with a hit or a miss",
     "A weapon that tears hit the ground",
     "Cover was too tough for a shot",
@@ -526,13 +533,29 @@ class CountingBattle(Battle):
         count("Only a teammate saw the target", target.position not in view)
         unseen = unit.id not in self.spotted[target.side]
         count("Somebody unseen by the target's side fired", unseen)
+        if unseen:
+            self._count_unseen_shot(unit, target.side, odds)
         glass = grid.sight.shattered_by(odds.start, odds.end)
         self._count_glass("A shot", glass, odds.start, odds.end)
         super()._fire(unit, target, reaction=reaction)
         shot = self.events[start]
         if not isinstance(shot, ShotFired):
             raise TypeError("A shot has to be the first thing that happens.")
-        self._count_result(shot, unit, owner)
+        self._count_result(shot, unit, owner, odds.cover)
+
+    def _count_unseen_shot(self, unit: Unit, side: Side, odds: ShotOdds) -> None:
+        told = self._last_out_of_view(side, unit, odds.start, odds.end)
+        leaned = odds.start in self.sight[side]
+        count("An unseen shooter leaned into view", leaned)
+        exact = told == unit.position and not leaned
+        count("An unseen shooter stood on the last tile out of view", exact)
+        away = told not in (unit.position, odds.start)
+        count("A shot came into view away from the shooter", away)
+        count("A shot came into view over an upper floor", told.level > 0)
+        count("A shot came into view where nobody can stand", not self.map.standable(told))
+        way = self.map.sight.tiles_below(odds.end, odds.start)
+        hidden = told in way and any(tile in self.sight[side] for tile in way[way.index(told) :])
+        count("A shot went out of view and came back into it", hidden)
 
     def _count_cover(self, owner: ObstacleData | None, cover: int, target: Position) -> None:
         if not cover:
@@ -554,7 +577,9 @@ class CountingBattle(Battle):
             tall = barrier and any(grid.obstacles[each].tiles for each in barrier.owners)
             count("Something in a ditch gave less cover", bool(step < 0 and tall))
 
-    def _count_result(self, shot: ShotFired, unit: Unit, owner: ObstacleData | None) -> None:
+    def _count_result(
+        self, shot: ShotFired, unit: Unit, owner: ObstacleData | None, cover: int
+    ) -> None:
         kind = "A reaction shot" if shot.reaction else "A shot"
         results = {
             "hit": f"{kind} hit",
@@ -565,7 +590,7 @@ class CountingBattle(Battle):
         count(results[shot.result])
         tears = unit.setup.weapon.tears
         damages = tears or shot.result == "cover"
-        count("A weapon that tears hit the ground", tears and shot.cover > 0 and owner is None)
+        count("A weapon that tears hit the ground", tears and cover > 0 and owner is None)
         if owner and damages:
             tough = owner.toughness > ANYTHING
             count("Cover was too tough for a shot", tough)

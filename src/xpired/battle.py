@@ -525,8 +525,8 @@ class Battle:
         space = self.map.obstacles[door].swings_into
         for other in others:
             if other.position == space:
-                self._reveal(unit)
-                self._reveal(other)
+                self._reveal(unit, unit.position)
+                self._reveal(other, other.position)
         return False
 
     def _fire(self, unit: Unit, target: Unit, *, reaction: bool = False) -> None:
@@ -565,7 +565,8 @@ class Battle:
                 result=result,
             )
         )
-        self._reveal(unit)
+        enemy = other_side(unit.side)
+        self._reveal(unit, self._last_out_of_view(enemy, unit, odds.start, odds.end))
         self._shatter(self.map.sight.shattered_by(odds.start, odds.end), unit)
         if odds.cover_owner is not None and (result == "cover" or weapon.tears):
             self._damage_obstacles([odds.cover_owner], weapon.cover_damage, ANYTHING, unit)
@@ -585,12 +586,23 @@ class Battle:
         enough = max((self.map.obstacle_hp[obstacle] for obstacle in obstacles), default=0)
         self._damage_obstacles(obstacles, enough, UNBREAKABLE, by)
 
-    def _reveal(self, unit: Unit) -> None:
-        """Tell the other side where a unit is, unless it sees the unit anyway."""
+    def _reveal(self, unit: Unit, at: Position) -> None:
+        """Tell the other side that a unit is at some tile, unless it sees the unit anyway."""
         enemy = other_side(unit.side)
         if unit.id not in self.spotted[enemy]:
-            self.last_known[enemy][unit.id] = unit.position
-            self._record(UnitRevealed(enemy, unit.id, unit.position))
+            self.last_known[enemy][unit.id] = at
+            self._record(UnitRevealed(enemy, unit.id, at))
+
+    def _last_out_of_view(
+        self, side: Side, shooter: Unit, start: Position, end: Position
+    ) -> Position:
+        """Return the last tile that a side does not see before a shot comes into its view.
+
+        If it even sees the tile that the shooter leans into, that is the shooter's own tile.
+        docs/rules.md#a-shot-from-out-of-view has the rule.
+        """
+        way = (*self.map.sight.tiles_below(end, start), start)
+        return next((tile for tile in way if tile not in self.sight[side]), shooter.position)
 
     def _throw(self, unit: Unit, at: Position) -> None:
         unit.actions = 0
@@ -788,7 +800,8 @@ class Battle:
                 return learned if self._knows(side, event.unit) else None
             # Both sides notice, and only whoever sees the unit learns who did it.
             case ShotFired() | GrenadeExploded() | DoorUsed() | DoorBlocked():
-                return replace(event, unit=self._name(side, event.unit))
+                known = self._knows(side, event.unit)
+                return event if known else self._out_of_the_dark(side, event)
             # A side learns something else in the place of these two.
             case BattleStarted():
                 return _briefing(side, event)
@@ -798,6 +811,17 @@ class Battle:
                 raise AssertionError("Something was recorded that only a side is told.")
             case _:
                 assert_never(event)
+
+    def _out_of_the_dark(
+        self, side: Side, event: ShotFired | GrenadeExploded | DoorUsed | DoorBlocked
+    ) -> Event:
+        """Return what a side learns when it notices something and does not see who did it."""
+        if isinstance(event, ShotFired):
+            # Nothing here may tell how far away the shooter is.
+            shooter = self.units[event.unit]
+            start = self._last_out_of_view(side, shooter, event.start, event.end)
+            event = replace(event, start=start, chance=None, cover=None, flanked=None, roll=None)
+        return replace(event, unit=UNKNOWN_UNIT)
 
     def _sighting(self, side: Side, enemy: Unit) -> EnemySighted:
         setup = replace(enemy.setup, position=enemy.position)
