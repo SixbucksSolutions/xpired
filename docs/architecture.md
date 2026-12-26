@@ -167,14 +167,14 @@ unit 6, an alien 16 tiles away:
 
    ```text
    shot_fired       Unit 4 at unit 6. The chance was 80, the roll was 36, so it is a hit, and a critical one
-   unit_revealed    The aliens learn that somebody is at (3, 2), because everybody notices where a shot comes from
+   unit_revealed    The aliens learn that the shot came into their view at (3, 6). Unit 4 is at (3, 2)
    unit_damaged     Unit 6 loses 6 and has 0 left
    unit_killed      Unit 6, by unit 4
    sight_changed    The aliens lose sight of two tiles that only unit 6 saw
    ```
 
 5. **It also returns what each team learned,** which is less. No alien sees unit 4, not even the one that was shot. So they learn
-   where the shot came from, and not who fired it. In all of their events, unit 4 is replaced by "unit 0", which stands for
+   [where the shot came into their view](rules.md#a-shot-from-out-of-view), and neither who fired it nor from how far away. In all of their events, unit 4 is replaced by "unit 0", which stands for
    somebody they do not know:
 
    ```text
@@ -363,7 +363,7 @@ an earlier order, without a save from back then: we simply play fewer of them.
 It is a text file with one JSON object on each line. `...` stands for more:
 
 ```text
-{"format":17}
+{"format":18}
 {"label":{"battle_id":"...","turn":4,"is_over":false,"winner":null,"saved_at":...}}
 {"battle_setup":{"seed":"3","max_turns":20,"rules":{...},"map":{...},"units":[...]}}
 {"order":{"type":"overwatch","unit":2}}

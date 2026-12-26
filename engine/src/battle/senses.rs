@@ -2,6 +2,7 @@
 
 use crate::events::{BattleSetup, Event, TeamBriefing, TeamId, UNKNOWN_UNIT};
 use crate::map_data::Position;
+use crate::sight;
 
 use super::battlefield::unit::Unit;
 use super::referee::Referee;
@@ -59,17 +60,52 @@ impl Referee<'_> {
         }
     }
 
-    /// Tell the enemies of a unit where it is, because it gave itself away. Those who see it know
+    /// Tell the enemies of a unit where it is, because they met it at a door. Those who see it know
     /// that already.
     pub(super) fn reveal(&mut self, unit: u32) {
         let at = self.battle.living(unit).position();
         for team in self.enemies_of(unit) {
-            let known = self.battlefield().knowledge_mut(team);
-            if !known.spotted().contains(&unit) {
-                known.locate(unit, at);
-                self.record(Event::UnitRevealed { team, unit, at });
-            }
+            self.give_away(team, unit, at);
         }
+    }
+
+    /// Tell the enemies of a unit from where its shot came into their view, on the line from `start`
+    /// to `end`. Those who see the unit know more than that already.
+    pub(super) fn reveal_shot(&mut self, unit: u32, start: Position, end: Position) {
+        for team in self.enemies_of(unit) {
+            let at = self.last_out_of_view(team, unit, start, end);
+            self.give_away(team, unit, at);
+        }
+    }
+
+    fn give_away(&mut self, team: TeamId, unit: u32, at: Position) {
+        let known = self.battlefield().knowledge_mut(team);
+        if !known.spotted().contains(&unit) {
+            known.locate(unit, at);
+            self.record(Event::UnitRevealed { team, unit, at });
+        }
+    }
+
+    /// Return the last tile on the way of a shot that a team does not see, before the shot comes into
+    /// its view. The team does not see the shooter.
+    ///
+    /// This goes from the target back to the shooter. The shot can start beside the shooter, on a tile
+    /// that the team sees, because sight counts to where somebody stands and not to where they lean.
+    /// Then it is the shooter's own tile, which comes right before that one. The rule is in
+    /// `docs/rules.md#a-shot-from-out-of-view`.
+    fn last_out_of_view(
+        &self,
+        team: TeamId,
+        unit: u32,
+        start: Position,
+        end: Position,
+    ) -> Position {
+        let known = self.battle.known(team);
+        sight::tiles_below(self.battle.grid(), end, start)
+            .into_iter()
+            .chain([start])
+            .find(|&tile| !known.sees(tile))
+            .unwrap_or_else(|| self.battle.living(unit).position())
     }
 
     pub(super) fn enemies_of(&self, unit: u32) -> Vec<TeamId> {
@@ -128,8 +164,28 @@ impl Referee<'_> {
             }
 
             // Everybody notices, and only whoever sees the unit learns who did it.
-            Event::ShotFired { unit, .. }
-            | Event::GrenadeExploded { unit, .. }
+            Event::ShotFired {
+                unit,
+                start,
+                end,
+                chance,
+                cover,
+                flanked,
+                roll,
+                ..
+            } => {
+                if !self.knows(me, *unit) {
+                    *start = self.last_out_of_view(me, *unit, *start, *end);
+                    // The chance depends on the distance. With many shots, so does what they rolled:
+                    // a hit with 60 says that the chance was at least that. Which cover counts
+                    // depends on where the line starts, so it could rule out the tile that the team
+                    // is told.
+                    (*chance, *cover, *flanked, *roll) = (None, None, None, None);
+                    *unit = UNKNOWN_UNIT;
+                }
+                true
+            }
+            Event::GrenadeExploded { unit, .. }
             | Event::DoorUsed { unit, .. }
             | Event::DoorBlocked { unit, .. } => {
                 self.hide(me, unit);

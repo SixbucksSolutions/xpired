@@ -150,6 +150,30 @@ pub fn shattered_by(
     found
 }
 
+/// List the tiles that a clear line passes over on its way, without the two at its ends.
+///
+/// The line passes through one tile of the map after the other, and there can be floors above each
+/// other. So of those, it is the highest one whose surface is not above the line where the line
+/// leaves the tile. Where there is none, such as at a hole in the ground, that tile is left out.
+#[must_use]
+pub fn tiles_below(grid: &TerrainGrid, start: Position, end: Position) -> Vec<Position> {
+    let (Some(from), Some(to)) = (grid.spot(start), grid.spot(end)) else {
+        return Vec::new();
+    };
+    let route = Route::between(start, end);
+    let heights = Heights::new(grid, from, to, Flight::Line, route.length);
+    route
+        .skip(1)
+        .filter(|step| step.out != (0, 0))
+        .filter_map(|step| {
+            let height = heights.at(step.time);
+            let mut floors = grid.column(step.x, step.y).iter().rev();
+            floors.find(|spot| height.is_from(spot.toward(step.out)))
+        })
+        .map(Spot::position)
+        .collect()
+}
+
 fn panes_on(grid: &TerrainGrid, edge: Edge, height: Height) -> Vec<u32> {
     let glass_height = grid.rules().glass_height;
     let is_hit = |side: &&Side| {

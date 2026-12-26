@@ -481,11 +481,29 @@ impl Mind<'_> {
         if let Some(nearest) = enemies.min_by_key(nearness) {
             return (nearest, "Closing in for a better shot");
         }
-        let known = view.last_known().iter().copied();
+        let known = view.last_known().iter();
+        let known = known.filter_map(|&tile| self.place_to_check(tile));
         if let Some(nearest) = known.min_by_key(nearness) {
             return (nearest, "Heading for an enemy's last known position");
         }
         (self.place_to_search(), "Searching for the enemy")
+    }
+
+    /// Return where to go to look at the tile where an enemy was last known to be, or `None` when
+    /// that brings nothing more.
+    ///
+    /// Usually that is the tile itself. As soon as somebody sees it without the enemy, the team
+    /// forgets it. But a shot out of the dark can come into view above a truck or some water, where
+    /// nobody can stand. Maybe nobody ever sees such a tile, and the bot would wait beside it
+    /// forever. So it goes to the nearest tile on the ground that somebody can stand on, and only
+    /// for as long as nobody sees that one.
+    fn place_to_check(&self, tile: Position) -> Option<Position> {
+        let (view, here) = (self.view, self.unit.position());
+        if view.grid().is_standable(tile) {
+            return Some(tile);
+        }
+        let near = open_tile_near(view.grid(), tile, here);
+        (!view.sees(near)).then_some(near)
     }
 
     /// Return where to look for the enemy next.

@@ -26,8 +26,8 @@ from seeds import spread
 # A hash such as SHA2-256 turns a text of any length into a short number. When one letter of the
 # text is another one, so is the number. So one number is enough to check hundreds of battles, but
 # it cannot tell which of them changed.
-BATTLES = "6a8b64a9680c18fc"
-SAVES = "8273fa769e784796693b337804565e92b9bf3e701433c4f9dfb7a99b7ae559b1"
+BATTLES = "343e9b6febc22409"
+SAVES = "31e93dc4ce1daa0cad8dd1cd7fe6f1d2c4942ce278c9704cfcf5a3f26f1c5543"
 
 WHAT_TO_DO = """\
 Rules, maps, bots, random numbers or saves have changed, or this computer gives other results.

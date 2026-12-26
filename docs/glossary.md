@@ -104,8 +104,8 @@ Five words that are close, and not the same:
 - What a team has learned, it **knows**, until it learns something else. Everybody knows the map from the start.
 - What it knows and does not sense any more, it **remembers**, such as the tile where an enemy was last.
 
-*Example: an alien fires out of the dark. No soldier sees it, but everybody notices a shot. So the soldiers sense it, and learn from which tile
-it came. They know that now, although they have seen nobody. They remember it until they see that tile without the alien.*
+*Example: an alien fires out of the dark. No soldier sees it, but everybody notices a shot. So the soldiers sense it, and learn on which
+tile it came into their view. They know that now, although they have seen nobody. They remember it until they see that tile without the alien.*
 
 ### Fog of War
 
@@ -123,8 +123,9 @@ only has to draw. A scene in Unreal is something else: everything that is in its
 A sign on the tile where a team last saw an enemy who is out of view now. The enemy may have left since, or be dead. The marker goes
 when the team sees that tile again, when it sees the enemy somewhere else, when it sees the enemy die, or when the building with that tile collapses.
 
-A marker is only for an enemy whom the team has seen. When somebody fires out of the dark or holds a door, the team learns on which tile
-that was, and knows this until it sees the tile. But it does not learn who it was, and there is no marker. A UI subsystem can let that tile
+A marker is only for an enemy whom the team has seen. When somebody fires out of the dark, the team learns only
+[where the shot came into its view](rules.md#a-shot-from-out-of-view). When somebody holds a door, it learns on which tile they are. It knows
+this until it sees the tile. But it does not learn who it was, and there is no marker. A UI subsystem can let that tile
 flash for a moment.
 
 ### Look

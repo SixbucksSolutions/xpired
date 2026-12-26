@@ -4,7 +4,7 @@
 //! Each line is one JSON object and ends with a single line feed, on every system:
 //!
 //! ```text
-//! {"format":17}
+//! {"format":18}
 //! {"label":{"battle_id":"...","turn":4,"is_over":false,"winner":null,"saved_at":...}}
 //! {"battle_setup":{"seed":"3","max_turns":20,"rules":{...},"map":{...},"units":[...]}}
 //! {"order":{"type":"overwatch","unit":2}}
@@ -37,7 +37,7 @@ use crate::problem::{Problem, ProblemKind};
 /// old save would be called damaged, or be blamed on a mistake in the game.
 ///
 /// `docs/adr/0006-old-saves-keep-working.md` says what we promise about old saves.
-pub const FORMAT: u32 = 17;
+pub const FORMAT: u32 = 18;
 
 /// In bytes, for reading only the first two lines. They are much shorter than this. A file that is
 /// no save could be one line without an end, and nobody wants to read all of that for a list.
@@ -62,7 +62,7 @@ pub struct Label {
 }
 
 /// One line of a save. In JSON, each is an object with the name of the variant and what is in it:
-/// `Line::Format(17)` is `{"format":17}`.
+/// `Line::Format(18)` is `{"format":18}`.
 ///
 /// `Cow` is either borrowed or owned. Writing borrows the setup, because a copy of the whole map
 /// would be a waste. Reading always makes a new one.

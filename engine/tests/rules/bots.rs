@@ -296,9 +296,9 @@ fn in_whole_battles_bots_get_what_they_expect_and_somebody_wins() {
                     (
                         Order::Shoot { unit, target },
                         Event::ShotFired {
-                            chance,
-                            cover,
-                            flanked,
+                            chance: Some(chance),
+                            cover: Some(cover),
+                            flanked: Some(flanked),
                             ..
                         },
                     ) => {

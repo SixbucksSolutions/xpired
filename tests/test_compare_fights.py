@@ -51,7 +51,7 @@ def played_by_bots() -> Fight:
         # - Every tile that a side saw before counts as seen at the start.
         # - Bots think that weapons do more damage.
         # - A shot takes two rounds.
-        ("submit", ("battle.py", "replace(event, unit=UNKNOWN_UNIT)", "event")),
+        ("submit", ("battle.py", "replace(event, unit=UNKNOWN_UNIT)\n", "event\n")),
         ("choices", ("games.py", "reload=ready and", "reload=")),
         ("blast", ("games.py", "if each.position in tiles)", "if each.position == throw.at)")),
         ("state", ("battle.py", "before - now, len(self.events)", "before - now, 0")),

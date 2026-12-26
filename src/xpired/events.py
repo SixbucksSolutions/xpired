@@ -13,7 +13,7 @@ from xpired.rules import Rules
 
 # The version of the recordings, which goes up when old ones can no longer be read or no longer
 # replay the same. docs/adr/0006-old-saves-keep-working.md says what we promise about old battles.
-FORMAT = 16
+FORMAT = 17
 
 # Takes the place of a unit's ID in what a side learns, when it has not seen which unit it was. No
 # unit has this ID.
@@ -257,9 +257,11 @@ class UnitLost:
 
 @dataclass(frozen=True, slots=True)
 class UnitRevealed:
-    """An unseen unit fired or met somebody at a door, so the other side knows where it is.
+    """An unseen unit fired or met somebody at a door, so the other side learns something of it.
 
-    `side` is the one that knows it now, and not the side of the unit.
+    After a shot, `at` is the last tile out of view on the way of the shot, and the unit can be
+    anywhere behind it. After a blocked door, the unit is there. `side` is the one that learns it,
+    and not the side of the unit.
     """
 
     tag: ClassVar[str] = "unit_revealed"
@@ -274,6 +276,9 @@ class ShotFired:
 
     One of the two is a tile beside the shooter or the target, if that unit leaned out.
     `cover` is what the target's cover took off the chance to hit.
+
+    A side that does not see the shooter is told None for `chance`, `cover`, `flanked` and `roll`,
+    and another `start`: the last tile out of view on the way of the shot.
     """
 
     tag: ClassVar[str] = "shot_fired"
@@ -282,10 +287,10 @@ class ShotFired:
     start: Position
     end: Position
     reaction: bool
-    chance: int
-    cover: int
-    flanked: bool
-    roll: int
+    chance: int | None
+    cover: int | None
+    flanked: bool | None
+    roll: int | None
     result: ShotResult
 
 

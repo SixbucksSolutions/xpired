@@ -263,11 +263,12 @@ fn an_enemy_who_is_only_remembered_makes_no_path_illegal() {
     let units = vec![blind(soldier(1, at(0, 0))), alien(2, at(3, 0))];
     let mut fight = Fight::new(field(8, 1, vec![]), units, &[100]);
     fight.end_turn();
-    // The shot tells the soldiers where the alien is, although nobody sees it.
+    // The soldiers remember the alien on the tile where the shot came into view, right beside their own.
+    // That does not keep anybody from walking there. The alien itself does.
     fight.shoot(2, 1);
     fight.end_turn();
     let known = fight.0.known(TeamId::Soldiers).last_known();
-    assert_eq!(known.get(&2), Some(&at(3, 0)));
+    assert_eq!(known.get(&2), Some(&at(1, 0)));
     fight.walk(1, &row(&[1, 2, 3, 4]));
     assert_eq!(fight.position(1), Some(at(2, 0)));
 }

@@ -96,7 +96,11 @@ fn a_text_is_made_of_whole_sentences() -> Tested {
         assert!(!text.contains('_'), "{text}");
         let event: Value = serde_json::to_value(&change.event)?;
         if event["unit"] == 0 {
-            assert!(text.starts_with("Somebody out of view "), "{text}");
+            let is_shot = text.starts_with("A shot from an unknown source ");
+            assert!(
+                is_shot || text.starts_with("Somebody out of view "),
+                "{text}"
+            );
         }
     }
     Ok(())
@@ -159,10 +163,10 @@ const fn shot(unit: u32, target: u32, reaction: bool, result: ShotResult) -> Eve
         start: at(4, 4),
         end: at(4, 5),
         reaction,
-        chance: 61,
-        cover: 20,
-        flanked: false,
-        roll: 47,
+        chance: Some(61),
+        cover: Some(20),
+        flanked: Some(false),
+        roll: Some(47),
         result,
     }
 }
@@ -242,7 +246,20 @@ fn a_soldier_reads_these_texts() -> Tested {
         ),
         (
             shot(0, 1, false, ShotResult::Hit),
-            Some("Somebody out of view fires at Vega and hits."),
+            Some("A shot from an unknown source hits Vega."),
+        ),
+        (
+            shot(0, 2, false, ShotResult::Critical),
+            Some("A shot from an unknown source hits Okafor critically."),
+        ),
+        (
+            shot(0, 1, false, ShotResult::Cover),
+            Some("A shot from an unknown source hits the cover of Vega."),
+        ),
+        // Whether the shooter was on overwatch is about somebody whom nobody sees.
+        (
+            shot(0, 1, true, ShotResult::Miss),
+            Some("A shot from an unknown source misses Vega."),
         ),
         (
             Event::UnitRevealed {
@@ -250,7 +267,7 @@ fn a_soldier_reads_these_texts() -> Tested {
                 unit: 0,
                 at: at(11, 11),
             },
-            Some("Somebody out of view has given away where they are."),
+            None,
         ),
         (
             Event::UnitDamaged {
