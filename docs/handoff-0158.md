@@ -7,11 +7,11 @@
 This is for the architect who leads Sprint01, and starts with a session that knows nothing. The epic #0158 has the demo, the turns, who builds what, and what we cut first. Each story has its own card. Here is
 only what the cards do not say. [AGENTS.md](../AGENTS.md) and [handoff.md](handoff.md) have the rest. Delete this file when the sprint is done.
 
-## Next: reading, and then the demo
+## Next: the demo
 
-**PSC010 comes first, only this once,** because the demo has to wait for the laptop. It has [a handoff of its own](handoff-psc010.md).
+**PSC010 is done.** It came first, only this once, because the demo has to wait for the laptop. What Mara and the architect found in the code is on #0172, and where to look for weak tests is on #0169.
 
-**Then Terry plays what the sprint has built.** That is PSC005, and #0181 is its card, with every question that only a person can answer. The architect
+**Now Terry plays what the sprint has built.** That is PSC005, and #0181 is its card, with every question that only a person can answer. The architect
 asks one thing at a time, and writes down what Terry says, word for word, on #0181.
 
 **On hold since December 26, 2026:** agentspace needs the whole laptop until its version 1.15 is installed there. Until then, Xpired MUST NOT run anything on it: no build, no test and no demo.
@@ -40,10 +40,10 @@ A button at the bottom shows everything that one can do now. [playing.md](playin
 ## Where it stands
 
 - **All seven turns are built and merged.** Terry added the seventh on December 26, 2026: the small program that makes profiles (#0104), and the end of the web page (#0136). One can play a whole battle in Unreal, with everything that the epic asks for. The last comments on the cards say what the next reader needs.
-- **The host is a Medium since December 26, 2026,** m9g.xlarge, with 4 processors. That is enough to read and to merge, and not for PSC010.
+- **The host is an XL since December 26, 2026,** m9g.4xlarge, with 16 processors. Terry said yes to it for PSC010.
 - **#0168 waits** for agentspace 1.15, in Needs Terry. Its second and last turn began on December 26, 2026. The architect of agentspace writes when a Windows host can be made. #0193, a Linux host on which our C++ is compiled, waits for the same version.
-- **Mara's session is archived.** Terry asks for a new one when PSC010 begins. She has written down what she would ask about each story, in
-  [her notes](<L7-L8 Review/L7 - 2026-12-25 - Sprint Planning.md>).
+- **Mara has read the code of the sprint,** and her list is in [her notes](<L7-L8 Review/L7 - 2026-12-26 - PSC010, the code of Sprint01.md>). Terry talks to her through the architect, who passes on every message
+  word for word.
 - **Terry had many ideas for later that day:** enemies that act more cleverly at a higher level (#0185), research about real squads (#0186), and arcs that show from where danger comes (#0191). They are in Backlog, and #0175 has
   what Terry said about the next sprint.
 
@@ -52,12 +52,11 @@ In an older checkout, `viewer/node_modules` and `viewer/dist` stay behind, and t
 
 ## The host
 
-**It is a Medium, m9g.xlarge, with 4 processors and 16 GB,** since December 26, 2026. Turns 1 and 2 had an XL, and the others a Large.
+**It is an XL, m9g.4xlarge, with 16 processors and 64 GB,** since December 26, 2026.
 
 - Run `nproc` first. If it says something else, look at what [handoff.md](handoff.md#a-new-host) says about a new host.
-- It is enough for the architect, and for two agents who change something small. Every check then takes about 8 minutes.
-- **Before PSC010, ask Terry for the size again.** An XL, m9g.4xlarge, with 16 processors, is enough for reading and for the hunt. If the cleanup (#0171) gets about five stories at a time, that takes a 2XL, m9g.8xlarge, with 32 processors
-  and 128 GB.
+- It is enough for reading and for the hunt. All checks together take about a minute.
+- If the cleanup (#0171) gets about five stories at a time, that takes a 2XL, m9g.8xlarge, with 32 processors and 128 GB. Ask Terry for it.
 
 ## What counts for everything in Unreal
 
