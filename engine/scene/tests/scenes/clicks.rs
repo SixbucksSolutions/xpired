@@ -2,7 +2,7 @@
 //! which every order comes from a click.
 
 use xpired_engine::events::{Order, TeamId};
-use xpired_engine::map_data::{HIGH, WEST_EDGE};
+use xpired_engine::map_data::{HIGH, LOW, WEST_EDGE};
 use xpired_scene::click::{Target, order_for};
 use xpired_scene::showing::scene_after;
 
@@ -63,6 +63,22 @@ fn a_throw_goes_to_the_tile_or_to_the_tile_of_a_unit() {
     assert_eq!(click(&fight, Target::Tile(at(9, 1)), true), None);
     assert_eq!(click(&fight, Target::Obstacle(5), true), None);
     assert_eq!(click(&fight, Target::Unit(77), true), None);
+}
+
+#[test]
+fn a_throw_at_something_goes_to_the_first_of_its_tiles_that_the_unit_can_hit() {
+    // Of the two tiles of the long one, only the second is not more than 7 tiles away.
+    let mut long = a_crate(8, at(8, 2), LOW);
+    long.tiles.push(at(7, 2));
+    let obstacles = vec![a_crate(5, at(3, 1), LOW), a_crate(6, at(1, 3), HIGH), long];
+    let units = vec![soldier(1, at(1, 1)), alien(9, at(6, 3))];
+    let fight = Fight::new(field(12, 5, obstacles), units, &[]);
+    let throw = |at| Some(Order::ThrowGrenade { unit: 1, at });
+    assert_eq!(click(&fight, Target::Obstacle(5), true), throw(at(3, 1)));
+    assert_eq!(click(&fight, Target::Obstacle(8), true), throw(at(7, 2)));
+    // Unit 1 does not see the tile under a high one.
+    assert_eq!(click(&fight, Target::Obstacle(6), true), None);
+    assert_eq!(click(&fight, Target::Obstacle(77), true), None);
 }
 
 #[test]

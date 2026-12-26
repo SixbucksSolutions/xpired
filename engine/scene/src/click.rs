@@ -59,7 +59,11 @@ fn throw(scene: &Scene, choices: &UnitChoices, on: Target) -> Option<Order> {
     let at = match on {
         Target::Tile(tile) => tile,
         Target::Unit(unit) => scene.units.get(&unit)?.at,
-        Target::Obstacle(_) => return None,
+        // A crate hides its tile from the mouse. A wall stands on no tile, so it means nothing.
+        Target::Obstacle(id) => {
+            let tiles = &scene.obstacles.get(&id)?.tiles;
+            *tiles.iter().find(|at| choices.throws.contains(at))?
+        }
     };
     let unit = choices.unit;
     let is_offered = choices.throws.contains(&at);

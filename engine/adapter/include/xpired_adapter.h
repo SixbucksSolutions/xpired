@@ -419,7 +419,8 @@ void xpired_free(XpiredAdapter *adapter);
 //   On a tile              Walk there, or shoot at the enemy who is in view on it
 //   On a unit              Shoot at it
 //   On an obstacle         Open or close it, if it is a door beside the unit
-//   With `throwing`        Throw the next grenade at that tile, or at the tile of that unit. An obstacle means nothing here.
+//   With `throwing`        Throw the next grenade at that tile, or at the tile of that unit. For something that stands on
+//                          tiles, such as a crate, it is the first of them that is in `throws`. A wall or a door means nothing here.
 //
 // `order` is null when a click means nothing: the unit cannot do that now, it is not the turn of the team, or the thing is
 // not there any more. Then your game does nothing, or shows that it is not possible. A click on a unit of the team itself is null
