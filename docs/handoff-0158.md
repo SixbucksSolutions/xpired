@@ -11,7 +11,7 @@ only what the cards do not say. [AGENTS.md](../AGENTS.md) and [handoff.md](hando
 
 **PSC010 is done.** It came first, only this once, because the demo has to wait for the laptop. What Mara and the architect found in the code is on #0172, and where to look for weak tests is on #0169. [The architect's notes](<L7-L8 Review/Architect - 2026-12-26 - PSC010, the code of Sprint01.md>) say what to bring to the meeting.
 
-**The hunt for weak tests (#0169) is done too,** by Mara and the architect together. What got through is on the card, and in the folder [L7-L8 Review](<L7-L8 Review>). It gets corrected in the cleanup (#0171). Mistakes in the C++ for
+**The hunt for weak tests (#0169) is done too,** by Mara and the architect together. What got through is on the card, and in the folder [L7-L8 Review](<L7-L8 Review>). It gets corrected in the cleanup (#0171), in the stories #0195 to #0201. Mistakes in the C++ for
 Unreal wait for a Linux host with Unreal (#0193), or for the laptop.
 
 **Then Terry plays what the sprint has built.** That is PSC005, and #0181 is its card, with every question that only a person can answer. The architect
