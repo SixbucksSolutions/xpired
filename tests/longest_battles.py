@@ -8,21 +8,28 @@ This writes a save of each into the folder, as the SimMediator does, and prints 
 import sys
 from collections.abc import Callable
 from dataclasses import replace
+from itertools import count
 from pathlib import Path
 
 from fight_orders import path_to
 from landscapes import with_floors, with_hills
-from test_games import with_three_floors
 from write_saved_battles import id_for, save_of
 from xpired.battle import Battle
+from xpired.choices import choices_for
 from xpired.events import BattleStarted, EndTurn, Move
-from xpired.games import choices_for
 from xpired.scenario import new_battle
 
 
 def with_more_floors() -> BattleStarted:
+    """Return a battle with large buildings, so that more floors on them make a large map."""
     setup = new_battle(32)
     return replace(setup, map=with_floors(setup.map))
+
+
+def with_three_floors() -> BattleStarted:
+    """Return the first battle on a map with one of the tallest buildings there are."""
+    setups = map(new_battle, count())
+    return next(each for each in setups if any(tile.level == 3 for tile in each.map.tiles))
 
 
 STARTS: dict[str, Callable[[], BattleStarted]] = {

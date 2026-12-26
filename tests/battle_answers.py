@@ -16,9 +16,9 @@ from rust_engine import Program, text
 from xpired import codec
 from xpired.battle import Battle, IllegalOrderError
 from xpired.bots import CAREFUL, HUNTER, Bot, view_for
+from xpired.choices import Blast, UnitChoices, blast_of, choices_for
 from xpired.dice import seed_from_text
 from xpired.events import SIDES, BattleStarted, Event, Order, Side, ThrowGrenade
-from xpired.games import Blast, UnitChoices, blast_of, choices_for
 from xpired.scenario import new_battle
 
 SOURCE = Path(__file__).parent.parent / "src" / "xpired"

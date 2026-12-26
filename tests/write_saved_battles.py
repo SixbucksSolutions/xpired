@@ -8,9 +8,9 @@ writes nothing (ADR0003).
 They are what notices a rule that changes without a new FORMAT, which would break the battles that
 people have saved. So this refuses to change a file whose FORMAT is still the same.
 
-There are two of these numbers. The files in engine/tests/recordings and viewer/tests/battle.jsonl
-have the one of the recordings. Those in engine/mediator/tests/saves have the one of the
-SimMediator, and are the battles in engine/tests/recordings again, as she saves them.
+There are two of these numbers. The files in engine/tests/recordings have the one of the recordings.
+Those in engine/mediator/tests/saves have the one of the SimMediator, and are the same battles
+again, as she saves them.
 
 `--add FILE` adds a recording to both folders. Each battle should be small and show something
 that no other one does.
@@ -34,8 +34,6 @@ from xpired.events import FORMAT, BattleStarted, Order, OrderGiven
 ROOT = ENGINE.parent
 RECORDINGS = ENGINE / "tests" / "recordings"
 SAVES = ENGINE / "mediator" / "tests" / "saves"
-# The tests of the viewer read this one.
-FOR_THE_VIEWER = ROOT / "viewer" / "tests" / "battle.jsonl"
 
 
 class CannotWriteError(Exception):
@@ -169,16 +167,15 @@ def format_of(path: Path) -> int | None:
 
 def write(added: Path | None) -> int:
     """Write every file that changes, or none if one of them must not change."""
-    sources = [*sorted(RECORDINGS.glob("*.jsonl")), FOR_THE_VIEWER]
+    sources = sorted(RECORDINGS.glob("*.jsonl"))
     files: list[Written] = []
     with RustEngine() as rust:
         for source in [*sources, *([added] if added else [])]:
             battle, events = play_again(source, rust)
             path = RECORDINGS / source.name if source == added else source
             files.append(Written(path, FORMAT, events))
-            if source != FOR_THE_VIEWER:
-                save = save_of(battle, id_for(source.stem))
-                files.append(Written(SAVES / source.name, save_format(), save.decode()))
+            save = save_of(battle, id_for(source.stem))
+            files.append(Written(SAVES / source.name, save_format(), save.decode()))
     changed = [
         file
         for file in files

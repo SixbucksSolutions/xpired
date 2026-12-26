@@ -52,8 +52,8 @@ def played_by_bots() -> Fight:
         # - Bots think that weapons do more damage.
         # - A shot takes two rounds.
         ("submit", ("battle.py", "replace(event, unit=UNKNOWN_UNIT)\n", "event\n")),
-        ("choices", ("games.py", "reload=ready and", "reload=")),
-        ("blast", ("games.py", "if each.position in tiles)", "if each.position == throw.at)")),
+        ("choices", ("choices.py", "reload=ready and", "reload=")),
+        ("blast", ("choices.py", "if each.position in tiles)", "if each.position == throw.at)")),
         ("state", ("battle.py", "before - now, len(self.events)", "before - now, 0")),
         ("bot_order", ("bots.py", "TYPICAL_DAMAGE = 3", "TYPICAL_DAMAGE = 5")),
         ("play", ("battle.py", SHOT, "unit.ammo -= 2")),

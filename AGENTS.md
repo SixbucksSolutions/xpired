@@ -78,12 +78,8 @@ folder keeps its older name, `XSpired`.
   own, because a witness that borrows them could not disagree. Some algorithms are in Rust twice today. They wait for a
   card of their own. Until then, call one of them if it fits, and otherwise ask the architect. You MUST NOT add another
   copy.
-- The web page, which is `viewer` and its server in Python, MUST NOT get new features, only what it needs to keep working.
-  Unreal Engine 5 takes its place. As soon as Unreal can do the same, the page is deleted, and it MUST NOT come back.
-  Until then, a small server in Rust MAY take the place of the one in Python, if the page itself does not change (#0074).
-- `./play.ps1` serves a finished build of the viewer, so that work in progress
-  never changes a game somebody is playing. Use `npm run dev` in `viewer` to see
-  changes as you make them.
+- The game in Unreal Engine 5 is the only UI subsystem. The web page and its server in Python are gone, and MUST NOT come back. Whatever we miss
+  without them MUST be built in Unreal.
 - A PDF made for Terry MUST be committed and pushed, in `docs/posters`. Its name has the time in UTC
   when it was made, as in `xpired-posters_2026-12-23_2021Z.pdf`. Its pages have only the day, in
   US/Eastern, as in `2026-12-23`. A new version takes the place of the old one, which stays in the
@@ -102,9 +98,7 @@ folder keeps its older name, `XSpired`.
   drawing places and similar work, and Sonnet for simple chores. A subagent SHOULD NOT
   inherit a higher effort from the session that starts it.
 - Tools SHOULD be the newest stable release: uv, ruff, pyright, Python 3.15.x,
-  TypeScript 7.x, Rust, the Microsoft C++ compiler and the rest. Update them
-  before starting work that needs them. `typescript-eslint` does not support TypeScript 7
-  yet, so the viewer uses Oxlint with `oxlint-tsgolint`, plus Prettier.
+  Rust, the Microsoft C++ compiler and the rest. Update them before starting work that needs them.
 - Our C++ MUST be C++20, which is the newest finished standard that Unreal Engine 5.9 allows. For the game in Unreal, the Microsoft compiler
   SHOULD be the newest that Epic supports for our version of Unreal, which can be older than the newest stable one. When a new version of Unreal
   allows a newer finished standard, move to that.
@@ -134,12 +128,12 @@ folder keeps its older name, `XSpired`.
   JSON that every neighbor calls `side`.
 - The word "engine" MUST NOT stand alone, because most people in games think of Unreal or Unity then.
   Ours is the **sim engine**: it decides what happened.
-- What shows a battle and takes the clicks is the **UI subsystem**, such as the browser viewer or
+- What shows a battle and takes the clicks is the **UI subsystem**, which is our game in
   Unreal Engine 5. It is told what happened and can be swapped. It MUST NOT be called an engine, apart
   from the name of the product.
 - **`SimMediator`** is the part between the sim engine and everybody who wants something from it: a UI
   subsystem, bots or tests. It also runs the turns and looks after saves and logs. For people who know
-  design patterns, it is a Mediator. The browser game still runs on Python, where `games.py` does her work.
+  design patterns, it is a Mediator.
 - Say "versioned set of rules", and not "rule numbers".
 - The hash is written `SHA2-256` and never without the 2, because SHA3-256 is a different one.
 
@@ -151,7 +145,7 @@ folder keeps its older name, `XSpired`.
 
 ## Rules for the sim engines
 
-- A sim engine MUST NOT depend on the viewer or know how a battle is drawn.
+- A sim engine MUST NOT depend on a UI subsystem or know how a battle is drawn.
 - A battle MUST have exactly one seed, and that is its only source of randomness. The same setup and orders MUST
   produce the same events, bit for bit, on Linux/arm64, Linux/amd64 and Windows/amd64, with the pinned version of
   Rust and the newest stable Python. There are no exceptions.
@@ -175,25 +169,22 @@ folder keeps its older name, `XSpired`.
   [ADR0003](docs/adr/0003-python-engine-as-witness.md#when-they-disagree) says.
 - A bot MUST use only what its team knows.
 - In the game, the seed MUST be in two places only: in the sim engine, and in the save. It MUST NOT be in an event that a
-  team is told, in the log of a battle, in the text of an error or in what a player sees after a battle. The web page
-  still shows it then, and that ends with the page. Tests and programs for developers MAY name a seed, because that is
-  how they repeat a battle.
-- What a person is sent MUST hold only what their team has learned. In Python the events come from
-  `Battle.known`, and in Rust from `Outcome::learned`.
+  team is told, in the log of a battle, in the text of an error or in what a player sees after a battle.
+  Tests and programs for developers MAY name a seed, because that is how they repeat a battle.
+- What a person is sent MUST hold only what their team has learned. The events come from `Outcome::learned`,
+  which is `Battle.known` in Python.
 - A bot MUST NOT remember anything between orders. Whatever it needs belongs in
   the battle, so that a loaded battle continues exactly as it would have.
 - Loading, starting or restarting a battle MUST take less than half a second,
-  even for the longest battle the rules allow. `tests/test_games.py` enforces it for Python,
-  and `tests/test_rust_saves.py` for Rust. The limit also applies to the 3D graphics.
+  even for the longest battle the rules allow. `tests/test_rust_saves.py` enforces it for Rust, and
+  there is no limit for Python, because no player waits for it. The limit also applies to the 3D graphics.
 - Before trying to make a sim engine faster, an agent MUST read [docs/speed.md](docs/speed.md). It lists
   what is worth another look, and what was tried and led nowhere. Whoever rewrites a large part of
   the code that an entry names MUST check whether the entry still holds.
-- After changing `map_data.py`, `rules.py`, `events.py` or `games.py` in `src/xpired`, run
-  `uv run xpired types`.
 - After changing a place, a theme, a squad, a weapon, `RULES` or what a letter means, run
   `uv run xpired data`. The sim engine in Rust reads all of these from the file that it writes.
 - When a change means that old recordings can no longer be read, or no longer
-  replay the same, `FORMAT` MUST be raised in `events.py`, in `viewer/src/recording.ts` and in
+  replay the same, `FORMAT` MUST be raised in `events.py` and in
   `engine/src/recordings.rs`.
 - The save files of the `SimMediator` have a number of their own, `FORMAT` in
   `engine/mediator/src/save_file.rs`. It MUST go up when the layout of a save, an event or the logic of
@@ -220,8 +211,8 @@ The architect plans, reviews and merges, and other agents build.
 2. Give the agent the card, what the card leaves open, the files that matter, and the rules below.
 3. When it reports, read every changed line yourself. A report says what an agent believes, and the code says
    what is true.
-4. Merge `main` into the branch, run `uv run check.py` there, and look at the change in a browser when it can be
-   seen. Try something the agent did not try.
+4. Merge `main` into the branch, run `uv run check.py` there, and look at the change in the game when it can be
+   seen, or at pictures of it from Windows. Try something the agent did not try.
 5. Merge into `main` with `--no-ff`, check the language of the changes, and push.
 6. Move the card to Ready For Review, and write on it what the next reader needs to know. Only Terry moves a
    card to Completed.

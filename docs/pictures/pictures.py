@@ -150,9 +150,7 @@ class Picture:
 
 
 def who_is_who(picture: Picture) -> str:
-    picture.box(
-        (1, 1, 214, 134), "The screen", ("A page in your browser,", "later Unreal Engine 5")
-    )
+    picture.box((1, 1, 214, 134), "The screen", ("The game in", "Unreal Engine 5"))
     picture.box((1, 175, 214, 134), "Bots", ("Command the aliens",))
     picture.box(
         (345, 1, 190, 308),

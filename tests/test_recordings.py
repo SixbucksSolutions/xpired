@@ -7,8 +7,7 @@ from pathlib import Path
 import pytest
 
 from helpers import battle, field, ground, unit
-from write_saved_battles import FOR_THE_VIEWER, RECORDINGS
-from xpired import typescript
+from write_saved_battles import RECORDINGS
 from xpired.battle import replay
 from xpired.codec import BadRecordingError, decode, encode, from_lines, to_lines
 from xpired.drawing import GRASS
@@ -16,9 +15,7 @@ from xpired.events import FORMAT, SIDES, BattleStarted, EndTurn, OrderGiven, Rel
 from xpired.map_data import MapData
 
 
-@pytest.mark.parametrize(
-    "file", [*sorted(RECORDINGS.glob("*.jsonl")), FOR_THE_VIEWER], ids=lambda x: x.stem
-)
+@pytest.mark.parametrize("file", sorted(RECORDINGS.glob("*.jsonl")), ids=lambda x: x.stem)
 def test_saved_battles_go_as_they_do_in_rust(file: Path) -> None:
     """Fail when a rule changes and `FORMAT` does not.
 
@@ -89,8 +86,3 @@ def test_a_tile_is_saved_as_a_short_row() -> None:
     for row in ([0, 0, 0, GRASS, 0, 0], [0, 0, 0, 1, 0, 0, 0], [0, 0, 0, GRASS, GRASS, 0, 0]):
         with pytest.raises(BadRecordingError):
             decode(MapData, saved | {"tiles": [row]})
-
-
-def test_viewer_types_are_up_to_date() -> None:
-    path = Path(__file__).parents[1] / "viewer" / "src" / "events.ts"
-    assert path.read_text(encoding="utf-8") == typescript.generate()

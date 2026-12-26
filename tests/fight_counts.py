@@ -14,6 +14,7 @@ from xpired.battle import (
     obstacles_in_blast,
     shot_odds,
 )
+from xpired.choices import Blast, UnitChoices, blast_of
 from xpired.events import (
     SIDES,
     UNKNOWN_UNIT,
@@ -50,7 +51,6 @@ from xpired.events import (
     UseDoor,
     other_side,
 )
-from xpired.games import Blast, UnitChoices, blast_of
 from xpired.map_data import (
     ANYTHING,
     DIRECTIONS,

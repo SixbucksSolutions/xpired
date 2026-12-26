@@ -18,10 +18,10 @@ import pytest
 
 from longest_battles import STARTS, longest_battle
 from rust_engine import ENGINE
-from test_games import LOAD_LIMIT_SECONDS
 from write_saved_battles import id_for, save_of
 from xpired.events import BattleStarted, Move, OrderGiven
 
+LOAD_LIMIT_SECONDS = 0.5
 # A game asks for this after every order, and the player MUST NOT notice.
 DRAWING_LIMIT_SECONDS = 0.1
 LIBRARY = "xpired_adapter.dll" if sys.platform == "win32" else "libxpired_adapter.so"

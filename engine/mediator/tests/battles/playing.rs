@@ -292,7 +292,7 @@ fn what_a_team_has_learned_is_the_same_as_in_an_update() -> Tested {
     Ok(())
 }
 
-/// What she gives out has to work for a browser and for C++.
+/// What she gives out has to work for a program in C++, which gets it as JSON.
 #[test]
 fn answers_can_be_written_as_json() -> Tested {
     let folder = Folder::new();

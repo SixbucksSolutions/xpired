@@ -15,9 +15,9 @@ from battle_answers import PLAYERS, TEMPERS
 from xpired import codec
 from xpired.battle import Battle, replay
 from xpired.bots import Bot
+from xpired.choices import UnitChoices, choices_for
 from xpired.dice import seed_from_text
 from xpired.events import BattleStarted, Event, OrderGiven
-from xpired.games import UnitChoices, choices_for
 from xpired.scenario import new_battle
 
 

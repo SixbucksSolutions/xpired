@@ -34,6 +34,8 @@ stand for the map. So Python does that, and it is what the rest of this page is 
 comparison of the two sim engines is quicker with it: when we tried to follow each line in Python, a battle between bots took
 about 8 times as long.
 
+> **Note, December 26, 2026:** The web page is gone. So nobody waits for Python any more, and no test measures how long it takes to load a battle there.
+
 ### The idea
 
 Take a sharp knife and cut the map into thin, level slices, one for every whole height, like a cake. A line of sight that

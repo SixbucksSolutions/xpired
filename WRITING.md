@@ -50,8 +50,6 @@ The intern is smart, and has had two years of Rust and Python and a course in da
 | JSON, tests, Git | Fractions done in whole numbers, random numbers that anybody can repeat, checksums |
 | Turn-based games, from playing them | Our code: which parts there are, and why it is done in this way and not in the obvious one |
 
-TypeScript was not in those two years. Most of it reads like what they know, and the rest needs a word.
-
 ## The test
 
 Read the code without its comments, as the intern. Most logic is obvious, and gets no comment. Where you stop and think

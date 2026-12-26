@@ -66,9 +66,9 @@ from seeds import WHERE_BYTES_END, seeds_for
 from xpired import codec
 from xpired.battle import Battle, IllegalOrderError
 from xpired.bots import Bot
+from xpired.choices import Blast, UnitChoices
 from xpired.dice import Dice
 from xpired.events import BattleStarted, EndTurn, Order, OrderGiven, ThrowGrenade
-from xpired.games import Blast, UnitChoices
 from xpired.map_data import MapData, Structure
 from xpired.scenario import new_battle
 

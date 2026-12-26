@@ -18,7 +18,7 @@ One soldier or one alien.
 
 Everybody who fights together. Today there are two, the soldiers and the aliens. Later there can be more, such as animals.
 
-Say team, and not side. Python, the viewer, saves and recordings still say `side`, which is older. A tile or a wall has sides, and that is fine.
+Say team, and not side. Python, saves and recordings still say `side`, which is older. A tile or a wall has sides, and that is fine.
 
 ### Order
 
@@ -60,18 +60,15 @@ The part of the program that commands a team when no person does.
 
 ### UI subsystem
 
-What the player sees and clicks. UI is short for user interface. For now, it is a page in the browser, which we also call the
-**viewer**. Unreal Engine 5 will take its place.
+What the player sees and clicks. UI is short for user interface. Ours is the game in Unreal Engine 5, in
+[`unreal`](../unreal).
 
 ### Adapter
 
 A translator between a UI subsystem and the `SimMediator`, when the two are written in different languages. It decides nothing. It takes text
-in JSON, calls the right function, and gives the answer back as text. There is one for each kind of UI subsystem:
-
-- **For Unreal Engine 5,** it is a library that the game calls directly, like any other function in C++. It is in
-  [`engine/adapter`](../engine/adapter), and [this](architecture.md#how-a-program-in-c-calls-her) is how to use it.
-- **For the browser,** the text comes over the network. That is [`server.py`](../src/xpired/server.py), and it calls `games.py`, because the
-  browser game does not use the `SimMediator` yet.
+in JSON, calls the right function, and gives the answer back as text. Ours is for Unreal Engine 5 and other programs in C++: a
+library that the game calls directly, like any other function in C++. It is in [`engine/adapter`](../engine/adapter), and
+[this](architecture.md#how-a-program-in-c-calls-her) is how to use it.
 
 ## In a battle
 
@@ -197,7 +194,7 @@ is gone, and nothing has changed. When it is fine, it becomes the open battle of
 
 ### Recording
 
-A file with all events of a battle. The browser game uses these as its saves.
+A file with all events of a battle, for comparing the two sim engines and for looking at a battle of bots. A game that somebody plays has a [save](#save) instead.
 
 ### Replay
 

@@ -13,6 +13,9 @@ sim engine be that goes into the finished game?
 
 (The name of this file says "wave 2", because we once planned the work in waves. This was the second one.)
 
+> **Note, December 26, 2026:** The browser game is deleted. The game is in Unreal Engine 5 and runs on the sim engine in Rust, so nothing needs types for
+> TypeScript any more.
+
 ## Decision
 
 **Rust.** One library in [`engine`](../../engine) holds all the rules. A game does not talk to it directly, but to the

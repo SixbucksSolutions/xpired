@@ -12,21 +12,20 @@ Delete what is done or has moved to a better place, and the whole file when noth
 - **Sprint01 (#0158) is under way.** At its end, Terry plays a whole battle in Unreal Engine 5 against the bots. All of its stories are merged, apart from #0168, which waits for agentspace. The epic has the turns, the order and who builds what, and [a handoff of its own](handoff-0158.md) has what the cards do not say.
 - **After the stories come PSC005 to PSC060,** which #0174 keeps track of. [AGENTS.md](../AGENTS.md#after-every-sprint) has the steps. They hold up the planning of Sprint02 (#0175).
 - The sim engine in Rust makes every map, plays by every rule and has the bots. The `SimMediator` runs the
-  turns, saves, loads and writes logs. The browser game still runs on Python.
+  turns, saves, loads and writes logs.
 - **The tech debt sprint (#0079) is done,** and Terry has accepted all of its cards.
 - **A hunt went through 348 tests and rare battles, and 72 of them were weak.** The lists on #0138, #0151, #0152 and #0153 say for each
   test which mistake makes it fail.
 - **#0078 and #0102 are done,** and Terry approved both on December 24. All comments and all engineering documents are written for
   [an intern](../WRITING.md#the-intern) now. [rules.md](rules.md) got 12 rules that were only in the code before, and #0102 lists them.
 - **Backlog was groomed on December 25, 2026.** Four cards went, and about 15 were corrected.
-- **Unreal Engine 5 takes the place of the web page as soon as possible** (#0134, #0136). The page gets no new features. #0074 is only the third
-  choice, in case that Unreal works neither on the laptop nor on a leased host.
+- **The web page is gone** (#0136), and the game in Unreal is the only UI subsystem. What somebody misses gets built there.
 - **The script from the first try with Unreal (#0150) MUST NOT become the real thing:** it gets the whole recording, with the seed and every alien, and Python in Unreal
   works only in the editor. The real game is in [`unreal`](../unreal). One can play a whole battle in it, with grenades, overwatch and buildings that come down.
 - [How Xpired is built](architecture.md#how-it-is-tested) says what the tests are for. The programs that make
   mistakes on purpose, in hundreds of copies, are on #0077. So are the briefs for the agents of the last sprint, which worked well, and
   programs that compare two versions of the sim engine battle by battle.
-- The `SimMediator` shows a battle of two bots to nobody, and cannot give all events once a battle is over. #0177 is for that, and #0136 waits for it.
+- The `SimMediator` shows a battle of two bots to nobody, and cannot give all events once a battle is over. #0177 is for that.
 - `battles`, the program to try out the `SimMediator`, calls its build `0.1.0` in the log. A real game has to say
   exactly which build it is.
 
@@ -89,8 +88,6 @@ same everywhere. The last code of the sprint is `79cd660`.
 [The rules](rules.md#where-both-sim-engines-are-wrong) have those about the rules.
 
 - A battle that is over and could not be saved cannot be saved later (#0155).
-- Load times in Python are above the limit now and then on Terry's laptop, with the largest maps made for testing: 0.5 to 0.8
-  seconds, also on `main`. On our hosts, they pass. The page that needs them is going away, and Rust is much faster.
 - Woods in the outback never get the name "among the gum trees", because that takes two of them and the theme
   allows one.
 - Bots know how to use stairs but seldom do: 7 times in 600 battles.

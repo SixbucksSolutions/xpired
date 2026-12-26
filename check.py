@@ -19,7 +19,6 @@ from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parent
 ENGINE = ROOT / "engine"
-VIEWER = ROOT / "viewer"
 
 AT_ONCE = 8
 
@@ -75,11 +74,6 @@ CHECKS = (
         "uv run python tests/compare_fights.py --short",
     ),
     Check(
-        "Same games in Python and Rust",
-        ROOT,
-        "uv run python tests/compare_mediator.py --short",
-    ),
-    Check(
         "Same maps in Python and Rust",
         ROOT,
         # Some places, and some reasons to throw a layout away, take thousands of seeds to come up.
@@ -115,18 +109,14 @@ CHECKS = (
         " '-DUPROPERTY(...)=' '-DUE_LOG(...)=Log(__VA_ARGS__)'"
         f" '-DDEFINE_LOG_CATEGORY_STATIC(...)=' {cpp('*.cpp')}",
     ),
-    Check("Viewer lint", VIEWER, "npm run --silent lint"),
-    Check("Viewer format", VIEWER, "npm run --silent format:check"),
-    Check("Viewer types", VIEWER, "npm run --silent typecheck"),
-    Check("Viewer tests", VIEWER, "npm run --silent test"),
 )
 # This one runs before all the others. Several of them build the finished library and then load it.
 # If they began with an empty folder, one of them would build it again while another one uses it,
 # and Windows does not allow that.
 FINISHED = Check("Finished Rust", ENGINE, "cargo build --quiet --locked --release --workspace")
-# How long loading takes can only be measured when nothing else keeps the processors busy. So this
-# one runs alone, after all the others.
-TIMING = Check("Python timing", ROOT, "uv run pytest -q -m timing")
+# How long the SimMediator takes to load a battle can only be measured when nothing else keeps the
+# processors busy. So this one runs alone, after all the others.
+TIMING = Check("Time to load", ROOT, "uv run pytest -q -m timing")
 
 
 def environment() -> dict[str, str]:
@@ -143,7 +133,6 @@ def environment() -> dict[str, str]:
 
 def run(folder: Path, command: str) -> tuple[bool, str]:
     program, *arguments = shlex.split(command)
-    # Windows starts npm, which is a script there, only by its full name.
     found = shutil.which(program)
     if found is None:
         return False, f"{program} is not installed.\n"
@@ -162,13 +151,10 @@ def run(folder: Path, command: str) -> tuple[bool, str]:
 
 
 def set_up() -> None:
-    steps = [(ROOT, "uv sync --quiet")]
-    if not (VIEWER / "node_modules").exists():
-        steps.append((VIEWER, "npm ci"))
-    for folder, command in steps:
-        worked, output = run(folder, command)
-        if not worked:
-            sys.exit(f"{output}Could not set up the project: {command}")
+    command = "uv sync --quiet"
+    worked, output = run(ROOT, command)
+    if not worked:
+        sys.exit(f"{output}Could not set up the project: {command}")
 
 
 def say(text: str) -> None:
