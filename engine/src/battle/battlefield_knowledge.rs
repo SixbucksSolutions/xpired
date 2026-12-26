@@ -50,9 +50,9 @@ impl BattlefieldKnowledge {
 
     /// Return where the team knows or believes each living enemy to be, by the ID of the enemy.
     ///
-    /// Somebody out of view is where they were seen last, or where a shot or a blocked door gave
-    /// them away, until the team sees that tile without them, or a building collapses with that
-    /// tile. An enemy that the team knows no place for is left out.
+    /// Somebody out of view is where they were seen last, where a shot of theirs came into view, or
+    /// where a blocked door gave them away, until the team sees that tile without them, or a
+    /// building collapses with that tile. An enemy that the team knows no place for is left out.
     #[must_use]
     pub const fn last_known(&self) -> &BTreeMap<u32, Position> {
         &self.last_known.tiles

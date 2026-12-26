@@ -12,6 +12,8 @@ enum class EShape : uint8
 	Cylinder,
 	Cone,
 	Ball,
+	/** Only a flat strip along the four edges, with a dark line on both sides. It can rise like a wedge. Nobody can click it. */
+	Frame,
 };
 
 /** What the faces of a shape are painted with. Each has a slot for a material of its own. */
@@ -32,7 +34,7 @@ struct FShapeSize
 	EShape Shape = EShape::Box;
 	FIntVector Size = FIntVector::ZeroValue;
 	int32 LineWidth = 0;
-	/** Of a wedge: how much higher its high side is, and which side that is, from 0 for north to 3 for west. */
+	/** Of a wedge or a frame: how much higher its high side is, and which side that is, from 0 for north to 3 for west. */
 	int32 Rise = 0;
 	int32 Up = 0;
 

@@ -442,6 +442,7 @@ pub(crate) struct Shot {
     pub result: ShotResult,
 }
 
+/// List the shots, as somebody is told who sees the shooter.
 pub(crate) fn shots(events: &[Event]) -> Vec<Shot> {
     let shot = |event: &Event| {
         if let Event::ShotFired {
@@ -449,9 +450,9 @@ pub(crate) fn shots(events: &[Event]) -> Vec<Shot> {
             target,
             start,
             end,
-            chance,
-            cover,
-            roll,
+            chance: Some(chance),
+            cover: Some(cover),
+            roll: Some(roll),
             result,
             ..
         } = event

@@ -30,6 +30,6 @@ void AXpiredGameMode::BeginPlay()
 	// Otherwise, a program sends the requests, and a battle of our own would close the one that it plays.
 	else if (TestOption(TEXT("Requests=")).IsEmpty())
 	{
-		Player->NewBattle();
+		Player->Start();
 	}
 }

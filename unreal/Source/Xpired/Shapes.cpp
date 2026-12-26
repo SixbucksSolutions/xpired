@@ -11,6 +11,9 @@ namespace
 constexpr int32 Around = 16;
 /** From the bottom of a ball to its top */
 constexpr int32 Rows = 8;
+/** Of a frame, in centimeters: how wide the strip is, and each of the dark lines beside it */
+constexpr double StripWidth = 9.0;
+constexpr double StripLine = 4.0;
 
 class FBuilder
 {
@@ -51,6 +54,24 @@ public:
 			Fill({Corners[At], Corners[Next], Inner[Next], Inner[At]}, Out, EFace::Line);
 		}
 		Fill(Inner, Out, Paint);
+	}
+
+	/** Add a strip along the edges of a face, with a dark line on both sides, and nothing inside of it. */
+	void AddStrip(const TArray<FVector>& Corners, const FVector& Out)
+	{
+		TArray<FVector> Outer = Corners;
+		double Inwards = 0.0;
+		for (const auto& [Width, Paint] : {TPair<double, EFace>(StripLine, EFace::Line), {StripWidth, EFace::Top}, {StripLine, EFace::Line}})
+		{
+			Inwards += Width;
+			const TArray<FVector> Inner = MoveInwards(Corners, Out, Inwards);
+			for (int32 At = 0; At < Corners.Num(); At++)
+			{
+				const int32 Next = (At + 1) % Corners.Num();
+				Fill({Outer[At], Outer[Next], Inner[Next], Inner[At]}, Out, Paint);
+			}
+			Outer = Inner;
+		}
 	}
 
 	FMeshDescription Mesh;
@@ -107,22 +128,35 @@ private:
 	TArray<FPolygonGroupID> Groups;
 };
 
-/** Add a box whose four upper corners can be of different heights. They begin in the northwest and go on clockwise. */
-void AddBlock(FBuilder& Builder, const FVector& Half, const double (&Tops)[4])
+/** Return the four upper corners of a box or a wedge. They begin in the northwest and go on clockwise. */
+TArray<FVector> TopOf(const FShapeSize& Of, const FVector& Half)
 {
 	const FVector2D Corners[] = {{-Half.X, -Half.Y}, {Half.X, -Half.Y}, {Half.X, Half.Y}, {-Half.X, Half.Y}};
-	const FVector Outs[] = {{0, -1, 0}, {1, 0, 0}, {0, 1, 0}, {-1, 0, 0}};
 	TArray<FVector> Top;
 	for (int32 At = 0; At < 4; At++)
 	{
-		Top.Add(FVector(Corners[At], Tops[At]));
+		// The side with the number N lies between the corners N and N + 1.
+		const bool bIsHigh = At == Of.Up || At == (Of.Up + 1) % 4;
+		Top.Add(FVector(Corners[At], bIsHigh ? Half.Z : Half.Z - Of.Rise / 10.0));
 	}
+	return Top;
+}
+
+FVector OutOf(const TArray<FVector>& Top)
+{
+	return ((Top[2] - Top[0]) ^ (Top[3] - Top[1])).GetSafeNormal();
+}
+
+void AddBlock(FBuilder& Builder, const TArray<FVector>& Top, double Bottom)
+{
+	const FVector Outs[] = {{0, -1, 0}, {1, 0, 0}, {0, 1, 0}, {-1, 0, 0}};
+	const auto Below = [&](int32 At) { return FVector(Top[At].X, Top[At].Y, Bottom); };
 	for (int32 At = 0; At < 4; At++)
 	{
 		const int32 Next = (At + 1) % 4;
-		Builder.AddFace({FVector(Corners[At], -Half.Z), FVector(Corners[Next], -Half.Z), Top[Next], Top[At]}, Outs[At], true);
+		Builder.AddFace({Below(At), Below(Next), Top[Next], Top[At]}, Outs[At], true);
 	}
-	Builder.AddFace(Top, ((Top[2] - Top[0]) ^ (Top[3] - Top[1])).GetSafeNormal(), true);
+	Builder.AddFace(Top, OutOf(Top), true);
 }
 
 /** Add what one gets by turning a line around the Z axis. Its points are a radius and a height, from the bottom to the top. */
@@ -182,20 +216,12 @@ UStaticMesh* BuildShape(const FShapeSize& Of, UObject* Owner)
 	switch (Of.Shape)
 	{
 		case EShape::Box:
-			AddBlock(Builder, Half, {Half.Z, Half.Z, Half.Z, Half.Z});
-			break;
 		case EShape::Wedge:
-		{
-			double Tops[4];
-			for (int32 At = 0; At < 4; At++)
-			{
-				// The side with the number N lies between the corners N and N + 1.
-				const bool bIsHigh = At == Of.Up || At == (Of.Up + 1) % 4;
-				Tops[At] = bIsHigh ? Half.Z : Half.Z - Of.Rise / 10.0;
-			}
-			AddBlock(Builder, Half, Tops);
+			AddBlock(Builder, TopOf(Of, Half), -Half.Z);
 			break;
-		}
+		case EShape::Frame:
+			Builder.AddStrip(TopOf(Of, Half), OutOf(TopOf(Of, Half)));
+			break;
 		case EShape::Cylinder:
 			AddRound(Builder, Half, {{1.0, -1.0}, {1.0, 1.0}});
 			break;
@@ -232,7 +258,11 @@ UStaticMesh* BuildShape(const FShapeSize& Of, UObject* Owner)
 	Params.bAllowCpuAccess = true;
 	Result->BuildFromMeshDescriptions({&Builder.Mesh}, Params);
 
-	// For the clicks: exactly this shape, because all of them are convex.
+	if (Of.Shape == EShape::Frame)
+	{
+		return Result;
+	}
+	// For the clicks: exactly this shape, because all others are convex.
 	FKConvexElem Body;
 	Body.VertexData = Builder.AllCorners;
 	Body.UpdateElemBox();

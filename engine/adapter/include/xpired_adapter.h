@@ -201,7 +201,7 @@ void xpired_free(XpiredAdapter* adapter);
 //                  "tiles":[{"at":[0,0,0],"terrain":"grass","height":0,"up":0,"rise":0,"in_view":true}],
 //                  "obstacles":[],"links":[],"buildings":[],
 //                  "units":[{"id":1,"name":"Unit 1","team":"soldiers","at":[0,0,0],"height":0,"hp":5,"full_hp":5,
-//                      "is_dead":false,"overwatch":false}],
+//                      "is_dead":false,"overwatch":false,"cover":[0,0,0,0]}],
 //                  "markers":[]},
 //              "notices":[]}}
 //
@@ -211,6 +211,12 @@ void xpired_free(XpiredAdapter* adapter);
 //
 //   event     The same as in the answer to the order
 //   text      What to tell the player, or null when there is nothing worth telling. Part 6 lists the events without one.
+//   where     Where on the map it happens, as a list of positions, so that a camera can go there. There are never more than two.
+//             With two, somebody did something to somebody else or to a tile, and the first one is where whoever did it is.
+//             With one, that is the place to look at. When the team does not see who fired a shot, the first of the two is the
+//             tile from which the shot came. When it does not see who threw a grenade, there is only the tile where it went
+//             off. The list is empty for `team_briefed`, `turn_started`, `order_given`, `sight_changed` and `battle_ended`.
+//             A shot from (2, 1) at somebody on (7, 1) has [[2,1,0],[7,1,0]].
 //   turn      Whose turn it is after this event
 //   changed   The things that are new or different now. They look the same as in a scene, and each is there as a whole.
 //   gone      What to take away: the `at` of a tile, the `number` of a link or a building, the `id` of an obstacle or a unit,
@@ -220,6 +226,7 @@ void xpired_free(XpiredAdapter* adapter);
 // Answer:  {"answer":{"changes":[
 //              {"event":{"type":"turn_started","turn":1,"side":"soldiers"},
 //                  "text":"Turn 1 of the soldiers begins.",
+//                  "where":[],
 //                  "turn":{"number":1,"team":"soldiers"},
 //                  "changed":{"tiles":[],"obstacles":[],"links":[],"buildings":[],"units":[],"markers":[]},
 //                  "gone":{"tiles":[],"obstacles":[],"links":[],"buildings":[],"units":[],"markers":[]}}],
@@ -387,11 +394,25 @@ void xpired_free(XpiredAdapter* adapter);
 // A unit: everybody on the team, the enemies in view, and the dead whom the team knows of. `height` is that of its feet.
 // When a floor falls, a body on it comes down to the next tile below.
 //
-// Unit: {"id":1,"name":"Unit 1","team":"soldiers","at":[0,4,0],"height":0,"hp":5,"full_hp":5,"is_dead":false,"overwatch":false}
+// `cover` is what the cover on each side of the tile takes off the chance to hit that unit, in percent: north, east, south and
+// west, in this order, and 0 where there is none. A `step` in part 3 has the same four numbers. They change without a step of
+// the unit too, for example when somebody opens a door beside it or a crate breaks, and then the unit is in `changed`. The dead
+// have four zeros.
+//
+// Unit: {"id":1,"name":"Unit 1","team":"soldiers","at":[0,4,0],"height":0,"hp":5,"full_hp":5,"is_dead":false,"overwatch":false,
+//              "cover":[0,0,0,0]}
 //
 // A marker, which is where the team last saw an enemy who is out of view now. `unit` is the ID of the enemy. The enemy may be
-// somewhere else by now, or dead. Somebody whom nobody saw gets no marker, not even after a shot: the event `unit_revealed`
-// has the tile that it came from, and you can let something flash there.
+// somewhere else by now, or dead. Somebody whom nobody saw gets no marker, not even after a shot.
+//
+// A SHOT OUT OF THE DARK. When the team does not see who fires, `unit` of `shot_fired` is 0. Then `start` is not where the
+// shooter is, but the last tile out of view on the way of the shot, right before the shot comes into view. So draw it from there
+// to `end`: the player sees from which direction it comes, and not from how far away. `chance`, `cover`, `flanked` and `roll`
+// are null then, because they could give that away. The event `unit_revealed` follows, and `at` in it is the same tile. After a
+// blocked door, `unit_revealed` has the tile where somebody really is.
+//
+// Event: {"type":"shot_fired","unit":0,"target":1,"start":[4,0,0],"end":[0,0,0],"reaction":false,"chance":null,"cover":null,
+//              "flanked":null,"roll":null,"result":"miss"}
 //
 // Marker: {"unit":10,"name":"Unit 10","team":"aliens","at":[5,5,0],"height":0}
 //
@@ -399,6 +420,7 @@ void xpired_free(XpiredAdapter* adapter);
 //
 //   unit_moved         The player sees it. An order to move has a text of its own.
 //   sight_changed      The player sees it.
+//   unit_revealed      The shot or the blocked door right before it says it.
 //   order_given        Only an order to move has a text. For all others, the next event says it.
 //   obstacle_damaged   Only when the obstacle is still there
 //
@@ -407,7 +429,8 @@ void xpired_free(XpiredAdapter* adapter);
 //   On a tile              Walk there, or shoot at the enemy who is in view on it
 //   On a unit              Shoot at it
 //   On an obstacle         Open or close it, if it is a door beside the unit
-//   With `throwing`        Throw the next grenade at that tile, or at the tile of that unit. An obstacle means nothing here.
+//   With `throwing`        Throw the next grenade at that tile, or at the tile of that unit. For something that stands on
+//                          tiles, such as a crate, it is the first of them that is in `throws`. A wall or a door means nothing here.
 //
 // `order` is null when a click means nothing: the unit cannot do that now, it is not the turn of the team, or the thing is
 // not there any more. Then your game does nothing, or shows that it is not possible. A click on a unit of the team itself is null

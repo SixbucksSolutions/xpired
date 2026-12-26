@@ -53,7 +53,9 @@ function drawShot(context: CanvasRenderingContext2D, state: BattleState, shot: S
   context.beginPath();
   context.arc(startX + alongX * 14, startY + alongY * 14, 5, 0, FULL_CIRCLE);
   context.fill();
-  const text = `${shot.chance}% ${LABELS[shot.result]}`;
+  const result = LABELS[shot.result];
+  // During a game, nobody is told the chance of a shot from somebody out of view.
+  const text = shot.chance === null ? result : `${shot.chance}% ${result}`;
   drawLabel(context, text, target, isHit(shot) ? COLORS.danger : COLORS.text);
 }
 

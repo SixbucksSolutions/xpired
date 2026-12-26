@@ -37,7 +37,7 @@ Epic wants something in them changed, we are happy to do that.
 
 **Thank you** to Microsoft for the C++ compiler that most people call MSVC, and for TypeScript, Pyright and PowerShell.
 
-Microsoft, PowerShell, Visual C++, Visual Studio and Windows are trademarks of the Microsoft group of companies.
+Direct3D, Microsoft, PowerShell, Visual C++, Visual Studio and Windows are trademarks of the Microsoft group of companies.
 
 ## Languages and systems
 
@@ -46,6 +46,7 @@ Microsoft, PowerShell, Visual C++, Visual Studio and Windows are trademarks of t
 - Linux® is the registered trademark of Linus Torvalds in the U.S. and other countries.
 - Python is a trademark of the Python Software Foundation.
 - Rust and Cargo are trademarks of the Rust Foundation.
+- Vulkan is a registered trademark of the Khronos Group Inc. We only compare it with something else, and do not use it.
 
 ## Libraries, tools and a font
 

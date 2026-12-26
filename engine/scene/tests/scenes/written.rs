@@ -1,13 +1,15 @@
 //! Small battles for what the comparison cannot say: the words, and what a team must not find out.
 
 use xpired_engine::events::{Event, Order, TeamId};
-use xpired_engine::map_data::{Edge, HIGH, NORTH_EDGE, Position, STOREY, WEST_EDGE};
+use xpired_engine::map_data::{
+    Edge, HIGH, HIGH_COVER, LOW, LOW_COVER, NORTH_EDGE, Position, STOREY, WEST_EDGE,
+};
 use xpired_scene::showing::{Change, changes_since, scene_after};
-use xpired_scene::things::Scene;
+use xpired_scene::things::{Scene, Unit};
 
 use crate::helpers::{
-    Fight, a_crate, alien, at, door, edge, field, floor, from_both_sides, hut, pane, raise,
-    soldier, upstairs, wall,
+    Fight, a_crate, alien, at, door, edge, field, floor, from_both_sides, hut, other_team, pane,
+    raise, soldier, upstairs, wall,
 };
 
 const MARKER_LINE: [&str; 2] = [
@@ -152,10 +154,7 @@ fn a_shot_out_of_the_dark_leaves_no_marker_and_names_nobody() {
         .collect();
     assert_eq!(
         texts,
-        [
-            Some("Somebody out of view fires at Unit 1 and misses."),
-            Some("Somebody out of view has given away where they are."),
-        ]
+        [Some("A shot from an unknown source misses Unit 1."), None]
     );
     let scene = scene(&fight, TeamId::Soldiers);
     assert!(scene.markers.is_empty());
@@ -236,4 +235,70 @@ fn a_wall_that_two_roofs_share_comes_down_to_the_one_that_is_left() {
     fight.give(Order::EndTurn {});
     fight.give(Order::EndTurn {});
     assert_eq!(railing(&fight), Some((6, 10)));
+}
+
+/// Return the units that the first event of this kind changes for a team, as they were right before it and
+/// as they are after it.
+fn changed_units(fight: &Fight, team: TeamId, is_it: fn(&Event) -> bool) -> [Vec<Unit>; 2] {
+    let learned = fight.learned_by(team);
+    let number = learned.iter().take_while(|event| !is_it(event)).count();
+    let (before, _) = scene_after(&learned[..number]);
+    let changed = &changes_since(&learned, number)[0].changed.units;
+    let old = changed.keys().map(|id| before.units[id].clone());
+    [old.collect(), changed.values().cloned().collect()]
+}
+
+#[test]
+fn whoever_is_behind_a_crate_has_no_cover_when_it_breaks() {
+    // The grenade reaches the crate, and not the unit behind it.
+    let map = field(8, 1, vec![a_crate(1, at(5, 0), LOW)]);
+    let units = [soldier(1, at(0, 0)), alien(2, at(6, 0))];
+    for (team, mut fight) in from_both_sides(&map, &units) {
+        fight.throw(1, at(3, 0));
+        assert_eq!((fight.wall_hp(1), fight.hp(2)), (None, 5));
+        for team in [team, other_team(team)] {
+            let is_it = |event: &Event| matches!(event, Event::ObstacleDamaged { .. });
+            let [mut units, after] = changed_units(&fight, team, is_it);
+            assert_eq!((units.len(), units[0].id), (1, 2), "{team:?}");
+            assert_eq!(units[0].cover, [0, 0, 0, LOW_COVER]);
+            units[0].cover = [0; 4];
+            assert_eq!(units, after, "Nothing else is different.");
+        }
+    }
+}
+
+#[test]
+fn whoever_stands_beside_a_door_has_no_cover_when_somebody_unseen_opens_it() {
+    let obstacles = vec![
+        door(1, edge(4, 1, WEST_EDGE), false),
+        wall(2, edge(4, 0, WEST_EDGE), HIGH),
+        wall(3, edge(4, 2, WEST_EDGE), HIGH),
+    ];
+    let units = [soldier(1, at(4, 1)), alien(2, at(3, 1))];
+    for (team, mut fight) in from_both_sides(&field(8, 3, obstacles), &units) {
+        fight.give(Order::UseDoor { unit: 1, door: 1 });
+        let is_it = |event: &Event| matches!(event, Event::DoorUsed { .. });
+        // Each team sees only its own unit until the door is open.
+        let [mut units, after] = changed_units(&fight, other_team(team), is_it);
+        assert_eq!((units.len(), units[0].id), (1, 2), "{team:?}");
+        assert_eq!(units[0].cover, [0, HIGH_COVER, 0, 0]);
+        units[0].cover = [0; 4];
+        assert_eq!(units, after, "Nothing else is different.");
+    }
+}
+
+#[test]
+fn the_dead_have_no_cover() {
+    // The shot hits, is not critical and takes 4 of the 4 health. The crate is still there.
+    let mut target = alien(2, at(4, 0));
+    target.hp = 4;
+    let map = field(8, 1, vec![a_crate(1, at(5, 0), LOW)]);
+    let mut fight = Fight::new(map, vec![soldier(1, at(0, 0)), target], &[1, 100, 4]);
+    let cover = |fight: &Fight| {
+        let unit = &scene(fight, TeamId::Aliens).units[&2];
+        (unit.is_dead, unit.cover)
+    };
+    assert_eq!(cover(&fight), (false, [0, LOW_COVER, 0, 0]));
+    fight.shoot(1, 2);
+    assert_eq!(cover(&fight), (true, [0; 4]));
 }

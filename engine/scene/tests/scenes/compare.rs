@@ -12,6 +12,7 @@ use xpired_scene::things::{Link, Scene, Turn};
 
 use crate::Tested;
 use crate::battles::{at_random, of_bots, saved};
+use crate::positions::{check, enemies, public, standing};
 use crate::shown::show;
 use crate::truth::{Unclear, Whereabouts, scene_of, without_floor};
 
@@ -35,13 +36,18 @@ fn compare(name: &str, setup: &BattleSetup, orders: &[Order], counts: &mut Count
     let (_, outcomes) = Battle::replay(setup.clone(), orders.to_vec())?;
     let (mut battle, _) = Battle::new(setup.clone())?;
     let mut games = TEAMS.map(|team| Game::new(team, &outcomes));
+    let [one, other] = games.each_ref().map(|game| public(&game.changes));
+    assert_eq!(
+        one, other,
+        "{name}: One team learns more about where it was."
+    );
     for (number, outcome) in outcomes.iter().enumerate() {
         if let Some(order) = number.checked_sub(1).and_then(|before| orders.get(before)) {
             battle.submit(order.clone())?;
         }
         for game in &mut games {
             let place = format!("{name}, {:?}, after {number} orders", game.team);
-            game.follow(&battle, outcome, counts);
+            game.follow(&battle, outcome, &place, counts);
             game.check(&battle, &place, counts);
             // Whoever loads a battle asks for the whole scene, and goes on from there.
             if number % 20 == 7 {
@@ -66,6 +72,8 @@ struct Game {
     screen: Scene,
     turn: Option<Turn>,
     whereabouts: Whereabouts,
+    /// Where every living enemy stood after the last order.
+    enemies: Vec<(u32, Position)>,
 }
 
 impl Game {
@@ -82,15 +90,19 @@ impl Game {
             screen: Scene::default(),
             turn: None,
             whereabouts: Whereabouts::default(),
+            enemies: Vec::new(),
         }
     }
 
-    fn follow(&mut self, battle: &Battle, outcome: &Outcome, counts: &mut Counts) {
+    fn follow(&mut self, battle: &Battle, outcome: &Outcome, place: &str, counts: &mut Counts) {
         for event in &outcome.events {
             self.whereabouts.follow(battle, self.team, event);
         }
+        let stood = enemies(battle, self.team, &self.enemies, outcome);
+        self.enemies = standing(battle, self.team);
         let new = outcome.learned_by(self.team).len();
         for change in self.changes.iter().skip(self.known).take(new) {
+            check(&self.screen, change, &stood, place);
             count_rare(&self.screen, change, self.team, counts);
             show(&mut self.screen, change);
             self.turn = change.turn;
@@ -217,6 +229,8 @@ fn count_scene(
     let on_overwatch = scene.units.values().filter(|unit| unit.overwatch);
     let enemies = on_overwatch.filter(|unit| unit.team != team);
     count(counts, "Enemies on overwatch", enemies.count());
+    let in_cover = scene.units.values().filter(|unit| unit.cover != [0; 4]);
+    count(counts, "Units in cover", in_cover.count());
     let open = scene.obstacles.values();
     let open = open.filter(|each| each.is_open == Some(true));
     count(counts, "Open doors", open.count());
@@ -321,6 +335,7 @@ fn a_scene_is_what_is_true_in_many_battles() -> Tested {
         ("Shots out of the dark", 500),
         ("Grenades out of the dark", 100),
         ("Open doors", 1_000),
+        ("Units in cover", 10_000),
         ("Walls beside no tile of their level", 1_000),
         ("Links in view", 1_000),
         ("Enemies on overwatch", 100),

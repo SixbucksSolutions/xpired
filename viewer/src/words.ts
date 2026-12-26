@@ -79,6 +79,13 @@ function nameOf(state: BattleState, id: number): string {
   return state.units.get(id)?.setup.name ?? "Something";
 }
 
+/** During a game, the soldiers are not told these numbers when they do not see who fired. */
+function describeOdds({ rules }: BattleState, { chance, cover, roll }: ShotFired): string {
+  return chance === null || cover === null || roll === null
+    ? ""
+    : `${chance}% chance, rolled ${roll}, ${describeCover(rules, cover)}`;
+}
+
 function describeShot(state: BattleState, shot: ShotFired): Line {
   const enemy = known(state.units, shot.target).setup.side;
   const { spotted, tiles } = state.sight[enemy];
@@ -92,7 +99,7 @@ function describeShot(state: BattleState, shot: ShotFired): Line {
   const dark = hidden ? " from the dark" : "";
   const rest = `fires${reaction}${dark} at ${nameOf(state, shot.target)} and ${SHOT_RESULTS[shot.result]}`;
   return {
-    detail: `${shot.chance}% chance, rolled ${shot.roll}, ${describeCover(state.rules, shot.cover)}`,
+    detail: describeOdds(state, shot),
     knownTo: BOTH,
     text: `${nameOf(state, shot.unit)} ${rest}`,
     tone: shot.result === "hit" || shot.result === "critical" ? "bad" : "plain",

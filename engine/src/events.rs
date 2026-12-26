@@ -275,33 +275,41 @@ pub enum Event {
         team: TeamId,
         unit: u32,
     },
-    /// An unseen unit fired or met somebody at a door, so an enemy team knows where it is.
+    /// An unseen unit fired, so an enemy team knows from where the shot came into its view. Or the
+    /// unit met somebody at a door, and then the team knows where it is.
     UnitRevealed {
         /// The team that knows it now, and not the team of the unit. Only this team is told.
         #[serde(rename = "side")]
         team: TeamId,
         /// Always [`UNKNOWN_UNIT`] in what a team learns.
         unit: u32,
+        /// After a shot, this is the last tile out of view on the way of the shot, and the unit can
+        /// be anywhere behind it. After a blocked door, the unit is on this tile.
         at: Position,
     },
     /// A unit fired. The damage follows in events of its own.
+    ///
+    /// A team that does not see the unit is told another `start`, and nothing in the place of
+    /// `chance`, `cover`, `flanked` and `roll`. Each of those could tell how far away the unit is.
     ShotFired {
         unit: u32,
         target: u32,
         /// Where the line of the shot starts. That is beside the shooter when the shooter leaned out.
+        /// For a team that does not see the shooter, it is the last tile out of view on the way of
+        /// the shot, as `docs/rules.md#a-shot-from-out-of-view` explains.
         start: Position,
         /// Where the line ends. That is beside the target when the target leaned out.
         end: Position,
         /// Whether it was a shot on overwatch.
         reaction: bool,
         /// The chance to hit in percent, with everything counted in.
-        chance: i32,
+        chance: Option<i32>,
         /// What the target's cover took off the chance to hit.
-        cover: i32,
+        cover: Option<i32>,
         /// Whether the target had less than low cover against this shot.
-        flanked: bool,
+        flanked: Option<bool>,
         /// What the dice showed, from 1 to 100. The shot hit if it is not higher than `chance`.
-        roll: i32,
+        roll: Option<i32>,
         result: ShotResult,
     },
     /// A grenade went off. It hurt whoever stood on one of the tiles.

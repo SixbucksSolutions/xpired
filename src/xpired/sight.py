@@ -700,6 +700,24 @@ class Sight:
                 found.update(dict.fromkeys(sorted(set[int]().union(*ways))))
         return tuple(found)
 
+    def tiles_below(self, start: Position, end: Position) -> list[Position]:
+        """List the tiles that a clear line passes over, without the two at its ends.
+
+        Of several floors above each other, it is the highest one that is not above the line where
+        the line leaves the tile. Where there is none, that tile is left out.
+        """
+        length, steps = _route(end.x - start.x, end.y - start.y)
+        eyes = self._eyes[start]
+        rise = self._eyes[end] - eyes
+        found: list[Position] = []
+        for step in steps[1:-1]:
+            height = eyes * length + _climb(step.time_out, length, rise, None)
+            for at, _ in reversed(self._columns.get((start.x + step.x, start.y + step.y), [])):
+                if self._grid.tiles[at].toward(*step.way_out) * length <= height:
+                    found.append(at)
+                    break
+        return found
+
     def _is_blocked(self, edge: Edge, height: int) -> bool:
         # Move the bit of this edge down to place 0, and cut off all others with `& 1`.
         bit = _bit(edge.x, edge.y, edge.axis, self._rows)

@@ -1,6 +1,7 @@
 """Plays a battle outside of the game, and plans the clicks that do the same inside."""
 
 import random
+import sys
 from collections import Counter
 from collections.abc import Iterator
 from typing import NamedTuple
@@ -9,7 +10,8 @@ from compare import STEP, STOREY, TEAM, TILE, Box, Thing, level_of, middle_of
 from outside import Outside
 from view import Point, View, clear_view
 
-MOST_TURNS = 12
+# No battle has more.
+MOST_TURNS = 20
 # How often somebody does this when they can
 USE_A_DOOR = 0.8
 CLICK_ANYWHERE = 0.1
@@ -107,6 +109,8 @@ class Player:
         # What the game has to write for a click, by the number of its step. The first step has the
         # number 1, because the battle has to begin before.
         self.expected: dict[int, Thing] = {}
+        # What the chosen unit can do after a step, and the scene then
+        self.states: dict[int, tuple[Thing | None, Thing]] = {}
         self.hits: Counter[str] = Counter()
 
     def play(self) -> None:
@@ -117,11 +121,25 @@ class Player:
             for unit in [choices["unit"] for choices in update["choices"]]:
                 update = self._use_actions(unit, update)
                 if update["is_over"]:
-                    return
-            self.steps.append({"key": "Enter"})
+                    return self._go_on_after_the_end()
+            # With the key and with the button
+            self.steps.append(self._choose.choice([{"key": "Enter"}, {"button": "Enter"}]))
             update = self._order({"type": "end_turn"})
             if update["is_over"]:
-                return
+                return self._go_on_after_the_end()
+        sys.exit(f"The battle {self.battle_id} does not end.")
+
+    def _go_on_after_the_end(self) -> None:
+        """Try to give orders, which MUST do nothing."""
+        scene = self._scene()
+        self.states[len(self.steps)] = None, scene
+        for unit in scene["units"]:
+            if not unit["is_dead"]:
+                self._click(scene, click_on_unit(unit), None)
+                if unit["team"] == TEAM:
+                    self._choose_unit(unit["id"])
+        self.steps += [{"key": "Enter"}, {"key": "R"}, {"key": "Tab"}, {"button": "Enter"}]
+        self.states[len(self.steps)] = None, scene
 
     def _use_actions(self, unit: int, update: Thing) -> Thing:
         """Let a unit do something until it has no action left. Return the last update."""
@@ -132,8 +150,15 @@ class Player:
                 break
             there = next(each for each in scene["units"] if each["id"] == unit)
             self._click(scene, click_on_unit(there), None)
-            self._chosen, self._floor = unit, -1
-            self._follow()
+            self._choose_unit(unit)
+            self.states[len(self.steps)] = mine[0], scene
+            if mine[0]["reload"] and not mine[0]["ammo"]:
+                self.steps.append(self._choose.choice([{"key": "R"}, {"button": "R"}]))
+                self.hits["reloads"] += 1
+                # Hit twice, it MUST count only once.
+                self.steps.append({**self.steps[-1], "at_once": True})
+                update = self._order({"type": "reload", "unit": unit})
+                continue
             asked = self._ask("click", unit=unit, on=todo.on, throwing=False)
             self._click(scene, todo, asked["order"])
             if asked["order"]:
@@ -202,6 +227,10 @@ class Player:
             self.steps.append({"key": "SpaceBar", "at_once": True})
         self._follow()
         return update
+
+    def _choose_unit(self, unit: int) -> None:
+        self._chosen, self._floor = unit, -1
+        self._follow()
 
     def _follow(self) -> None:
         """Keep up with whom the game chooses, and which floor it shows then."""

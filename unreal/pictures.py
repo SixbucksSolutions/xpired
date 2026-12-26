@@ -49,6 +49,10 @@ THINNEST_LINE, WIDE_ENOUGH = 6, 3
 NEAR_THE_EDGE = 60
 WIDER_THAN_AN_EDGE = 2
 DARK_LINE = 0.01
+# In centimeters: from the middle of a tile to the middle of the strip of its frame, and how far
+# away from the camera a strip is still some pixels wide
+TO_THE_STRIP = 79.5
+NEAR_ENOUGH = 3000
 
 # The least contrast in all pictures: what WCAG calls AAA for whoever fights and for texts, and what
 # it asks of everything that is no text. The first is 7 in all rows of docs/colors.md too. What is
@@ -73,6 +77,9 @@ class Moment(NamedTuple):
     # Who is in the middle, which can be the marker of somebody
     unit: Thing
     view: View
+    # When not all orders are played, how many are, and where the chosen soldier can walk to
+    orders: int | None = None
+    steps: tuple[Thing, ...] = ()
 
 
 def near(unit: Thing, scene: Thing, kinds: set[str], tiles: float) -> int:
@@ -175,11 +182,44 @@ def find_moments(library: Outside, loads: list[Thing]) -> Iterator[Moment]:
         yield Moment(name, battle_id, known, scene, unit, view)
 
 
+def find_somebody_who_aims(library: Outside, loads: list[Thing]) -> Moment:
+    """Look for a soldier who can walk and shoot, with an enemy in the middle of the picture."""
+    best: tuple[int, Thing, int, Thing, Thing] | None = None
+    for load in loads:
+        orders = library.answer("check", battle_id=load["battle_id"])["orders"]
+        for played in range(0, orders, 3):
+            library.answer("load", **load, orders=played)
+            about = {"battle_id": load["battle_id"], "team": TEAM}
+            update = library.answer("update", **about, known=0)
+            # The game chooses the first one.
+            can = min(update["choices"], key=lambda each: each["unit"], default=None)
+            if can and can["steps"] and len(can["shots"]) > (best[0] if best else 0):
+                scene = library.answer("scene", **about, known=update["known"])["scene"]
+                best = len(can["shots"]), load, played, scene | {"known": update["known"]}, can
+    if best is None:
+        raise ScreenError("nobody in any battle can walk and shoot")
+    _, load, played, scene, can = best
+    units = {unit["id"]: unit for unit in scene["units"]}
+    shooter, target = units[can["unit"]], units[can["shots"][0]["target"]]
+    choose = Random(1)  # noqa: S311  Always the same choices
+    floor = shooter["at"][2]
+    others = [box for on, box in solid_boxes(scene, floor) if on != {"unit": target["id"]}]
+    walk = [list(step["to"]) for step in can["steps"]]
+    tiles = tuple(tile for tile in scene["tiles"] if tile["at"] in walk)
+    for _ in range(50):
+        view = clear_view(belly_of(target), others, choose, (1500, 2300))
+        if view and view.on_screen(belly_of(shooter), (1280, 720)):
+            known = scene["known"]
+            return Moment("aim", load["battle_id"], known, scene, shooter, view, played, tiles)
+    raise ScreenError("nobody can see both who shoots and at whom")
+
+
 def steps_for(moment: Moment, begin: Thing, file: Path) -> list[Thing]:
     """Return what the game has to do for a picture."""
     level = moment.unit["at"][2]
     highest = max(tile["at"][2] for tile in moment.scene["tiles"])
     floors = [{"key": "PageDown"}] * highest + [{"key": "PageUp"}] * level
+    begin = begin if moment.orders is None else {"load": begin["load"] | {"orders": moment.orders}}
     show = [{"begin": begin}, {"show_at": moment.known}, {"look": moment.view.as_step()}]
     return [*show, *floors, {"picture": file.as_posix()}]
 
@@ -330,6 +370,39 @@ def check_texts(picture: Image.Image, plates: list[Plate]) -> tuple[float, str]:
     return worst
 
 
+def check_frames(
+    picture: Image.Image,
+    moment: Moment,
+    boxes: list[tuple[Thing, tuple[Point, Point]]],
+    plates: list[Plate],
+    grounds: dict[tuple[str, bool], Color],
+) -> tuple[float, str]:
+    """Return the worst contrast between a tile and the frame that says that one can walk there."""
+    wanted, camera = color_of(TEAM_COLORS[TEAM]), moment.view.camera()
+    worst, found = (HIGHEST_CONTRAST, "no frame"), 0
+    for tile in moment.steps:
+        x, y, z = middle_of(tile["at"], tile["height"])
+        strip = (x + TO_THE_STRIP, y, z + 2)
+        at = moment.view.on_screen(strip, picture.size)
+        is_hidden = tile["at"][2] > moment.unit["at"][2]
+        if is_hidden or tile["rise"] or not at or dist(camera, strip) > NEAR_ENOUGH:
+            continue
+        if any(is_on(at, plate) for plate in plates) or any(
+            is_in_the_way(box, camera, strip) for on, box in boxes if on != {"tile": tile["at"]}
+        ):
+            continue
+        across, down = round(at[0]), round(at[1])
+        beside = (across - AROUND, down - AROUND, across + AROUND + 1, down + AROUND + 1)
+        colors = pixels(picture.crop(beside))
+        is_there = any(difference(color, wanted) <= SAME for color in colors)
+        expect(is_there, f"the frame on {tile['at']} at {across}, {down} is not to be seen")
+        found += 1
+        if ground := grounds.get((tile["terrain"], tile["in_view"])):
+            worst = min(worst, (contrast(wanted, ground), f"a frame and {tile['terrain']}"))
+    expect(found > 0, "there is no frame on a tile to walk to")
+    return worst
+
+
 def check_picture(
     file: Path, moment: Moment, plates: list[Plate], size: tuple[int, int]
 ) -> Contrasts:
@@ -382,6 +455,9 @@ def check_picture(
                 best = max(contrast(bright, there), contrast(dark, there))
                 found.append((best, f"{name} and {where}"))
         worst[limit] = min(worst[limit], *found)
+    if moment.steps:
+        frames = check_frames(picture, moment, boxes, plates, grounds)
+        worst["figures"] = min(worst["figures"], frames)
     expect(any(seen.team for seen, *_ in standing), f"{file} does not show anybody")
     expect(not all(seen.team for seen, *_ in standing), f"{file} does not show any things")
     all_of_them = [*worst.values(), check_texts(picture, plates)]

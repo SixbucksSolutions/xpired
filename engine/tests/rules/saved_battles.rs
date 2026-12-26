@@ -362,13 +362,13 @@ impl Played<'_> {
             start,
             end,
             reaction,
-            cover,
-            flanked,
+            cover: Some(cover),
+            flanked: Some(flanked),
             result,
             ..
         } = *shot
         else {
-            unreachable!("Nothing else is a shot.");
+            unreachable!("Nothing else is a shot, and nothing about this one is hidden.");
         };
         let grid = self.before.grid();
         let height = |tile| grid.spot(tile).map_or(0, Spot::middle);

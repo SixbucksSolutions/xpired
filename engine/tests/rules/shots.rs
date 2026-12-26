@@ -134,7 +134,15 @@ fn somebody_without_low_cover_is_flanked_and_easier_to_hit_badly() {
         let mut fight = Fight::new(field(12, 3, vec![fence]), units, &[1, roll, 3]);
         let events = fight.shoot(1, 2);
         assert_eq!(fight.hp(2), hp, "{cover} and a roll of {roll}");
-        let is_marked = |event: &Event| matches!(event, Event::ShotFired { flanked: true, .. });
+        let is_marked = |event: &Event| {
+            matches!(
+                event,
+                Event::ShotFired {
+                    flanked: Some(true),
+                    ..
+                }
+            )
+        };
         assert_eq!(events.iter().any(is_marked), cover < LOW_COVER);
     }
 }
@@ -287,7 +295,8 @@ fn distance_and_height_count_from_where_the_shooter_stands() {
 fn everything_about_a_shot_happens_in_its_order() {
     // A high wall, 10 to 13, protects alien 2 and hides alien 3 behind it. The soldier fires
     // through the pane in column 4, and tears wall 13 down with the same shot. The aliens see only
-    // 3 tiles far, so they learn where the soldier is only because of the shot.
+    // 3 tiles far, and alien 2 leans out to the south. So they learn
+    // that the shot came into their view from (5, 4).
     let screen = (0..4_i32).map(|y| wall(10 + y.unsigned_abs(), edge(8, y, WEST_EDGE), HIGH));
     let mut obstacles: Vec<_> = screen.collect();
     obstacles.push(pane(1, edge(4, 3, WEST_EDGE)));
@@ -317,7 +326,7 @@ fn everything_about_a_shot_happens_in_its_order() {
         Event::UnitRevealed {
             team: TeamId::Aliens,
             unit: 1,
-            at: at(1, 3),
+            at: at(5, 4),
         },
         broken(1, 1),
         broken(13, 6),
@@ -350,7 +359,7 @@ fn everything_about_a_shot_happens_in_its_order() {
 }
 
 #[test]
-fn firing_tells_where_the_shooter_is_and_throwing_does_not() {
+fn firing_tells_from_where_the_shot_came_and_throwing_does_not() {
     let walk = Order::Move {
         unit: 1,
         path: vec![at(1, 1)],
@@ -363,13 +372,18 @@ fn firing_tells_where_the_shooter_is_and_throwing_does_not() {
     let watch = Order::Overwatch { unit: 2 };
     let miss = vec![100];
     // The soldier is 8 tiles away from the alien, and sees 3 tiles or 10. The second line is a shot
-    // on overwatch.
-    for (sight, orders, rolls, is_told) in [
-        (3, vec![shoot.clone()], miss.clone(), true),
-        (3, vec![watch, Order::EndTurn {}, walk], miss.clone(), true),
-        (3, vec![throw], vec![], false),
+    // on overwatch, after a step.
+    for (sight, orders, rolls, told) in [
+        (3, vec![shoot.clone()], miss.clone(), Some(at(4, 1))),
+        (
+            3,
+            vec![watch, Order::EndTurn {}, walk],
+            miss.clone(),
+            Some(at(5, 1)),
+        ),
+        (3, vec![throw], vec![], None),
         // Nobody is told where somebody is whom they see anyway.
-        (10, vec![shoot], miss, false),
+        (10, vec![shoot], miss, None),
     ] {
         let mut target = soldier(1, at(0, 1));
         target.sight = sight;
@@ -383,14 +397,21 @@ fn firing_tells_where_the_shooter_is_and_throwing_does_not() {
             .into_iter()
             .flat_map(|each| fight.give(each))
             .collect();
-        let revealed = Event::UnitRevealed {
-            team: TeamId::Soldiers,
-            unit: 2,
-            at: at(8, 1),
-        };
-        assert_eq!(events.contains(&revealed), is_told);
-        let known = fight.0.known(TeamId::Soldiers).last_known();
-        assert_eq!(known.contains_key(&2), is_told || sight == 10);
+        let revealed = events.iter().find_map(|event| {
+            if let Event::UnitRevealed { at, .. } = event {
+                Some(*at)
+            } else {
+                None
+            }
+        });
+        assert_eq!(revealed, told);
+        let known = fight
+            .0
+            .known(TeamId::Soldiers)
+            .last_known()
+            .get(&2)
+            .copied();
+        assert_eq!(known, told.or((sight == 10).then_some(at(8, 1))));
     }
 }
 

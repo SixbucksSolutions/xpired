@@ -64,7 +64,7 @@ void ABattleCamera::Tick(float Seconds)
 	const double Forward = Keys(EKeys::W, EKeys::S);
 	const double Right = Keys(EKeys::D, EKeys::A);
 	const double Around = Keys(EKeys::E, EKeys::Q);
-	const double Up = Keys(EKeys::R, EKeys::F);
+	const double Up = Keys(EKeys::Z, EKeys::X);
 	if (Forward == 0.0 && Right == 0.0 && Around == 0.0 && Up == 0.0)
 	{
 		return;

@@ -1,7 +1,7 @@
 //! What to tell the player about an event.
 //!
 //! A text says nothing that the team does not know. Where an event has `UNKNOWN_UNIT`, nobody has that ID,
-//! and it is "somebody out of view".
+//! and it is "somebody out of view". A shot out of the dark comes "from an unknown source".
 
 use std::collections::BTreeMap;
 
@@ -26,8 +26,21 @@ impl Story {
             Event::OrderGiven { order, .. } => return self.text_for_order(order),
             Event::EnemySighted { unit, .. } => format!("{} comes into view.", unit.name),
             Event::UnitLost { unit, .. } => format!("{} is out of view.", self.name(*unit)),
-            Event::UnitRevealed { .. } => {
-                "Somebody out of view has given away where they are.".to_owned()
+            // Whether it was a shot on overwatch is only about the shooter, and nobody knows that one.
+            Event::ShotFired {
+                unit: UNKNOWN_UNIT,
+                target,
+                result,
+                ..
+            } => {
+                let target = self.name(*target);
+                let result = match result {
+                    ShotResult::Hit => format!("hits {target}"),
+                    ShotResult::Critical => format!("hits {target} critically"),
+                    ShotResult::Cover => format!("hits the cover of {target}"),
+                    ShotResult::Miss => format!("misses {target}"),
+                };
+                format!("A shot from an unknown source {result}.")
             }
             Event::ShotFired {
                 unit,
@@ -104,7 +117,11 @@ impl Story {
             },
             // The player sees both on the map, and there are too many of them to read. A move of the
             // player's own has a text already, from the order.
-            Event::UnitMoved { .. } | Event::SightChanged { .. } => return None,
+            //
+            // The text of a shot, or of a door that is held, comes right before `UnitRevealed` and is enough.
+            Event::UnitMoved { .. } | Event::SightChanged { .. } | Event::UnitRevealed { .. } => {
+                return None;
+            }
             Event::BattleStarted(_) | Event::UnitSpotted { .. } => refuse(),
         })
     }

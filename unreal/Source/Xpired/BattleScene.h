@@ -52,8 +52,15 @@ struct FThing
 
 	/** The middle of what one stands on, or the feet. */
 	FVector Place = FVector::ZeroVector;
+	/** Of a tile: how much higher its high side is, and which side that is, from 0 for north to 3 for west. */
+	double Rise = 0.0;
+	int32 Up = 0;
+	/** What somebody is called. */
+	FString Name;
 	/** What to write above it, or nothing. */
 	FString Label;
+	/** What a shot of the chosen unit would do, or nothing when it cannot shoot there. */
+	FString Odds;
 	/** For a row of small bars below the label. Without any, both are 0. */
 	int32 Health = 0;
 	int32 FullHealth = 0;
@@ -90,6 +97,10 @@ public:
 	int32 GetHighestLevel() const { return HighestLevel; }
 	/** Put the ring that marks who gets the orders under this unit. */
 	void Choose(const FString& Unit);
+	/** Show where a unit can walk and how likely its shots hit, or take that away when there is nothing. This is what the library says about a unit in `choices`. */
+	void ShowChoices(const TSharedPtr<FJsonObject>& Choices);
+	/** Show a line for a shot and a flash for an explosion, until the next event is shown. All others have nothing, and neither has null. */
+	void ShowEffect(const TSharedPtr<FJsonObject>& Event);
 
 	/** All units and markers, by their list and key, such as "units 3". */
 	const TMap<FString, FThing>& GetThings() const { return Things; }
@@ -97,6 +108,8 @@ public:
 
 	/** Say what really stands on the screen, read from the pieces themselves: a list in JSON. */
 	FString Describe() const;
+	/** The same, only for the frames on tiles to walk to. */
+	FString DescribeSteps() const;
 	/** Say which text belongs above which thing: a list in JSON. */
 	FString DescribeLabels() const;
 
@@ -105,6 +118,12 @@ private:
 	void TakeAway(const FString& Name);
 	/** Put the ring under who is chosen, and a pole under everybody whose floor is hidden. */
 	void PlaceSigns();
+	/** Put a frame on every tile to which the chosen unit can walk. */
+	void PlaceSteps();
+	void AddFlash(const FVector& Middle, double Size);
+	/** A tile as the library writes it, such as [4,5,0], or null when there is none. */
+	const FThing* FindTile(const TSharedPtr<FJsonValue>& At) const;
+	FString Describe(TFunctionRef<bool(const UPiece&)> IsWanted) const;
 
 	void PutTile(const FJsonObject& Tile);
 	void PutObstacle(const FJsonObject& Obstacle);
@@ -150,6 +169,11 @@ private:
 	/** What belongs to no thing of the scene, and changes with what the player does. */
 	UPROPERTY()
 	FThing Signs;
+	UPROPERTY()
+	FThing Steps;
+	/** What flashes for a moment */
+	UPROPERTY()
+	FThing Effect;
 
 	FString Chosen;
 	int32 HighestLevel = 0;
