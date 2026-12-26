@@ -12,20 +12,20 @@ only what the cards do not say. [AGENTS.md](../AGENTS.md) and [handoff.md](hando
 **Terry plays what the sprint has built, in the morning of December 26, 2026.** That is PSC005, and #0181 is its card, with every question that only a person can answer. The architect
 asks one thing at a time, and writes down what Terry says, word for word, on #0181.
 
-**Before Terry starts,** the architect looks for the newest build. The one in `.claude/worktrees/demo` is from main at `03e5f66`, and has one known flaw: a battle can begin with the camera
-on a corner of the map. The laptop corrects that and builds again in `.claude/worktrees/demo-2`. Take that one if it is there and its checks have passed, and read the fix before you
-merge it. Nobody builds in a folder in which Terry plays.
+**Before Terry starts,** the architect asks the session on the laptop whether `.claude/worktrees/demo-2` is ready. It was to be built overnight from main, in which every battle begins with the
+chosen soldier in the middle. If it is not there, `.claude/worktrees/demo` works too, and is from main at `03e5f66`. In that one, a battle can begin with the camera on a corner of the map, so
+zoom out with the wheel first. Nobody builds in a folder in which Terry plays.
 
 The game starts in PowerShell on the laptop, with the mouse on the large monitor. It takes the right half of it:
 
 ```powershell
-cd C:\Projects\XSpired\.claude\worktrees\demo
+cd C:\Projects\XSpired\.claude\worktrees\demo-2
 uv run python unreal/start.py --show hut
 ```
 
 | Step | Start it with | What to do | What to ask Terry |
 | --- | --- | --- | --- |
-| 1, about 2 minutes | `--show hut` | `G`, aim at the hut, click, answer the question, `Enter`. In the first build, zoom out with the wheel before that. | Was the warning clear? Is it fair that everybody inside dies? |
+| 1, about 2 minutes | `--show hut` | `G`, aim at the hut, click, answer the question, `Enter`. | Was the warning clear? Is it fair that everybody inside dies? |
 | 2, about 1 minute | `--show last-shot` | Shoot at the alien in the house | Does the camera show who shoots at whom? |
 | 3, about 10 minutes | Nothing | A whole battle, until somebody has won | Is it fun? Was there a moment when you did not know what to do? |
 
@@ -36,9 +36,10 @@ the size of the host.
 
 ## Where it stands
 
+- **The host was given back on the evening of December 25, 2026.** The keeper takes a new one of the same size, m9g.2xlarge, when Terry or the architect asks. Everything is in this repository or on the board.
 - **Turns 1 to 5 are built and merged.** One can play a whole battle in Unreal, with everything that the epic asks for. The last comments on the cards say what the next reader needs.
-- **Turn 6 is only #0192,** the strict checks for our C++ in Unreal. The laptop works on it after the first view of a battle is corrected. The demo does not wait for it, and PSC010 does.
-- **The last mistakes on purpose for #0166 and #0167 still run on the laptop,** and the report follows. If they find a hole in a test, that comes as a commit of its own.
+- **Turn 6 is only #0192,** the strict checks for our C++ in Unreal. The laptop works on it overnight, on the branch `sprint01/unreal-lint`. Nobody has read any of that yet. The demo does not wait for it, and PSC010 does.
+- **The last mistakes on purpose for #0166 and #0167 still run on the laptop,** and the report follows. If they find a hole in a test, that comes as a commit of its own on `sprint01/unreal-grenades`.
 - **#0168 waits** for agentspace 1.15, in Needs Terry. Its first turn began on December 25, 2026. The architect of agentspace writes when a host can be made, and nobody plans one before that.
 - **Mara's session is archived.** Terry asks for a new one when PSC010 begins. She has written down what she would ask about each story, in
   [her notes](<L7-L8 Review/L7 - 2026-12-25 - Sprint Planning.md>).
