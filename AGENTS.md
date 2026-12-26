@@ -115,6 +115,8 @@ folder keeps its older name, `XSpired`.
   `check.py`, `tests/check_fingerprints.py --python` and `tests/compare_fights.py --long` MUST pass.
 - A story of a sprint is named `SprintNN-Tnn-Smm`, as in `Sprint01-T02-S03`: turn 2, story 3. Every story goes into the first
   turn that its blockers allow, and all stories of a turn are worked on side by side.
+- A story of the cleanup is named `E_PSC040-Tnn-Smm`, as in `E_PSC040-T01-S03`, so that everybody sees which epic owns it. It waits in Ready For Work
+  until the cleanup begins.
 - **A turn of a sprint is everything that is worked on at the same time.** So two stories that are In Progress at once MUST be of the same turn, whichever
   computer or agent works on them. The next turn begins when every story of this one is in Ready For Review, or in a lane in which it waits. When
   somebody begins a story of a later turn while this one still runs, that story becomes a part of this turn. Whoever begins it renames its card
@@ -251,7 +253,7 @@ The Post Sprint Ceremonies (PSC) begin when everything is built, and the next Sp
 6. **Groom the Backlog.** An agent reads every card in it: is it still true, is it still wanted, and does it wait for the right card?
    The architect corrects the cards. What is done or OBE gets archived when Terry has said yes, and its first line says what overtook it.
 
-A sprint has two parts: first all stories, and then all PSCs. A PSC has no turn and no story number. The title of its card begins with
+A sprint has two parts: first all stories, and then all PSCs. A PSC itself has no turn and no story number. The title of its card begins with
 a number of its own instead, as in `PSC010: Read the new code, each alone`. The numbers go up by ten, like lines in BASIC, so that a
 new step fits in between, and each PSC waits for the one before: PSC005 is the demo, PSC010 is reading alone, PSC020 the hunt, PSC022 the
 speed of the sim engine, PSC024 that of the UI subsystem, PSC030 the meeting, PSC040 the cleanup, PSC045 what is vendored, PSC050 the documents
