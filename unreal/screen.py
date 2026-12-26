@@ -455,8 +455,9 @@ def expect_to_see(where: list[Any], scene: Thing, step: Done, size: tuple[int, i
 def check_what_the_camera_shows(library: Outside, battle_id: str, orders: list[Thing]) -> None:
     """Give all orders of a battle, and check that the camera shows what happens."""
     # The player moves the camera while the first soldier walks, and then wants to see the rest.
+    # It goes so far that the soldier is out of the picture, or the key would have nothing to do.
     by_hand: list[Thing] = [
-        {"hold": "D", "seconds": 1, "at_once": True},
+        {"hold": "D", "seconds": 2, "at_once": True},
         {"key": "J"},
         {"key": "F"},
         {"key": "F"},
