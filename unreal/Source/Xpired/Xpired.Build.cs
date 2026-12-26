@@ -13,8 +13,9 @@ public class Xpired : ModuleRules
 		// Only for our own files. Those of Unreal keep the settings of Epic.
 		bWarningsAsErrors = true;
 
-		PrivateDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore", "Json",
-			"MeshDescription", "PhysicsCore", "RHI", "RenderCore", "Slate", "SlateCore", "StaticMeshDescription" });
+		PrivateDependencyModuleNames.AddRange(
+			new[] { "Core", "CoreUObject", "Engine", "InputCore", "Json", "MeshDescription", "PhysicsCore",
+				"RHI", "RenderCore", "Slate", "SlateCore", "StaticMeshDescription" });
 
 		// The library with the `SimMediator`. unreal/build.py has built it before. The game loads it by its path,
 		// so nothing is linked here. If a file were not listed, the game would only work on this computer.
@@ -27,8 +28,10 @@ public class Xpired : ModuleRules
 
 		// The font, with the license that has to be with it
 		string Inter = Path.GetFullPath(Path.Combine(ModuleDirectory, "../../../vendored/typefaces/inter"));
-		RuntimeDependencies.Add("$(BinaryOutputDir)/Inter-Medium.ttf", Path.Combine(Inter, "Inter-Medium.ttf"));
-		RuntimeDependencies.Add("$(BinaryOutputDir)/Inter-SemiBold.ttf", Path.Combine(Inter, "Inter-SemiBold.ttf"));
+		RuntimeDependencies.Add(
+			"$(BinaryOutputDir)/Inter-Medium.ttf", Path.Combine(Inter, "Inter-Medium.ttf"));
+		RuntimeDependencies.Add(
+			"$(BinaryOutputDir)/Inter-SemiBold.ttf", Path.Combine(Inter, "Inter-SemiBold.ttf"));
 		RuntimeDependencies.Add("$(BinaryOutputDir)/Inter-LICENSE.txt", Path.Combine(Inter, "LICENSE.txt"));
 	}
 }

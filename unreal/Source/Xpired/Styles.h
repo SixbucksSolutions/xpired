@@ -47,7 +47,7 @@ uint32 GroundOutOfView(uint32 Color);
 uint32 ThingOutOfView(uint32 Color);
 /** How somebody looks who is dead: never brighter than a thing out of view, and much darker than the living. */
 uint32 Dead(uint32 Color);
-}
+} // namespace Colors
 
 /** How one kind of tile or obstacle looks. */
 struct FStyle

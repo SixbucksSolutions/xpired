@@ -122,7 +122,7 @@ const TMap<FString, FStyle>& AllStyles()
 	};
 	return Styles;
 }
-}
+} // namespace
 
 const FStyle& StyleOf(const FString& Name)
 {

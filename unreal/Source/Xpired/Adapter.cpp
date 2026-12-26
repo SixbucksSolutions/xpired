@@ -23,7 +23,7 @@ FString GivenOr(const TCHAR* Option, const FString& Usual)
 	const FString Given = TestOption(Option);
 	return Given.IsEmpty() ? Usual : Given;
 }
-}
+} // namespace
 
 void UAdapter::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -93,7 +93,8 @@ FAnswer UAdapter::Ask(const FString& Request) const
 		// This only happens when there is a mistake in the library or in how we ask. The player has to hear of it all the same.
 		const TSharedRef<FJsonObject> Problem = MakeShared<FJsonObject>();
 		Problem->SetStringField(TEXT("kind"), TEXT("crash"));
-		Problem->SetStringField(TEXT("message"), TEXT("The game hit a mistake of its own. If it goes on like this, load the last save."));
+		Problem->SetStringField(TEXT("message"),
+			TEXT("The game hit a mistake of its own. If it goes on like this, load the last save."));
 		Problem->SetStringField(TEXT("detail"), TEXT("The answer is no JSON: ") + Answer.Text.Left(200));
 		Answer.Json = MakeShared<FJsonObject>();
 		Answer.Json->SetObjectField(TEXT("problem"), Problem);

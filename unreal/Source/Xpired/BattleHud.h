@@ -34,7 +34,8 @@ private:
 	/** Break a text into lines that are not wider than this. */
 	TArray<FString> Wrap(const FString& Text, const FSlateFontInfo& Font, float Width) const;
 	/** Write some lines on a dark plate, and return how high it is. */
-	float Write(const TArray<FString>& Lines, const FSlateFontInfo& Font, uint32 Color, const FVector2D& Corner);
+	float Write(
+		const TArray<FString>& Lines, const FSlateFontInfo& Font, uint32 Color, const FVector2D& Corner);
 	/** Move a plate up or down until it lies on no other one. Return whether there is room for it in the window. */
 	bool FindRoom(FVector2D& Corner, const FVector2D& Size, bool bIsUp) const;
 	/** Draw a row of buttons for what the player can do now, or more rows from the bottom up. Return where the next one would go. */

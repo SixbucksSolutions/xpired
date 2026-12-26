@@ -116,7 +116,8 @@ TArray<double> SideHeights(const UStaticMesh& Mesh)
 	const FBox Box = Mesh.GetBoundingBox();
 	// Those of the upper corners, from the northwest on clockwise. What is round has no corners.
 	double Corners[4] = {Box.Min.Z, Box.Min.Z, Box.Min.Z, Box.Min.Z};
-	const FPositionVertexBuffer& Points = Mesh.GetRenderData()->LODResources[0].VertexBuffers.PositionVertexBuffer;
+	const FPositionVertexBuffer& Points =
+		Mesh.GetRenderData()->LODResources[0].VertexBuffers.PositionVertexBuffer;
 	for (uint32 At = 0; At < Points.GetNumVertices(); At++)
 	{
 		const FVector Point(Points.VertexPosition(At));
@@ -135,13 +136,14 @@ TArray<double> SideHeights(const UStaticMesh& Mesh)
 	}
 	return Result;
 }
-}
+} // namespace
 
 void UPiece::ShowUpTo(int32 HighestLevel)
 {
 	const bool bIsShown = Level <= HighestLevel;
 	SetVisibility(bIsShown);
-	SetCollisionEnabled(bIsShown && bCanBeClicked ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+	SetCollisionEnabled(
+		bIsShown && bCanBeClicked ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
 }
 
 ABattleScene::ABattleScene()
@@ -259,13 +261,15 @@ void ABattleScene::ShowChoices(const TSharedPtr<FJsonObject>& Choices, bool bIsT
 	for (const TSharedPtr<FJsonValue>& One : Choices->GetArrayField(TEXT("shots")))
 	{
 		const TSharedPtr<FJsonObject> Shot = One->AsObject();
-		if (FThing* Target = Things.Find(FString::Printf(TEXT("units %d"), Shot->GetIntegerField(TEXT("target")))))
+		if (FThing* Target =
+				Things.Find(FString::Printf(TEXT("units %d"), Shot->GetIntegerField(TEXT("target")))))
 		{
-			const FString Cover = Shot->GetBoolField(TEXT("flanked"))
-				? FString(TEXT("flanked"))
-				: FString::Printf(TEXT("cover takes %d%%"), Shot->GetIntegerField(TEXT("cover")));
-			Target->Odds = FString::Printf(TEXT("%d%% to hit, %d%% critical, %s"), Shot->GetIntegerField(TEXT("chance")),
-				Shot->GetIntegerField(TEXT("critical")), *Cover);
+			const FString Cover =
+				Shot->GetBoolField(TEXT("flanked"))
+					? FString(TEXT("flanked"))
+					: FString::Printf(TEXT("cover takes %d%%"), Shot->GetIntegerField(TEXT("cover")));
+			Target->Odds = FString::Printf(TEXT("%d%% to hit, %d%% critical, %s"),
+				Shot->GetIntegerField(TEXT("chance")), Shot->GetIntegerField(TEXT("critical")), *Cover);
 		}
 	}
 }
@@ -278,7 +282,8 @@ void ABattleScene::AddTileFrame(const TSharedPtr<FJsonValue>& At, double Part, u
 		CurrentLevel = Tile->Level;
 		// Just above the ground, on which it would flicker
 		const FVector Size(TileLength * Part, TileLength * Part, Tile->Rise * Part);
-		PaintFaces(*Place(EShape::Frame, Size, 0.0, Tile->Place + FVector(0.0, 0.0, 2.0), Size.Z, Tile->Up), Color);
+		PaintFaces(
+			*Place(EShape::Frame, Size, 0.0, Tile->Place + FVector(0.0, 0.0, 2.0), Size.Z, Tile->Up), Color);
 	}
 }
 
@@ -393,18 +398,22 @@ void ABattleScene::PlaceSigns()
 		const FThing* Tile = Things.Find(TEXT("tiles ") + Unit->Tiles[0]);
 		const double Rise = Tile ? Tile->Rise * RingWidth / TileLength : 0.0;
 		const FVector Size(RingWidth, RingWidth, Rise);
-		PaintFaces(*Place(EShape::Ring, Size, 0.0, Unit->Place + FVector(0.0, 0.0, 3.0), Rise, Tile ? Tile->Up : 0), Colors::Text);
+		PaintFaces(
+			*Place(EShape::Ring, Size, 0.0, Unit->Place + FVector(0.0, 0.0, 3.0), Rise, Tile ? Tile->Up : 0),
+			Colors::Text);
 	}
 	CurrentList = TEXT("poles");
 	for (const TPair<FString, FThing>& Thing : Things)
 	{
-		if (Thing.Value.bIsDead || Thing.Value.Level <= HighestLevel || !Thing.Key.Split(TEXT("units "), nullptr, &CurrentKey))
+		if (Thing.Value.bIsDead || Thing.Value.Level <= HighestLevel ||
+			!Thing.Key.Split(TEXT("units "), nullptr, &CurrentKey))
 		{
 			continue;
 		}
 		const FVector Feet = Thing.Value.Place;
 		// The floors in between are hidden, so look for the highest one that is not.
-		const TArray<int32> At = {FMath::FloorToInt32(Feet.X / TileLength), FMath::FloorToInt32(Feet.Y / TileLength)};
+		const TArray<int32> At = {
+			FMath::FloorToInt32(Feet.X / TileLength), FMath::FloorToInt32(Feet.Y / TileLength)};
 		const FThing* Tile = nullptr;
 		for (int32 Level = HighestLevel; Level >= 0 && !Tile; Level--)
 		{
@@ -413,7 +422,8 @@ void ABattleScene::PlaceSigns()
 		if (Tile)
 		{
 			const double Height = Feet.Z - Tile->Place.Z;
-			AddFigure(EShape::Cylinder, Colors::Text, Tile->Place + FVector(0.0, 0.0, Height / 2), FVector(8.0, 8.0, Height), {Dark});
+			AddFigure(EShape::Cylinder, Colors::Text, Tile->Place + FVector(0.0, 0.0, Height / 2),
+				FVector(8.0, 8.0, Height), {Dark});
 		}
 	}
 }
@@ -541,8 +551,8 @@ void ABattleScene::PutOnEdge(const FJsonObject& Obstacle, const TArray<int32>& E
 		Along *= Direction;
 		Start += Across * WallThickness;
 	}
-	const auto Box = [&](double From, double To, double Thickness, TFunctionRef<void(FVector, FVector)> Draw)
-	{
+	const auto Box = [&](double From, double To, double Thickness,
+						 TFunctionRef<void(FVector, FVector)> Draw) {
 		const FVector Side = Across * Thickness / 2;
 		const FVector End = Start + Along * TileLength;
 		FVector Low = (Start - Side).ComponentMin(End - Side);
@@ -552,7 +562,9 @@ void ABattleScene::PutOnEdge(const FJsonObject& Obstacle, const TArray<int32>& E
 		High.Z = To * Step - BelowFloor - (bIsWestSide ? 1.0 : 0.0);
 		Draw(Low, High);
 	};
-	const auto Solid = [&](FVector Low, FVector High) { AddBox(Color, Low, High, bIsDoor ? DoorLine : EdgeLine); };
+	const auto Solid = [&](FVector Low, FVector High) {
+		AddBox(Color, Low, High, bIsDoor ? DoorLine : EdgeLine);
+	};
 	// People see through what has only a frame.
 	const auto Frame = [&](FVector Low, FVector High) { AddFrame(Color, Low, High); };
 	if (Top == Foot || Style.bIsFrame)
@@ -564,7 +576,8 @@ void ABattleScene::PutOnEdge(const FJsonObject& Obstacle, const TArray<int32>& E
 	if (bIsDoor)
 	{
 		const FVector Handle = Start + Along * TileLength * 0.78 + FVector(0.0, 0.0, (Foot + Top) * Step / 2);
-		const FVector Half = Along.GetAbs() * 9.0 + Across * (WallThickness / 2 + 1.0) + FVector(0.0, 0.0, 9.0);
+		const FVector Half =
+			Along.GetAbs() * 9.0 + Across * (WallThickness / 2 + 1.0) + FVector(0.0, 0.0, 9.0);
 		AddBox(Colors::Outline, Handle - Half, Handle + Half);
 	}
 	if (Style.bHasOpening && Top < Foot + Storey)
@@ -583,7 +596,8 @@ void ABattleScene::PutLink(const FJsonObject& Link)
 	{
 		Swap(Low, High);
 	}
-	CurrentLevel = FMath::Min(Numbers(A->GetArrayField(TEXT("at")))[2], Numbers(B->GetArrayField(TEXT("at")))[2]);
+	CurrentLevel =
+		FMath::Min(Numbers(A->GetArrayField(TEXT("at")))[2], Numbers(B->GetArrayField(TEXT("at")))[2]);
 	// One clicks on the tiles at its ends, and it would be in the way.
 	bCanBeClicked = false;
 	const FVector Flat = FVector(High.X - Low.X, High.Y - Low.Y, 0.0);
@@ -639,7 +653,8 @@ void ABattleScene::PutBuilding(const FJsonObject& Building)
 			for (const double Stripe : {-0.28, 0.0, 0.28})
 			{
 				const FVector Middle = Tile->Place + FVector(0.0, TileLength * Stripe, 2.0);
-				AddBox(Colors::Warning, Middle - FVector(Half.X, 16.0, 1.0), Middle + FVector(Half.X, 16.0, 1.0), 0.0);
+				AddBox(Colors::Warning, Middle - FVector(Half.X, 16.0, 1.0),
+					Middle + FVector(Half.X, 16.0, 1.0), 0.0);
 			}
 			Around += Tile->Place;
 		}
@@ -666,18 +681,21 @@ void ABattleScene::AddBars(const FThing& Building)
 	CurrentLevel = 0;
 	const FVector Half(BarThickness / 2, BarThickness / 2, 0.0);
 	const double Top = Around.Max.Z + HeightAboveRoof;
-	for (const FVector2D& Corner : {FVector2D(Around.Min), FVector2D(Around.Max.X, Around.Min.Y), FVector2D(Around.Max), FVector2D(Around.Min.X, Around.Max.Y)})
+	for (const FVector2D& Corner : {FVector2D(Around.Min), FVector2D(Around.Max.X, Around.Min.Y),
+			 FVector2D(Around.Max), FVector2D(Around.Min.X, Around.Max.Y)})
 	{
 		AddBox(Colors::Warning, FVector(Corner, Around.Min.Z) - Half, FVector(Corner, Top) + Half);
 	}
 	const FVector Bar(0.0, 0.0, BarThickness);
 	for (const double Y : {Around.Min.Y, Around.Max.Y})
 	{
-		AddBox(Colors::Warning, FVector(Around.Min.X, Y, Top) - Half, FVector(Around.Max.X, Y, Top) + Half + Bar);
+		AddBox(Colors::Warning, FVector(Around.Min.X, Y, Top) - Half,
+			FVector(Around.Max.X, Y, Top) + Half + Bar);
 	}
 	for (const double X : {Around.Min.X, Around.Max.X})
 	{
-		AddBox(Colors::Warning, FVector(X, Around.Min.Y, Top) - Half, FVector(X, Around.Max.Y, Top) + Half + Bar);
+		AddBox(Colors::Warning, FVector(X, Around.Min.Y, Top) - Half,
+			FVector(X, Around.Max.Y, Top) + Half + Bar);
 	}
 }
 
@@ -703,8 +721,10 @@ void ABattleScene::PutUnit(const FJsonObject& Unit)
 	// Soldiers are slim and aliens are round, for those who cannot tell the colors apart.
 	if (bIsSoldier)
 	{
-		AddFigure(EShape::Cylinder, Color, Feet + FVector(0.0, 0.0, 65.0), FVector(70.0, 70.0, 130.0), AroundSoldiers);
-		AddFigure(EShape::Ball, Color, Feet + FVector(0.0, 0.0, 155.0), FVector(52.0, 52.0, 52.0), AroundSoldiers);
+		AddFigure(EShape::Cylinder, Color, Feet + FVector(0.0, 0.0, 65.0), FVector(70.0, 70.0, 130.0),
+			AroundSoldiers);
+		AddFigure(
+			EShape::Ball, Color, Feet + FVector(0.0, 0.0, 155.0), FVector(52.0, 52.0, 52.0), AroundSoldiers);
 	}
 	else
 	{
@@ -713,7 +733,8 @@ void ABattleScene::PutUnit(const FJsonObject& Unit)
 	const bool bWaits = Unit.GetBoolField(TEXT("overwatch"));
 	if (bWaits)
 	{
-		AddFigure(EShape::Ball, Colors::Text, Feet + FVector(0.0, 0.0, 205.0), FVector(28.0, 28.0, 28.0), {Dark});
+		AddFigure(
+			EShape::Ball, Colors::Text, Feet + FVector(0.0, 0.0, 205.0), FVector(28.0, 28.0, 28.0), {Dark});
 	}
 	if (bIsSoldier)
 	{
@@ -726,7 +747,8 @@ void ABattleScene::PutUnit(const FJsonObject& Unit)
 	Current->Health = Unit.GetIntegerField(TEXT("hp"));
 	Current->FullHealth = Unit.GetIntegerField(TEXT("full_hp"));
 	Current->Label = FString::Printf(TEXT("%s%s%s"), *Current->Name,
-		Current->Level > 0 ? *FString::Printf(TEXT("  floor %d"), Current->Level) : TEXT(""), bWaits ? TEXT("  on overwatch") : TEXT(""));
+		Current->Level > 0 ? *FString::Printf(TEXT("  floor %d"), Current->Level) : TEXT(""),
+		bWaits ? TEXT("  on overwatch") : TEXT(""));
 }
 
 void ABattleScene::AddCover(const FJsonObject& Unit, uint32 Color, TConstArrayView<FLine> Lines)
@@ -751,7 +773,9 @@ void ABattleScene::AddCover(const FJsonObject& Unit, uint32 Color, TConstArrayVi
 		const double Ground = Current->Place.Z + (Uphill | Sides[Side]) * ToCover;
 		const double Uneven = FMath::Abs(Uphill | Along) * CoverLength / 2;
 		Size.Z = Cover[Side] * CoverHeight + Uneven * 2;
-		AddFigure(EShape::Box, Color, FVector(Current->Place.X, Current->Place.Y, Ground - Uneven + Size.Z / 2) + Sides[Side] * ToCover, Size, Lines);
+		AddFigure(EShape::Box, Color,
+			FVector(Current->Place.X, Current->Place.Y, Ground - Uneven + Size.Z / 2) + Sides[Side] * ToCover,
+			Size, Lines);
 	}
 }
 
@@ -764,15 +788,16 @@ void ABattleScene::PutMarker(const FJsonObject& Marker)
 	// A click goes through it to its tile.
 	bCanBeClicked = false;
 	// The body and the lines of an alien, but dark inside. With a head too, its wide lines would cross when seen from above.
-	AddFigure(EShape::Ball, Colors::Outline, Feet + FVector(0.0, 0.0, 60.0), FVector(115.0, 115.0, 120.0), AroundMarkers);
+	AddFigure(EShape::Ball, Colors::Outline, Feet + FVector(0.0, 0.0, 60.0), FVector(115.0, 115.0, 120.0),
+		AroundMarkers);
 }
 
 UPiece* ABattleScene::Place(
 	EShape Shape, const FVector& Size, double LineWidth, const FVector& Middle, double Rise, int32 Up)
 {
 	const auto Millimeters = [](double Length) { return FMath::RoundToInt32(Length * 10.0); };
-	const FShapeSize Of{Shape, {Millimeters(Size.X), Millimeters(Size.Y), Millimeters(Size.Z)}, Millimeters(LineWidth),
-		Millimeters(Rise), Rise > 0.0 ? Up : 0};
+	const FShapeSize Of{Shape, {Millimeters(Size.X), Millimeters(Size.Y), Millimeters(Size.Z)},
+		Millimeters(LineWidth), Millimeters(Rise), Rise > 0.0 ? Up : 0};
 	UStaticMesh*& Mesh = Meshes.FindOrAdd(Of);
 	if (!Mesh)
 	{
@@ -799,8 +824,9 @@ void ABattleScene::PaintFaces(UPiece& Piece, uint32 Color, bool bHasShade)
 {
 	// Nothing has a light, so this is what tells the sides of a box apart. Any darker, and wood would have less than 3
 	// to 1 on some grounds.
-	const auto PaintFace = [&](EFace Face, uint32 With, int32 Light = 100)
-	{ Piece.SetMaterial(static_cast<int32>(Face), Paint(With, bHasShade ? Light : 100)); };
+	const auto PaintFace = [&](EFace Face, uint32 With, int32 Light = 100) {
+		Piece.SetMaterial(static_cast<int32>(Face), Paint(With, bHasShade ? Light : 100));
+	};
 	PaintFace(EFace::Top, Color);
 	PaintFace(EFace::EastWest, Color, 88);
 	PaintFace(EFace::NorthSouth, Color, 76);
@@ -817,7 +843,8 @@ void ABattleScene::Add(EShape Shape, uint32 Color, const FVector& Middle, const 
 	}
 }
 
-void ABattleScene::AddFigure(EShape Shape, uint32 Color, const FVector& Middle, const FVector& Size, TConstArrayView<FLine> Lines)
+void ABattleScene::AddFigure(
+	EShape Shape, uint32 Color, const FVector& Middle, const FVector& Size, TConstArrayView<FLine> Lines)
 {
 	PaintFaces(*Place(Shape, Size, 0.0, Middle), Color, /* bHasShade */ false);
 	double Width = 0.0;
@@ -834,7 +861,8 @@ void ABattleScene::AddAlien(uint32 Color, TConstArrayView<FLine> Lines, const FV
 	AddFigure(EShape::Cone, Color, Feet + FVector(0.0, 0.0, 145.0), FVector(70.0, 70.0, 80.0), Lines);
 }
 
-void ABattleScene::AddOutline(EShape Shape, uint32 Color, const FVector& Middle, const FVector& Size, double Width)
+void ABattleScene::AddOutline(
+	EShape Shape, uint32 Color, const FVector& Middle, const FVector& Size, double Width)
 {
 	// It begins just above the ground, so that there is a line around the feet too.
 	const FVector Around(Width * 2, Width * 2, Width);
@@ -874,14 +902,16 @@ UMaterialInstanceDynamic* ABattleScene::Paint(uint32 Color, int32 Light)
 			Color = Colors::WithLuminance(Color, Colors::Luminance(Color) * Light / 100);
 		}
 		Paint = UMaterialInstanceDynamic::Create(Material, this);
-		Paint->SetVectorParameterValue(TEXT("Color"), FLinearColor::FromSRGBColor(FColor(0xff000000 | Color)));
+		Paint->SetVectorParameterValue(
+			TEXT("Color"), FLinearColor::FromSRGBColor(FColor(0xff000000 | Color)));
 	}
 	return Paint;
 }
 
 FString ABattleScene::Describe() const
 {
-	return Describe([](const UPiece& Piece) { return Piece.List != TEXT("steps") && Piece.List != TEXT("blast"); });
+	return Describe(
+		[](const UPiece& Piece) { return Piece.List != TEXT("steps") && Piece.List != TEXT("blast"); });
 }
 
 FString ABattleScene::DescribeBlast() const
@@ -900,8 +930,7 @@ FString ABattleScene::Describe(TFunctionRef<bool(const UPiece&)> IsWanted) const
 	const auto Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Text);
 	Writer->WriteArrayStart();
 	TMap<const UStaticMesh*, TArray<double>> Heights;
-	const auto Write = [&](const UPiece& Piece)
-	{
+	const auto Write = [&](const UPiece& Piece) {
 		const FBox Box = Piece.Bounds.GetBox();
 		const auto* Paint = Cast<UMaterialInstanceDynamic>(Piece.GetMaterial(0));
 		FLinearColor Color;
@@ -915,7 +944,8 @@ FString ABattleScene::Describe(TFunctionRef<bool(const UPiece&)> IsWanted) const
 		TArray<int32> Corners;
 		for (const FVector& Corner : {Box.Min, Box.Max})
 		{
-			Corners.Append({FMath::RoundToInt32(Corner.X), FMath::RoundToInt32(Corner.Y), FMath::RoundToInt32(Corner.Z)});
+			Corners.Append({FMath::RoundToInt32(Corner.X), FMath::RoundToInt32(Corner.Y),
+				FMath::RoundToInt32(Corner.Z)});
 		}
 		Writer->WriteValue(TEXT("box"), Corners);
 		// How high the middle of each side of its top is. Only that says which way a slope goes.

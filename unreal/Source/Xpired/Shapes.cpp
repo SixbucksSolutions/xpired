@@ -35,7 +35,9 @@ public:
 	void AddFace(const TArray<FVector>& Corners, const FVector& Out, bool bHasLines)
 	{
 		AllCorners.Append(Corners);
-		const EFace Paint = Out.Z > 0.5 ? EFace::Top : FMath::Abs(Out.X) > FMath::Abs(Out.Y) ? EFace::EastWest : EFace::NorthSouth;
+		const EFace Paint = Out.Z > 0.5                             ? EFace::Top
+							: FMath::Abs(Out.X) > FMath::Abs(Out.Y) ? EFace::EastWest
+																	: EFace::NorthSouth;
 		if (!bHasLines || LineWidth <= 0.0)
 		{
 			Fill(Corners, Out, Paint);
@@ -44,7 +46,8 @@ public:
 		double Shortest = UE_DOUBLE_BIG_NUMBER;
 		for (int32 At = 0; At < Corners.Num(); At++)
 		{
-			Shortest = FMath::Min(Shortest, FVector::Distance(Corners[At], Corners[(At + 1) % Corners.Num()]));
+			Shortest =
+				FMath::Min(Shortest, FVector::Distance(Corners[At], Corners[(At + 1) % Corners.Num()]));
 		}
 		// Most of a narrow face still has to be bright.
 		const TArray<FVector> Inner = MoveInwards(Corners, Out, FMath::Min(LineWidth, Shortest / 5));
@@ -61,7 +64,8 @@ public:
 	{
 		TArray<FVector> Outer = Corners;
 		double Inwards = 0.0;
-		for (const auto& [Width, Paint] : {TPair<double, EFace>(StripLine, EFace::Line), {StripWidth, EFace::Top}, {StripLine, EFace::Line}})
+		for (const auto& [Width, Paint] : {TPair<double, EFace>(StripLine, EFace::Line),
+				 {StripWidth, EFace::Top}, {StripLine, EFace::Line}})
 		{
 			Inwards += Width;
 			const TArray<FVector> Inner = MoveInwards(Corners, Out, Inwards);
@@ -86,8 +90,7 @@ private:
 		{
 			Middle += Corner / Corners.Num();
 		}
-		const auto Inwards = [&](int32 At)
-		{
+		const auto Inwards = [&](int32 At) {
 			const FVector Edge = Corners[(At + 1) % Corners.Num()] - Corners[At];
 			const FVector Side = (Out ^ Edge).GetSafeNormal();
 			return ((Middle - Corners[At]) | Side) > 0.0 ? Side : -Side;
@@ -118,7 +121,8 @@ private:
 		const bool bIsClockwise = (((Corners[1] - Corners[0]) ^ (Corners[2] - Corners[0])) | Out) < 0.0;
 		for (int32 At = 2; At < Points.Num(); At++)
 		{
-			const FVertexInstanceID Triangle[] = {Points[0], Points[bIsClockwise ? At - 1 : At], Points[bIsClockwise ? At : At - 1]};
+			const FVertexInstanceID Triangle[] = {
+				Points[0], Points[bIsClockwise ? At - 1 : At], Points[bIsClockwise ? At : At - 1]};
 			Mesh.CreateTriangle(Groups[static_cast<int32>(Paint)], Triangle);
 		}
 	}
@@ -145,7 +149,8 @@ TArray<FVector> TopOf(const FShapeSize& Of, const FVector& Half)
 /** Return the corners of a flat circle. Like the top of a wedge, it can go up to one side. */
 TArray<FVector> CircleOf(const FShapeSize& Of, const FVector& Half)
 {
-	const FVector Uphill = FVector(FMath::RoundToDouble(FMath::Sin(UE_DOUBLE_HALF_PI * Of.Up)), -FMath::RoundToDouble(FMath::Cos(UE_DOUBLE_HALF_PI * Of.Up)), 0.0);
+	const FVector Uphill = FVector(FMath::RoundToDouble(FMath::Sin(UE_DOUBLE_HALF_PI * Of.Up)),
+		-FMath::RoundToDouble(FMath::Cos(UE_DOUBLE_HALF_PI * Of.Up)), 0.0);
 	TArray<FVector> Circle;
 	for (int32 Side = 0; Side < Around; Side++)
 	{
@@ -178,8 +183,7 @@ void AddBlock(FBuilder& Builder, const TArray<FVector>& Top, double Bottom)
 /** Add what one gets by turning a line around the Z axis. Its points are a radius and a height, from the bottom to the top. */
 void AddRound(FBuilder& Builder, const FVector& Half, const TArray<FVector2D>& Line)
 {
-	const auto Point = [&](const FVector2D& Of, int32 Side)
-	{
+	const auto Point = [&](const FVector2D& Of, int32 Side) {
 		const double Angle = UE_DOUBLE_TWO_PI * Side / Around;
 		return FVector(FMath::Cos(Angle) * Of.X * Half.X, FMath::Sin(Angle) * Of.X * Half.Y, Of.Y * Half.Z);
 	};
@@ -223,7 +227,7 @@ void AddRound(FBuilder& Builder, const FVector& Half, const TArray<FVector2D>& L
 		}
 	}
 }
-}
+} // namespace
 
 UStaticMesh* BuildShape(const FShapeSize& Of, UObject* Owner)
 {
@@ -231,40 +235,40 @@ UStaticMesh* BuildShape(const FShapeSize& Of, UObject* Owner)
 	FBuilder Builder(Of.LineWidth / 10.0);
 	switch (Of.Shape)
 	{
-		case EShape::Box:
-		case EShape::Wedge:
-			AddBlock(Builder, TopOf(Of, Half), -Half.Z);
-			break;
-		case EShape::Frame:
-			Builder.AddStrip(TopOf(Of, Half), OutOf(TopOf(Of, Half)));
-			break;
-		case EShape::Ring:
-			Builder.AddStrip(CircleOf(Of, Half), OutOf(CircleOf(Of, Half)));
-			break;
-		case EShape::Cylinder:
-			AddRound(Builder, Half, {{1.0, -1.0}, {1.0, 1.0}});
-			break;
-		case EShape::Cone:
-			AddRound(Builder, Half, {{1.0, -1.0}, {0.0, 1.0}});
-			break;
-		case EShape::Ball:
+	case EShape::Box:
+	case EShape::Wedge:
+		AddBlock(Builder, TopOf(Of, Half), -Half.Z);
+		break;
+	case EShape::Frame:
+		Builder.AddStrip(TopOf(Of, Half), OutOf(TopOf(Of, Half)));
+		break;
+	case EShape::Ring:
+		Builder.AddStrip(CircleOf(Of, Half), OutOf(CircleOf(Of, Half)));
+		break;
+	case EShape::Cylinder:
+		AddRound(Builder, Half, {{1.0, -1.0}, {1.0, 1.0}});
+		break;
+	case EShape::Cone:
+		AddRound(Builder, Half, {{1.0, -1.0}, {0.0, 1.0}});
+		break;
+	case EShape::Ball: {
+		TArray<FVector2D> Line;
+		for (int32 Row = 0; Row <= Rows; Row++)
 		{
-			TArray<FVector2D> Line;
-			for (int32 Row = 0; Row <= Rows; Row++)
-			{
-				const double Angle = UE_DOUBLE_PI * Row / Rows;
-				Line.Add(FVector2D(Row % Rows == 0 ? 0.0 : FMath::Sin(Angle), -FMath::Cos(Angle)));
-			}
-			AddRound(Builder, Half, Line);
-			break;
+			const double Angle = UE_DOUBLE_PI * Row / Rows;
+			Line.Add(FVector2D(Row % Rows == 0 ? 0.0 : FMath::Sin(Angle), -FMath::Cos(Angle)));
 		}
+		AddRound(Builder, Half, Line);
+		break;
+	}
 	}
 
 	UStaticMesh* Result = NewObject<UStaticMesh>(Owner);
 	for (int32 Face = 0; Face < static_cast<int32>(EFace::Count); Face++)
 	{
 		UMaterialInterface* const None = nullptr;
-		FStaticMaterial& Slot = Result->GetStaticMaterials().Add_GetRef(FStaticMaterial(None, FBuilder::NameOf(Face)));
+		FStaticMaterial& Slot =
+			Result->GetStaticMaterials().Add_GetRef(FStaticMaterial(None, FBuilder::NameOf(Face)));
 		// How large a picture is on it. We have none, but Unreal wants to know.
 		Slot.UVChannelData = FMeshUVChannelInfo(1.0f);
 	}

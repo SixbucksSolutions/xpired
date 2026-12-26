@@ -30,11 +30,11 @@ FString Count(int32 Number, const TCHAR* What)
 }
 
 /** Of an object or a list */
-template <typename T>
-FString InJson(const T& What)
+template <typename T> FString InJson(const T& What)
 {
 	FString Text;
-	FJsonSerializer::Serialize(What, TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Text));
+	FJsonSerializer::Serialize(
+		What, TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Text));
 	return Text;
 }
 
@@ -61,7 +61,7 @@ FString Listed(TArray<FString> Names)
 	const FString Last = Names.Pop();
 	return Names.IsEmpty() ? Last : FString::Join(Names, TEXT(", ")) + TEXT(" and ") + Last;
 }
-}
+} // namespace
 
 ABattleController::ABattleController()
 {
@@ -95,8 +95,9 @@ TConstArrayView<FButton> ABattleController::AllButtons()
 void ABattleController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
-	const auto Bind = [this](const FKey& Key, void (ABattleController::*Action)())
-	{ InputComponent->BindKey(Key, IE_Pressed, this, Action); };
+	const auto Bind = [this](const FKey& Key, void (ABattleController::*Action)()) {
+		InputComponent->BindKey(Key, IE_Pressed, this, Action);
+	};
 	TSet<FKey> Keys;
 	for (const FButton& Button : AllButtons())
 	{
@@ -126,7 +127,8 @@ void ABattleController::EndPlay(const EEndPlayReason::Type Reason)
 
 bool ABattleController::Close()
 {
-	if (!Battle.IsEmpty() && !Take(FString::Printf(TEXT("{\"close\":{\"battle_id\":\"%s\"}}"), *Battle)) && IsAskedToLose())
+	if (!Battle.IsEmpty() && !Take(FString::Printf(TEXT("{\"close\":{\"battle_id\":\"%s\"}}"), *Battle)) &&
+		IsAskedToLose())
 	{
 		Again = [this] { Quit(); };
 		return false;
@@ -218,7 +220,8 @@ bool ABattleController::Begin(const FString& Request)
 void ABattleController::Press(const FKey& Key)
 {
 	// Two buttons can have the same key, and then only one of them is there.
-	const FButton* Button = AllButtons().FindByPredicate([&](const FButton& Each) { return Each.Key == Key && IsOffered(Each); });
+	const FButton* Button =
+		AllButtons().FindByPredicate([&](const FButton& Each) { return Each.Key == Key && IsOffered(Each); });
 	if (Button)
 	{
 		(this->*Button->Action)();
@@ -232,7 +235,8 @@ void ABattleController::ReadChoices(const FJsonObject& Answer)
 	if (Answer.GetBoolField(TEXT("is_over")))
 	{
 		// The last event says who has won.
-		if (const TSharedPtr<FJsonObject> Last = Ask(TEXT("changes"), FString::Printf(TEXT("\"known\":%d"), Known - 1)))
+		if (const TSharedPtr<FJsonObject> Last =
+				Ask(TEXT("changes"), FString::Printf(TEXT("\"known\":%d"), Known - 1)))
 		{
 			Last->GetArrayField(TEXT("changes"))[0]->AsObject()->TryGetStringField(TEXT("text"), Ending);
 		}
@@ -269,7 +273,8 @@ FString ABattleController::GetSupplies() const
 	}
 	if (bIsThrowing)
 	{
-		const FString Grenade = Now->GetArrayField(TEXT("grenades"))[0]->AsObject()->GetStringField(TEXT("name"));
+		const FString Grenade =
+			Now->GetArrayField(TEXT("grenades"))[0]->AsObject()->GetStringField(TEXT("name"));
 		const FString Start = FString::Printf(TEXT("%s, %s: "), *Unit->Name, *Grenade);
 		if (!Preview)
 		{
@@ -278,12 +283,14 @@ FString ABattleController::GetSupplies() const
 		TArray<FString> Hurt;
 		for (const TSharedPtr<FJsonValue>& Each : Preview->GetArrayField(TEXT("units")))
 		{
-			if (const FThing* Who = BattleScene->FindUnit(FString::FromInt(static_cast<int32>(Each->AsNumber()))))
+			if (const FThing* Who =
+					BattleScene->FindUnit(FString::FromInt(static_cast<int32>(Each->AsNumber()))))
 			{
 				Hurt.Add(Who->Name);
 			}
 		}
-		FString Text = Start + TEXT("It would hurt ") + (Hurt.IsEmpty() ? TEXT("nobody that you can see") : Listed(Hurt)) + TEXT(".");
+		FString Text = Start + TEXT("It would hurt ") +
+					   (Hurt.IsEmpty() ? TEXT("nobody that you can see") : Listed(Hurt)) + TEXT(".");
 		for (const TSharedPtr<FJsonValue>& Each : Preview->GetArrayField(TEXT("buildings")))
 		{
 			if (const FThing* Building = BattleScene->FindBuilding(static_cast<int32>(Each->AsNumber())))
@@ -293,7 +300,8 @@ FString ABattleController::GetSupplies() const
 		}
 		return Text;
 	}
-	return FString::Printf(TEXT("%s: %s left, %s left"), *Unit->Name, *Count(Now->GetIntegerField(TEXT("actions")), TEXT("action")),
+	return FString::Printf(TEXT("%s: %s left, %s left"), *Unit->Name,
+		*Count(Now->GetIntegerField(TEXT("actions")), TEXT("action")),
 		*Count(Now->GetIntegerField(TEXT("ammo")), TEXT("shot")));
 }
 
@@ -332,7 +340,8 @@ void ABattleController::ShowLater()
 	{
 		return;
 	}
-	if (const TSharedPtr<FJsonObject> Later = Ask(TEXT("changes"), FString::Printf(TEXT("\"known\":%d"), Shown)))
+	if (const TSharedPtr<FJsonObject> Later =
+			Ask(TEXT("changes"), FString::Printf(TEXT("\"known\":%d"), Shown)))
 	{
 		Changes = Later->GetArrayField(TEXT("changes"));
 		Next = 0;
@@ -501,7 +510,8 @@ void ABattleController::ChooseLiving()
 	for (const TPair<FString, FThing>& Thing : BattleScene->GetThings())
 	{
 		FString Unit;
-		if (Thing.Key.Split(TEXT("units "), nullptr, &Unit) && Thing.Value.Team == Team && !Thing.Value.bIsDead)
+		if (Thing.Key.Split(TEXT("units "), nullptr, &Unit) && Thing.Value.Team == Team &&
+			!Thing.Value.bIsDead)
 		{
 			Living.Add(FCString::Atoi(*Unit));
 		}
@@ -534,8 +544,8 @@ const UPiece* ABattleController::PieceAt(const FVector2D& Point) const
 
 TSharedPtr<FJsonObject> ABattleController::AskAbout(const FString& On)
 {
-	return Ask(TEXT("click"),
-		FString::Printf(TEXT("\"unit\":%s,\"on\":%s,\"throwing\":%s"), *Chosen, *On, bIsThrowing ? TEXT("true") : TEXT("false")));
+	return Ask(TEXT("click"), FString::Printf(TEXT("\"unit\":%s,\"on\":%s,\"throwing\":%s"), *Chosen, *On,
+								  bIsThrowing ? TEXT("true") : TEXT("false")));
 }
 
 FClick ABattleController::Click(const FVector2D& Point)
@@ -586,7 +596,9 @@ FClick ABattleController::Click(const FVector2D& Point)
 		if (const TArray<FString> Ours = OursInDanger(); !Ours.IsEmpty())
 		{
 			Dangerous = InJson(Order.ToSharedRef());
-			Question = FString::Printf(TEXT("%s would be in a building that is about to collapse. You have the rest of this turn to get them out. Throw the grenade?"), *Listed(Ours));
+			Question = FString::Printf(TEXT("%s would be in a building that is about to collapse. You have "
+											"the rest of this turn to get them out. Throw the grenade?"),
+				*Listed(Ours));
 			return Result;
 		}
 	}
@@ -697,9 +709,9 @@ void ABattleController::Aim(const FVector2D& Point)
 
 void ABattleController::ShowPreview(const TSharedPtr<FJsonObject>& Order)
 {
-	Preview = Order
-		? Ask(TEXT("preview"), FString::Printf(TEXT("\"unit\":%s,\"at\":%s"), *Chosen, *InJson(Order->GetArrayField(TEXT("at")))))
-		: nullptr;
+	Preview = Order ? Ask(TEXT("preview"), FString::Printf(TEXT("\"unit\":%s,\"at\":%s"), *Chosen,
+											   *InJson(Order->GetArrayField(TEXT("at")))))
+					: nullptr;
 	BattleScene->ShowPreview(Preview);
 }
 
@@ -719,7 +731,8 @@ TArray<FString> ABattleController::OursInDanger() const
 		{
 			const FThing& Unit = Thing.Value;
 			FString Number;
-			if (Building && Thing.Key.Split(TEXT("units "), nullptr, &Number) && Unit.Team == Team && !Unit.bIsDead && Building->Tiles.Contains(Unit.Tiles[0]))
+			if (Building && Thing.Key.Split(TEXT("units "), nullptr, &Number) && Unit.Team == Team &&
+				!Unit.bIsDead && Building->Tiles.Contains(Unit.Tiles[0]))
 			{
 				InDanger.Add(FCString::Atoi(*Number), Unit.Name);
 			}
@@ -756,7 +769,8 @@ TSharedPtr<FJsonObject> ABattleController::FindLastSave(bool bIsWanted)
 
 void ABattleController::Load(const FJsonObject& Save)
 {
-	Begin(FString::Printf(TEXT("{\"load\":{\"battle_id\":\"%s\",%s}}"), *Save.GetStringField(TEXT("battle_id")), Players));
+	Begin(FString::Printf(
+		TEXT("{\"load\":{\"battle_id\":\"%s\",%s}}"), *Save.GetStringField(TEXT("battle_id")), Players));
 }
 
 void ABattleController::LoadLast()
