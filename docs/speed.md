@@ -105,12 +105,42 @@ The team sees (|)        0 1 1 0 1 0
  `Tiles` in
 [`battlefield.rs`](../engine/src/battle/battlefield.rs) explains it. **So measure before you change anything.**
 
-**How to make a profile.** On your own Linux computer, [perf](https://perf.wiki.kernel.org/) is the usual tool. Many cloud
-computers do not allow it. There, we used a small program that has the sim engine as a library, plays a recording
-again for a few seconds, and uses the crate [pprof](https://crates.io/crates/pprof), which makes a profile of the program that
-it is in. It was outside this repository, and #0104 is there to bring it in. Until then, use `perf`, or ask for it. Add `debug = 1` to the settings for
-`--release` in its `Cargo.toml`, or you get no names of functions. Remember that small functions may be missing in the list,
-because the compiler has inlined them. Then their time is shown in the function around them.
+**How to make a profile.** On Linux, run this in the folder `engine`. It plays a battle again for 10 seconds, and looks about 200
+times a second at what is running:
+
+```bash
+cargo run --profile profiling --example profile
+```
+
+It prints this and about 35 lines more, from December 26, 2026:
+
+```text
+72 orders, played again 811 times
+12335 microseconds each time, 1990 samples
+
+Itself  With calls  Function
+   40%         66%  sight::is_clear
+   19%         19%  <battle::terrain_grid::TerrainGrid>::sides
+    7%         14%  sight::leans
+```
+
+So 40% of the time went into `is_clear` itself, and 66% into `is_clear` and everything that it called. To play another battle, put a
+recording after `--`, such as `-- tests/recordings/rough-119.jsonl`. It has to be in today's `FORMAT`. The program is in
+[`engine/examples/profile`](../engine/examples/profile/linux.rs), and uses the crate [pprof](https://crates.io/crates/pprof).
+
+What you have to know to read it:
+
+- **Some functions are missing,** because the compiler has inlined them. Their time is in the function around them. To see such a function
+  by itself, put `#[inline(never)]` on it for one run. That can make everything a little slower, so take it out again.
+- **Names of iterators are long,** and cut off after 120 letters. `sight::visible_from::{closure#0}` is the first closure in `visible_from`.
+- **The numbers are not exact.** The next run can say 38% where this one says 40%. For a small difference between two versions, use
+  [`compare_speed.py`](#ordinary-battles) instead.
+- **`--profile profiling` matters.** It is `--release` with the whole names of all functions. Without either, the code is not made fast, and
+  the time goes to other places.
+- **Bots do not think here,** and making the map does not count either, because only the recorded orders are played again.
+
+On your own Linux computer, [perf](https://perf.wiki.kernel.org/) can tell you more, such as which line takes the time. Many cloud computers
+do not allow it. The program here does not work on Windows.
 
 ## Compiler options
 
