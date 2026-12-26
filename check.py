@@ -99,8 +99,8 @@ CHECKS = (
     Check(
         "C++ lint",
         ROOT,
-        # What is in `unreal` needs the headers of Unreal, so it is not here. The compiler looks at
-        # this program too, in the tests of the Adapter.
+        # What is in `unreal` needs the headers of Unreal, so unreal/tidy.py does it. The compiler
+        # looks at this program too, in the tests of the Adapter.
         f"uv run clang-tidy --quiet {cpp('engine/*.cpp')} -- -std=c++20 -Iengine/adapter/include",
     ),
     Check(

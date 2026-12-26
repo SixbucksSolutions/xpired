@@ -38,9 +38,14 @@ const TCHAR* const Help[] = {
 	TEXT("Page Up and Down: show more or fewer floors"),
 };
 
-FLinearColor InColor(uint32 Color)
+/** What is written on the key itself */
+FString NameOf(const FKey& Key)
 {
-	return FLinearColor::FromSRGBColor(FColor(0xff000000 | Color));
+	if (Key == EKeys::Escape)
+	{
+		return TEXT("Esc");
+	}
+	return Key == EKeys::SpaceBar ? TEXT("Space") : Key.ToString();
 }
 } // namespace
 
@@ -58,7 +63,7 @@ ABattleHud::ABattleHud() : Inter(CreateDefaultSubobject<UFont>(TEXT("Inter")))
 	}
 }
 
-FVector2D ABattleHud::Measure(const FString& Text, const FSlateFontInfo& Font) const
+FVector2D ABattleHud::Measure(const FString& Text, const FSlateFontInfo& Font)
 {
 	return FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, Font);
 }
@@ -66,12 +71,12 @@ FVector2D ABattleHud::Measure(const FString& Text, const FSlateFontInfo& Font) c
 void ABattleHud::DrawLine(
 	const FString& Line, const FSlateFontInfo& Font, uint32 Color, const FVector2D& Corner)
 {
-	FCanvasTextItem Item(Corner, FText::FromString(Line), Font, InColor(Color));
+	FCanvasTextItem Item(Corner, FText::FromString(Line), Font, Colors::Linear(Color));
 	Canvas->DrawItem(Item);
 	Texts.Add(Line);
 }
 
-TArray<FString> ABattleHud::Wrap(const FString& Text, const FSlateFontInfo& Font, float Width) const
+TArray<FString> ABattleHud::Wrap(const FString& Text, const FSlateFontInfo& Font, float Width)
 {
 	TArray<FString> Words;
 	Text.ParseIntoArray(Words, TEXT(" "));
@@ -101,7 +106,7 @@ float ABattleHud::Write(
 		Size = FVector2D(FMath::Max(Size.X, Of.X), Size.Y + Of.Y);
 	}
 	const FVector2D Plate = Size + FVector2D(Padding * 2);
-	DrawRect(InColor(Colors::Outline), Corner.X, Corner.Y, Plate.X, Plate.Y);
+	DrawRect(Colors::Linear(Colors::Outline), Corner.X, Corner.Y, Plate.X, Plate.Y);
 	Plates.Add(FBox2D(Corner, Corner + Plate));
 	FVector2D At = Corner + FVector2D(Padding);
 	for (const FString& Line : Lines)
@@ -151,9 +156,7 @@ double ABattleHud::WriteButtons(const ABattleController& Player, double Bottom)
 		{
 			continue;
 		}
-		const FString Key = Button.Key == EKeys::Escape     ? TEXT("Esc")
-							: Button.Key == EKeys::SpaceBar ? TEXT("Space")
-															: Button.Key.ToString();
+		const FString Key = NameOf(Button.Key);
 		const FVector2D KeySize = Measure(Key, Medium);
 		const double Width = KeySize.X + Measure(Button.Text, SemiBold).X + Padding * 6;
 		if (Left + Width > Canvas->SizeX - Margin)
@@ -163,8 +166,9 @@ double ABattleHud::WriteButtons(const ABattleController& Player, double Bottom)
 		}
 		const FBox2D Plate(FVector2D(Left, Bottom - Height), FVector2D(Left + Width, Bottom));
 		// A bright frame, so that nobody takes it for a text that only says something
-		DrawRect(InColor(Colors::Text), Plate.Min.X, Plate.Min.Y, Width, Height);
-		DrawRect(InColor(Colors::Outline), Plate.Min.X + 1.5, Plate.Min.Y + 1.5, Width - 3.0, Height - 3.0);
+		DrawRect(Colors::Linear(Colors::Text), Plate.Min.X, Plate.Min.Y, Width, Height);
+		DrawRect(
+			Colors::Linear(Colors::Outline), Plate.Min.X + 1.5, Plate.Min.Y + 1.5, Width - 3.0, Height - 3.0);
 		DrawLine(Key, Medium, Colors::Warning, Plate.Min + FVector2D(Padding * 2));
 		DrawLine(
 			Button.Text, SemiBold, Colors::Text, Plate.Min + FVector2D(KeySize.X + Padding * 4, Padding * 2));
@@ -187,7 +191,7 @@ void ABattleHud::WriteLabel(const FThing& Thing, const FVector2D& Middle)
 	const double BarHeight = FMath::RoundToDouble(TextSize * BarHeightPart);
 	const double BarGap = FMath::RoundToDouble(TextSize * BarGapPart);
 	const double BarsWidth = Bars * (BarWidth + BarGap) - BarGap;
-	const double BarsHeight = Bars ? BarHeight + BarGap : 0.0;
+	const double BarsHeight = Bars > 0 ? BarHeight + BarGap : 0.0;
 	const FVector2D Size(
 		FMath::Max3(Text.X, Odds.X, BarsWidth) + Padding * 2, Text.Y + Odds.Y + BarsHeight + Padding * 2);
 	FVector2D Corner(Middle.X - Size.X / 2, Middle.Y - Size.Y);
@@ -197,7 +201,7 @@ void ABattleHud::WriteLabel(const FThing& Thing, const FVector2D& Middle)
 	{
 		return;
 	}
-	DrawRect(InColor(Colors::Outline), Corner.X, Corner.Y, Size.X, Size.Y);
+	DrawRect(Colors::Linear(Colors::Outline), Corner.X, Corner.Y, Size.X, Size.Y);
 	Plates.Add(FBox2D(Corner, Corner + Size));
 	const uint32 Color = Thing.Team == TEXT("soldiers") ? Colors::Soldier : Colors::Alien;
 	// The red of the aliens is not bright enough for letters.
@@ -212,12 +216,82 @@ void ABattleHud::WriteLabel(const FThing& Thing, const FVector2D& Middle)
 	for (int32 Point = 0; Point < Bars; Point++)
 	{
 		const double Left = Corner.X + (Size.X - BarsWidth) / 2 + Point * (BarWidth + BarGap);
-		DrawRect(InColor(Color), Left, Top, BarWidth, BarHeight);
+		DrawRect(Colors::Linear(Color), Left, Top, BarWidth, BarHeight);
 		// What is lost is only a frame.
 		if (Point >= Thing.Health)
 		{
-			DrawRect(InColor(Colors::Outline), Left + 1.5, Top + 1.5, BarWidth - 3.0, BarHeight - 3.0);
+			DrawRect(Colors::Linear(Colors::Outline), Left + 1.5, Top + 1.5, BarWidth - 3.0, BarHeight - 3.0);
 		}
+	}
+}
+
+double ABattleHud::WriteHelp(float Width)
+{
+	TArray<FString> Lines;
+	for (const TCHAR* Key : Help)
+	{
+		const FString Longer = Lines.IsEmpty() ? Key : Lines.Last() + TEXT("     ") + Key;
+		if (Lines.IsEmpty() || Measure(Longer, Medium).X > Width)
+		{
+			Lines.Add(Key);
+		}
+		else
+		{
+			Lines.Last() = Longer;
+		}
+	}
+	const double Height = Measure(Lines[0], Medium).Y * Lines.Num() + Padding * 2;
+	const double Top = Canvas->SizeY - Margin - Height;
+	Write(Lines, Medium, Colors::Text, FVector2D(Margin, Top));
+	return Top;
+}
+
+void ABattleHud::WriteNews(const ABattleController& Player, float Width, double Top, double Bottom)
+{
+	News = FBox2D(ForceInit);
+	if (const FString Said = Player.GetNews(); !Said.IsEmpty())
+	{
+		// Twice as large as everything else, so that nobody overlooks it
+		FSlateFontInfo Large = SemiBold;
+		Large.Size *= 2;
+		const TArray<FString> Text = Wrap(Said, Large, Width * (Player.IsEnding() ? 0.8 : 0.45));
+		FVector2D Size(Padding * 2);
+		for (const FString& Line : Text)
+		{
+			const FVector2D Of = Measure(Line, Large);
+			Size = FVector2D(FMath::Max(Size.X, Of.X + Padding * 2), Size.Y + Of.Y);
+		}
+		// What a question is about is mostly in the middle.
+		const FVector2D Where =
+			Player.IsEnding()
+				? FVector2D((Canvas->SizeX - Size.X) / 2, FMath::Max(Top + Margin, Canvas->SizeY * 0.2))
+				: FVector2D(Canvas->SizeX - Margin - Size.X, Bottom - Size.Y);
+		Write(Text, Large, Colors::Warning, Where);
+		News = Plates.Last();
+	}
+}
+
+void ABattleHud::WriteLabels(const ABattleScene& Scene)
+{
+	// From the lowest one up, so that whoever is in front keeps the place right above their head.
+	TArray<TPair<FVector2D, const FThing*>> Labels;
+	for (const TPair<FString, FThing>& Thing : Scene.GetThings())
+	{
+		// Z is 0 for what is behind the camera. Whoever is in the window has a name, even if their head is not.
+		const FVector Feet = Project(Thing.Value.Place);
+		const FVector Point = Project(Thing.Value.Place + FVector(0.0, 0.0, AboveFeet));
+		const FBox2D Window(FVector2D::ZeroVector, FVector2D(Canvas->SizeX, Canvas->SizeY));
+		const bool bIsInWindow = Feet.Z > 0.0 && Point.Z > 0.0 &&
+								 (Window.IsInside(FVector2D(Feet)) || Window.IsInside(FVector2D(Point)));
+		if (!Thing.Value.Label.IsEmpty() && bIsInWindow)
+		{
+			Labels.Add({FVector2D(Point), &Thing.Value});
+		}
+	}
+	Labels.Sort([](const auto& One, const auto& Other) { return One.Key.Y > Other.Key.Y; });
+	for (const auto& [Point, Thing] : Labels)
+	{
+		WriteLabel(*Thing, Point);
 	}
 }
 
@@ -255,62 +329,7 @@ void ABattleHud::DrawHUD()
 	{
 		Corner.Y += Write(Happened, Medium, Colors::Text, Corner);
 	}
-	TArray<FString> Lines;
-	for (const TCHAR* Key : Help)
-	{
-		const FString Longer = Lines.IsEmpty() ? Key : Lines.Last() + TEXT("     ") + Key;
-		if (Lines.IsEmpty() || Measure(Longer, Medium).X > Width)
-		{
-			Lines.Add(Key);
-		}
-		else
-		{
-			Lines.Last() = Longer;
-		}
-	}
-	const double Height = Measure(Lines[0], Medium).Y * Lines.Num() + Padding * 2;
-	const double Top = Canvas->SizeY - Margin - Height;
-	Write(Lines, Medium, Colors::Text, FVector2D(Margin, Top));
-	const double AboveButtons = WriteButtons(*Player, Top - Padding);
-	News = FBox2D(ForceInit);
-	if (const FString Said = Player->GetNews(); !Said.IsEmpty())
-	{
-		// Twice as large as everything else, so that nobody overlooks it
-		const FSlateFontInfo Large(Inter, Points * 2, TEXT("SemiBold"));
-		const TArray<FString> Text = Wrap(Said, Large, Width * (Player->IsEnding() ? 0.8 : 0.45));
-		FVector2D Size(Padding * 2);
-		for (const FString& Line : Text)
-		{
-			const FVector2D Of = Measure(Line, Large);
-			Size = FVector2D(FMath::Max(Size.X, Of.X + Padding * 2), Size.Y + Of.Y);
-		}
-		// What a question is about is mostly in the middle.
-		const FVector2D Where =
-			Player->IsEnding()
-				? FVector2D((Canvas->SizeX - Size.X) / 2, FMath::Max(Corner.Y + Margin, Canvas->SizeY * 0.2))
-				: FVector2D(Canvas->SizeX - Margin - Size.X, AboveButtons - Size.Y);
-		Write(Text, Large, Colors::Warning, Where);
-		News = Plates.Last();
-	}
-
-	// From the lowest one up, so that whoever is in front keeps the place right above their head.
-	TArray<TPair<FVector2D, const FThing*>> Labels;
-	for (const TPair<FString, FThing>& Thing : Player->BattleScene->GetThings())
-	{
-		// Z is 0 for what is behind the camera. Whoever is in the window has a name, even if their head is not.
-		const FVector Feet = Project(Thing.Value.Place);
-		const FVector Point = Project(Thing.Value.Place + FVector(0.0, 0.0, AboveFeet));
-		const FBox2D Window(FVector2D::ZeroVector, FVector2D(Canvas->SizeX, Canvas->SizeY));
-		const bool bIsInWindow = Feet.Z > 0.0 && Point.Z > 0.0 &&
-								 (Window.IsInside(FVector2D(Feet)) || Window.IsInside(FVector2D(Point)));
-		if (!Thing.Value.Label.IsEmpty() && bIsInWindow)
-		{
-			Labels.Add({FVector2D(Point), &Thing.Value});
-		}
-	}
-	Labels.Sort([](const auto& One, const auto& Other) { return One.Key.Y > Other.Key.Y; });
-	for (const auto& [Point, Thing] : Labels)
-	{
-		WriteLabel(*Thing, Point);
-	}
+	const double AboveButtons = WriteButtons(*Player, WriteHelp(Width) - Padding);
+	WriteNews(*Player, Width, Corner.Y, AboveButtons);
+	WriteLabels(*Player->BattleScene);
 }

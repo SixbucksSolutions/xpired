@@ -21,8 +21,8 @@ struct FView
 	/** From the camera to the middle. */
 	double Distance = 2600.0;
 
-	FRotator Direction() const { return FRotator(-Pitch, Yaw, 0.0); }
-	FVector Eye() const { return Middle - Direction().Vector() * Distance; }
+	[[nodiscard]] FRotator Direction() const { return {-Pitch, Yaw, 0.0}; }
+	[[nodiscard]] FVector Eye() const { return Middle - Direction().Vector() * Distance; }
 };
 
 /** Somebody or something that has to be in the picture. */

@@ -39,8 +39,10 @@ class ABattleChecker : public AActor
 
 public:
 	ABattleChecker();
-	virtual void BeginPlay() override;
 	virtual void Tick(float Seconds) override;
+
+protected:
+	virtual void BeginPlay() override;
 
 private:
 	void Take(const FJsonObject& Step);

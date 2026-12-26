@@ -172,8 +172,9 @@ private:
 	UPiece* Place(EShape Shape, const FVector& Size, double LineWidth, const FVector& Middle,
 		double Rise = 0.0, int32 Up = 0);
 	void PaintFaces(UPiece& Piece, uint32 Color, bool bHasShade = true);
+	static constexpr int32 FullLight = 100;
 	/** The material for a color, with this much of its luminance in percent. */
-	UMaterialInstanceDynamic* Paint(uint32 Color, int32 Light = 100);
+	UMaterialInstanceDynamic* Paint(uint32 Color, int32 Light = FullLight);
 
 	UPROPERTY()
 	TMap<FString, FThing> Things;

@@ -18,9 +18,12 @@
 
 namespace
 {
+/** Long enough for the game to see that a key is down */
+constexpr int32 FramesToHold = 10;
+
 FVector Point(const TArray<TSharedPtr<FJsonValue>>& Numbers)
 {
-	return FVector(Numbers[0]->AsNumber(), Numbers[1]->AsNumber(), Numbers[2]->AsNumber());
+	return {Numbers[0]->AsNumber(), Numbers[1]->AsNumber(), Numbers[2]->AsNumber()};
 }
 
 FString InJson(const FBox2D& Plate)
@@ -80,7 +83,7 @@ void ABattleChecker::Tick(float Seconds)
 		Write(TEXT("after"),
 			FString::Printf(TEXT("{\"longest_frame_ms\":%.1f,\"longest_search_ms\":%.2f,\"view\":[%f,%f,%f,%"
 								 "f,%f],\"line\":%s,\"highest_level\":%d,%s}"),
-				LongestFrame * 1000, Player->BattleCamera->GetLongestSearch() * 1000, View.Middle.X,
+				LongestFrame * 1000.0, Player->BattleCamera->GetLongestSearch() * 1000.0, View.Middle.X,
 				View.Middle.Y, View.Yaw, View.Pitch, View.Distance,
 				*EscapeJsonString(Lines.IsEmpty() ? FString() : Lines.Last()),
 				Player->BattleScene->GetHighestLevel(), *DescribeGoal()));
@@ -122,10 +125,11 @@ void ABattleChecker::Tick(float Seconds)
 	Take(*Steps[Current]);
 }
 
+// NOLINTNEXTLINE(readability-function-size): A list of everything that a step can be, with a few lines for each
 void ABattleChecker::Take(const FJsonObject& Step)
 {
-	const TSharedPtr<FJsonObject>* Object;
-	const TArray<TSharedPtr<FJsonValue>>* Numbers;
+	const TSharedPtr<FJsonObject>* Object = nullptr;
+	const TArray<TSharedPtr<FJsonValue>>* Numbers = nullptr;
 	FString Text;
 	int32 At = 0;
 	if (Step.TryGetObjectField(TEXT("begin"), Object))
@@ -178,7 +182,7 @@ void ABattleChecker::Take(const FJsonObject& Step)
 	{
 		Press(Text, IE_Pressed);
 		Held = Text;
-		FramesToWait = 10;
+		FramesToWait = FramesToHold;
 		Step.TryGetNumberField(TEXT("seconds"), SecondsToWait);
 	}
 	else if (Step.TryGetObjectField(TEXT("order"), Object))

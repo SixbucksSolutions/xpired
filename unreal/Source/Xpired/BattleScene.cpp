@@ -3,6 +3,7 @@
 #include "Engine/CollisionProfile.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Policies/CondensedJsonPrintPolicy.h"
 #include "Serialization/JsonWriter.h"
 #include "StaticMeshResources.h"
 #include "Styles.h"
@@ -43,6 +44,12 @@ constexpr double GroundThickness = 900.0;
 /** How high a wire fence looks, on the scale of the library. It says only that people see through. */
 constexpr int32 FenceHeight = 4;
 constexpr int32 Storey = 8;
+/**
+ * How bright the sides of a box are, in percent of its top. Nothing has a light, so this is what tells them apart. Any
+ * darker, and wood would have less than 3 to 1 on some grounds.
+ */
+constexpr int32 LightFromEast = 88;
+constexpr int32 LightFromNorth = 76;
 
 /** Each list of a scene, and the field that is the key in it. */
 const TPair<const TCHAR*, const TCHAR*> Lists[] = {
@@ -79,7 +86,7 @@ FString KeyText(const FJsonValue& Key)
 FVector MiddleOf(const TArray<int32>& At, double Height)
 {
 	constexpr double Tile = ABattleScene::TileLength;
-	return FVector((At[0] + 0.5) * Tile, (At[1] + 0.5) * Tile, Height * ABattleScene::Step);
+	return {(At[0] + 0.5) * Tile, (At[1] + 0.5) * Tile, Height * ABattleScene::Step};
 }
 
 FVector MiddleOf(const FJsonObject& Thing)
@@ -125,7 +132,9 @@ TArray<double> SideHeights(const UStaticMesh& Mesh)
 		const bool bIsNorth = Point.Y < Box.Min.Y + 0.1;
 		if ((bIsWest || Point.X > Box.Max.X - 0.1) && (bIsNorth || Point.Y > Box.Max.Y - 0.1))
 		{
-			double& Corner = Corners[bIsNorth ? (bIsWest ? 0 : 1) : (bIsWest ? 3 : 2)];
+			const int32 West = bIsNorth ? 0 : 3;
+			const int32 East = bIsNorth ? 1 : 2;
+			double& Corner = Corners[bIsWest ? West : East];
 			Corner = FMath::Max(Corner, Point.Z);
 		}
 	}
@@ -152,9 +161,11 @@ ABattleScene::ABattleScene()
 
 	// Packaging takes along only what something refers to. A path in a text is no reference, but
 	// what a constructor loads in this way is. This is a material of Unreal that shows one color without any light.
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Plain(
+#ifndef __clang_analyzer__ // It would follow this far into the headers of Unreal, and report what is there.
+	static const ConstructorHelpers::FObjectFinder<UMaterialInterface> Plain(
 		TEXT("/Engine/EngineDebugMaterials/LevelColorationUnlitMaterial.LevelColorationUnlitMaterial"));
 	Material = Plain.Object;
+#endif
 }
 
 void ABattleScene::Show(const FJsonObject& Scene)
@@ -180,8 +191,8 @@ void ABattleScene::Show(const FJsonObject& Scene)
 
 void ABattleScene::Change(const FJsonObject& What)
 {
-	const TSharedPtr<FJsonObject> Gone = What.GetObjectField(TEXT("gone"));
-	const TSharedPtr<FJsonObject> Changed = What.GetObjectField(TEXT("changed"));
+	const TSharedPtr<FJsonObject>& Gone = What.GetObjectField(TEXT("gone"));
+	const TSharedPtr<FJsonObject>& Changed = What.GetObjectField(TEXT("changed"));
 	for (const auto& [List, Key] : Lists)
 	{
 		for (const TSharedPtr<FJsonValue>& One : Gone->GetArrayField(List))
@@ -501,7 +512,7 @@ void ABattleScene::PutTile(const FJsonObject& Tile)
 
 void ABattleScene::PutObstacle(const FJsonObject& Obstacle)
 {
-	const TArray<TSharedPtr<FJsonValue>>* Edge;
+	const TArray<TSharedPtr<FJsonValue>>* Edge = nullptr;
 	if (Obstacle.TryGetArrayField(TEXT("edge"), Edge))
 	{
 		PutOnEdge(Obstacle, Numbers(*Edge));
@@ -541,7 +552,7 @@ void ABattleScene::PutOnEdge(const FJsonObject& Obstacle, const TArray<int32>& E
 	FVector Across = bIsWestSide ? FVector::XAxisVector : FVector::YAxisVector;
 	FVector Start = Corner;
 
-	const TArray<TSharedPtr<FJsonValue>>* Into;
+	const TArray<TSharedPtr<FJsonValue>>* Into = nullptr;
 	if (bIsOpen && Obstacle.TryGetArrayField(TEXT("swings_into"), Into))
 	{
 		// The door turns around the corner, into the tile on one side of the edge or on the other.
@@ -588,8 +599,8 @@ void ABattleScene::PutOnEdge(const FJsonObject& Obstacle, const TArray<int32>& E
 
 void ABattleScene::PutLink(const FJsonObject& Link)
 {
-	const TSharedPtr<FJsonObject> A = Link.GetObjectField(TEXT("a"));
-	const TSharedPtr<FJsonObject> B = Link.GetObjectField(TEXT("b"));
+	const TSharedPtr<FJsonObject>& A = Link.GetObjectField(TEXT("a"));
+	const TSharedPtr<FJsonObject>& B = Link.GetObjectField(TEXT("b"));
 	FVector Low = MiddleOf(*A);
 	FVector High = MiddleOf(*B);
 	if (Low.Z > High.Z)
@@ -620,9 +631,10 @@ void ABattleScene::PutLink(const FJsonObject& Link)
 		return;
 	}
 	AddFrame(Color, Foot - Wide - Thick, Foot + Wide + Thick + FVector(0.0, 0.0, Height));
-	for (double Rung = 40.0; Rung < Height; Rung += 40.0)
+	constexpr double BetweenRungs = 40.0;
+	for (int32 Rung = 1; Rung * BetweenRungs < Height; Rung++)
 	{
-		const FVector At = Foot + FVector(0.0, 0.0, Rung);
+		const FVector At = Foot + FVector(0.0, 0.0, Rung * BetweenRungs);
 		AddBox(Color, At - Wide - Thick, At + Wide + Thick + FVector(0.0, 0.0, 6.0));
 	}
 }
@@ -792,6 +804,7 @@ void ABattleScene::PutMarker(const FJsonObject& Marker)
 		AroundMarkers);
 }
 
+// NOLINTNEXTLINE(readability-function-size): Most callers leave out the last two
 UPiece* ABattleScene::Place(
 	EShape Shape, const FVector& Size, double LineWidth, const FVector& Middle, double Rise, int32 Up)
 {
@@ -822,14 +835,12 @@ UPiece* ABattleScene::Place(
 
 void ABattleScene::PaintFaces(UPiece& Piece, uint32 Color, bool bHasShade)
 {
-	// Nothing has a light, so this is what tells the sides of a box apart. Any darker, and wood would have less than 3
-	// to 1 on some grounds.
-	const auto PaintFace = [&](EFace Face, uint32 With, int32 Light = 100) {
-		Piece.SetMaterial(static_cast<int32>(Face), Paint(With, bHasShade ? Light : 100));
+	const auto PaintFace = [&](EFace Face, uint32 With, int32 Light = FullLight) {
+		Piece.SetMaterial(static_cast<int32>(Face), Paint(With, bHasShade ? Light : FullLight));
 	};
 	PaintFace(EFace::Top, Color);
-	PaintFace(EFace::EastWest, Color, 88);
-	PaintFace(EFace::NorthSouth, Color, 76);
+	PaintFace(EFace::EastWest, Color, LightFromEast);
+	PaintFace(EFace::NorthSouth, Color, LightFromNorth);
 	PaintFace(EFace::Line, Colors::Outline);
 }
 
@@ -894,16 +905,16 @@ void ABattleScene::AddFrame(uint32 Color, const FVector& Low, const FVector& Hig
 
 UMaterialInstanceDynamic* ABattleScene::Paint(uint32 Color, int32 Light)
 {
-	TObjectPtr<UMaterialInstanceDynamic>& Paint = Paints.FindOrAdd(FIntPoint(Color, Light));
+	TObjectPtr<UMaterialInstanceDynamic>& Paint =
+		Paints.FindOrAdd(FIntPoint(static_cast<int32>(Color), Light));
 	if (!Paint)
 	{
-		if (Light != 100)
+		if (Light != FullLight)
 		{
-			Color = Colors::WithLuminance(Color, Colors::Luminance(Color) * Light / 100);
+			Color = Colors::WithLuminance(Color, Colors::Luminance(Color) * Light / FullLight);
 		}
 		Paint = UMaterialInstanceDynamic::Create(Material, this);
-		Paint->SetVectorParameterValue(
-			TEXT("Color"), FLinearColor::FromSRGBColor(FColor(0xff000000 | Color)));
+		Paint->SetVectorParameterValue(TEXT("Color"), Colors::Linear(Color));
 	}
 	return Paint;
 }
@@ -930,6 +941,8 @@ FString ABattleScene::Describe(TFunctionRef<bool(const UPiece&)> IsWanted) const
 	const auto Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Text);
 	Writer->WriteArrayStart();
 	TMap<const UStaticMesh*, TArray<double>> Heights;
+	// Without the two for how much one sees through it
+	constexpr int32 LettersOfColor = 6;
 	const auto Write = [&](const UPiece& Piece) {
 		const FBox Box = Piece.Bounds.GetBox();
 		const auto* Paint = Cast<UMaterialInstanceDynamic>(Piece.GetMaterial(0));
@@ -939,7 +952,7 @@ FString ABattleScene::Describe(TFunctionRef<bool(const UPiece&)> IsWanted) const
 		Writer->WriteValue(TEXT("list"), Piece.List);
 		Writer->WriteRawJSONValue(TEXT("key"), Piece.Key);
 		Writer->WriteValue(TEXT("is_outline"), Piece.bIsOutline);
-		Writer->WriteValue(TEXT("color"), Color.ToFColorSRGB().ToHex().Left(6));
+		Writer->WriteValue(TEXT("color"), Color.ToFColorSRGB().ToHex().Left(LettersOfColor));
 		Writer->WriteValue(TEXT("shown"), Piece.IsRegistered() && Piece.IsVisible());
 		TArray<int32> Corners;
 		for (const FVector& Corner : {Box.Min, Box.Max})

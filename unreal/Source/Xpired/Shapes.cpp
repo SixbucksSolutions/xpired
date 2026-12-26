@@ -29,15 +29,14 @@ public:
 		}
 	}
 
-	static FName NameOf(int32 Face) { return FName(TEXT("Face"), Face + 1); }
+	static FName NameOf(int32 Face) { return {TEXT("Face"), Face + 1}; }
 
 	/** Add a flat face with corners in order around it. `Out` points away from the shape. */
 	void AddFace(const TArray<FVector>& Corners, const FVector& Out, bool bHasLines)
 	{
 		AllCorners.Append(Corners);
-		const EFace Paint = Out.Z > 0.5                             ? EFace::Top
-							: FMath::Abs(Out.X) > FMath::Abs(Out.Y) ? EFace::EastWest
-																	: EFace::NorthSouth;
+		const EFace Side = FMath::Abs(Out.X) > FMath::Abs(Out.Y) ? EFace::EastWest : EFace::NorthSouth;
+		const EFace Paint = Out.Z > 0.5 ? EFace::Top : Side;
 		if (!bHasLines || LineWidth <= 0.0)
 		{
 			Fill(Corners, Out, Paint);
@@ -180,6 +179,18 @@ void AddBlock(FBuilder& Builder, const TArray<FVector>& Top, double Bottom)
 	Builder.AddFace(Top, OutOf(Top), true);
 }
 
+/** The outline of a ball from its lowest point to its highest one, for `AddRound` */
+TArray<FVector2D> HalfCircle()
+{
+	TArray<FVector2D> Line;
+	for (int32 Row = 0; Row <= Rows; Row++)
+	{
+		const double Angle = UE_DOUBLE_PI * Row / Rows;
+		Line.Add(FVector2D(Row % Rows == 0 ? 0.0 : FMath::Sin(Angle), -FMath::Cos(Angle)));
+	}
+	return Line;
+}
+
 /** Add what one gets by turning a line around the Z axis. Its points are a radius and a height, from the bottom to the top. */
 void AddRound(FBuilder& Builder, const FVector& Half, const TArray<FVector2D>& Line)
 {
@@ -251,16 +262,9 @@ UStaticMesh* BuildShape(const FShapeSize& Of, UObject* Owner)
 	case EShape::Cone:
 		AddRound(Builder, Half, {{1.0, -1.0}, {0.0, 1.0}});
 		break;
-	case EShape::Ball: {
-		TArray<FVector2D> Line;
-		for (int32 Row = 0; Row <= Rows; Row++)
-		{
-			const double Angle = UE_DOUBLE_PI * Row / Rows;
-			Line.Add(FVector2D(Row % Rows == 0 ? 0.0 : FMath::Sin(Angle), -FMath::Cos(Angle)));
-		}
-		AddRound(Builder, Half, Line);
+	case EShape::Ball:
+		AddRound(Builder, Half, HalfCircle());
 		break;
-	}
 	}
 
 	UStaticMesh* Result = NewObject<UStaticMesh>(Owner);

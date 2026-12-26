@@ -8,10 +8,9 @@ from pathlib import Path
 import pytest
 
 from battles import difference, files_with
-from build import listed_by_older_launcher
 from compare import DARK, TEAM_COLORS, WHITE
 from contrast import color_of, contrast
-from programs import UNREAL, run
+from programs import UNREAL, listed_by_older_launcher, run
 from view import Point, View, is_in_the_way
 
 ROOT = Path(__file__).resolve().parent.parent

@@ -38,6 +38,8 @@ constexpr uint32 Text = 0xf9f9f9;
 /** Around every figure, along every edge and behind every text */
 constexpr uint32 Outline = 0x080a0e;
 
+/** A color as Unreal calculates with it. */
+FLinearColor Linear(uint32 Color);
 /** How bright a color is, as WCAG measures it, from 0 for black to 1 for white. */
 double Luminance(uint32 Color);
 /** The same tint with another luminance. */
@@ -52,7 +54,7 @@ uint32 Dead(uint32 Color);
 /** How one kind of tile or obstacle looks. */
 struct FStyle
 {
-	uint32 Color;
+	uint32 Color = 0;
 	EShape Shape = EShape::Box;
 	/** How much of the width of its tile it fills. */
 	float Width = 0.8f;

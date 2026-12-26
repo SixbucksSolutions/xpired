@@ -6,12 +6,8 @@ constexpr EShape Round = EShape::Cylinder;
 constexpr EShape Cone = EShape::Cone;
 constexpr EShape Ball = EShape::Ball;
 
-FLinearColor Linear(uint32 Color)
-{
-	return FLinearColor::FromSRGBColor(FColor(0xff000000 | Color));
-}
-
 /** The kinds have the names that the map generator gives them. test_unreal.py notices when one is missing. */
+// NOLINTNEXTLINE(readability-function-size): One line for each kind
 const TMap<FString, FStyle>& AllStyles()
 {
 	static const TMap<FString, FStyle> Styles = {
@@ -129,6 +125,12 @@ const FStyle& StyleOf(const FString& Name)
 	static const FStyle Plain{Colors::Stone};
 	const FStyle* Style = AllStyles().Find(Name);
 	return Style ? *Style : Plain;
+}
+
+FLinearColor Colors::Linear(uint32 Color)
+{
+	constexpr uint32 Opaque = 0xff000000;
+	return FLinearColor::FromSRGBColor(FColor(Opaque | Color));
 }
 
 double Colors::Luminance(uint32 Color)

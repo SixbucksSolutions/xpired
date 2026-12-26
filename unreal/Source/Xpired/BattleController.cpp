@@ -4,9 +4,13 @@
 #include "BattleCamera.h"
 #include "BattleHud.h"
 #include "BattleScene.h"
+#include "Components/InputComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
+#include "Framework/Commands/InputChord.h"
 #include "HAL/PlatformMisc.h"
+#include "Policies/CondensedJsonPrintPolicy.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
 
@@ -47,8 +51,12 @@ FString NameOf(const UPiece& Piece)
 /** The order in an answer about a click, or null */
 TSharedPtr<FJsonObject> OrderIn(const TSharedPtr<FJsonObject>& Answer)
 {
-	const TSharedPtr<FJsonObject>* Order;
-	return Answer && Answer->TryGetObjectField(TEXT("order"), Order) ? *Order : nullptr;
+	const TSharedPtr<FJsonObject>* Order = nullptr;
+	if (Answer)
+	{
+		Answer->TryGetObjectField(TEXT("order"), Order);
+	}
+	return Order ? *Order : nullptr;
 }
 
 /** "Vega", "Vega and Ito", or "Vega, Ito and Moreau" */
@@ -56,7 +64,7 @@ FString Listed(TArray<FString> Names)
 {
 	if (Names.IsEmpty())
 	{
-		return FString();
+		return {};
 	}
 	const FString Last = Names.Pop();
 	return Names.IsEmpty() ? Last : FString::Join(Names, TEXT(", ")) + TEXT(" and ") + Last;
@@ -70,7 +78,6 @@ ABattleController::ABattleController()
 
 TConstArrayView<FButton> ABattleController::AllButtons()
 {
-	using ThisClass = ABattleController;
 	static const FButton Buttons[] = {
 		{EKeys::Y, TEXT("Go on without saving"), &ThisClass::LoseRest, &ThisClass::IsAskedToLose},
 		{EKeys::Y, TEXT("Throw it"), &ThisClass::ThrowAnyway, &ThisClass::IsAskedToThrow},
@@ -119,7 +126,7 @@ void ABattleController::SetupInputComponent()
 	GetWorld()->GetGameViewport()->OnWindowCloseRequested().BindUObject(this, &ABattleController::Close);
 }
 
-void ABattleController::EndPlay(const EEndPlayReason::Type Reason)
+void ABattleController::EndPlay(EEndPlayReason::Type Reason)
 {
 	Close();
 	Super::EndPlay(Reason);
@@ -140,7 +147,7 @@ bool ABattleController::Close()
 TSharedPtr<FJsonValue> ABattleController::Take(const FString& Request)
 {
 	const FAnswer Answer = GetGameInstance()->GetSubsystem<UAdapter>()->Ask(Request);
-	const TSharedPtr<FJsonObject>* Problem;
+	const TSharedPtr<FJsonObject>* Problem = nullptr;
 	if (Answer.Json->TryGetObjectField(TEXT("problem"), Problem))
 	{
 		// The Adapter has written the `detail` into the log. It is not for the player.
@@ -154,8 +161,8 @@ TSharedPtr<FJsonValue> ABattleController::Take(const FString& Request)
 		return nullptr;
 	}
 	const TSharedPtr<FJsonValue> Good = Answer.Json->TryGetField(TEXT("answer"));
-	const TSharedPtr<FJsonObject>* Fields;
-	const TArray<TSharedPtr<FJsonValue>>* Notices;
+	const TSharedPtr<FJsonObject>* Fields = nullptr;
+	const TArray<TSharedPtr<FJsonValue>>* Notices = nullptr;
 	if (Good->TryGetObject(Fields) && (*Fields)->TryGetArrayField(TEXT("notices"), Notices))
 	{
 		for (const TSharedPtr<FJsonValue>& Notice : *Notices)
@@ -269,7 +276,7 @@ FString ABattleController::GetSupplies() const
 	const FThing* Unit = BattleScene->FindUnit(Chosen);
 	if (!Now || !Unit)
 	{
-		return FString();
+		return {};
 	}
 	if (bIsThrowing)
 	{
@@ -353,7 +360,7 @@ void ABattleController::ShowLater()
 void ABattleController::ReadTurn(const FJsonObject& Answer)
 {
 	Turn.Reset();
-	const TSharedPtr<FJsonObject>* Now;
+	const TSharedPtr<FJsonObject>* Now = nullptr;
 	if (Answer.TryGetObjectField(TEXT("turn"), Now))
 	{
 		Turn = FString::Printf(TEXT("Turn %d of the %s"), (*Now)->GetIntegerField(TEXT("number")),
