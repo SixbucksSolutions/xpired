@@ -36,23 +36,23 @@ the size of the host.
 
 ## Where it stands
 
-- **The first six turns are built and merged, and #0104 is the only story of a seventh:** the small program that makes profiles. Terry added it on December 26, 2026, and PSC010 waits for it. One can play a whole battle in Unreal, with everything that the epic asks for. The last comments on the cards say what the next reader needs.
+- **All seven turns are built and merged.** Terry added the seventh on December 26, 2026: the small program that makes profiles (#0104), and the end of the web page (#0136). One can play a whole battle in Unreal, with everything that the epic asks for. The last comments on the cards say what the next reader needs.
 - **The host is a Medium since December 26, 2026,** m9g.xlarge, with 4 processors. That is enough to read and to merge, and not for PSC010.
-- **#0168 waits** for agentspace 1.15, in Needs Terry. Its first turn began on December 25, 2026. The architect of agentspace writes when a host can be made, and nobody plans one before that.
+- **#0168 waits** for agentspace 1.15, in Needs Terry. Its second and last turn began on December 26, 2026. The architect of agentspace writes when a Windows host can be made. #0193, a Linux host on which our C++ is compiled, waits for the same version.
 - **Mara's session is archived.** Terry asks for a new one when PSC010 begins. She has written down what she would ask about each story, in
   [her notes](<L7-L8 Review/L7 - 2026-12-25 - Sprint Planning.md>).
 - **Terry had many ideas for later that day:** enemies that act more cleverly at a higher level (#0185), research about real squads (#0186), and arcs that show from where danger comes (#0191). They are in Backlog, and #0175 has
   what Terry said about the next sprint.
 
-**The web page is gone** since December 26, 2026 (#0136). Terry wants no half measures there: whatever we miss without it gets built in Unreal. So #0074, the web page on Rust, is OBE.
+**The web page is gone** since December 26, 2026 (#0136). Terry wants no half measures there: whatever we miss without it gets built in Unreal. So #0074, the web page on Rust, is OBE. In an older checkout, `viewer/node_modules` and `viewer/dist` stay behind, and then `test_links.py`
+fails. Delete the folder `viewer` there.
 
 ## The host
 
-**From turn 3 on, the host is a Large, m9g.2xlarge, with 8 processors and 32 GB.** Terry wanted the right size once only the laptop builds. Turns 1 and 2 had an XL.
+**It is a Medium, m9g.xlarge, with 4 processors and 16 GB,** since December 26, 2026. Turns 1 and 2 had an XL, and the others a Large.
 
-- Run `nproc` first. If it does not say 8, tell Terry before you start an agent.
-- It is a new host, so do what [handoff.md](handoff.md#a-new-host) says about one.
-- It is enough for the architect, and for one agent who changes something in Rust.
+- Run `nproc` first. If it says something else, look at what [handoff.md](handoff.md#a-new-host) says about a new host.
+- It is enough for the architect, and for two agents who change something small. Every check then takes about 8 minutes.
 - **Before PSC010, ask Terry for the size again.** An XL, m9g.4xlarge, with 16 processors, is enough for reading and for the hunt. If the cleanup (#0171) gets about five stories at a time, that takes a 2XL, m9g.8xlarge, with 32 processors
   and 128 GB.
 
