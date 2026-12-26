@@ -36,9 +36,9 @@ public:
 /** A line around a figure. */
 struct FLine
 {
-	uint32 Color;
+	uint32 Color = 0;
 	/** In centimeters */
-	double Width;
+	double Width = 0.0;
 };
 
 /** Everything that is remembered about a thing on the screen. */
@@ -66,7 +66,7 @@ struct FThing
 	int32 FullHealth = 0;
 	/** The floor of a unit or a tile. */
 	int32 Level = 0;
-	/** Where a unit stands, or all tiles of a building, as the library writes them, such as [4,5,0]. */
+	/** Where a unit or an obstacle stands, or all tiles of a building, as the library writes them, such as [4,5,0]. */
 	TArray<FString> Tiles;
 	// Only for a unit
 	FString Team;
@@ -113,9 +113,11 @@ public:
 	/** All units and markers, by their list and key, such as "units 3". */
 	const TMap<FString, FThing>& GetThings() const { return Things; }
 	const FThing* FindUnit(const FString& Unit) const { return Things.Find(TEXT("units ") + Unit); }
-	/** A tile as the library writes it, such as [4,5,0], or null when there is none. */
 	const FThing* FindBuilding(int32 Number) const { return Things.Find(FString::Printf(TEXT("buildings %d"), Number)); }
-	const FThing* FindTile(const TSharedPtr<FJsonValue>& At) const;
+	/** A tile as the library writes it, such as [4,5,0], or null when there is none. */
+	const FThing* FindTile(const TSharedPtr<FJsonValue>& At) const { return Things.Find(TEXT("tiles ") + NameOf(At)); }
+	/** The same text for the same tile, as in `FThing::Tiles`. */
+	static FString NameOf(const TSharedPtr<FJsonValue>& At);
 
 	/** Say what really stands on the screen, read from the pieces themselves: a list in JSON. */
 	FString Describe() const;
@@ -136,6 +138,8 @@ private:
 	/** Put bars around the tiles of a building, so that it can be seen from far away. */
 	void AddBars(const FThing& Building);
 	void AddFlash(const FVector& Middle, double Size);
+	/** Put a bar on each side of somebody's tile that has cover. The more it takes off the chance to hit them, the higher it is. */
+	void AddCover(const FJsonObject& Unit, uint32 Color, TConstArrayView<FLine> Lines);
 	FString Describe(TFunctionRef<bool(const UPiece&)> IsWanted) const;
 
 	void PutTile(const FJsonObject& Tile);

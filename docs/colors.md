@@ -22,6 +22,7 @@ ground, and its dark outline has 7 to 1 on a bright ground. On a medium one, nei
   people cannot tell red from green.
 - What is out of view SHOULD get colors of its own: the same hue, and about 0.01 for a dark ground, 0.045 for a bright one, and 0.15 for things. A gray veil over
   everything moves sand and snow into the middle.
+- The dead SHOULD keep the hue of their team, with a third of its luminance and at most 0.15.
 
 These are colors on the screen. Light and shade change them in Unreal, so the finished picture decides, and not this page.
 

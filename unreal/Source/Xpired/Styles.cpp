@@ -153,3 +153,8 @@ uint32 Colors::ThingOutOfView(uint32 Color)
 {
 	return WithLuminance(Color, 0.15);
 }
+
+uint32 Colors::Dead(uint32 Color)
+{
+	return WithLuminance(Color, FMath::Min(0.15, Luminance(Color) / 3));
+}

@@ -9,7 +9,7 @@ from collections import Counter
 from collections.abc import Callable, Iterator
 from functools import partial
 from itertools import dropwhile, islice, product
-from math import dist
+from math import cos, dist, radians, sin
 from pathlib import Path
 from random import Random
 from typing import NamedTuple
@@ -20,6 +20,7 @@ from compare import (
     TEAM,
     TEAM_COLORS,
     TILE,
+    WHITE,
     ScreenError,
     Thing,
     expect,
@@ -56,6 +57,10 @@ DARK_LINE = 0.01
 # away from the camera a strip is still some pixels wide
 TO_THE_STRIP = 79.5
 NEAR_ENOUGH = 3000
+# In centimeters from somebody's feet: a point between them and the ring, and the middle of its
+# strip
+INSIDE_THE_RING, ON_THE_RING = 49, 61.5
+ENOUGH_OF_THE_RING = 5
 
 # The least contrast in all pictures: what WCAG calls AAA for whoever fights and for texts, and what
 # it asks of everything that is no text. The first is 7 in all rows of docs/colors.md too. What is
@@ -273,10 +278,13 @@ def covers(scene: Thing, highest: int) -> Iterator[tuple[Thing, tuple[Point, Poi
     for marker in scene["markers"]:
         x, y, z = middle_of(marker["at"], marker["height"])
         yield {"marker": marker["unit"]}, ((x - 70, y - 70, z), (x + 70, y + 70, z + 200))
-    for body in scene["units"]:
-        if body["is_dead"]:
-            x, y, z = middle_of(body["at"], body["height"])
+    for unit in scene["units"]:
+        x, y, z = middle_of(unit["at"], unit["height"])
+        if unit["is_dead"]:
             yield {}, ((x - 80, y - 80, z), (x + 80, y + 80, z + 30))
+        else:
+            # The bars that show their cover
+            yield {"unit": unit["id"]}, ((x - 100, y - 100, z - 30), (x + 100, y + 100, z + 90))
     for link in scene["links"]:
         ends = [middle_of(link[end]["at"], link[end]["height"]) for end in ("a", "b")]
         (west, east), (north, south), (foot, top) = (
@@ -297,6 +305,11 @@ def is_like(one: Color, other: Color) -> bool:
 def pixels(part: Image.Image) -> Counter[Color]:
     """Count how often each color is in a picture."""
     return Counter(zip(*[iter(part.tobytes())] * 3, strict=True))
+
+
+def pixel_at(picture: Image.Image, across: int, down: int) -> Color:
+    red, green, blue = picture.crop((across, down, across + 1, down + 1)).tobytes()
+    return red, green, blue
 
 
 def color_at(picture: Image.Image, x: float, y: float, *, is_figure: bool) -> Color:
@@ -321,8 +334,7 @@ def colors_beside(picture: Image.Image, x: float, y: float, step: int) -> Iterat
         across = round(x) + step * number
         if not 0 <= across < picture.width:
             return
-        red, green, blue = picture.crop((across, row, across + 1, row + 1)).tobytes()
-        here = (red, green, blue)
+        here = pixel_at(picture, across, row)
         wide = wide + 1 if difference(here, last) <= SAME else 1
         last = here
         if wide == WIDER_THAN_AN_EDGE:
@@ -390,6 +402,40 @@ def check_texts(picture: Image.Image, plates: list[Plate]) -> tuple[float, str]:
         brightest = max((color for color, count in counts.items() if count > 1), key=luminance)
         worst = min(worst, (contrast(common, brightest), f"the text at {plate} and its plate"))
     return worst
+
+
+def check_inside_the_ring(
+    picture: Image.Image,
+    moment: Moment,
+    boxes: list[tuple[Thing, tuple[Point, Point]]],
+    grounds: dict[tuple[str, bool], Color],
+) -> None:
+    """Check that one sees the tile between the feet of who is chosen and the ring around them."""
+    unit = moment.unit
+    x, y, z = middle_of(unit["at"], unit["height"])
+    tile = next(tile for tile in moment.scene["tiles"] if tile["at"] == unit["at"])
+    camera, found = moment.view.camera(), 0
+    for turn in range(0, 360, 10):
+        across, down = cos(radians(turn)), sin(radians(turn))
+        # On the side of the camera, because the body hides the other one
+        if across * (camera[0] - x) + down * (camera[1] - y) < 0:
+            continue
+        inside, on_it = (
+            moment.view.on_screen((x + across * far, y + down * far, z + 3), picture.size)
+            for far in (INSIDE_THE_RING, ON_THE_RING)
+        )
+        around_it = (
+            box for on, box in boxes if on not in ({"tile": unit["at"]}, {"unit": unit["id"]})
+        )
+        if (
+            inside
+            and on_it
+            and not any(is_in_the_way(box, camera, (x, y, z + 3)) for box in around_it)
+        ):
+            ground, ring = (pixel_at(picture, *map(round, at)) for at in (inside, on_it))
+            is_there = difference(ground, grounds[tile["terrain"], tile["in_view"]]) <= SAME
+            found += is_there and difference(ring, color_of(WHITE)) <= SAME
+    expect(found >= ENOUGH_OF_THE_RING, f"only {found} points have the ring, and the tile in it")
 
 
 def check_frames(
@@ -478,6 +524,7 @@ def check_picture(
                 found.append((best, f"{name} and {where}"))
         worst[limit] = min(worst[limit], *found)
     if moment.steps:
+        check_inside_the_ring(picture, moment, boxes, grounds)
         frames = check_frames(picture, moment, boxes, plates, grounds)
         worst["figures"] = min(worst["figures"], frames)
     expect(any(seen.team for seen, *_ in standing), f"{file} does not show anybody")

@@ -18,10 +18,18 @@ constexpr double HeightAboveRoof = 180.0;
 /** Of a frame, compared with its tile. The frames of a blast fit into those of a walk. */
 constexpr double WideFrame = 0.88;
 constexpr double NarrowFrame = 0.7;
+/** Of the ring around the feet of who is chosen, in centimeters. It fits between them and the bars for their cover. */
+constexpr double RingWidth = 140.0;
 /** The dark lines along all edges. With them, one can count the tiles, and tell a wall from the wall behind it. */
 constexpr double EdgeLine = 3.0;
 /** A door has a bold frame, for those who cannot tell its color from that of a wall. */
 constexpr double DoorLine = 16.0;
+/** Of the bars that show cover, in centimeters: from the middle of the tile to them, and how long and thick they are. */
+constexpr double ToCover = 82.0;
+constexpr double CoverLength = 100.0;
+constexpr double CoverThickness = 7.0;
+/** How high a bar is for each percent that the cover takes off the chance to hit */
+constexpr double CoverHeight = 1.25;
 /** What is around a figure. No strong red is bright, so aliens need a line in white to be seen on dark ground. */
 constexpr FLine Dark{Colors::Outline, 6.0};
 constexpr FLine AroundSoldiers[] = {Dark};
@@ -308,9 +316,9 @@ void ABattleScene::ShowPreview(const TSharedPtr<FJsonObject>& Preview)
 	}
 }
 
-const FThing* ABattleScene::FindTile(const TSharedPtr<FJsonValue>& At) const
+FString ABattleScene::NameOf(const TSharedPtr<FJsonValue>& At)
 {
-	return Things.Find(TEXT("tiles ") + KeyText(*At));
+	return KeyText(*At);
 }
 
 void ABattleScene::AddFlash(const FVector& Middle, double Size)
@@ -381,7 +389,11 @@ void ABattleScene::PlaceSigns()
 	{
 		CurrentList = TEXT("ring");
 		CurrentKey = Chosen;
-		Add(EShape::Cylinder, Colors::Text, Unit->Place + FVector(0.0, 0.0, 3.0), FVector(150.0, 150.0, 6.0));
+		// On the ground, which can be a slope, and higher than the frame on a tile
+		const FThing* Tile = Things.Find(TEXT("tiles ") + Unit->Tiles[0]);
+		const double Rise = Tile ? Tile->Rise * RingWidth / TileLength : 0.0;
+		const FVector Size(RingWidth, RingWidth, Rise);
+		PaintFaces(*Place(EShape::Ring, Size, 0.0, Unit->Place + FVector(0.0, 0.0, 3.0), Rise, Tile ? Tile->Up : 0), Colors::Text);
 	}
 	CurrentList = TEXT("poles");
 	for (const TPair<FString, FThing>& Thing : Things)
@@ -491,6 +503,7 @@ void ABattleScene::PutObstacle(const FJsonObject& Obstacle)
 	const double Top = FMath::Max(Obstacle.GetNumberField(TEXT("top")) * Step, Foot + Step);
 	for (const TSharedPtr<FJsonValue>& Value : Obstacle.GetArrayField(TEXT("tiles")))
 	{
+		Current->Tiles.Add(KeyText(*Value));
 		const TArray<int32> At = Numbers(Value->AsArray());
 		CurrentLevel = At[2];
 		FVector Middle = MiddleOf(At, 0.0);
@@ -684,7 +697,7 @@ void ABattleScene::PutUnit(const FJsonObject& Unit)
 	{
 		// One can walk over a body, so a click goes through it to the tile.
 		bCanBeClicked = false;
-		Add(EShape::Box, Colors::ThingOutOfView(Color), Feet + FVector(0.0, 0.0, 12.0), FVector(150.0, 50.0, 24.0));
+		Add(EShape::Box, Colors::Dead(Color), Feet + FVector(0.0, 0.0, 12.0), FVector(150.0, 50.0, 24.0));
 		return;
 	}
 	// Soldiers are slim and aliens are round, for those who cannot tell the colors apart.
@@ -702,10 +715,44 @@ void ABattleScene::PutUnit(const FJsonObject& Unit)
 	{
 		AddFigure(EShape::Ball, Colors::Text, Feet + FVector(0.0, 0.0, 205.0), FVector(28.0, 28.0, 28.0), {Dark});
 	}
+	if (bIsSoldier)
+	{
+		AddCover(Unit, Color, AroundSoldiers);
+	}
+	else
+	{
+		AddCover(Unit, Color, AroundAliens);
+	}
 	Current->Health = Unit.GetIntegerField(TEXT("hp"));
 	Current->FullHealth = Unit.GetIntegerField(TEXT("full_hp"));
 	Current->Label = FString::Printf(TEXT("%s%s%s"), *Current->Name,
 		Current->Level > 0 ? *FString::Printf(TEXT("  floor %d"), Current->Level) : TEXT(""), bWaits ? TEXT("  on overwatch") : TEXT(""));
+}
+
+void ABattleScene::AddCover(const FJsonObject& Unit, uint32 Color, TConstArrayView<FLine> Lines)
+{
+	// They are taken away together with the unit, and have a name of their own only for the checks.
+	CurrentList = TEXT("cover");
+	bCanBeClicked = false;
+	const FThing* Tile = Things.Find(TEXT("tiles ") + Current->Tiles[0]);
+	const TArray<int32> Cover = Numbers(Unit.GetArrayField(TEXT("cover")));
+	// In the order north, east, south and west
+	const FVector Sides[] = {{0, -1, 0}, {1, 0, 0}, {0, 1, 0}, {-1, 0, 0}};
+	for (int32 Side = 0; Side < 4; Side++)
+	{
+		if (Cover[Side] <= 0)
+		{
+			continue;
+		}
+		const FVector Along(Sides[Side].Y, Sides[Side].X, 0.0);
+		FVector Size = Along.GetAbs() * CoverLength + Sides[Side].GetAbs() * CoverThickness;
+		// On a slope, a bar goes from the lowest ground below it to so far above the highest one.
+		const FVector Uphill = Tile ? Sides[Tile->Up] * Tile->Rise / TileLength : FVector::ZeroVector;
+		const double Ground = Current->Place.Z + (Uphill | Sides[Side]) * ToCover;
+		const double Uneven = FMath::Abs(Uphill | Along) * CoverLength / 2;
+		Size.Z = Cover[Side] * CoverHeight + Uneven * 2;
+		AddFigure(EShape::Box, Color, FVector(Current->Place.X, Current->Place.Y, Ground - Uneven + Size.Z / 2) + Sides[Side] * ToCover, Size, Lines);
+	}
 }
 
 void ABattleScene::PutMarker(const FJsonObject& Marker)

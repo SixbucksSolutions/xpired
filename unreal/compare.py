@@ -32,6 +32,8 @@ THICKEST_WALL = 20
 FLATTEST_LIVING = 100
 # How bright a tile out of view may be, compared with the same one in view
 MOST_OUT_OF_VIEW = 0.7
+# How bright the dead may be, compared with the living of their team
+MOST_DEAD = 0.5
 
 # As in Styles.h. test_unreal.py compares all of these with docs/colors.md.
 TEAM_COLORS = {"soldiers": "A9D5FB", "aliens": "FC2A2D"}
@@ -43,6 +45,13 @@ BARS = 8
 YELLOW = "FECF3F"
 # How wide the frame on a tile is, compared with the tile
 WIDE, NARROW = 0.88, 0.7
+# In centimeters: how wide the ring around who is chosen is. Then of each bar that shows cover: how
+# far it is from the middle of the tile, how long it is, and how high for each percent that the
+# cover takes off
+RING = 140
+TO_COVER, COVER_LENGTH, COVER_HEIGHT = 82, 100, 1.25
+# From the middle of a tile to its north, east, south and west side, as X and Y
+SIDES: list[tuple[int, int]] = [(0, -1), (1, 0), (0, 1), (-1, 0)]
 
 type Thing = dict[str, Any]
 type Key = tuple[str, str]
@@ -246,13 +255,16 @@ def check_lines(pieces: list[Thing], outlines: list[Thing], lines: list[str]) ->
     expect(not others, f"it has lines in the colors {others}")
 
 
+def top_and_middle(piece: Thing) -> tuple[float, float, float]:
+    west, north, _, east, south, top = piece["box"]
+    return top, west + east, north + south
+
+
 def check_outlines(pieces: list[Thing], outlines: list[Thing]) -> None:
     """Check that there is a line around every piece of a figure."""
     expect(len(pieces) == len(outlines), "it does not have one outline for each piece")
     # From the lowest one up, because they come in any order
-    pairs = zip(
-        *(sorted(each, key=lambda one: one["box"][5]) for each in (pieces, outlines)), strict=True
-    )
+    pairs = zip(*(sorted(each, key=top_and_middle) for each in (pieces, outlines)), strict=True)
     for piece, outline in pairs:
         low, high = piece["box"][:3], piece["box"][3:]
         # All around, and above it. It stands on the same ground.
@@ -274,6 +286,41 @@ def check_unit(unit: Thing, pieces: list[Thing], colors: Colors) -> None:
     # The sign for overwatch is the only piece with another color.
     signs = {piece["color"] for piece in pieces} - {body}
     expect(bool(signs) == unit["overwatch"], "the sign for overwatch is wrong")
+
+
+def heights_at(tile: Thing, x: float, y: float) -> float:
+    """Return how high the ground is at a point, in centimeters from the middle of a tile."""
+    up: int = tile["up"]
+    across, down = SIDES[up]
+    return (tile["height"] + tile["rise"] * (0.5 + (across * x + down * y) / TILE)) * STEP
+
+
+def check_cover(unit: Thing, tile: Thing, bars: list[Thing], outlines: list[Thing]) -> None:
+    """Check that each side with cover has a bar, as high as what it takes off, and no other has."""
+    middle = middle_of(unit["at"], 0)
+    wanted = [(side, percent) for side, percent in enumerate(unit["cover"]) if percent]
+    expect(len(bars) == len(wanted), f"{len(bars)} sides show cover, and not those of {wanted}")
+    for side, percent in wanted:
+        x, y = (part * TO_COVER for part in SIDES[side])
+        there = [bar for bar in bars if is_middle(bar, (middle[0] + x, middle[1] + y))]
+        expect(len(there) == 1, f"no bar is on the side {side}, where it has cover")
+        low, high = around(there)
+        along = 1 if SIDES[side][0] else 0
+        expect(is_close(high[along] - low[along], COVER_LENGTH), "a bar has the wrong length")
+        # The ground at both ends of the bar
+        half = COVER_LENGTH / 2
+        ends = [(x, y + end) if along else (x + end, y) for end in (-half, half)]
+        grounds = sorted(heights_at(tile, *end) for end in ends)
+        expect(is_close(low[UP], grounds[0]), "a bar is not on the ground")
+        expect(is_close(high[UP] - grounds[1], percent * COVER_HEIGHT), "a bar has a wrong height")
+    if wanted:
+        expect({bar["color"] for bar in bars} == {TEAM_COLORS[unit["team"]]}, "a wrong color")
+        check_lines(bars, outlines, lines_of(unit["team"], is_marker=False))
+
+
+def is_middle(piece: Thing, at: tuple[float, float]) -> bool:
+    low, high = around([piece])
+    return all(is_close((low[axis] + high[axis]) / 2, at[axis]) for axis in (0, 1))
 
 
 def label_of(name: str, thing: Thing) -> list[str]:
@@ -324,7 +371,8 @@ def level_of(name: str, thing: Thing) -> int:
 def check_signs(on_screen: dict[Key, list[Thing]], scene: Thing, highest: int) -> None:
     """Check the poles under units and the ring under one of them, and take them away."""
     for (name, key), pieces in on_screen.items():
-        for low, high in (around([piece]) for piece in pieces):
+        # The ring lies on the ground, and looks up.
+        for low, high in (around([piece]) for piece in pieces if name != "ring"):
             is_solid = all(there - here >= 1 for here, there in zip(low, high, strict=True))
             expect(is_solid, f"nobody can see a part of {name} {key}, because it is flat")
     for unit in scene["units"]:
@@ -339,10 +387,27 @@ def check_signs(on_screen: dict[Key, list[Thing]], scene: Thing, highest: int) -
     ring = [key for key in on_screen if key[0] == "ring"]
     expect(len(ring) <= 1, "more than one unit is chosen")
     for key in ring:
-        del on_screen[key]
+        pieces = on_screen.pop(key)
         chosen = [unit for unit in scene["units"] if json.dumps(unit["id"]) == key[1]]
         expect(chosen and not chosen[0]["is_dead"], "somebody is chosen who is not there")
         expect(chosen[0]["team"] == TEAM, "an enemy is chosen")
+        check_ring(pieces, next(t for t in scene["tiles"] if t["at"] == chosen[0]["at"]))
+
+
+def check_ring(pieces: list[Thing], tile: Thing) -> None:
+    """Check that the ring lies around somebody's feet, on the ground."""
+    low, high = around(pieces)
+    expect_middle((low, high), tile["at"])
+    expect(is_close(high[0] - low[0], RING), "the ring is too wide")
+    expect({piece["color"] for piece in pieces} == {WHITE}, "the ring has the wrong color")
+    up: int = tile["up"]
+    across, down = (part * RING / 2 for part in SIDES[up])
+    ends = heights_at(tile, -across, -down), heights_at(tile, across, down)
+    # A little above the ground, on which it would flicker
+    is_right = all(
+        0 < there - end <= 2 * CLOSE for there, end in zip((low[UP], high[UP]), ends, strict=True)
+    )
+    expect(is_right, f"the ring goes from {low[UP]} to {high[UP]}, and not from {ends}")
 
 
 # In centimeters, how far the ball at the end of a shot can reach beyond it
@@ -375,7 +440,7 @@ def check_effect(event: Thing, pieces: list[Thing], scene: Thing) -> None:
         expect(all(map(is_there, tiles)), "an explosion does not flash on each of its tiles")
         expect(len(pieces) == len(tiles), "an explosion flashes elsewhere too")
     elif event["type"] == "unit_revealed":
-        expect(is_there(event["at"]) and len(pieces) == 1, "nothing flashes where somebody is")
+        expect(is_there(event["at"]) and len(pieces) == 1, "nothing flashes where the event says")
     else:
         expect(not pieces, f"something flashes, and there is only {event['type']}")
 
@@ -400,7 +465,10 @@ def check_frames(pieces: list[Thing], wanted: list[Any], scene: Thing, look: Loo
         expect(frame["color"] == look.color, "a frame has the wrong color")
 
 
-def check_buttons(state: Thing, choices: Thing | None, more: set[str]) -> None:
+def check_buttons(
+    state: Thing, choices: Thing | None, *, is_aiming: bool = False, is_asked: bool = False
+) -> None:
+    more = {"Y"} if is_asked else set[str]()
     buttons = {"N", "L", "F", "Escape"} | more
     if choices:
         buttons |= {"Enter", "Tab"}
@@ -409,6 +477,18 @@ def check_buttons(state: Thing, choices: Thing | None, more: set[str]) -> None:
     # Whether there is something to show with J depends on what has happened.
     seen = [key for key in state["buttons"] if key != "J"]
     expect(sorted(seen) == sorted(buttons), f"the buttons are {seen}, and not {sorted(buttons)}")
+    check_no_and_back(state, is_aiming=is_aiming, is_asked=is_asked)
+
+
+def check_no_and_back(state: Thing, *, is_aiming: bool, is_asked: bool) -> None:
+    """Check the two keys that do something else while the player aims or has to answer."""
+    for text, is_there in {
+        "No": is_asked,
+        "New battle": not is_asked,
+        "Back": is_aiming or is_asked,
+        "Quit": not is_aiming and not is_asked,
+    }.items():
+        expect((text in state["texts"]) == is_there, f"the button {text!r} is wrong")
 
 
 def check_texts(state: Thing) -> None:
@@ -420,6 +500,15 @@ def check_texts(state: Thing) -> None:
     for each in state["labels"]:
         if each["label"] in state["texts"] and each["odds"]:
             expect(each["odds"] in state["texts"], f"{each['odds']!r} is not above {each['label']}")
+
+
+def check_question(state: Thing) -> None:
+    """Check that a question does not cover the middle, where what it is about mostly is."""
+    left, top, right, bottom = state["news_plate"]
+    wide, high = state["window"]
+    is_inside = left >= 0 and top >= 0 and right <= wide and bottom <= high
+    is_beside = left > wide / 2 or top > high / 2
+    expect(is_inside and is_beside, f"the question is at {state['news_plate']} of {wide} x {high}")
 
 
 def listed(names: list[str]) -> str:
@@ -467,9 +556,10 @@ def check_aim(
     else:
         says += "Aim at a tile with a frame."
     expect(state["supplies"] == says, f"it says {state['supplies']!r}, and not {says!r}")
-    check_buttons(state, choices, {"Y"} if is_asked else set())
+    check_buttons(state, choices, is_aiming=True, is_asked=is_asked)
     asks = ""
     if is_asked:
+        check_question(state)
         asks = (
             f"{listed(ours_in_danger(scene, would))} would be in a building that is about to"
             " collapse. You have the rest of this turn to get them out. Throw the grenade?"
@@ -501,7 +591,7 @@ def check_state(state: Thing, choices: Thing | None, scene: Thing) -> None:
         ]
         supplies = f"{names[choices['unit']]}: {', '.join(counted)}"
     expect(state["supplies"] == supplies, f"it says {state['supplies']!r}, and not {supplies!r}")
-    check_buttons(state, choices, set())
+    check_buttons(state, choices)
     check_texts(state)
 
 
@@ -520,6 +610,13 @@ def compare(screen: Thing, scene: Thing, event: Thing, colors: Colors) -> None:
         health[key_of(name, json.loads(key))] = each["health"]
     check_effect(event, on_screen.pop(key_of("effects", 0), []), scene)
     check_signs(on_screen, scene, screen["highest_level"])
+    tiles = {tuple(tile["at"]): tile for tile in scene["tiles"]}
+    for unit in scene["units"]:
+        key = key_of("cover", unit["id"])
+        try:
+            check_cover(unit, tiles[tuple(unit["at"])], on_screen.pop(key, []), outlines[key])
+        except ScreenError as wrong:
+            raise ScreenError(f"The cover of {unit}: {wrong}") from None
     for name, check in CHECKS.items():
         for thing in scene[name]:
             key = key_of(name, thing[KEYS[name]])
@@ -557,3 +654,7 @@ def check_colors(colors: Colors) -> None:
         if what in ("tile", "obstacle") and rest[-1] and dark:
             now, then = (luminance(color_of(min(each))) for each in (seen, dark))
             expect(then < MOST_OUT_OF_VIEW * now, f"{rest[0]} is not darker out of view")
+    for team, living in TEAM_COLORS.items():
+        if dead := colors.get(("unit", team, True)):
+            is_dim = luminance(color_of(min(dead))) < MOST_DEAD * luminance(color_of(living))
+            expect(is_dim, f"the dead of the {team} are nearly as bright as the living")
