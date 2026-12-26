@@ -110,6 +110,8 @@ class Done:
     # The same before the rest of the events is shown
     first_goal: View | None = None
     hidden: dict[str, str] = field(default_factory=dict[str, str])
+    # The highest floor that is shown right after the step, when its events are not over yet
+    level: int = 0
     # The newest line that the player can read
     line: str = ""
     # What the player can do when everything is shown
@@ -143,7 +145,7 @@ def run_steps(name: str, steps: list[Thing], options: str) -> list[Done]:
             step.plates = each.get("picture", {}).get("plates", step.plates)
             if after := each.get("after"):
                 step.longest_frame, step.view = after["longest_frame_ms"], after["view"]
-                step.line = after["line"]
+                step.line, step.level = after["line"], after["highest_level"]
             if there := each.get("state") or each.get("after"):
                 x, y, z, yaw, pitch, distance = there["goal"]
                 step.goal, step.hidden = View((x, y, z), yaw, pitch, distance), there["hidden"]
@@ -441,9 +443,11 @@ def check_what_the_camera_shows(library: Outside, battle_id: str, orders: list[T
             {"wait": LONG_ENOUGH_TO_GLIDE, "at_once": True},
             {"picture": str(file), "at_once": True},
         ]
-        steps = [begin, first, *by_hand, *others, last, *at_the_end]
+        # Moved again, the camera MUST still go to what the next order brings.
+        moved: list[Thing] = [{"hold": "D", "seconds": 1}, others[0]]
+        steps = [begin, first, *by_hand, *moved, *others[1:], last, *at_the_end]
         done = run_steps(f"camera-{high}", steps, f"-windowed -ResX={wide} -ResY={high}")
-        _, _, held, again, roofs, no_roofs, *rest = done
+        _, _, held, again, roofs, no_roofs, _, *rest = done
         library.answer("load", **load(battle_id, orders=0))
         about = {"battle_id": battle_id, "team": TEAM}
         known = library.answer("update", **about, known=0)["known"]
@@ -465,6 +469,30 @@ def check_what_the_camera_shows(library: Outside, battle_id: str, orders: list[T
         if not levels[0] == levels[2] < levels[1]:
             sys.exit(f"The key for the roofs shows the floors up to {levels}.")
     print(f"The camera shows what happens after each of {len(orders)} orders, and the last shot.")
+
+
+def check_the_floors(battle_id: str) -> None:
+    """Let somebody on a roof shoot, while the chosen soldier is on the ground."""
+    steps = [
+        {"begin": {"load": load(battle_id, orders=0)}},
+        {"order": {"type": "shoot", "unit": 3, "target": 8}},
+        # The order comes first and shows nothing, and the shot 0.15 seconds later. The camera
+        # needs 0.35 seconds to get there, and only then do the 0.9 seconds to read begin.
+        {"wait": 0.6, "at_once": True},
+        {"wait": 0.6, "at_once": True},
+        # What a step has done is written down when the next one begins.
+        {"wait": 0, "at_once": True},
+        {"wait": 0},
+    ]
+    before, _, _, there, _, after = run_steps("floors", steps, WINDOW)
+    levels = [before.state["highest_level"], there.level, after.state["highest_level"]]
+    if levels != [0, 1, 0]:
+        sys.exit(
+            f"Before, while and after somebody on a roof acts, it shows floors up to {levels}."
+        )
+    if "fires" not in there.line:
+        sys.exit(f"Nobody has time to read about the shot, because this follows: {there.line}")
+    print("The roof is shown while something happens there, and hidden again after it.")
 
 
 def check_a_collapse(library: Outside, battle_id: str) -> None:
@@ -544,6 +572,37 @@ def check_who_dies(before: Thing, warned: Thing, after: Thing) -> None:
         sys.exit("The walls of the building are still there.")
 
 
+def look_at_event(name: str, battle_id: str, number: int) -> Done:
+    """Let the player look far away, and return where the camera goes when this event is shown."""
+    steps = [
+        {"begin": {"load": load(battle_id)}},
+        {"show_at": number - 1},
+        {"look": View((-20000, -20000, 0), 0, 40, 2000).as_step()},
+        {"show_later": True},
+        {"wait": SHORTER_THAN_AN_EVENT, "at_once": True},
+        # What a step has done is written down when the next one begins.
+        {"wait": 0, "at_once": True},
+    ]
+    return run_steps(name, steps, WINDOW)[-2]
+
+
+def check_where_it_collapsed(library: Outside, battle_id: str) -> None:
+    """Check that the camera shows where a building was, although nothing of it is left then."""
+    library.answer("load", **load(battle_id))
+    about = {"battle_id": battle_id, "team": TEAM}
+    known = library.answer("update", **about, known=0)["known"]
+    changes = library.answer("changes", **about, known=0)["changes"]
+    types = [change["event"]["type"] for change in changes]
+    number = known - len(changes) + 1 + types.index("building_collapsed")
+    scene = library.answer("scene", **about, known=number - 1)["scene"]
+    [building] = [each for each in scene["buildings"] if each["falls_after_turn_of"]]
+    done = look_at_event("collapse-seen", battle_id, number)
+    for at in building["tiles"]:
+        if not (done.goal and done.goal.on_screen(middle_of(at, 0), (1280, 720))):
+            sys.exit(f"When the building collapses, the camera goes to {done.goal}.")
+    print("When a building collapses, the camera shows where it was.")
+
+
 def check_a_shot_from_the_dark(library: Outside, battles: list[str]) -> None:
     """Check that the camera shows who is shot at, and not where the shot comes from."""
     tried = 0
@@ -558,17 +617,7 @@ def check_a_shot_from_the_dark(library: Outside, battles: list[str]) -> None:
             units = {unit["id"]: unit for unit in scene["units"]}
             if event["type"] != "shot_fired" or event["unit"] in units:
                 continue
-            far_away = View((-20000, -20000, 0), 0, 40, 2000)
-            steps = [
-                {"begin": {"load": load(battle_id)}},
-                {"show_at": number - 1},
-                {"look": far_away.as_step()},
-                {"show_later": True},
-                {"wait": SHORTER_THAN_AN_EVENT, "at_once": True},
-                # What a step has done is written down when the next one begins.
-                {"wait": 0, "at_once": True},
-            ]
-            done = run_steps(f"dark-{tried}", steps, WINDOW)[-2]
+            done = look_at_event(f"dark-{tried}", battle_id, number)
             tried += 1
             target = units[event["target"]]
             expect_to_see([target], done, (1280, 720))
@@ -620,14 +669,22 @@ def check_clicks_through(library: Outside, battles: list[str]) -> None:
     print("A click goes through a ladder, and through a marker.")
 
 
-def check_new_battle(library: Outside) -> None:
-    """Begin a new battle with its key, and then load one that does not exist."""
+def check_new_battle(library: Outside, battle_id: str) -> None:
+    """Leave a battle for a new one with its key, and then load one that does not exist."""
     unknown = {"load": load("00000000-0000-4000-8000-000000000000")}
     before = set((FOLDER / "saves").iterdir())
-    new, failed = run_steps("new", [{"key": "N"}, {"begin": unknown}], WINDOW)
+    steps = [
+        {"begin": {"load": load(battle_id, orders=0)}},
+        {"order": {"type": "shoot", "unit": 3, "target": 8}},
+        {"key": "N"},
+        {"begin": unknown},
+    ]
+    _, old, new, failed = run_steps("new", steps, WINDOW)
     folders = set((FOLDER / "saves").iterdir()) - before
     if len(folders) != 1 or not new.screens or not new.screens[-1]["pieces"]:
         sys.exit("The key N does not begin a new battle.")
+    if "J" not in old.state["buttons"] or "J" in new.state["buttons"]:
+        sys.exit("In a new battle, the camera can still go to what happened in the last one.")
     expect_no_seed(folders.pop() / "save.jsonl", FOLDER)
     problem = json.loads(library.ask(json.dumps(unknown)))["problem"]
     if failed.line != problem["message"]:
@@ -739,9 +796,11 @@ def check() -> None:
     check_camera(names["seed-9"])
     check_what_the_camera_shows(library, names["to-follow"], orders)
     check_a_shot_from_the_dark(library, list(names.values()))
+    check_the_floors(names["people-in-a-hut"])
     check_a_collapse(library, names["people-in-a-hut"])
+    check_where_it_collapsed(library, names["people-in-a-hut"])
     check_clicks_through(library, list(names.values()))
-    check_new_battle(library)
+    check_new_battle(library, names["people-in-a-hut"])
     check_without_soldiers(library, names["both-teams-dead"])
     check_answers_without_json()
     check_after_a_panic(names["seed-9"])

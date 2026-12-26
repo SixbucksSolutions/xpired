@@ -72,9 +72,9 @@ void ABattleChecker::Tick(float Seconds)
 		}
 		const FView& View = Player->BattleCamera->GetView();
 		const TArray<FString>& Lines = Player->GetLines();
-		Write(TEXT("after"), FString::Printf(TEXT("{\"longest_frame_ms\":%.1f,\"view\":[%f,%f,%f,%f,%f],\"line\":%s,%s}"),
+		Write(TEXT("after"), FString::Printf(TEXT("{\"longest_frame_ms\":%.1f,\"view\":[%f,%f,%f,%f,%f],\"line\":%s,\"highest_level\":%d,%s}"),
 			LongestFrame * 1000, View.Middle.X, View.Middle.Y, View.Yaw, View.Pitch, View.Distance,
-			*EscapeJsonString(Lines.IsEmpty() ? FString() : Lines.Last()), *DescribeGoal()));
+			*EscapeJsonString(Lines.IsEmpty() ? FString() : Lines.Last()), Player->BattleScene->GetHighestLevel(), *DescribeGoal()));
 	}
 	const bool bIsLast = Next == Steps.Num();
 	if (Player->IsBusy() && (bIsLast || !Steps[Next]->HasField(TEXT("at_once"))))
