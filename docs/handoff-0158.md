@@ -7,14 +7,49 @@
 This is for the architect who leads Sprint01, and starts with a session that knows nothing. The epic #0158 has the demo, the turns, who builds what, and what we cut first. Each story has its own card. Here is
 only what the cards do not say. [AGENTS.md](../AGENTS.md) and [handoff.md](handoff.md) have the rest. Delete this file when the sprint is done.
 
+## Next: the demo, over coffee
+
+**Terry plays what the sprint has built, in the morning of December 26, 2026.** That is PSC005, and #0181 is its card, with every question that only a person can answer. The architect
+asks one thing at a time, and writes down what Terry says, word for word, on #0181.
+
+**Before Terry starts,** the architect looks for the newest build. The one in `.claude/worktrees/demo` is from main at `03e5f66`, and has one known flaw: a battle can begin with the camera
+on a corner of the map. The laptop corrects that and builds again in `.claude/worktrees/demo-2`. Take that one if it is there and its checks have passed, and read the fix before you
+merge it. Nobody builds in a folder in which Terry plays.
+
+The game starts in PowerShell on the laptop, with the mouse on the large monitor. It takes the right half of it:
+
+```powershell
+cd C:\Projects\XSpired\.claude\worktrees\demo
+uv run python unreal/start.py --show hut
+```
+
+| Step | Start it with | What to do | What to ask Terry |
+| --- | --- | --- | --- |
+| 1, about 2 minutes | `--show hut` | `G`, aim at the hut, click, answer the question, `Enter`. In the first build, zoom out with the wheel before that. | Was the warning clear? Is it fair that everybody inside dies? |
+| 2, about 1 minute | `--show last-shot` | Shoot at the alien in the house | Does the camera show who shoots at whom? |
+| 3, about 10 minutes | Nothing | A whole battle, until somebody has won | Is it fun? Was there a moment when you did not know what to do? |
+
+A button at the bottom shows everything that one can do now. [playing.md](playing.md#the-keys-in-unreal-engine-5) has all keys. Quitting is always safe, because the game saves after every order.
+
+**After the demo,** the ceremonies go on in the order of their numbers, one after the other, and #0174 keeps track. For the next one, PSC010, Terry asks for a session for Mara and chooses
+the size of the host.
+
 ## Where it stands
 
-- **Turns 1 to 5 are built and merged.** One can play a whole battle in Unreal, with everything that the epic asks for. Turn 6 is only #0192, the strict checks for our C++ in Unreal. The last comments on the cards say what the next reader needs. A battle plays inside the built game in Unreal, and gives the same answers as outside.
-- **Terry gave the word for everything up to the end of the sprint,** #0164 to #0167. #0167 was in turn 6 first, and is `Sprint01-T05-S02` now, because the laptop worked on it together with #0166. Only something fatal stops the work. Nobody waits until Terry has played: whatever only a person
-  can judge goes onto #0181, PSC005, which is the demo at the end.
-- **#0168 waits** for agentspace 1.15, in Needs Terry. Its host needs MSVC 14.50 and the .NET Framework SDK 4.8.1 too.
+- **Turns 1 to 5 are built and merged.** One can play a whole battle in Unreal, with everything that the epic asks for. The last comments on the cards say what the next reader needs.
+- **Turn 6 is only #0192,** the strict checks for our C++ in Unreal. The laptop works on it after the first view of a battle is corrected. The demo does not wait for it, and PSC010 does.
+- **The last mistakes on purpose for #0166 and #0167 still run on the laptop,** and the report follows. If they find a hole in a test, that comes as a commit of its own.
+- **#0168 waits** for agentspace 1.15, in Needs Terry. Its first turn began on December 25, 2026. The architect of agentspace writes when a host can be made, and nobody plans one before that.
 - **Mara's session is archived.** Terry asks for a new one when PSC010 begins. She has written down what she would ask about each story, in
-  [her notes](<L7-L8 Review/L7 - 2026-12-25 - Sprint Planning.md>). **Read that table before you brief an agent,** because the questions help whoever builds it too.
+  [her notes](<L7-L8 Review/L7 - 2026-12-25 - Sprint Planning.md>).
+- **Terry had many ideas for later that day:** enemies that act more cleverly at a higher level (#0185), research about real squads (#0186), and arcs that show from where danger comes (#0191). They are in Backlog, and #0175 has
+  what Terry said about the next sprint.
+
+**Three questions are open for Terry, and nobody waits for them:**
+
+1. May #0104, the small program that makes profiles, move to Ready For Work? PSC022 waits for it.
+2. May #0068 be archived? All of it is in #0185 now.
+3. May #0074, the web page on Rust, be archived? Unreal can do what it was for.
 
 ## The host
 
@@ -26,15 +61,13 @@ only what the cards do not say. [AGENTS.md](../AGENTS.md) and [handoff.md](hando
 - **Before PSC010, ask Terry for the size again.** An XL, m9g.4xlarge, with 16 processors, is enough for reading and for the hunt. If the cleanup (#0171) gets about five stories at a time, that takes a 2XL, m9g.8xlarge, with 32 processors
   and 128 GB.
 
-## Turns 3 to 6
+## What counts for everything in Unreal
 
-All four stories go to the session on the laptop, one after the other. It begins the next one on top of its own branch, while the architect still reads the last one.
-
-- **The big question is whether agents can make a battle look good** without the editor and with only text in the repository. #0164 is the first story that can say something about it.
 - **What Unreal draws comes from `scene` and `changes`,** and what a click means from `click`. When something is missing there, it gets changed in Rust, and nobody works around it in C++.
-- **The camera and the orders are in files of their own,** so that #0165 and #0166 could be worked on side by side.
-- **Count for [ADR0003](adr/0003-python-engine-as-witness.md#when-to-reopen):** 2 cards in a row found nothing, #0139 and #0094.
-- **When you review, try mistakes on purpose yourself.** In turns 1 and 2, that found missing tests in the work of three of the five agents.
+- **Whether agents can make a battle look good without the editor** is only half answered. The one on the laptop says: clear and readable, yes. Beautiful, with real models and light, no.
+- **Count for [ADR0003](adr/0003-python-engine-as-witness.md#when-to-reopen):** 3 cards in a row found nothing, #0139, #0094 and #0190.
+- **When you review, try mistakes on purpose yourself,** and look at the pictures. The review found two keys that no test had noticed: N for no began a new battle, and Esc ended the game while one aimed.
+- **A message to the session on the laptop arrives only when its turn has ended.** On December 25, it got ten of them at once. So send one list, and not many messages.
 
 ## The session on the laptop
 
