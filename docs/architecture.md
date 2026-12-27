@@ -82,6 +82,9 @@ come back. When something is missing that the page could do, it MUST be built in
 uv run python unreal/build.py
 ```
 
+On a new computer, [`setup_host.ps1`](../unreal/setup_host.ps1) installs all of that apart from Unreal, for which a person has to log in at Epic. A leased
+host also has a fast disk that is empty after every stop, and [`fast_disk.ps1`](../unreal/fast_disk.ps1) sets it up at every start and keeps Unreal's cache there.
+
 When the game starts from a new folder for the first time, the firewall of Windows may ask whether it may accept connections. The game needs none, so
 you can block them. The command does not wait for your answer, and passes with them blocked. Every development build of Unreal opens a port for a tool that measures speed, and there is no switch
 for it. A Shipping build, which is the kind that players get, does not open one.

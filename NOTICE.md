@@ -39,6 +39,14 @@ Epic wants something in them changed, we are happy to do that.
 
 Direct3D, Microsoft, PowerShell, Visual C++, Visual Studio and Windows are trademarks of the Microsoft group of companies.
 
+## Amazon and NVIDIA
+
+Some of our builds and tests run on rented computers in Amazon EC2, with graphics cards by NVIDIA. **Thank you** to both. Nothing
+by them is in this repository.
+
+- Amazon Web Services, AWS and Amazon EC2 are trademarks of Amazon.com, Inc. or its affiliates.
+- NVIDIA is a trademark and/or registered trademark of NVIDIA Corporation in the U.S. and other countries.
+
 ## Languages and systems
 
 **Thank you** to everybody who makes these, many of them in their free time.
@@ -57,6 +65,8 @@ Each of these has a license of its own, and belongs to the people who made it. *
   code, and nothing of it is in the game.
   [This table](docs/adr/0007-rust-for-the-wave-2-engine.md#crates) has the license of each and what we use it for, and
   [Cargo.lock](engine/Cargo.lock) has the complete list.
+- **rustup,** which installs Rust, by Diggory Blake, the Mozilla Corporation and the Rustup contributors, under the Apache License 2.0 or the
+  MIT License.
 - **Tools for Python:** uv and Ruff from Astral, pytest and Hypothesis. ReportLab, fontTools and HarfBuzz draw our posters and
   pictures, NumPy works out our colors in OKLab, which is by Björn Ottosson, and Pillow reads those that our game in Unreal takes of itself.
 - **Tools for C++:** clang-format and clang-tidy from the LLVM Project, under the
