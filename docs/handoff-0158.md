@@ -17,7 +17,7 @@ Unreal wait for the Windows host of #0168, or for the laptop.
 **Then Terry plays what the sprint has built.** That is PSC005, and #0181 is its card, with every question that only a person can answer. The architect
 asks one thing at a time, and writes down what Terry says, word for word, on #0181.
 
-**On hold since December 26, 2026:** agentspace needs the whole laptop until its version 1.15 is installed there. Until then, Xpired MUST NOT run anything on it: no build, no test and no demo.
+**The demo is on December 27, 2026,** says Terry. The laptop was on hold for agentspace 1.15 before. For anything else than the demo, ask Terry whether it is free again.
 
 **Before Terry starts,** the architect asks the session on the laptop whether `.claude/worktrees/demo-2` is ready. It was to be built overnight from main, in which every battle begins with the
 chosen soldier in the middle. If it is not there, `.claude/worktrees/demo` works too, and is from main at `03e5f66`. In that one, a battle can begin with the camera on a corner of the map, so
