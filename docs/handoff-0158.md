@@ -12,7 +12,7 @@ only what the cards do not say. [AGENTS.md](../AGENTS.md) and [handoff.md](hando
 **PSC010 is done.** It came first, only this once, because the demo has to wait for the laptop. What Mara and the architect found in the code is on #0172, and where to look for weak tests is on #0169. [The architect's notes](<L7-L8 Review/Architect - 2026-12-26 - PSC010, the code of Sprint01.md>) say what to bring to the meeting.
 
 **The hunt for weak tests (#0169) is done too,** by Mara and the architect together. What got through is on the card, and in the folder [L7-L8 Review](<L7-L8 Review>). It gets corrected in the cleanup (#0171), in the stories #0195 to #0201. Mistakes in the C++ for
-Unreal wait for a Linux host with Unreal (#0193), or for the laptop.
+Unreal wait for the Windows host of #0168, or for the laptop.
 
 **Then Terry plays what the sprint has built.** That is PSC005, and #0181 is its card, with every question that only a person can answer. The architect
 asks one thing at a time, and writes down what Terry says, word for word, on #0181.
@@ -43,8 +43,9 @@ A button at the bottom shows everything that one can do now. [playing.md](playin
 ## Where it stands
 
 - **All seven turns are built and merged.** Terry added the seventh on December 26, 2026: the small program that makes profiles (#0104), and the end of the web page (#0136). One can play a whole battle in Unreal, with everything that the epic asks for. The last comments on the cards say what the next reader needs.
-- **The host is an XL since December 26, 2026,** and Terry wants to keep it or make it larger, because PSC022 (#0187) and PSC024 (#0188) measure speed. PSC022 is done, and docs/speed.md has the numbers. PSC024 needs the game, so it cannot run on this one.
-- **#0168 waits** for agentspace 1.15, in Needs Terry. Its second and last turn began on December 26, 2026. The architect of agentspace writes when a Windows host can be made. #0193, a Linux host on which our C++ is compiled, waits for the same version.
+- **PSC022 (#0187) is done,** and docs/speed.md has the numbers. PSC024 (#0188) needs the game, so it runs on the Windows host of #0168.
+- **#0168 has begun.** Terry approved one Windows host for builds and tests on December 26, 2026, and the keeper has been asked for it. It begins as a g6.4xlarge, because Terry's login at Epic needs the desktop, and
+  can change to another type later, such as an m8a.4xlarge for builds. Until it is there, only the laptop can build the game. #0193, a second host with Linux for our C++, is OBE.
 - **Mara has read the code of the sprint,** and her list is in [her notes](<L7-L8 Review/L7 - 2026-12-26 - PSC010, the code of Sprint01.md>). Terry talks to her through the architect, who passes on every message
   word for word.
 - **Terry had many ideas for later that day:** enemies that act more cleverly at a higher level (#0185), research about real squads (#0186), and arcs that show from where danger comes (#0191). They are in Backlog, and #0175 has
@@ -55,10 +56,12 @@ In an older checkout, `viewer/node_modules` and `viewer/dist` stay behind, and t
 
 ## The host
 
-**It is an XL, m9g.4xlarge, with 16 processors and 64 GB.**
+**Since the evening of December 26, 2026, it is a new one:** a Small, m9g.large, with 2 processors and 8 GB. That is enough to talk and to write. Ask for a Medium or more before anybody writes or reviews code.
+The old host is gone, with everything that was not in Git.
 
 - Run `nproc` first. If it says something else, look at what [handoff.md](handoff.md#a-new-host) says about a new host.
-- All checks together take about a minute.
+- All checks together take about a minute with 16 processors, and seven and a half with 2. On the new host, all of them passed, and the fingerprints were right.
+- The checkout is on a disk of its own, `/data/d`. The start disk has less than 4 GB left, so keep everything large off it.
 - If the cleanup (#0171) gets about five stories at a time, that takes a 2XL, m9g.8xlarge, with 32 processors and 128 GB. Ask Terry for it.
 
 ## What counts for everything in Unreal
