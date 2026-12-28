@@ -46,15 +46,29 @@ folder keeps its older name, `XSpired`.
   clear which size is right, an agent MUST ask for the larger one, because time is worth much more to
   Terry than what the host costs.
 
-  | Tag | Agentspace host | Processors | Memory | For |
-  | --- | --- | --- | --- | --- |
-  | `#agentspacexs` | XS, c9g.large | 2 | 4 GB | Terry and the architect, only to talk |
-  | `#agentspacesmall` | Small, m9g.large | 2 | 8 GB | Terry and the architect, to plan or to write documents |
-  | `#agentspacemedium` | Medium, m9g.xlarge | 4 | 16 GB | Most work on code |
-  | `#agentspacelarge` | Large, m9g.2xlarge | 8 | 32 GB | Several agents who build and test |
-  | `#agentspacexlarge` | XL, m9g.4xlarge | 16 | 64 GB | Long runs of many battles |
-  | `#agentspace2xl` | 2XL, m9g.8xlarge | 32 | 128 GB | A turn in which about five agents build and test at once |
+  | Tag | Agentspace host | Processors | Memory | What the lease asks for | For |
+  | --- | --- | --- | --- | --- | --- |
+  | `#agentspacexs` | XS, c9g.large | 2 | 4 GB | `--size xs` | Terry and the architect, only to talk |
+  | `#agentspacesmall` | Small, m9g.large | 2 | 8 GB | `--size s --memory 8` | Terry and the architect, to plan or to write documents |
+  | `#agentspacemedium` | Medium, m9g.xlarge | 4 | 16 GB | `--size m --memory 16` | Most work on code |
+  | `#agentspacelarge` | Large, m9g.2xlarge | 8 | 32 GB | `--size l --memory 32` | Several agents who build and test |
+  | `#agentspacexlarge` | XL, m9g.4xlarge | 16 | 64 GB | `--size xl --memory 64` | Long runs of many battles |
+  | `#agentspace2xl` | 2XL, m9g.8xlarge | 32 | 128 GB | `--size 2xl --memory 128` | A turn in which about five agents build and test at once |
 
+- The keeper takes the leases. Every line that asks for a host with Linux MUST have the size and the memory from the table, and the disk with the
+  repository. For a Medium, that is:
+
+  ```bash
+  agentspace lease create --project xpired --size m --memory 16 --disk xpired-git-repo:64,iops=3000,mbps=125 --wait
+  ```
+
+  - **Without `--memory`, a host from Small up gets only half of what the table says.** That is so since agentspace 1.16, and it counts for each lease
+    anew.
+  - **The name of the disk MUST be exactly that.** With another name, the host gets a second disk, which is empty and costs money.
+  - A lease for Windows stays as it is, and needs neither of the two.
+  - [The guide of agentspace](https://github.com/SixbucksSolutions/agentspace/blob/main/docs/using-agentspace.md) has everything else that a lease
+    can ask for.
+- On a host with Linux, the repository is in `/data/xpired-git-repo/xpired`.
 - Terry sees every host by its name, and what it costs. So whoever asks agentspace's keeper for one asks for this name too:
   `agentspace - project: xpired - Win/amd64 - #0168` for the host of a card, and `agentspace - project: xpired - Linux/arm64 - architect` for the
   one of the architect.

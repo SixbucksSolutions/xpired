@@ -58,12 +58,12 @@ Delete what is done or has moved to a better place, and the whole file when noth
    [ADR0008](adr/0008-secret-seeds-and-chacha20.md) says which results have to agree. The keeper makes those
    for amd64.
 
+**When the folder of the repository has moved, delete `.venv` and `engine/target` before the first check.** Both remember the old path. The tests that
+compile C++ then fail with "No such file or directory", and nothing is wrong with the code.
+
 One agent at a time needs no more than 4 processors and 16 GB of memory. The keeper does everything about the
 lease, and `ListAgents` shows its name. Measurements run on the host. For one on Terry's laptop, an architect MUST
 ask Terry first, and the architect of any other project that is using it.
-
-**AGENTS.md has to say this, and does not yet:** every line that asks for a lease of a Linux host also needs `--disk xpired-git-repo:64,iops=3000,mbps=125`. That is the disk with the
-repository. The keeper said so on December 27, 2026. Put it there, and delete this paragraph.
 
 **When four or more agents work on one host,** give each its own processors, and say which in the brief. Everything that the agent starts then stays on
 those. Six are enough for one that builds and tests. Nothing else may run while somebody measures speed.
@@ -95,7 +95,3 @@ same everywhere. The last code of the sprint is `79cd660`.
 - Woods in the outback never get the name "among the gum trees", because that takes two of them and the theme
   allows one.
 - Bots know how to use stairs but seldom do: 7 times in 600 battles.
-
-## Where the repository is
-
-Since the evening of December 27, 2026, the repository on the architect's host is at `/data/xpired-git-repo/xpired`.

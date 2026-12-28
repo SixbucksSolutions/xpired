@@ -60,7 +60,6 @@ In an older checkout, `viewer/node_modules` and `viewer/dist` stay behind, and t
 
 - Run `nproc` first. If it says something else, look at what [handoff.md](handoff.md#a-new-host) says about a new host.
 - All checks together take about a minute with 16 processors, and seven and a half with 2.
-- **The repository moved on the evening of December 27, 2026,** to `/data/xpired-git-repo/xpired`. Before, it was at `/data/d/xpired`. The programs in `.venv` still know the old path. If one of them does not start, delete `.venv`, and `uv run` makes a new one.
 - The start disk is small, and had less than 4 GB left. So keep everything large on the disk with the repository.
 - If the cleanup (#0171) gets about five stories at a time, that takes a 2XL, m9g.8xlarge, with 32 processors and 128 GB. Terry likes to pay for a host that makes us faster. Say what it costs, and ask the keeper for it.
 
