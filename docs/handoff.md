@@ -1,6 +1,6 @@
 # Handoff
 
-**December 25, 2026**
+**December 27, 2026**
 
 This is for the session that takes over as architect. It holds only what is not written down elsewhere. Read
 [AGENTS.md](../AGENTS.md) first, and what it points to. The Xpired board has the work.
@@ -9,7 +9,7 @@ Delete what is done or has moved to a better place, and the whole file when noth
 
 ## Where things stand
 
-- **Sprint01 (#0158) is under way.** At its end, Terry plays a whole battle in Unreal Engine 5 against the bots. All of its stories are merged, apart from #0168, which waits for its Windows host. The epic has the turns, the order and who builds what, and [a handoff of its own](handoff-0158.md) has what the cards do not say.
+- **Sprint01 (#0158) is under way.** At its end, Terry plays a whole battle in Unreal Engine 5 against the bots. All of its stories are merged, apart from #0168, which waits for Terry's login at Epic. The epic has the turns, the order and who builds what, and [a handoff of its own](handoff-0158.md) has what the cards do not say.
 - **After the stories come PSC005 to PSC060,** which #0174 keeps track of. [AGENTS.md](../AGENTS.md#after-every-sprint) has the steps. They hold up the planning of Sprint02 (#0175).
 - The sim engine in Rust makes every map, plays by every rule and has the bots. The `SimMediator` runs the
   turns, saves, loads and writes logs.
@@ -37,6 +37,7 @@ Delete what is done or has moved to a better place, and the whole file when noth
 - **When you do not know why something is as it is, ask.** Terry would much rather hear "nobody knows" than read a guess.
 - **Say when a request turns out differently than expected.** Terry first asked to purge comments, and there are more of them now. The
   last comments on #0078 say so, and why.
+- **Terry works on several projects at once.** So ask for one thing at a time, and say exactly where to click and what to type. Say it again when it comes up later.
 - Terry often writes from a phone, in a few words, while you work. File the card or answer first, and then go on.
 - **A message from Terry that arrives while you work can change the one before it.** Terry thinks aloud, so read all of them before you act.
 - Mara is our team's L7 principal, and gives a second opinion. She runs at Opus/xhigh, in a session of her own that Terry asks for. A new one starts with

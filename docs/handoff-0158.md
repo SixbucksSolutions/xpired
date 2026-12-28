@@ -1,6 +1,6 @@
 # Handoff for #0158: Sprint01
 
-**December 25, 2026**
+**December 27, 2026**
 
 > The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in [BCP 14](https://www.rfc-editor.org/bcp/bcp14) [[RFC2119](https://www.rfc-editor.org/info/rfc2119/)] [[RFC8174](https://www.rfc-editor.org/info/rfc8174/)] when, and only when, they appear in all capitals, as shown here.
 
@@ -17,7 +17,8 @@ Unreal wait for the Windows host of #0168, or for the laptop.
 **Then Terry plays what the sprint has built.** That is PSC005, and #0181 is its card, with every question that only a person can answer. The architect
 asks one thing at a time, and writes down what Terry says, word for word, on #0181.
 
-**The demo is on December 27, 2026,** says Terry. The laptop was on hold for agentspace 1.15 before. For anything else than the demo, ask Terry whether it is free again.
+**It was planned for December 27, 2026.** That evening, nothing about it was on #0181, and the architect had heard nothing. So ask Terry first whether it has happened. If it has, write down what Terry said. For anything else than the demo on the
+laptop, ask Terry whether it is free.
 
 **Before Terry starts,** the architect asks the session on the laptop whether `.claude/worktrees/demo-2` is ready. It was to be built overnight from main, in which every battle begins with the
 chosen soldier in the middle. If it is not there, `.claude/worktrees/demo` works too, and is from main at `03e5f66`. In that one, a battle can begin with the camera on a corner of the map, so
@@ -44,8 +45,7 @@ A button at the bottom shows everything that one can do now. [playing.md](playin
 
 - **All seven turns are built and merged.** Terry added the seventh on December 26, 2026: the small program that makes profiles (#0104), and the end of the web page (#0136). One can play a whole battle in Unreal, with everything that the epic asks for. The last comments on the cards say what the next reader needs.
 - **PSC022 (#0187) is done,** and docs/speed.md has the numbers. PSC024 (#0188) needs the game, so it runs on the Windows host of #0168.
-- **#0168 has begun.** Terry approved one Windows host for builds and tests on December 26, 2026, and the keeper has been asked for it. It begins as a g6.4xlarge, because Terry's login at Epic needs the desktop, and
-  can change to another type later, such as an m8a.4xlarge for builds. Until it is there, only the laptop can build the game. #0193, a second host with Linux for our C++, is OBE.
+- **#0168 has begun, and is paused until Terry logs in at Epic.** [More below](#the-windows-host). #0193, a second host with Linux for our C++, is OBE.
 - **Mara has read the code of the sprint,** and her list is in [her notes](<L7-L8 Review/L7 - 2026-12-26 - PSC010, the code of Sprint01.md>). Terry talks to her through the architect, who passes on every message
   word for word.
 - **Terry had many ideas for later that day:** enemies that act more cleverly at a higher level (#0185), research about real squads (#0186), and arcs that show from where danger comes (#0191). They are in Backlog, and #0175 has
@@ -56,13 +56,25 @@ In an older checkout, `viewer/node_modules` and `viewer/dist` stay behind, and t
 
 ## The host
 
-**Since the evening of December 26, 2026, it is a new one:** a Small, m9g.large, with 2 processors and 8 GB. That is enough to talk and to write. Ask for a Medium or more before anybody writes or reviews code.
-The old host is gone, with everything that was not in Git.
+**It is a Medium, m9g.xlarge, with 4 processors and 16 GB.** That is enough to review code.
 
 - Run `nproc` first. If it says something else, look at what [handoff.md](handoff.md#a-new-host) says about a new host.
-- All checks together take about a minute with 16 processors, and seven and a half with 2. On the new host, all of them passed, and the fingerprints were right.
-- The checkout is on a disk of its own, `/data/d`. The start disk has less than 4 GB left, so keep everything large off it.
-- If the cleanup (#0171) gets about five stories at a time, that takes a 2XL, m9g.8xlarge, with 32 processors and 128 GB. Ask Terry for it.
+- All checks together take about a minute with 16 processors, and seven and a half with 2.
+- **The repository moved on the evening of December 27, 2026,** to `/data/xpired-git-repo/xpired`. Before, it was at `/data/d/xpired`. The programs in `.venv` still know the old path. If one of them does not start, delete `.venv`, and `uv run` makes a new one.
+- The start disk is small, and had less than 4 GB left. So keep everything large on the disk with the repository.
+- If the cleanup (#0171) gets about five stories at a time, that takes a 2XL, m9g.8xlarge, with 32 processors and 128 GB. Terry likes to pay for a host that makes us faster. Say what it costs, and ask the keeper for it.
+
+## The Windows host
+
+It is for #0168, and that card has the plan, the brief for the session on it, and every report. One host builds the game and tests it. It is a g6.4xlarge, for $2.06 an hour while it runs, and can become an m8a.4xlarge later. It has been released since the night of December 26, 2026,
+and its disks are kept.
+
+- **It has** the compilers, Rust and Epic's launcher. Unreal is missing, because only Terry can log in at Epic, on the desktop of that host, over Tailscale and DCV.
+- **When Terry has time for that,** ask the keeper for the same lease again: the size xl with `--gpu l4`. Then the session on that host goes on. It is called "Session priming for collaboration", and has to open Epic's launcher again.
+- **Its first start is a test.** Before anything else, it looks at `C:\ProgramData\xpired\fast_disk.log` and at `D:\fast`, because the script for the fast disk has never seen a real stop and start.
+- **The branch `sprint01/windows-host` is reviewed and not merged,** at `734e724`. It has two scripts that set up such a host. Merge it after the first build of the game there, after that test, and after all of `check.py` has passed on it once more.
+- **Expect one failure:** the checks take pictures at 1720 x 1440, and the desktop there is only 1920 x 1080. The brief says what to try.
+- That session has nobody else to report to. So tell it your name when you begin.
 
 ## What counts for everything in Unreal
 
