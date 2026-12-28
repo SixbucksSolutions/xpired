@@ -20,9 +20,9 @@ asks one thing at a time, and writes down what Terry says, word for word, on #01
 **It was planned for December 27, 2026.** That evening, nothing about it was on #0181, and the architect had heard nothing. So ask Terry first whether it has happened. If it has, write down what Terry said. For anything else than the demo on the
 laptop, ask Terry whether it is free.
 
-**Before Terry starts,** the architect asks the session on the laptop whether `.claude/worktrees/demo-2` is ready. It was to be built overnight from main, in which every battle begins with the
-chosen soldier in the middle. If it is not there, `.claude/worktrees/demo` works too, and is from main at `03e5f66`. In that one, a battle can begin with the camera on a corner of the map, so
-zoom out with the wheel first. Nobody builds in a folder in which Terry plays.
+**The build is ready** in `.claude/worktrees/demo-2`, says #0181. It is from main at `6392a75`, and every battle begins with the chosen soldier in the middle. If it is not there,
+`.claude/worktrees/demo` works too, and is from main at `03e5f66`. In that one, a battle can begin with the camera on a corner of the map, so zoom out with the wheel first. Nobody builds in
+a folder in which Terry plays.
 
 The game starts in PowerShell on the laptop, with the mouse on the large monitor. It takes the right half of it:
 
@@ -81,12 +81,11 @@ and its disks are kept.
 - **Whether agents can make a battle look good without the editor** is only half answered. The one on the laptop says: clear and readable, yes. Beautiful, with real models and light, no.
 - **Count for [ADR0003](adr/0003-python-engine-as-witness.md#when-to-reopen):** 3 cards in a row found nothing, #0139, #0094 and #0190.
 - **When you review, try mistakes on purpose yourself,** and look at the pictures. The review found two keys that no test had noticed: N for no began a new battle, and Esc ended the game while one aimed.
-- **A message to the session on the laptop arrives only when its turn has ended.** On December 25, it got ten of them at once. So send one list, and not many messages.
 
 ## The session on the laptop
 
-It is called "Xpired #0159: a box in Unreal, one command", runs at Opus/high, and gets all stories in Unreal, one after the other. Terry has turned on Remote Control for it, so
-`SendMessage` reaches it directly. It sees nothing of what you say to Terry.
+**There is none now.** The one that built all stories in Unreal was archived on December 26, 2026, on Terry's word. If the demo finds something to correct in the game, tell Terry what it takes, and Terry
+decides where it gets built. A new session on the laptop runs at Opus/high, and what follows counts for it too.
 
 - **What it may push:** our own text files, to a branch of its own. Terry said yes to that on December 25, 2026. A built game goes nowhere, and #0178 has what that would take.
 - **Nothing of Epic's gets into the repository.** Look at the files that resemble Epic's templates before the first push, because a push cannot be taken back.
