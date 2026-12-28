@@ -65,7 +65,9 @@ folder keeps its older name, `XSpired`.
   - **Without `--memory`, a host from Small up gets only half of what the table says.** That is so since agentspace 1.16, and it counts for each lease
     anew.
   - **The name of the disk MUST be exactly that.** With another name, the host gets a second disk, which is empty and costs money.
-  - A lease for Windows stays as it is, and needs neither of the two.
+  - **Once agentspace 1.17 is on the laptop, `,iops=3000,mbps=125` MUST be left out,** because it refuses a line with a speed from then on. Before that, the line
+    needs it, or the disk gets fast and expensive. The keeper hears when it is installed, and then takes it out here, with this point.
+  - A lease for Windows needs neither of the two. If the work needs the graphics card, each lease MUST say `--gpu l4`, or the card is taken away.
   - [The guide of agentspace](https://github.com/SixbucksSolutions/agentspace/blob/main/docs/using-agentspace.md) has everything else that a lease
     can ask for.
 - On a host with Linux, the repository is in `/data/xpired-git-repo/xpired`.
