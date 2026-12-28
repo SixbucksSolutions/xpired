@@ -11,6 +11,7 @@ from battles import difference, files_with
 from compare import DARK, TEAM_COLORS, WHITE
 from contrast import color_of, contrast
 from programs import UNREAL, listed_by_older_launcher, run
+from start import window_on
 from view import Point, View, is_in_the_way
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -60,6 +61,15 @@ def test_the_contrast_is_that_of_wcag() -> None:
     assert contrast(white, white) == 1
     # This gray is well known, because it is the brightest that still has 4.5 to 1 on white.
     assert contrast(color_of("767676"), white) == pytest.approx(4.54, abs=0.01)
+
+
+def test_the_window_fills_the_right_half_or_the_whole_monitor() -> None:
+    # This one is to the left of the main monitor and lower, and its width is odd.
+    monitor = (-1921, 40, 0, 1120)
+    half = window_on(monitor, whole=False)
+    assert half.startswith("-windowed -ResX=961 -ResY=1080 -WinX=-961 -WinY=40 ")
+    whole = window_on(monitor, whole=True)
+    assert whole.startswith("-windowed -ResX=1921 -ResY=1080 -WinX=-1921 -WinY=40 ")
 
 
 def test_a_view_shows_its_middle_in_the_middle() -> None:

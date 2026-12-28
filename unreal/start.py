@@ -10,6 +10,10 @@ saved in unreal/Saved/played, which Git ignores, and stay there when the game is
 This begins with a battle in which there is something to see. `hut`: throw a grenade at a building
 with people in it. `last-shot`: shoot at the last alien, who is inside a house. It starts over each
 time, and the battles that were played before stay as they are.
+
+    uv run python unreal/start.py --whole-monitor
+
+This takes the whole monitor and not only its right half. On a small one, half is too narrow.
 """
 
 import argparse
@@ -68,12 +72,13 @@ def monitor_with_the_mouse() -> Rectangle:
     return left, top, right, bottom
 
 
-def on_the_right_half(monitor: Rectangle) -> str:
-    """Return the options with which Unreal puts its window there."""
+def window_on(monitor: Rectangle, *, whole: bool) -> str:
+    """Return the options with which Unreal fills the monitor, or only its right half."""
     left, top, right, bottom = monitor
-    middle = (left + right) // 2
-    size = f"-ResX={right - middle} -ResY={bottom - top}"
-    return f"-windowed {size} -WinX={middle} -WinY={top} {BORDERLESS}"
+    if not whole:
+        left = (left + right) // 2
+    size = f"-ResX={right - left} -ResY={bottom - top}"
+    return f"-windowed {size} -WinX={left} -WinY={top} {BORDERLESS}"
 
 
 def write_only(name: str) -> None:
@@ -88,10 +93,14 @@ def write_only(name: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Start the finished game.")
     parser.add_argument("--show", choices=TO_SHOW, help="begin with a battle that shows something")
-    show = parser.parse_args().show
+    parser.add_argument(
+        "--whole-monitor", action="store_true", help="take the whole monitor, not its right half"
+    )
+    options = parser.parse_args()
+    show = options.show
     if not GAME.exists():
         sys.exit("There is no finished game yet. Build it with: uv run python unreal/build.py")
-    window = on_the_right_half(monitor_with_the_mouse())
+    window = window_on(monitor_with_the_mouse(), whole=options.whole_monitor)
     if show:
         write_only(TO_SHOW[show])
     # As many pictures as the monitor can show, and no more, so that the computer stays cool
