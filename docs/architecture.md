@@ -134,7 +134,8 @@ No test in `check.py` sees what Unreal shows. So `unreal/build.py` lets a progra
 3. **A click takes the same way as one with a mouse:** from a point in the window, through the camera, to a thing. [`player.py`](../unreal/player.py) plays a
    battle outside first and plans where to click, on slopes, upper floors and doors too. The game has to hit the same thing, and to get the same order from it.
    A click on a ladder has to go through it. Each battle goes on until it is over, and then another program opens the save and has to find the same battle.
-4. **[`pictures.py`](../unreal/pictures.py) looks for good moments,** such as an alien beside a bush, and takes a picture of each, in two sizes. In the picture itself, it measures the
+4. **[`pictures.py`](../unreal/pictures.py) looks for good moments,** such as an alien beside a bush, and takes a picture of each, in two sizes. The larger one is
+   drawn without a window, because it does not fit on every monitor. In the picture itself, it measures the
    [contrast](https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio) of everything that is in front with what is behind it: at least 7 to 1 for units, markers and texts,
    at least 3 to 1 for everything else that is in view, and at least 2 to 1 for what is out of view. The lines around a thing count too, and for an alien
    only they do. No text may lie on another one, or outside of the window.

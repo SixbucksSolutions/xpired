@@ -107,7 +107,8 @@ LONG_FROM_NOW = 4_102_444_800_000
 WINDOW = "-windowed -ResX=1280 -ResY=720"
 # The right half of the monitor on which we show the game, and a small window. Every text has to fit
 # into both.
-PICTURE_SIZES = [(1720, 1440), (1280, 720)]
+LARGE = (1720, 1440)
+PICTURE_SIZES = [LARGE, (1280, 720)]
 
 
 @dataclass
@@ -135,6 +136,16 @@ class Done:
     state: Thing = field(default_factory=dict[str, Any])
     # Where the texts are in a picture
     plates: list[tuple[int, int, int, int]] = field(default_factory=list[Any])
+
+
+def options_for(wide: int, high: int) -> str:
+    """Return the options with which the game takes pictures of this size.
+
+    Windows makes a window smaller when it does not fit on the monitor, and its picture gets smaller
+    too. So the large pictures are drawn without a window. The small ones have one, as a player has.
+    """
+    without_a_window = " -RenderOffscreen" if (wide, high) == LARGE else ""
+    return f"-windowed -ResX={wide} -ResY={high}{without_a_window}"
 
 
 def load(battle_id: str, **more: int) -> Thing:
@@ -406,7 +417,7 @@ def check_pictures(library: Outside, large: list[str], small: list[str]) -> None
             steps: list[Thing] = []
             for moment, file in zip(moments, files, strict=True):
                 steps += steps_for(moment, {"load": load(moment.battle_id)}, file)
-            done = run_steps(f"pictures-{high}", steps, f"-windowed -ResX={wide} -ResY={high}")
+            done = run_steps(f"pictures-{high}", steps, options_for(wide, high))
             taken = [each for step, each in zip(steps, done, strict=True) if "picture" in step]
             for file, moment, each in zip(files, moments, taken, strict=True):
                 seen = check_picture(file, moment, each.plates, (wide, high))
@@ -507,7 +518,7 @@ def check_what_the_camera_shows(library: Outside, battle_id: str, orders: list[T
         # Moved again, the camera MUST still go to what the next order brings.
         moved: list[Thing] = [{"hold": "D", "seconds": 1}, others[0]]
         steps = [begin, first, *by_hand, *moved, *others[1:], last, *at_the_end]
-        done = run_steps(f"camera-{high}", steps, f"-windowed -ResX={wide} -ResY={high}")
+        done = run_steps(f"camera-{high}", steps, options_for(wide, high))
         _, _, held, again, roofs, no_roofs, _, *rest = done
         library.answer("load", **load(battle_id, orders=0))
         about = {"battle_id": battle_id, "team": TEAM}
@@ -594,7 +605,7 @@ def check_a_collapse(library: Outside, battle_id: str) -> None:
             *asked,
             *end,
         ]
-        done = run_steps(f"collapse-{high}", steps, f"-windowed -ResX={wide} -ResY={high}")
+        done = run_steps(f"collapse-{high}", steps, options_for(wide, high))
         _, start, _, on_safe, _, on_nothing, _, on_danger, _, clicked, twice, no, again, *more = (
             done
         )
