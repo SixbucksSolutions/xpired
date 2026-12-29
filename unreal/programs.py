@@ -23,7 +23,9 @@ def installed_unreal() -> Path:
 
     There are two generations of the Epic Games Launcher, and Unreal looks for both. The newer one
     installs for one user, and writes the folder into the registry of that user. The older one keeps
-    a list in a file, for everybody on the computer.
+    a list in a file, for everybody on the computer. Right after an installation, Unreal can still
+    be missing in both. Then it is only in the files that the older launcher keeps for itself, one
+    for each thing that is installed.
     """
     if sys.platform != "win32":
         sys.exit("This builds the game on Windows only.")
@@ -37,7 +39,8 @@ def installed_unreal() -> Path:
             folders.append(Path(str(winreg.QueryValueEx(key, VERSION)[0])))
     except FileNotFoundError:
         pass
-    folders += listed_by_older_launcher(Path(os.environ["PROGRAMDATA"]))
+    program_data = Path(os.environ["PROGRAMDATA"])
+    folders += listed_by_older_launcher(program_data) + just_installed(program_data)
     for folder in folders:
         if (folder / BUILD_TOOL).exists():
             return folder
@@ -52,6 +55,13 @@ def listed_by_older_launcher(program_data: Path) -> list[Path]:
     return [
         Path(each["InstallLocation"]) for each in installed if each["AppName"] == f"UE_{VERSION}"
     ]
+
+
+def just_installed(program_data: Path) -> list[Path]:
+    """Return the folders in the files that the older launcher keeps for itself."""
+    files = sorted(program_data.glob("Epic/EpicGamesLauncher/Data/Manifests/*.item"))
+    things = [json.loads(file.read_text(encoding="utf-8")) for file in files]
+    return [Path(each["InstallLocation"]) for each in things if each["AppName"] == f"UE_{VERSION}"]
 
 
 def run(command: str | Sequence[str | Path], log: Path, seconds: int, too_slow: str) -> int:
