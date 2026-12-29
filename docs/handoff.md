@@ -1,6 +1,8 @@
 # Handoff
 
-**December 27, 2026**
+**December 28, 2026**
+
+> The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in [BCP 14](https://www.rfc-editor.org/bcp/bcp14) [[RFC2119](https://www.rfc-editor.org/info/rfc2119/)] [[RFC8174](https://www.rfc-editor.org/info/rfc8174/)] when, and only when, they appear in all capitals, as shown here.
 
 This is for the session that takes over as architect. It holds only what is not written down elsewhere. Read
 [AGENTS.md](../AGENTS.md) first, and what it points to. The Xpired board has the work.
@@ -9,8 +11,9 @@ Delete what is done or has moved to a better place, and the whole file when noth
 
 ## Where things stand
 
-- **Sprint01 (#0158) is under way.** At its end, Terry plays a whole battle in Unreal Engine 5 against the bots. All of its stories are merged, apart from #0168, which waits for Terry's login at Epic. The epic has the turns, the order and who builds what, and [a handoff of its own](handoff-0158.md) has what the cards do not say.
-- **After the stories come PSC005 to PSC060,** which #0174 keeps track of. [AGENTS.md](../AGENTS.md#after-every-sprint) has the steps. They hold up the planning of Sprint02 (#0175).
+- **Sprint01 (#0158) is done.** Terry played it on December 28, 2026, lost a whole battle in Unreal, won the same one at the second try, and passed the demo (#0181). All of its cards are in Completed.
+- **Now come the rest of the ceremonies,** which #0174 keeps track of. [What is next](#what-is-next) has the order. They hold up the planning of Sprint02 (#0175).
+- **How the game is going to look is decided,** in [ADR0010](adr/0010-a-scale-model-in-real-light.md). Nothing of it is built. Terry wants better graphics before any change to the balance.
 - The sim engine in Rust makes every map, plays by every rule and has the bots. The `SimMediator` runs the
   turns, saves, loads and writes logs.
 - **The tech debt sprint (#0079) is done,** and Terry has accepted all of its cards.
@@ -28,6 +31,40 @@ Delete what is done or has moved to a better place, and the whole file when noth
 - The `SimMediator` shows a battle of two bots to nobody, and cannot give all events once a battle is over. #0177 is for that.
 - `battles`, the program to try out the `SimMediator`, calls its build `0.1.0` in the log. A real game has to say
   exactly which build it is.
+
+## What is next
+
+1. **#0205 and PSC024 (#0188), in one lease of the Windows host.** First four corrections and a few times, and then the speed of the game. The last comment on #0205 says how far each branch is. Ask Terry before you ask the
+   keeper for the host, because Terry had it turned off to save money.
+2. **PSC030, the meeting (#0173).** What the demo found is in the comments of #0181, with Terry's words. The large ones have cards: a building falls at once (#0203), and the same battle again (#0204). Small ones have none yet: aiming before a shot, Tab, a
+   reason for a button that is gone, which weapon somebody has, and the 20 turns that nobody mentions. The notes of Mara and the architect are in [L7-L8 Review](<L7-L8 Review>).
+3. **PSC040, the cleanup (#0171),** with the stories #0195 to #0201, and then the others by their numbers.
+4. **The planning of Sprint02 (#0175).** Terry has set the direction, and #0206 has the proposal for the look.
+
+## The Windows host
+
+It is a g6.8xlarge with an L4, for about $3.49 an hour while it runs. It has been off since the evening of December 28, 2026. Its three disks are kept, for about $24 a month.
+
+- **It has everything:** Unreal 5.9.0 on `D:`, our folders on `E:`, and the compilers and Epic's launcher on `C:`. The game that Terry played is in `E:\demo`. The keeper gets the same host again with `--gpu l4`.
+- **Somebody has to start a session on it.** Terry or the keeper does that, at Opus/high. It gets a brief from the architect, and reads the last comments on #0205 first.
+- **An agent there has the rights of an administrator, and Terry's PowerShell has not.** What the agent creates, Terry cannot delete. So an agent MUST NOT start the game in a folder in which Terry plays.
+- **`E:\payback.py` begins the first battle of the demo again,** until #0204 is built. Both saves are on the branch `sprint01/demo-battles`.
+- **Before agentspace 1.24, Unreal needs a backup (#0202),** because a lease that runs out deletes its disks from then on.
+- Terry sees that desktop with `agentspace-operator desktop -Host xpired`, on the laptop.
+
+## The game in Unreal
+
+- **What Unreal draws comes from `scene` and `changes`,** and what a click means from `click`. When something is missing there, it gets changed in Rust, and nobody works around it in C++.
+- **Nothing of Epic's gets into the repository.** Look at files that resemble Epic's templates before a push, because a push cannot be taken back. A built game goes nowhere (#0178).
+- **When you review, try mistakes on purpose yourself,** and look at the pictures. That found two keys that no test had noticed.
+- **Count for [ADR0003](adr/0003-python-engine-as-witness.md#when-to-reopen):** 3 cards in a row found nothing, #0139, #0094 and #0190.
+- There is no session on the laptop any more. Terry's laptop can still build the game, and its graphics card is weak.
+
+## The board
+
+- A new card can be created only in Backlog and in Ready For Work. For another lane, create it there and move it.
+- The priority of a card cannot be lower than that of a card that it holds up. To lower several, lower all of them in one call.
+- Comments cannot be changed later. When one is wrong, post a correction.
 
 ## Working with Terry and Mara
 
@@ -48,6 +85,8 @@ Delete what is done or has moved to a better place, and the whole file when noth
   talk to Mara and the architect in one place, so the architect passes on every message word for word, in both directions.
 - **Look for a decision on the board before you ask Terry something.** It may be on a card in Completed. We asked once about something that Terry had
   decided a few hours before.
+- **Count before you say how often something happens,** and do not pass on a gap from an old text without checking it. Both went wrong once.
+- **What Terry says while playing goes onto the card at once,** word for word, without the swearing. Terry reports a lot in passing, and most of it is gone an hour later.
 - The sim engine in Python changes only when its job as a witness requires it. ADR0003 has the three reasons.
 
 ## A new host

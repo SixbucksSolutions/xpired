@@ -14,6 +14,7 @@ good enough. Read the one about the part that you are going to change.
 | [0007](0007-rust-for-the-wave-2-engine.md) | Why the sim engine is in Rust, and what it may not do | Write code in `engine`, or add a library |
 | [0008](0008-secret-seeds-and-chacha20.md) | Why the seed is secret, and where random numbers come from | Touch anything that rolls dice |
 | [0009](0009-direct3d-on-windows.md) | Why the game draws with Direct3D and not with Vulkan | Think about Vulkan |
+| [0010](0010-a-scale-model-in-real-light.md) | How the game is going to look | Change anything that a player sees in a battle |
 
 There is no 0002 any more. It was about an earlier way to work out sight, and 0005 took its place. We do not use a
 number twice.

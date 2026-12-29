@@ -5,6 +5,8 @@
 A player has to see at a glance who stands where. In our first try with Unreal, everything looked washed out. So the colors here are
 not a matter of taste: some are pinned, because people expect them, and a program worked out the others.
 
+The game gets real light later, and [ADR0010](adr/0010-a-scale-model-in-real-light.md) says what happens to these colors then.
+
 ## The principle
 
 **Every figure is bright and has a dark outline, and no ground has a medium brightness.**
