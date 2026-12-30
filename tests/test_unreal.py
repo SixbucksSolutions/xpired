@@ -10,7 +10,14 @@ import pytest
 from battles import difference, files_with
 from compare import DARK, TEAM_COLORS, WHITE
 from contrast import color_of, contrast
-from programs import UNREAL, listed_by_older_launcher, run
+from programs import (
+    BUILD_TOOL,
+    UNREAL,
+    installed_unreal,
+    just_installed,
+    listed_by_older_launcher,
+    run,
+)
 from start import window_on
 from view import Point, View, is_in_the_way
 
@@ -111,6 +118,45 @@ def test_the_list_of_the_older_launcher_is_read(tmp_path: Path) -> None:
     ]
     file.write_text(json.dumps({"InstallationList": installed}), encoding="utf-8")
     assert listed_by_older_launcher(tmp_path) == [Path("D:/Epic/UE_5.9")]
+
+
+def write_item(program_data: Path, app: str, folder: Path) -> None:
+    """Write what the older launcher keeps for itself about one thing that is installed."""
+    file = program_data / f"Epic/EpicGamesLauncher/Data/Manifests/{app}.item"
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(json.dumps({"AppName": app, "InstallLocation": str(folder)}), encoding="utf-8")
+
+
+def test_unreal_is_found_in_the_files_of_the_older_launcher(tmp_path: Path) -> None:
+    assert just_installed(tmp_path) == []
+    # A plugin for Unreal has a file of its own.
+    for app in ("UE_5.8", "UE_5.9", "FabPlugin_5.9"):
+        write_item(tmp_path, app, tmp_path / app)
+    assert just_installed(tmp_path) == [tmp_path / "UE_5.9"]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Only Windows has a registry")
+def test_unreal_is_found_right_after_its_installation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import winreg  # noqa: PLC0415  Only Python on Windows has it
+
+    def nothing_there(*_: object) -> None:
+        raise FileNotFoundError
+
+    # The computer that runs this can have Unreal, and the test has to find the one below.
+    monkeypatch.setattr(winreg, "OpenKey", nothing_there)
+    monkeypatch.setenv("PROGRAMDATA", str(tmp_path))
+    old_list = tmp_path / "Epic/UnrealEngineLauncher/LauncherInstalled.dat"
+    old_list.parent.mkdir(parents=True)
+    old_list.write_text('{"InstallationList": []}', encoding="utf-8")
+    with pytest.raises(SystemExit, match="not installed"):
+        installed_unreal()
+    unreal = tmp_path / "UE_5.9"
+    write_item(tmp_path, "UE_5.9", unreal)
+    (unreal / BUILD_TOOL).parent.mkdir(parents=True)
+    (unreal / BUILD_TOOL).touch()
+    assert installed_unreal() == unreal
 
 
 def test_a_program_that_takes_too_long_ends_with_a_sentence(tmp_path: Path) -> None:
