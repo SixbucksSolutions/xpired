@@ -55,21 +55,38 @@ folder keeps its older name, `XSpired`.
   | `#agentspacexlarge` | XL, m9g.4xlarge | 16 | 64 GB | `--size xl --memory 64` | Long runs of many battles |
   | `#agentspace2xl` | 2XL, m9g.8xlarge | 32 | 128 GB | `--size 2xl --memory 128` | A turn in which about five agents build and test at once |
 
-- The keeper takes the leases. Every line that asks for a host with Linux MUST have the size and the memory from the table, and the disk with the
-  repository. For a Medium, that is:
+- The keeper takes the leases. Every lease MUST name its host and its platform. The host with Linux is `architect`, and the one with Windows is
+  `gpu-desktop`. Another name gets a second host, which is empty and costs money. Every line that asks for a host with Linux MUST have the size and
+  the memory from the table, and the disk with the repository. For a Medium, that is:
 
   ```bash
-  agentspace lease create --project xpired --size m --memory 16 --disk xpired-git-repo:64,iops=3000,mbps=125 --wait
+  agentspace lease create --project xpired --host architect --platform linux/arm64 --size m --memory 16 --disk xpired-git-repo:64 --wait
+  ```
+
+  For the host with Windows, it is:
+
+  ```bash
+  agentspace lease create --project xpired --host gpu-desktop --platform windows/amd64 --size xl --gpu l4 --wait
   ```
 
   - **Without `--memory`, a host from Small up gets only half of what the table says.** That is so since agentspace 1.16, and it counts for each lease
     anew.
   - **The name of the disk MUST be exactly that.** With another name, the host gets a second disk, which is empty and costs money.
-  - **Once agentspace 1.17 is on the laptop, `,iops=3000,mbps=125` MUST be left out,** because it refuses a line with a speed from then on. Before that, the line
-    needs it, or the disk gets fast and expensive. The keeper hears when it is installed, and then takes it out here, with this point.
-  - A lease for Windows needs neither of the two. If the work needs the graphics card, each lease MUST say `--gpu l4`, or the card is taken away.
+  - If the work needs the graphics card, each lease for Windows MUST say `--gpu l4`, or the card is taken away.
   - [The guide of agentspace](https://github.com/SixbucksSolutions/agentspace/blob/main/docs/using-agentspace.md) has everything else that a lease
     can ask for.
+- **A data disk is deleted for good when the last lease of its host ends, unless a release names it.** There is no backup and no way back. So **every**
+  release MUST name each disk of the host, which is the one with the repository on `architect`, and `D:` and `E:` on `gpu-desktop`:
+
+  ```bash
+  agentspace lease release <id> --retain-data-dir xpired-git-repo
+  agentspace lease release <id> --retain-data-dir D --retain-data-dir E
+  ```
+
+  - **A lease that runs out keeps nothing.** Whoever holds it MUST renew it or release it, with the names, before it ends. Waiting for an answer does
+    not stop the clock.
+  - A new data disk MUST be added to the release line of its host in the same piece of work.
+  - Push your work. A disk is not a copy of anything.
 - On a host with Linux, the repository is in `/data/xpired-git-repo/xpired`.
 - Terry sees every host by its name, and what it costs. So whoever asks agentspace's keeper for one asks for this name too:
   `agentspace - project: xpired - Win/amd64 - #0168` for the host of a card, and `agentspace - project: xpired - Linux/arm64 - architect` for the
